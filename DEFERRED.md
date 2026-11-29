@@ -305,6 +305,15 @@ Decided on 2026-11-29 (`docs/proposals/CONSOLIDATED.md`, question Q7; `docs/prop
 | --- | --- |
 | Chinese, Japanese, Korean and other scripts that are not Latin | For now the tool only warns, before anything is paid, that its rules were written for English books. What is wrong today: a text without spaces between words is counted as almost no words (10,443 Japanese characters as 181 words), so section lengths and limits are wrong or the book is refused; a fill-in-the-blank question in such a script is always refused; "True or false:" is written in English; no instruction says in which language to write. Making the basics right means counting by characters where a script has no spaces, judging blanks by characters, telling the model to write in the book's language, and verdict words in that language (`docs/proposals/FOLLOWUP-model-pipeline.md`, M9). **The owner wants to return to this** |
 
+### Checking and revising questions, as a project of its own
+
+Decided on 2026-11-29 (`docs/proposals/CONSOLIDATED.md`, question Q6; the notes are in `docs/proposals/ANSWERS.md`, "The check-and-revise project").
+
+| Item | What it means |
+| --- | --- |
+| A stricter, adjustable check | Some combinations of models pass, with a remark, questions the owner would rather see fail. To be explored: the checker labelling its remarks and a strictness setting; the passing criteria split into several small checks per question, each given to a much smaller model for a yes or no or a score; a passing threshold the user sets. First step, with no model call: read the owner's existing library for how lenient each pairing is and for the questions the owner took out or edited after they passed. **The owner wants to return to this** |
+| Smaller second tries, more enforced rules, a stricter checker sentence | Proposed by the reviews (`PLAN-performance.md` P7 steps 2 and 3; `FOLLOWUP-model-pipeline.md` M6, M10). Held until the project above decides. Only the recording of second tries and their cost is built before that |
+
 ## To verify
 
 Things that work in tests but have not been confirmed in real use, and facts that are still unknown.

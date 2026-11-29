@@ -13,7 +13,26 @@ Asked from 29 November 2026 on.
 | Q4 (ii). A second app on the same library, on one computer | Refuse, and name the running app with its address (option a) | Built as part of K53 |
 | Q4 (iii). One library from two computers | Yes. Each app leaves a mark in the library's folder that names its computer, and the other computer refuses (option b) | The owner uses, or plans to use, one library from two computers. Known limit: through a sync program the mark can arrive late, so two starts close together may both pass. The mark is renewed every few seconds so that one left by a crash can be taken over after about a minute |
 | Q5. A book too large for the e-reader format | Stop before the first model call and ask (option c) | The Add form asks whether to go on without the e-reader edition or to change the section length. A command refuses unless it is told to go on, so it needs an option for that. The report had recommended a warning only (b) |
-| Q6. How the tool repairs and judges questions | Open: under discussion | The owner has processed many books with real models and finds some combinations of models too lenient: they let through, usually with a remark, questions the owner would rather see fail. The owner wants to revisit the whole check-and-revise process, and to explore splitting the passing criteria into several small checks per question, each given to a much smaller model for a yes or no or a score, with a passing threshold the user can set. See the notes under the table |
+| Q6. How the tool repairs and judges questions | Check-and-revise becomes a project of its own, taken up later. Until then the report's three proposed changes are held: smaller second tries (K68), enforcing more rules (K76's new checks), and a stricter checker sentence (K70, K74 in part) | Only the recording of second tries and their cost (K67) is built in the meantime. See "The check-and-revise project" below |
 | Q7. Books not in English | A warning only, for now (option a') | The owner explicitly wants to return to support for Chinese, Japanese, Korean and other scripts that are not Latin: it is in `DEFERRED.md` |
 | Q8. Other programs and accounts on the computer | No key; a sentence in the README (option a) | |
 | Q9. Who may read the files the tool writes | Everything readable by the owner's account only, the notes included (option d) | Sharing an output with another account then needs a change of its permission by hand |
+
+## The check-and-revise project (from Q6)
+
+Decided on 29 November 2026. The owner will come back to this as a project of its own, with its own plan and interview.
+
+**Why.** The owner has processed many books with real models and finds that some combinations of models are more lenient than wanted: they pass, usually with a remark, questions the owner would rather see fail. The reviews found the same from another side: in 19 real runs no question ever failed its check, while many passed with a remark that described a real difference from the text (`FOLLOWUP-model-pipeline.md`, M1).
+
+**What the owner wants to explore.**
+- Whether the criteria a question must pass can be split into several checks per question, each given to a much smaller model for a yes or no, or for a score.
+- A passing threshold the user can set, to balance strictness against second tries and higher usage.
+
+**What was agreed as the way in.**
+1. First, with no model call: read the owner's existing library for evidence. Each processed book keeps, per question, the verdict on every criterion, the checker's remark, earlier wordings, the number of checks and the models used. Two things can be counted: how lenient each pairing of models is, and which questions the checker passed and the owner then took out or edited. The second is a set of examples of "should have failed" that costs nothing. These files hold text of the books and must not be committed: a script run on the owner's machine that prints counts and remark texts, or a library folder connected to a session.
+2. Build the recording of second tries and their cost (K67), so that new runs show it.
+3. Then compare designs against the owner's examples: a stricter single checker; remarks that the checker labels (wrong against the text, ambiguous, style only) with a strictness setting that fails the first kind, which needs no extra call; and the split into small checks. This comparison needs real model calls, so it needs the owner's word and a budget.
+
+**What is known about the split, before any test.** Today one call judges five criteria for a batch of questions. One call per criterion and question would be more than a thousand calls for a book; the tools (Claude Code, Codex) add seconds and usage to every call, so the workable form is one call per criterion over a batch of questions. A small model may be weaker, not stricter, on the hard criterion (the answer says something its section does not). A score from a model is poorly calibrated: a yes or no with a quotation from the text, asked more than once, gives a better dial. Every extra failure costs a revise call and a new check. None of this was tested.
+
+**Still to hear from the owner when the project starts:** how to reach the library's data, and one or two examples of a passed question that should have failed.

@@ -26,7 +26,7 @@ def test_wishes_are_said_read_back_tried_on_a_chapter_and_kept_with_the_book(pag
     # the chosen book is looked at: its length gives an estimate that follows the options
     page.locator("#app form input[type=file]").set_input_files(str(FIXTURE))
     estimate = page.locator("#estimate")
-    expect(estimate).to_contain_text("from 1,380 words")
+    expect(estimate).to_contain_text("from 1,400 words")   # a short document's words count too (D2)
     before = estimate.inner_text()
     page.locator("#app form .st-seg label", has_text="short").click()
     page.wait_for_function("(old) => document.querySelector('#estimate').innerText !== old", arg=before)
@@ -74,7 +74,7 @@ def test_wishes_are_said_read_back_tried_on_a_chapter_and_kept_with_the_book(pag
 def test_the_estimate_answers_to_every_value_of_the_maximum(page: Page, book: App):
     page.goto(book.url + "/#/add")
     page.locator("#app form input[type=file]").set_input_files(str(FIXTURE))
-    expect(page.locator("#estimate")).to_contain_text("from 1,380 words")
+    expect(page.locator("#estimate")).to_contain_text("from 1,400 words")
     limit = page.locator("#app form .st-field", has_text="Maximum questions per checkpoint").locator("select")
     allowed, about = [], []
     for n in range(1, 9):

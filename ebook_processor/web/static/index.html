@@ -647,7 +647,7 @@ function showAdd() {
 
   let trial = false, withoutEreader = false;
   // A book too large for the e-reader's checkpoint file: the app stops before any call and asks (code too_large)
-  const tooLarge = h("div", { class: "msg err", role: "alert", id: "too-large", hidden: true });
+  const tooLarge = h("div", { class: "msg", role: "alert", id: "too-large", hidden: true });
   function askTooLarge(data) {
     const helps = data.limits.some((l) => l.likely && !l.certain);   // only then a longer section length gives fewer
     put(tooLarge, h("p", { style: "margin:0 0 10px" }, data.error),

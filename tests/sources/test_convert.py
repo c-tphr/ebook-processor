@@ -277,6 +277,7 @@ def test_pictures_from_the_web(site: str, monkeypatch: pytest.MonkeyPatch) -> No
     refused = sources.convert("l.md", text.encode())
     assert refused.pictures == {"kept": 0, "missing": 4}  # an address on this computer is not fetched for a picture
     monkeypatch.setattr(fetch, "is_private", lambda host: False)
+    monkeypatch.setattr(fetch, "private_address", lambda ip: False)  # the address a connection reaches, too
     made = sources.convert("l.md", text.encode())
     assert made.pictures == {"kept": 2, "missing": 2}
     assert sources.convert("l.md", text.encode(), web=False).pictures == {"kept": 0, "missing": 4}
@@ -472,3 +473,24 @@ def test_asking_for_pictures_stops_after_so_many_addresses_and_only_public_ones_
              "public.example": "93.184.216.34"}
     monkeypatch.setattr(fetch.socket, "getaddrinfo", lambda host, port: [(2, 1, 6, "", (names[host], 0))])
     assert [fetch.is_private(h) for h in names] == [True, True, True, True, False]
+
+
+def test_a_fetch_that_began_on_the_web_stays_on_it_and_has_one_deadline(the_web: str, monkeypatch: pytest.MonkeyPatch) -> None:
+    port = the_web.rsplit(":", 1)[1]
+    # p6: a public first address that redirects to this computer
+    monkeypatch.setattr(fetch, "is_private", lambda host: host == "127.0.0.1")
+    with pytest.raises(fetch.FetchError) as caught:
+        fetch.get(f"http://localhost:{port}/to-this-computer")
+    assert caught.value.reason == "private"
+    # p7: a name that looks public the first time and leads to this computer when the connection is made
+    monkeypatch.undo()                                                    # the real look at the reached address
+    monkeypatch.setattr(fetch, "is_private", lambda host: False)
+    with pytest.raises(fetch.FetchError) as caught:
+        fetch.get(f"http://localhost:{port}/essay", public_only=True)
+    assert caught.value.reason == "private"
+    # p8: a body that comes in time piece by piece, and late as a whole
+    monkeypatch.setattr(fetch, "private_address", lambda ip: False)
+    with pytest.raises(fetch.FetchError) as caught:
+        fetch.get(the_web + "/drip", seconds=1)
+    assert caught.value.reason == "timeout"
+    assert fetch.get(the_web + "/drip", seconds=5).data.count(b"<p>") == 4

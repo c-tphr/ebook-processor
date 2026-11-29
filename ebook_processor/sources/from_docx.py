@@ -71,7 +71,7 @@ def read(data: bytes) -> tuple[str, dict[str, Any], int]:
     import mammoth
 
     try:
-        result = mammoth.convert_to_html(io.BytesIO(data), style_map=STYLES)
+        result = mammoth.convert_to_html(io.BytesIO(data), style_map=STYLES, external_file_access=False)  # never this computer's files
     except Exception as exc:  # noqa: BLE001 - whatever the library raises on a file that is no Word file
         raise NotWord("This file cannot be read as a Word file.") from exc
     unknown = sum(1 for m in result.messages if "nrecognised" in m.message)

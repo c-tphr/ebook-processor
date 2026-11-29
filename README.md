@@ -203,6 +203,8 @@ ebook-processor serve
 
 It opens `http://localhost:8765/` in your browser. Drop a file on the page (or type a web address, or the path of a file on the computer), choose the options and press **Process book**. Under **Advanced**, the two model fields list the models your Claude login can use, as Claude Code reports them when the app starts, and Codex's models when Codex is installed and signed in. The page shows the run's progress. When it is finished you can download each file and go through the questions: untick the ones you do not want and press **Rebuild files**. The app listens on your own computer only, runs one book at a time and keeps its runs in `~/ebook-processor-runs` (`--data` chooses another folder).
 
+`--port N` chooses another port (8765 by default), and `--no-open` does not open the browser. `--host ADDRESS` lets the app listen on another address, for example to reach it from another device on your network. **The app has no password**: with `--host`, everyone who can reach that address can use it, your books and notes included. The app then still answers only requests that name it by that address, by this computer's own names, or by a name you give with `--allow-host NAME` (it can be given more than once), so that a page of another site cannot reach it by a name of its own.
+
 The app opens on your **library**: every book with how far you have read and how many questions you recalled on the first try, and the book you were last reading on top. **Add book or article** processes a new file, or takes a `Book.prepared.epub` made elsewhere as it is.
 
 ### Several books at one time

@@ -31,6 +31,7 @@ import socketserver
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any
+import urllib.parse
 from urllib.parse import parse_qs, unquote, urlparse
 
 from .. import __version__, notes, reading, runner, running
@@ -208,19 +209,17 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Content-Length", str(len(data)))
         self.send_header("Cache-Control", "no-store")
         if download:
-            ascii_name = path.name.encode("ascii", "replace").decode("ascii").replace('"', "_")
-            self.send_header("Content-Disposition", f'attachment; filename="{ascii_name}"')
+            self.send_header("Content-Disposition", attachment(path.name))
         self.end_headers()
         self.wfile.write(data)
 
     def send_text(self, text: str, name: str, kind: str) -> None:
         """A text as a file to keep: a download called ``name``, of the content type ``kind``."""
         data = text.encode("utf-8")
-        ascii_name = name.encode("ascii", "replace").decode("ascii").replace('"', "_")
         self.send_response(HTTPStatus.OK)
         self.send_header("Content-Type", kind)
         self.send_header("Content-Length", str(len(data)))
-        self.send_header("Content-Disposition", f'attachment; filename="{ascii_name}"')
+        self.send_header("Content-Disposition", attachment(name))
         self.send_header("Cache-Control", "no-store")
         self.end_headers()
         self.wfile.write(data)
@@ -743,9 +742,26 @@ class AppServer(ThreadingHTTPServer):
         self.server_name, self.server_port = self.server_address[:2]
 
 
+def attachment(name: str) -> str:
+    """The Content-Disposition of a download: printable ASCII in ``filename`` (a line break or a quote in a name
+    must not break the header), and the name as it is in ``filename*``."""
+    plain = "".join(c if 32 <= ord(c) < 127 and c not in '"\\' else "_" for c in name)
+    return f"attachment; filename=\"{plain}\"; filename*=UTF-8''{urllib.parse.quote(name, safe='')}"
+
+
+def hosts_for(host: str, allow: list[str] | None = None) -> set[str]:
+    """The names a request may give in its Host and Origin headers: this computer's, the address the app listens on,
+    and those given with ``--allow-host``. With any other name a page of another site could reach the app."""
+    names = set(LOCAL_HOSTS) | {_host_name(host)} | {_host_name(a) for a in allow or []}
+    if _host_name(host) not in LOCAL_HOSTS:  # the names of this computer, as another one on the network gives them
+        names |= {socket.gethostname().lower(), socket.getfqdn().lower()}
+    return {n for n in names if n and n not in ("0.0.0.0", "::")}
+
+
 def make_server(data: Path, host: str = "127.0.0.1", port: int = 8765, backend_factory: Any = None,
                 claude: dict[str, Any] | None = None, models: list[dict[str, Any]] | None = None,
-                shutdown_token: str | None = None, codex: dict[str, Any] | None = None) -> ThreadingHTTPServer:
+                shutdown_token: str | None = None, codex: dict[str, Any] | None = None,
+                allow_hosts: list[str] | None = None) -> ThreadingHTTPServer:
     """``claude``, ``codex`` and ``models`` are asked of the two tools once, when the app starts, unless given.
     Without ``backend_factory`` the runs use ``runner.BACKEND_FACTORY``: Claude Code and Codex, or the tests' stand-in."""
     claude = claude if claude is not None else claude_status()
@@ -762,13 +778,14 @@ def make_server(data: Path, host: str = "127.0.0.1", port: int = 8765, backend_f
     pages = {name: (STATIC / name).read_bytes() for name in PAGES}
     handler = type("BoundHandler", (Handler,), {"jobs": Jobs(data, backend_factory or runner.BACKEND_FACTORY), "claude": claude, "codex": codex,
                                                 "models": models, "pages": pages, "shutdown_token": shutdown_token,
-                                                "hosts": LOCAL_HOSTS if _host_name(host) in LOCAL_HOSTS else None})
+                                                "hosts": hosts_for(host, allow_hosts)})
     server = AppServer((host, port), handler)
     server.daemon_threads = True
     return server
 
 
-def serve(data: Path, host: str, port: int, open_browser: bool, notes_folder: Path | None = None) -> None:
+def serve(data: Path, host: str, port: int, open_browser: bool, notes_folder: Path | None = None,
+          allow_hosts: list[str] | None = None) -> None:
     """``notes_folder`` points the app at a notes folder, as the field in Settings does; it is remembered."""
     from .. import update
 
@@ -780,7 +797,7 @@ def serve(data: Path, host: str, port: int, open_browser: bool, notes_folder: Pa
     presence = running.Presence(data, "app", lambda text: print(text, flush=True))
     presence.claim()  # the library may be open on another computer: then this app does not start
     try:
-        server = make_server(data, host, port)
+        server = make_server(data, host, port, allow_hosts=allow_hosts)
     except OSError as exc:
         presence.stop()
         raise PipelineError(f"the app cannot listen on port {port} ({exc.strerror or exc}). Is it already running? "

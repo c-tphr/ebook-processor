@@ -337,10 +337,10 @@ def test_only_this_computers_names_are_answered_and_a_length_below_zero_is_refus
     finally:
         server.shutdown()
         server.server_close()
-    # told to listen on another address, the app cannot know its names: the check is then off
+    # told to listen on another address, the check stays on: that address and this computer's names (D11, K83)
     assert web._host_name("[::1]:8765") == "[::1]" and web._host_name("Example.org:80") == "example.org"
     other = make_server(tmp_path / "other", "0.0.0.0", 0, claude={"ok": True, "version": "test"}, models=[])
-    assert other.RequestHandlerClass.hosts is None
+    assert "localhost" in other.RequestHandlerClass.hosts and "evil.example" not in other.RequestHandlerClass.hosts
     other.server_close()
 
 

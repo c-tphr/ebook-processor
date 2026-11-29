@@ -275,6 +275,9 @@ def make_parser() -> argparse.ArgumentParser:
     p.add_argument("--notes", type=Path, default=None, metavar="FOLDER",
                    help="the notes folder to use from now on (default: the one set in Settings, or "
                         "ebook-processor-notes beside the data folder)")
+    p.add_argument("--allow-host", action="append", default=[], metavar="NAME",
+                   help="with --host: a name of this computer that the browser may use to reach the app (repeatable); "
+                        "the address given with --host and this computer's own names are allowed already")
     p.add_argument("--no-open", action="store_true", help="do not open the browser")
     p.set_defaults(func=cmd_serve)
 
@@ -633,7 +636,7 @@ def cmd_rebuild(args: argparse.Namespace) -> int:
 def cmd_serve(args: argparse.Namespace) -> int:
     from .web.server import serve
     serve((args.data or client.DEFAULT_DATA).expanduser().resolve(), args.host, args.port, not args.no_open,
-          args.notes.expanduser().resolve() if args.notes else None)
+          args.notes.expanduser().resolve() if args.notes else None, allow_hosts=args.allow_host)
     return EXIT_OK
 
 

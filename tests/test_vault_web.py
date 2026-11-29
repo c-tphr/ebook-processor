@@ -254,7 +254,7 @@ def test_index_notes_and_projects_over_http(app):
     assert saved["project"]["status"] == "finished" and app("GET", "/api/vault")[1]["projects"][0]["status"] == "finished"
     request = urllib.request.Request(app.jobs and f"http://127.0.0.1:{app.port}/api/vault/notes/{pid}/export.md")
     with urllib.request.urlopen(request, timeout=30) as response:
-        assert response.headers["Content-Disposition"] == 'attachment; filename="Talk on habits.md"'
+        assert response.headers["Content-Disposition"] == "attachment; filename=\"Talk on habits.md\"; filename*=UTF-8''Talk%20on%20habits.md"
         assert response.read().decode() == "# Talk on habits\n\n## Opening\n\nA decision made in advance is cheaper.\n"
     assert app("GET", "/api/vault/peek?" + q(target="Decide once", full="1"))[1]["body"] == "A decision made in advance is cheaper."
 

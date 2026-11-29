@@ -131,6 +131,7 @@ def the_web(monkeypatch):
     server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Web)
     threading.Thread(target=server.serve_forever, daemon=True).start()
     monkeypatch.setattr(fetch, "is_private", lambda host: False)  # the pictures of these pages are on this computer
+    monkeypatch.setattr(fetch, "private_address", lambda ip: False)  # ... and so is the address a connection reaches
     yield f"http://127.0.0.1:{server.server_address[1]}"
     server.shutdown()
     server.server_close()

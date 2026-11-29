@@ -5,8 +5,10 @@ Used for the pictures of a document and for the page at an address. Standard lib
 
 from __future__ import annotations
 
+import http.client
 import ipaddress
 import socket
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -35,25 +37,57 @@ class Fetched:
     url: str  # where the answer came from, after redirects
 
 
+def private_address(ip: str) -> bool:
+    """Whether an address is this computer or the local network (a home or office network, a carrier's or a VPN's
+    shared range)."""
+    try:
+        address = ipaddress.ip_address(ip.split("%")[0])
+    except ValueError:
+        return False
+    address = getattr(address, "ipv4_mapped", None) or address
+    return not address.is_global
+
+
 def is_private(host: str) -> bool:
     """Whether a host name leads to this computer or the local network."""
     try:
         found = socket.getaddrinfo(host, None)
     except OSError:
         return False
-    for entry in found:
-        try:
-            address = ipaddress.ip_address(entry[4][0].split("%")[0])
-        except ValueError:
-            continue
-        address = getattr(address, "ipv4_mapped", None) or address
-        if not address.is_global:  # this computer, a home or office network, a carrier's or a VPN's shared range
-            return True
-    return False
+    return any(private_address(entry[4][0]) for entry in found)
+
+
+def _checked(sock: socket.socket) -> None:
+    """The address a connection really reached: a name may lead elsewhere the second time it is looked up."""
+    if private_address(sock.getpeername()[0]):
+        sock.close()
+        raise FetchError("an address on this computer or the local network is not fetched", reason="private")
+
+
+class _HTTP(http.client.HTTPConnection):
+    def connect(self) -> None:
+        super().connect()
+        _checked(self.sock)
+
+
+class _HTTPS(http.client.HTTPSConnection):
+    def connect(self) -> None:
+        super().connect()
+        _checked(self.sock)
+
+
+class _Public(urllib.request.HTTPHandler):
+    def http_open(self, req):  # type: ignore[no-untyped-def]
+        return self.do_open(_HTTP, req)
+
+
+class _PublicS(urllib.request.HTTPSHandler):
+    def https_open(self, req):  # type: ignore[no-untyped-def]
+        return self.do_open(_HTTPS, req, context=self._context)
 
 
 class _Guard(urllib.request.HTTPRedirectHandler):
-    """A redirect must stay on the web, and off the local network when the first address had to be."""
+    """A redirect must stay on the web when the first address was on it, or had to be."""
 
     def __init__(self, public_only: bool) -> None:
         self.public_only = public_only
@@ -74,12 +108,25 @@ def check(url: str, public_only: bool) -> None:
 def get(url: str, limit: int = PAGE_LIMIT, seconds: float = PAGE_SECONDS, public_only: bool = False,
         accept: str = "text/html,application/xhtml+xml;q=0.9,*/*;q=0.5") -> Fetched:
     check(url, public_only)
+    # after a first address on the web, the answer must stay there: no redirect, and no second look-up of a name,
+    # may lead to this computer or the local network
+    public = public_only or not is_private(urllib.parse.urlsplit(url).hostname or "")
     request = urllib.request.Request(url, headers={"User-Agent": AGENT, "Accept": accept,
                                                    "Accept-Language": "en,*;q=0.5", "Accept-Encoding": "gzip, deflate"})
-    opener = urllib.request.build_opener(_Guard(public_only))
+    opener = urllib.request.build_opener(_Guard(public), *([_Public(), _PublicS()] if public else []))
+    until = time.monotonic() + seconds  # one limit of time for the whole answer, not for each read of it
     try:
         with opener.open(request, timeout=seconds) as reply:
-            data = reply.read(limit + 1)
+            parts, size = [], 0
+            while size <= limit:
+                if time.monotonic() > until:
+                    raise TimeoutError()
+                chunk = reply.read(min(65536, limit + 1 - size))
+                if not chunk:
+                    break
+                parts.append(chunk)
+                size += len(chunk)
+            data = b"".join(parts)
             if len(data) > limit:
                 raise FetchError(f"the answer is larger than {limit // (1024 * 1024)} MB", reason="size")
             encoding = (reply.headers.get("Content-Encoding") or "").lower()

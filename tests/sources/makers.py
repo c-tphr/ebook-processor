@@ -228,6 +228,19 @@ class Web(Site):
             import time
             time.sleep(1.5)
             self.send_error(500)
+        elif path == "/drip":  # each piece in time, the whole answer not
+            import time
+            self.send_response(200)
+            self.send_header("Content-Type", "text/html")
+            self.end_headers()
+            for _ in range(4):
+                self.wfile.write(b"<p>" + b"x" * 1000 + b"</p>")
+                self.wfile.flush()
+                time.sleep(0.4)
+        elif path == "/to-this-computer":
+            self.send_response(302)
+            self.send_header("Location", f"http://127.0.0.1:{self.server.server_address[1]}/essay")
+            self.end_headers()
         elif path in ("/packed", "/bomb"):  # an answer sent packed: an ordinary one, and one that unpacks to 60 MB
             import gzip
             data = gzip.compress(PAGES["/essay"][1] if path == "/packed" else b" " * (60 * 1024 * 1024))

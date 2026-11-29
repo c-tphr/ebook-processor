@@ -378,6 +378,44 @@ def test_a_finished_folder_becomes_a_full_book_and_a_prepared_book_is_imported(f
     assert run("add", empty, data=form) == 1 and "ebook-processor: " in capsys.readouterr().err
 
 
+def link_or_skip(target: Path, link: Path) -> None:
+    """Make a link, or skip the test where this system cannot make one (Windows without the right)."""
+    try:
+        os.symlink(target, link, target_is_directory=target.is_dir())
+    except OSError:
+        pytest.skip("this system cannot make a link")
+
+
+def test_a_folder_with_a_link_is_not_added(form, tmp_path, monkeypatch, capsys):
+    scripted_tools(monkeypatch)
+    out_dir = tmp_path / "alone"
+    assert run(FIXTURE, *SHORT, "-o", out_dir) == 0
+    secret = tmp_path / "secret"
+    secret.mkdir()
+    (secret / "key").write_text("MARKER 5e1", encoding="utf-8")
+    link_or_skip(secret / "key", out_dir / "fixture.key")
+    capsys.readouterr()
+    assert run("add", out_dir, data=form) == 1
+    err = capsys.readouterr().err
+    assert "This folder holds a link (fixture.key)" in err and "replace the link by the file" in err
+    assert books(form) == []
+    assert not form.exists() or not [p for p in form.iterdir() if (p / "work").exists()]   # nothing was copied
+    (out_dir / "fixture.key").unlink()
+    link_or_skip(secret, out_dir / "more")                                  # a linked folder is refused too
+    assert run("add", out_dir, data=form) == 1 and "This folder holds a link (more)" in capsys.readouterr().err
+    assert books(form) == []
+
+
+def test_the_files_route_does_not_serve_a_link(web_app, tmp_path):
+    job_id = web_app.process_fixture()["id"]
+    folder = web_app.data / job_id
+    secret = tmp_path / "secret.txt"
+    secret.write_text("MARKER 5e1", encoding="utf-8")
+    link_or_skip(secret, folder / "fixture.key")
+    answer = web_app.call("GET", f"/api/jobs/{job_id}/files/fixture.key")
+    assert answer.status == 404 and b"MARKER" not in answer.raw
+
+
 def test_rebuild_takes_questions_out_of_a_library_book_and_puts_them_back(form, capsys):
     assert run(FIXTURE, *SHORT, data=form) == 0
     book = books(form)[0]

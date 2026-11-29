@@ -425,7 +425,7 @@ class Handler(BaseHTTPRequestHandler):
                 stem = stem_of(job["file"])
                 path = folder / name
                 if Path(name).name != name or not name.startswith(stem + ".") or path.parent != folder \
-                        or not path.is_file():
+                        or path.is_symlink() or not path.is_file():
                     raise ApiError(HTTPStatus.NOT_FOUND, "no such file")
                 if job.get("exports_stale") and name.endswith((".anki.apkg", ".cards.tsv", ".questions.json")):
                     jobs.fresh_exports(job_id)  # questions from highlights changed since the files were written

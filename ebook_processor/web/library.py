@@ -32,6 +32,16 @@ from .common import JOB_ID_RE, LONG_SETTINGS, SETTINGS_FILE, WAITING, ApiError, 
 # whole rule is in ``Jobs.__init__`` (server.py).
 
 
+
+def _refuse_links(path: Path) -> None:
+    """A run's folder is added with its own files only: a link in it could bring any file of the computer into
+    the library, where the files route would hand it out."""
+    for top, dirs, files in os.walk(path, followlinks=False):
+        for entry in [*dirs, *files]:
+            if os.path.islink(os.path.join(top, entry)):
+                raise ApiError(HTTPStatus.BAD_REQUEST, f"This folder holds a link ({entry}). A run is added with its own "
+                                                       "files only: replace the link by the file, or remove it.")
+
 class LibraryLock:
     """The lock of the library (``Jobs.lock``): one thread at a time, and the same thread any number of times. It
     knows whether the calling thread holds it, which the order of the locks is checked with (see ``Jobs``)."""
@@ -170,6 +180,7 @@ class Library:
         if state is None or state.get("stage") != "done" or not source.is_file():
             raise ApiError(HTTPStatus.BAD_REQUEST, f"{path} holds no finished run. Finish it first: give the command that "
                                                    "made it once more.")
+        _refuse_links(path)
         name = _safe_name(state["source"]["file"])
         report = load_report(path, name)
         try:
@@ -180,7 +191,8 @@ class Library:
         with self.lock:
             job_id = self._new_id(stem_of(name))
             folder = self.folder(job_id)
-            shutil.copytree(path, folder, ignore=shutil.ignore_patterns("input"))
+            # symlinks=True: a link made after the check above is copied as a link, never followed
+            shutil.copytree(path, folder, ignore=shutil.ignore_patterns("input"), symlinks=True)
             (folder / "input").mkdir()
             shutil.copyfile(source, folder / "input" / name)
             job = {"id": job_id, "file": name, "title": book.title or stem_of(name), "created": now(), "type": "book",

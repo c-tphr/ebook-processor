@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import email
 import email.policy
+import re
 from typing import Any
 
 
@@ -45,4 +46,22 @@ def read(data: bytes) -> tuple[bytes, str | None, str | None, dict[str, bytes]]:
         raise NotSaved("This file holds no page. Save the page again as \"Webpage, Single File\".")
     if address and not address.startswith(("http://", "https://")):
         address = None
+    inner = _framed(page, parts)
+    if inner is not None:  # a viewer whose article is in a frame: the frame's page is the page
+        page, charset = inner, None
     return page, charset, address, parts
+
+
+IFRAME = re.compile(rb"<iframe[^>]*\bsrc\s*=\s*[\"']([^\"']+)[\"']", re.I)
+
+
+def _framed(page: bytes, parts: dict[str, bytes]) -> bytes | None:
+    """The page in a frame of ``page`` that the saved file holds, when ``page`` itself has almost no text."""
+    words = len(re.sub(rb"<[^>]*>", b" ", re.sub(rb"(?is)<(script|style)\b.*?</\1>", b" ", page)).split())
+    if words >= 50:
+        return None
+    for m in IFRAME.finditer(page):
+        inner = parts.get(m.group(1).decode("utf-8", "replace").strip())
+        if inner is not None and b"<" in inner[:2048]:
+            return inner
+    return None

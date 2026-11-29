@@ -509,3 +509,23 @@ def test_a_file_in_a_windows_code_page_comes_back_unchanged_and_says_how_it_was_
     made = sources.convert("t.txt", text.encode(encoding))
     assert sample.split(".")[1].strip() in shown(made)
     assert any(w.startswith("This file was read as ") and w.endswith("Check the title above.") for w in made.warnings)
+
+
+def test_a_saved_viewer_gives_the_page_of_its_frame_and_a_script_page_file_says_why() -> None:
+    """io-F14: refused before as "only 1 word", with no word of the frame or of JavaScript."""
+    from email.mime.text import MIMEText
+
+    from tests.sources.makers import make_mhtml
+    viewer = '<html><head><title>Viewer</title></head><body><iframe src="https://example.org/inner.html"></iframe></body></html>'
+    saved = make_mhtml(viewer, "https://example.org/viewer.html")
+    import email
+    message = email.message_from_bytes(saved)
+    inner = MIMEText(f"<html><head><title>On Keeping Lamps</title></head><body><h1>On Keeping Lamps</h1><p>{body(800)}</p></body></html>", "html", "utf-8")
+    inner["Content-Location"] = "https://example.org/inner.html"
+    message.attach(inner)
+    made = sources.convert("viewer.mhtml", message.as_bytes())
+    assert made.words > 700 and "On Keeping Lamps" in shown(made)
+    script = ('<html><head><title>App</title></head><body><div id="root"></div>'
+              "<noscript>You need to enable JavaScript to run this app.</noscript><script src='/app.js'></script></body></html>")
+    with pytest.raises(sources.SourceError, match="builds its text with JavaScript"):
+        sources.convert("app.html", script.encode())

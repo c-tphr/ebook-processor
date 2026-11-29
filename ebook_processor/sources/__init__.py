@@ -304,6 +304,9 @@ def convert(name: str, data: bytes, *, url: str | None = None, folder: Path | No
         few = f"only {words} word{'' if words == 1 else 's'} of text"
         if from_web and signs.get("script"):
             raise SourceError(f"The page builds its text with JavaScript, and a program is given {few}. {SAVE_IT}")
+        if signs.get("script"):  # a file of such a page, as it came before the browser ran its program
+            raise SourceError(f"The page builds its text with JavaScript, and this file holds {few}. Save it from the "
+                              "browser after it has loaded, as \"Webpage, Single File\", and add that file.")
         if from_web:
             raise SourceError(f"{few[:1].upper() + few[1:]} {'was' if words == 1 else 'were'} found at this address. The page may want a "
                               f"login, or build its text with JavaScript. {SAVE_IT}")

@@ -20,6 +20,9 @@ were. Paths in the docstrings below are those of the other repository: its ``too
   words it as a sentence for the user. It is still a ``ValueError``.
 - ``epubcheck.py``, ``run_epubcheck``: Java's output is read as UTF-8, with a character it cannot decode replaced,
   not in the system's own encoding (on Windows a byte of another encoding stopped the check).
+- ``epubcheck.py``, ``REPORTS``: a seam for the tests. When it is a dictionary, ``run_epubcheck`` keeps each report
+  by the SHA-256 and the name of the file and gives it again for the same file. It is None in the tool, which always
+  runs EPUBCheck. Nothing is written to disk.
 - ``validate.py``, ``validate_bytes``: EPUBCheck is not run when the original cannot be read. The result fails
   anyway, and a missing original no longer starts Java (or a download of EPUBCheck).
 """

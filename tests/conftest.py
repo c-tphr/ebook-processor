@@ -55,6 +55,18 @@ def no_real_model(monkeypatch):
     install_guard(monkeypatch.setattr)
 
 
+@pytest.fixture(autouse=True, scope="session")
+def epubcheck_reports():
+    """EPUBCheck starts Java for seconds. Within one test run an unchanged file is checked once: its report is kept
+    in memory by the file's SHA-256 and name (``prep.epubcheck.REPORTS``) and given again. Nothing is kept on
+    disk or between test runs, and the tool itself never keeps a report."""
+    from ebook_processor.prep import epubcheck
+
+    epubcheck.REPORTS = {}
+    yield epubcheck.REPORTS
+    epubcheck.REPORTS = None
+
+
 @pytest.fixture(autouse=True)
 def own_home(monkeypatch, tmp_path_factory):
     """No test finds the app of the person who runs the tests, or writes into their library: the folder where a

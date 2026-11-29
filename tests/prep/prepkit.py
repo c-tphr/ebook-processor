@@ -118,21 +118,39 @@ def span(anchor: str) -> str:
     return f'<span id="{anchor}"></span>'
 
 
-# ``python -m ebook_processor.prep``, with the tests' guards in place (``tests/helpers.py``: ``install_guard``).
+# ``python -m ebook_processor.prep``, with the tests' guards in place (``tests/helpers.py``: ``install_guard``), and
+# with the EPUBCheck reports this test run has made already (they come on the standard input; see ``run_prep``).
 PREP = """
-import sys
+import json, sys
 from tests.helpers import install_guard
 install_guard()
+from ebook_processor.prep import epubcheck
+epubcheck.REPORTS = {(sha, name): epubcheck.Report(r["version"], r["returncode"],
+                     [epubcheck.Message(m["severity"], m["id"], m["message"], tuple(m["locations"])) for m in r["messages"]])
+                     for sha, name, r in json.load(sys.stdin)}
 from ebook_processor.prep.__main__ import main
 sys.exit(main(sys.argv[1:]))
 """
 
 
-def run_prep(*args: Any, env: dict[str, str] | None = None) -> subprocess.CompletedProcess:
+def known_reports(*prepared: Path) -> str:
+    """The EPUBCheck reports of this test run as JSON, for a process of the engine's command line. The reports of
+    the ``prepared`` files are made here first, so that the process need not start Java for them."""
+    from dataclasses import asdict
+
+    if epubcheck.REPORTS is None:
+        return "[]"
+    for path in prepared:
+        epubcheck.run_epubcheck(path, download=MAY_DOWNLOAD)  # kept in REPORTS under the name the validator uses
+    return json.dumps([[sha, name, asdict(report)] for (sha, name), report in epubcheck.REPORTS.items()])
+
+
+def run_prep(*args: Any, env: dict[str, str] | None = None, checked: tuple[Path, ...] = ()) -> subprocess.CompletedProcess:
     """The engine's command line as a process of its own. It never downloads EPUBCheck: a test that needs it
-    calls ``needs_epubcheck`` first, which fetches it once where that is allowed."""
+    calls ``needs_epubcheck`` first, which fetches it once where that is allowed. ``checked``: prepared files the
+    process will run EPUBCheck on, checked here once for the whole test run."""
     return subprocess.run([sys.executable, "-c", PREP, *map(str, args)], capture_output=True, text=True,
-                          cwd=REPO, env=child_environment(env))
+                          cwd=REPO, env=child_environment(env), input=known_reports(*checked))
 
 
 def failing(result: dict[str, Any]) -> dict[str, set[str]]:

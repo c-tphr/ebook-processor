@@ -16,6 +16,7 @@ verified; callers (tests) should skip with its message, never pass silently.
 
 from __future__ import annotations
 
+import copy
 import hashlib
 import json
 import os
@@ -148,8 +149,22 @@ def parse_json_report(data: dict, returncode: int) -> Report:
     return Report(version=version, returncode=returncode, messages=messages)
 
 
+# Reports already made, by the SHA-256 and the name of the file. None in the tool, which always runs EPUBCheck; the
+# tests set a dictionary for the length of one test run, so that an unchanged file is checked once.
+REPORTS: dict[tuple[str, str], Report] | None = None
+
+
 def run_epubcheck(epub: str | Path, download: bool = True) -> Report:
     """Run EPUBCheck on ``epub`` and return its messages."""
+    if REPORTS is None:
+        return _run(epub, download)
+    key = (hashlib.sha256(Path(epub).read_bytes()).hexdigest(), Path(epub).name)
+    if key not in REPORTS:
+        REPORTS[key] = _run(epub, download)
+    return copy.deepcopy(REPORTS[key])
+
+
+def _run(epub: str | Path, download: bool) -> Report:
     java = find_java()
     jar = ensure_epubcheck(download=download)
     with tempfile.TemporaryDirectory() as tmp:

@@ -8,6 +8,7 @@ import os
 
 import pytest
 
+from ebook_processor.prep import epubcheck
 from ebook_processor.prep import validate as V
 from ebook_processor.prep.build import build_bytes
 from ebook_processor.prep.epub import load_book_bytes
@@ -489,14 +490,14 @@ def test_checker_fixture_passes_the_validator(entry):
 @epubchecked
 def test_cli_passes_on_the_fixture_and_writes_json(tmp_path):
     needs_epubcheck()
-    result = run_prep("validate", ORIGINAL, PREPARED, "--json", tmp_path / "v.json", "--timestamp", TS)
+    result = run_prep("validate", ORIGINAL, PREPARED, "--json", tmp_path / "v.json", "--timestamp", TS, checked=(PREPARED,))
     assert result.returncode == 0, result.stdout + result.stderr
     assert "PASSED: all 13 checks passed." in result.stdout
     for name, _ in V.CHECKS:
         assert name in result.stdout
     data = json.loads((tmp_path / "v.json").read_text(encoding="utf-8"))
     assert data["passed"] and data["created"] == TS and V.validate_result_schema(data) == []
-    again = run_prep("validate", ORIGINAL, PREPARED, "--json", tmp_path / "w.json", "--timestamp", TS)
+    again = run_prep("validate", ORIGINAL, PREPARED, "--json", tmp_path / "w.json", "--timestamp", TS, checked=(PREPARED,))
     assert again.returncode == 0
     assert (tmp_path / "v.json").read_bytes() == (tmp_path / "w.json").read_bytes()
 
@@ -515,7 +516,7 @@ def test_cli_rejects_the_broken_link(tmp_path):
 def test_cli_work_dir_supplies_the_draft(tmp_path):
     needs_epubcheck()
     (tmp_path / "draft.json").write_bytes(DRAFT_BYTES)
-    result = run_prep("validate", ORIGINAL, PREPARED, "--work-dir", tmp_path, "--json", tmp_path / "v.json")
+    result = run_prep("validate", ORIGINAL, PREPARED, "--work-dir", tmp_path, "--json", tmp_path / "v.json", checked=(PREPARED,))
     assert result.returncode == 0, result.stderr
     assert json.loads((tmp_path / "v.json").read_text(encoding="utf-8"))["coverage_mode"] == "draft"
 
@@ -524,7 +525,7 @@ def test_cli_work_dir_supplies_the_draft(tmp_path):
 def test_cli_timestamp_from_source_date_epoch(tmp_path):
     needs_epubcheck()
     env = dict(os.environ, SOURCE_DATE_EPOCH="1767225600")
-    result = run_prep("validate", ORIGINAL, PREPARED, "--json", tmp_path / "v.json", env=env)
+    result = run_prep("validate", ORIGINAL, PREPARED, "--json", tmp_path / "v.json", env=env, checked=(PREPARED,))
     assert result.returncode == 0
     assert json.loads((tmp_path / "v.json").read_text(encoding="utf-8"))["created"] == "2026-01-01T00:00:00Z"
 
@@ -541,3 +542,18 @@ def test_cli_missing_input_exits_1(tmp_path):
     result = run_prep("validate", tmp_path / "missing.epub", PREPARED)
     assert result.returncode == 1
     assert "unreadable-original" in result.stderr
+
+
+def test_epubcheck_checks_a_file_once_in_a_test_run_and_a_changed_file_again(tmp_path, monkeypatch, epubcheck_reports):
+    ran: list[str] = []
+    monkeypatch.setattr(epubcheck, "_run", lambda path, download: ran.append(str(path)) or ok_epubcheck(path))
+    monkeypatch.setattr(epubcheck, "REPORTS", {})
+    book = tmp_path / "book.epub"
+    book.write_bytes(PREPARED_BYTES)
+    first = epubcheck.run_epubcheck(book)
+    first.messages.append(epubcheck.Message("ERROR", "X", "a change by one caller", ()))
+    assert epubcheck.run_epubcheck(book).messages == [] and len(ran) == 1   # the same file: kept, and as it was
+    book.write_bytes(PREPARED_BYTES + b" ")
+    epubcheck.run_epubcheck(book)
+    assert len(ran) == 2                                                    # a changed file is checked again
+    assert epubcheck_reports is not None                                    # the test run keeps its reports

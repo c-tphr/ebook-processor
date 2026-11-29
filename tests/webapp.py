@@ -95,6 +95,9 @@ class WebApp:
             self._closed = True
             self.server.shutdown()
             self.server.server_close()
+            from ebook_processor import update
+
+            update.remove_record(self.port)
 
     def call(self, method: str, path: str, *, body: bytes | None = None, json: Any = None, csrf: bool = True,
              headers: dict[str, str] | None = None, timeout: float = 30) -> Reply:
@@ -136,6 +139,14 @@ class WebApp:
         reply = self.call("POST", "/api/books/import?" + urllib.parse.urlencode({"name": name}), body=PREPARED.read_bytes())
         assert reply.status == 201, reply.data
         return reply.data["id"]
+
+    def recorded(self) -> "WebApp":
+        """Leave the record a running app leaves (``ebook-processor serve`` writes it), so that a command in a
+        terminal finds this app and hands its work to it. The record goes when the app is closed."""
+        from ebook_processor import update
+
+        update.write_record("127.0.0.1", self.port, self.data)
+        return self
 
     def function(self, prefix: str = "", answer: Callable[[Reply], Any] | None = None) -> "Calls":
         """This app as a function, for the test files that were written with one (see ``Calls``)."""

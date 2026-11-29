@@ -44,7 +44,7 @@ from ..runner import default_backend  # noqa: F401  kept for the tests, which lo
 from ..runner import PipelineError, review_data
 from ..settings import DENSITIES, MAX_QUESTIONS, Settings, SettingsError, from_options
 from ..vault import Conflict, Vault
-from .common import JOB_ID_RE, NOTES_FOLDER, ApiError, Turn, _is_epub, _looked, _safe_name, _split_how, estimate, home_path
+from .common import NOTES_FOLDER, WAITING, ApiError, Turn, _is_epub, _looked, _safe_name, _split_how, estimate, home_path
 from .library import Library, LibraryLock
 from .notes_folder import NotesFolder
 from .questions import Questions
@@ -113,17 +113,17 @@ class Jobs(Library, Runs, Study, Questions, NotesFolder):
         # files that are no EPUB, converted for the Add form and waiting for "Process": token -> what was sent
         self.held: dict[str, dict[str, Any]] = {}
         self.writers = ThreadPoolExecutor(max_workers=2, thread_name_prefix="questions")
+        # Books that a command in a terminal is processing in this library by itself (client.py): the app shows
+        # them as the command writes them, and does nothing to them (see ``_look_elsewhere`` in library.py).
+        self.elsewhere: set[str] = set()
+        foreign = self._terminal() is not None
         for path in sorted(self.data.glob("*/job.json")):
-            try:
-                job = json.loads(path.read_text(encoding="utf-8"))
-            except ValueError:
+            job = self._read_entry(path, say=True)
+            if job is None:
                 continue
-            if not isinstance(job, dict) or not all(isinstance(job.get(k), str) for k in ("id", "status", "created", "file")):
-                print(f"Skipped {path}: it is not an entry of the library as the app writes one.", flush=True)
-                continue
-            if not JOB_ID_RE.match(job["id"]) or job["id"] != path.parent.name:
-                continue
-            if job["status"] in ACTIVE:  # the server stopped while this ran
+            if job["status"] in ACTIVE + WAITING and foreign:
+                self.elsewhere.add(job["id"])
+            elif job["status"] in ACTIVE:  # the server stopped while this ran
                 # held back, so that the books of a batch that was under way go on with one press
                 job.update(status="stopped", message="The app was closed during this run. Press Continue.", held=True)
             self.jobs[job["id"]] = job
@@ -333,6 +333,9 @@ class Handler(BaseHTTPRequestHandler):
                 plan = request.get("plan")
                 held = jobs.look_url(request.get("url"), _split_how(plan.get("split") if isinstance(plan, dict) else None))["held"]
                 return self.send_json(jobs.summary(jobs.create_held(held, settings, plan)), HTTPStatus.CREATED)
+            case ("POST", ["books", "adopt"]):  # a finished run in a folder of its own, as a full book of the library
+                path = home_path(str(self.json_body().get("path", "")))
+                return self.send_json(jobs.summary(jobs.adopt(path)), HTTPStatus.CREATED)
             case ("POST", ["books", "import"]):
                 data = self.upload()
                 return self.send_json(jobs.summary(jobs.import_prepared((query.get("name") or ["book.epub"])[0], data)),

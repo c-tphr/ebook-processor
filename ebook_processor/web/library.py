@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import datetime as _dt
 import json
+import os
 import shutil
 import threading
 from contextlib import contextmanager
@@ -16,13 +17,15 @@ from http import HTTPStatus
 from pathlib import Path
 from typing import Any
 
-from .. import notes, reading, sources, srs
+from .. import client, notes, reading, sources, srs
 from .. import steer as steering
 from ..outputs import load_report, stem_of
-from ..runner import PipelineError, review_data, trial_dir
+from ..pipeline import load_state
+from ..prep.epub import EpubError, load_book_bytes
+from ..runner import PipelineError, review_data, trial_dir, work_dir
 from ..settings import Settings, SettingsError
 from ..store import now, write_json
-from .common import JOB_ID_RE, LONG_SETTINGS, SETTINGS_FILE, ApiError, _safe_name, _slug, estimate
+from .common import JOB_ID_RE, LONG_SETTINGS, SETTINGS_FILE, WAITING, ApiError, _safe_name, _slug, estimate
 
 # The locks, as in every part of ``Jobs``: a book's lock (``self.booked(id)``) is taken first, the library's lock
 # (``self.lock``) second and for moments only, never across a call to a model or while a book's files are built. The
@@ -101,6 +104,97 @@ class Library:
             job_id = f"{stamp}-{slug[:40 - len(str(n)) - 1].rstrip('-')}-{n}"
         return job_id
 
+    # ---- a command in a terminal that works in this library by itself (see client.py)
+
+    def _terminal(self) -> dict[str, Any] | None:
+        """The command that is working in this library by itself, when there is one and it is not this process."""
+        holder = client.lock_holder(self.data)
+        return holder if holder is not None and holder.get("pid") not in (None, os.getpid()) else None
+
+    def _read_entry(self, path: Path, say: bool = False) -> dict[str, Any] | None:
+        """An entry of the library as its file holds it; None for a file that is no entry."""
+        try:
+            job = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            return None
+        if not isinstance(job, dict) or not all(isinstance(job.get(k), str) for k in ("id", "status", "created", "file")):
+            if say:
+                print(f"Skipped {path}: it is not an entry of the library as the app writes one.", flush=True)
+            return None
+        return job if JOB_ID_RE.match(job["id"]) and job["id"] == path.parent.name else None
+
+    def _look_elsewhere(self) -> None:
+        """Bring the entries a command in a terminal is working on up to date with what it has written.
+
+        While that command is there, this app reads from the files the entries it does not own: those it found
+        under way when it started, and those the command has added since. An entry is the command's until its run
+        has ended; then it is an entry like any other. When the command is gone, an entry it left under way is
+        stopped and held back, like one the app itself was closed on."""
+        foreign = self._terminal() is not None
+        if not foreign and not self.elsewhere:
+            return
+        with self.lock:
+            for path in sorted(self.data.glob("*/job.json")):
+                job_id = path.parent.name
+                if job_id in self.jobs and job_id not in self.elsewhere:
+                    continue
+                job = self._read_entry(path)
+                if job is None:
+                    continue
+                under_way = job["status"] in ("queued", "running", *WAITING)
+                if foreign and under_way:
+                    self.elsewhere.add(job_id)
+                else:
+                    self.elsewhere.discard(job_id)
+                    if under_way and job["status"] in ("queued", "running"):
+                        job.update(status="stopped", held=True, message="The command that was processing this book ended. Press Continue.")
+                    self.books.pop(job_id, None), self.studied.pop(job_id, None)
+                self.jobs[job_id] = job
+            if not foreign:
+                self.elsewhere.clear()
+
+    def _ours(self, job_id: str) -> None:
+        """Refuse to act on a book that a command in a terminal is processing."""
+        if job_id in self.elsewhere:
+            raise ApiError(HTTPStatus.CONFLICT, "This book is being processed by a command in a terminal. It can be "
+                                                "changed here when that command has finished with it.")
+
+    def adopt(self, path: Path) -> dict[str, Any]:
+        """Add a finished run that lies in a folder of its own (``ebook-processor process -o FOLDER``) as a full
+        book of the library: its files are copied, and its questions can be changed like any book's."""
+        try:
+            state = load_state(work_dir(path))
+        except PipelineError as exc:
+            raise ApiError(HTTPStatus.BAD_REQUEST, str(exc)) from exc
+        source = work_dir(path) / "source.epub"
+        if state is None or state.get("stage") != "done" or not source.is_file():
+            raise ApiError(HTTPStatus.BAD_REQUEST, f"{path} holds no finished run. Finish it first: give the command that "
+                                                   "made it once more.")
+        name = _safe_name(state["source"]["file"])
+        report = load_report(path, name)
+        try:
+            book = load_book_bytes(source.read_bytes(), name)
+        except EpubError as exc:
+            raise ApiError(HTTPStatus.BAD_REQUEST, f"The book of this run cannot be read: {exc}") from exc
+        steer = steering.Steer.from_json(state.get("steer"))
+        with self.lock:
+            job_id = self._new_id(stem_of(name))
+            folder = self.folder(job_id)
+            shutil.copytree(path, folder, ignore=shutil.ignore_patterns("input"))
+            (folder / "input").mkdir()
+            shutil.copyfile(source, folder / "input" / name)
+            job = {"id": job_id, "file": name, "title": book.title or stem_of(name), "created": now(), "type": "book",
+                   "origin": None, "status": "done", "message": "Added from a folder", "stage": "done", "done": None, "total": None,
+                   "words": sum(len(sd.words) for sd in book.spine), "settings": state["settings"], "events": [],
+                   "counts": report["counts"] if report is not None else None,
+                   "steer": {"purpose": steer.purpose, "interests": True, "about": steer.about, "style": steer.style},
+                   "chapters": steering.chapter_list(book), "read_as": None, "confirmed": steer.reading, "spent": [],
+                   "reading_state": "confirmed" if steer.reading is not None else "none", "trial": None}
+            self.jobs[job_id] = job
+            self._store(job)
+        self.file_book(job_id, quiet=True)
+        return job
+
     def import_prepared(self, name: str, data: bytes) -> dict[str, Any]:
         """Add a prepared EPUB made elsewhere. It can be read; it has no run to rebuild from."""
         name = _safe_name(name)
@@ -143,6 +237,7 @@ class Library:
         with self.booked(job_id):  # not while its files are being built: the build would write into a folder that is gone
             with self.lock:
                 self.get(job_id)
+                self._ours(job_id)
                 if job_id in self.cancels:
                     raise ApiError(HTTPStatus.CONFLICT, "stop the run before deleting it")
                 del self.jobs[job_id]
@@ -159,6 +254,7 @@ class Library:
         out = {k: job.get(k) for k in ("id", "file", "title", "created", "updated", "status", "message", "stage",
                                        "done", "total", "counts", "words", "kind", "origin")}
         out["held"] = bool(job.get("held")) and job["status"] in ("stopped", "failed")  # waits to be continued with the others
+        out["elsewhere"] = job["id"] in self.elsewhere  # a command in a terminal is processing it
         out["type"] = self.type_of(job)
         out["can_read"] = job["status"] == "done" and self.prepared(job["id"]).is_file()
         out.update(self._study(job["id"]) if out["can_read"] else {"reading": None, "practice": None, "notes": None})
@@ -200,12 +296,14 @@ class Library:
                         "type": self.type_of(job), "status": "failed", "stage": None, "done": None, "total": None,
                         "message": f"The files of this entry cannot be read ({exc!r}). They are in {self.folder(job['id'])}.",
                         "can_read": False, "reading": None, "practice": None, "notes": None}
+        self._look_elsewhere()
         with self.lock:  # held to copy the list only: a long library does not hold up every other request
             self._forget_held()
             jobs = sorted(self.jobs.values(), key=lambda j: j["created"], reverse=True)
         return [one(j) for j in jobs]
 
     def detail(self, job_id: str) -> dict[str, Any]:
+        self._look_elsewhere()
         with self.lock:
             job = dict(self.get(job_id))
         report = load_report(self.folder(job_id), job["file"]) if job["status"] == "done" else None

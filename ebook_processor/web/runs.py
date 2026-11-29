@@ -80,10 +80,13 @@ class Runs:
         return Steer(mine["purpose"], mine["about"], mine["style"])
 
     @staticmethod
-    def _own_texts(ui: dict[str, Any], interests: Any) -> dict[str, str]:
+    def _own_texts(ui: dict[str, Any], interests: Any, given: dict[str, Any] | None = None) -> dict[str, str]:
         """The reader's two texts from the settings: ``about``, what matters to them (empty when their interests do
-        not apply to this book), and ``style``, how they like questions."""
-        return {"about": str(ui.get("steer_about") or "") if interests else "", "style": str(ui.get("steer_style") or "")}
+        not apply to this book), and ``style``, how they like questions. ``given`` holds what was said for this
+        one book in their place."""
+        given = given or {}
+        about = given.get("about", str(ui.get("steer_about") or ""))
+        return {"about": about if interests else "", "style": given.get("style", str(ui.get("steer_style") or ""))}
 
     def steer_for(self, job_id: str) -> Steer | None:
         """What the writer of a question on a highlight is told: the reader's words as they are now. The reading
@@ -113,6 +116,7 @@ class Runs:
 
     def _waiting(self, job_id: str, *statuses: str) -> dict[str, Any]:
         job = self.get(job_id)
+        self._ours(job_id)
         if job["status"] not in statuses or job_id in self.cancels:
             raise ApiError(HTTPStatus.CONFLICT, "this run is not waiting for that")
         return job
@@ -178,10 +182,13 @@ class Runs:
                 mine["interests"] = request["interests"]
             if waiting:
                 ui = self.ui_settings()
-                mine.update(self._own_texts(ui, mine["interests"]))
+                given = mine.get("given") or {}
+                if isinstance(request.get("confirm"), bool):  # a command says anew whether it wants to see the reading
+                    given = mine["given"] = {**given, "confirm": request["confirm"]}
+                mine.update(self._own_texts(ui, mine["interests"], given))
                 steered = bool(purpose or mine["about"] or mine["style"])
                 job.update(read_as=None, confirmed=None,
-                           reading_state="wanted" if steered and ui.get("steer_confirm") is not False else "none")
+                           reading_state="wanted" if steered and given.get("confirm", ui.get("steer_confirm") is not False) else "none")
                 job.pop("again", None)
                 self._plan(job, {"next": request.get("next") or ("trial" if job.get("trial") else "whole"),
                                  "doc": request.get("doc", (job.get("trial") or {}).get("doc"))})
@@ -323,7 +330,16 @@ class Runs:
             plan = {k: v for k, v in plan.items() if k not in ("purpose", "interests", "trial")}
         ui = self.ui_settings()
         interests = plan.get("interests") is not False
-        mine = {"purpose": _text(plan.get("purpose")), "interests": interests, **self._own_texts(ui, interests)}
+        # A command in a terminal may give, for this book, what the settings hold for every book: what matters to
+        # the reader (``about``), how they like questions (``style``), and whether the reading of their wishes is
+        # shown to them first (``confirm``). They are kept with the book, for when its wishes are read again.
+        given = {} if unattended else {k: _text(plan[k]) for k in ("about", "style") if isinstance(plan.get(k), str)}
+        if isinstance(plan.get("confirm"), bool) and not unattended:
+            given["confirm"] = plan["confirm"]
+        mine = {"purpose": _text(plan.get("purpose")), "interests": interests, **self._own_texts(ui, interests, given)}
+        if given:
+            mine["given"] = given
+        confirm = given.get("confirm", ui.get("steer_confirm") is not False)
         steered = bool(mine["purpose"] or mine["about"] or mine["style"])
         chapters = steering.chapter_list(book)
         trial = plan.get("trial")
@@ -343,7 +359,7 @@ class Runs:
                    "status": "queued", "message": "Waiting to start", "stage": None, "done": None, "total": None,
                    "words": sum(len(sd.words) for sd in book.spine), "settings": settings.as_json(), "events": [],
                    "counts": None, "steer": mine, "chapters": chapters, "read_as": None, "confirmed": None, "spent": [],
-                   "reading_state": "wanted" if steered and ui.get("steer_confirm") is not False and not unattended else "none",
+                   "reading_state": "wanted" if steered and confirm and not unattended else "none",
                    "trial": {"doc": trial, "state": "wanted"} if trial is not None else None}
             self.jobs[job_id] = job
             self._store(job)
@@ -353,6 +369,7 @@ class Runs:
     def start(self, job_id: str) -> None:
         with self.lock:
             job = self.get(job_id)
+            self._ours(job_id)
             if job_id in self.cancels:
                 raise ApiError(HTTPStatus.CONFLICT, "this run is already going")
             job.update(status="queued", message="Waiting to start")
@@ -410,6 +427,7 @@ class Runs:
     def cancel(self, job_id: str) -> None:
         with self.lock:
             self.get(job_id)
+            self._ours(job_id)
             event = self.cancels.get(job_id)
             if event is None:
                 raise ApiError(HTTPStatus.CONFLICT, "this run is not going")

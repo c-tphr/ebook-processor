@@ -1,0 +1,207 @@
+"""The library, as a command in a terminal reaches it (``docs/CLI-PLAN.md``).
+
+The app's work on the library is the class ``Jobs`` behind the routes of ``web/server.py``. A command does not get
+a second copy of that logic: it sends its requests to those same routes, in one of two ways.
+
+- **Through the running app.** ``ebook-processor serve`` leaves a record while it runs (``update.servers``). When
+  an app serves the library the command wants, the command talks to it. The app has one queue and is the one
+  writer, as always.
+- **By itself.** With no app running, the command starts the app's server inside its own process, on a port of
+  its own and without a browser, and talks to that. While it does, a small file in the library's folder
+  (``terminal.json``: its process id and its port) says so. A second command that only looks something up or
+  changes a question uses the first one's server; a second command that wants to run books waits for the first
+  to finish. An app that is started meanwhile leaves the books of that command alone (``web/library.py``).
+
+Because both ways end in the same routes, what a command does to a book is what the app does to it.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import threading
+import time
+import urllib.error
+import urllib.request
+from pathlib import Path
+from typing import Any, Callable
+
+from . import update
+
+DEFAULT_DATA = Path.home() / "ebook-processor-runs"
+LOCK = "terminal.json"
+SETTINGS_FILE = "reader-settings.json"  # what the app's settings window keeps (web/common.py has the same name)
+BACKEND_FACTORY: Any = None  # the tests put a stand-in for the model here; None: Claude Code and Codex
+
+
+class LibraryError(Exception):
+    """A request the library refused, or could not be asked; the message says why."""
+
+    def __init__(self, message: str, status: int = 0):
+        super().__init__(message)
+        self.status = status
+
+
+# --------------------------------------------------------------------------
+# The mark of a command that works in a library by itself
+
+
+def lock_holder(data: Path) -> dict[str, Any] | None:
+    """The command that works in this library by itself right now: ``{"pid", "port"}``. None when there is none.
+    A mark left by a command that is gone is removed. ``{"pid": None}`` stands for a mark that is being written."""
+    path = data / LOCK
+    try:
+        raw = path.read_text(encoding="utf-8")
+    except OSError:
+        return None
+    try:
+        said = json.loads(raw)
+        if isinstance(said.get("pid"), int) and isinstance(said.get("port"), int) and update.alive(said["pid"]):
+            return said
+    except (ValueError, AttributeError):
+        try:
+            if time.time() - path.stat().st_mtime < 5:  # made a moment ago: its writer has not finished
+                return {"pid": None, "port": None}
+        except OSError:
+            return None
+    try:
+        path.unlink()
+    except OSError:
+        pass
+    return None
+
+
+def _take_lock(data: Path, port: int) -> bool:
+    """Leave the mark, unless another command has left one in the same moment."""
+    data.mkdir(parents=True, exist_ok=True)
+    try:
+        handle = os.open(data / LOCK, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
+    except FileExistsError:
+        return False
+    with os.fdopen(handle, "w", encoding="utf-8") as out:
+        json.dump({"pid": os.getpid(), "port": port, "started": time.strftime("%Y-%m-%dT%H:%M:%S")}, out)
+    return True
+
+
+# --------------------------------------------------------------------------
+# The library
+
+
+class Library:
+    """A library a command can ask. ``how`` says which way it is reached: ``app`` (the running app), ``terminal``
+    (another command's server) or ``own`` (this command's own server, which ``close`` ends)."""
+
+    def __init__(self, url: str, data: Path, how: str, server: Any = None):
+        self.url, self.data, self.how, self._server = url.rstrip("/"), data, how, server
+
+    def __enter__(self) -> "Library":
+        return self
+
+    def __exit__(self, *exc: Any) -> None:
+        self.close()
+
+    def call(self, method: str, path: str, json_body: Any = None, body: bytes | None = None, timeout: float = 900) -> Any:
+        """One request to a route of the app, without the ``/api`` in front. Returns what the route answers.
+        A refusal is a ``LibraryError`` with the route's own message."""
+        headers = {"X-Ebook-Processor": "1"}
+        if json_body is not None:
+            body, headers["Content-Type"] = json.dumps(json_body).encode("utf-8"), "application/json"
+        elif body is not None:
+            headers["Content-Type"] = "application/octet-stream"
+        elif method != "GET":
+            body = b""
+        request = urllib.request.Request(self.url + "/api" + path, data=body, method=method, headers=headers)
+        try:
+            with urllib.request.urlopen(request, timeout=timeout) as response:
+                raw = response.read()
+        except urllib.error.HTTPError as exc:
+            try:
+                message = json.loads(exc.read()).get("error") or str(exc)
+            except (ValueError, AttributeError):
+                message = str(exc)
+            raise LibraryError(message, exc.code) from None
+        except (urllib.error.URLError, OSError) as exc:
+            where = "The app" if self.how == "app" else "The command that was working in this library"
+            raise LibraryError(f"{where} no longer answers ({getattr(exc, 'reason', exc)}). What was running is saved and "
+                               "can be continued.") from None
+        try:
+            return json.loads(raw)
+        except ValueError:
+            return raw
+
+    def settings(self) -> dict[str, Any]:
+        """What the settings window keeps for this library."""
+        return saved_settings(self.data)
+
+    def close(self) -> None:
+        server, self._server = self._server, None
+        if server is None:
+            return
+        try:
+            server.RequestHandlerClass.jobs.stop_all(wait=5.0)  # a run still going saves itself as stopped
+            server.shutdown()
+            server.server_close()
+        finally:
+            holder = lock_holder(self.data)
+            if holder is not None and holder.get("pid") == os.getpid():
+                (self.data / LOCK).unlink(missing_ok=True)
+
+
+def saved_settings(data: Path) -> dict[str, Any]:
+    """The settings the app keeps in a library's folder, read from the file. Nothing when there is none."""
+    try:
+        said = json.loads((data / SETTINGS_FILE).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    return said if isinstance(said, dict) else {}
+
+
+def _same(a: Any, b: Path) -> bool:
+    try:
+        return Path(str(a)).expanduser().resolve() == b
+    except OSError:
+        return False
+
+
+def open_library(data: Path | None = None, own: bool = False, say: Callable[[str], None] | None = None) -> Library:
+    """Reach the library in the folder ``data``. ``own``: the command will run books, so it needs the app, or
+    the library to itself: it waits while another command works in it. ``say`` is told when it waits."""
+    data = (data or DEFAULT_DATA).expanduser().resolve()
+    for record in update.servers():
+        if _same(record.get("data"), data):
+            return Library(f"http://{update._reach(str(record.get('host', '')))}:{record['port']}", data, "app")
+    told = False
+    while True:
+        holder = lock_holder(data)
+        if holder is not None and holder.get("pid") is not None and not own:
+            return Library(f"http://127.0.0.1:{holder['port']}", data, "terminal")
+        if holder is None:
+            from .web.server import make_server  # the app's own server, without a browser and on a port of its own
+            server = make_server(data, "127.0.0.1", 0, backend_factory=BACKEND_FACTORY, claude={"ok": True, "version": ""}, models=[])
+            if _take_lock(data, server.server_address[1]):
+                threading.Thread(target=server.serve_forever, name="library", daemon=True).start()
+                return Library(f"http://127.0.0.1:{server.server_address[1]}", data, "own", server)
+            server.server_close()  # another command took the library in the same moment
+            continue
+        if not told and say is not None and holder.get("pid") is not None:
+            say("Another command is working in this library. This one starts when it has finished.")
+            told = True
+        time.sleep(0.5)
+
+
+def find_book(library: Library, name: str) -> dict[str, Any]:
+    """The book a command names: by its id, or by a part of its title that fits one book only."""
+    jobs = library.call("GET", "/jobs")["jobs"]
+    exact = [j for j in jobs if j["id"] == name]
+    if exact:
+        return exact[0]
+    wanted = " ".join(name.casefold().split())
+    found = [j for j in jobs if wanted and wanted in " ".join(str(j.get("title") or "").casefold().split())]
+    whole = [j for j in found if " ".join(str(j.get("title") or "").casefold().split()) == wanted]
+    found = whole if len(whole) == 1 else found
+    if len(found) == 1:
+        return found[0]
+    if not found:
+        raise LibraryError(f"No book of the library is called {name!r}. 'ebook-processor library' lists the books with their ids.")
+    raise LibraryError(f"{name!r} fits {len(found)} books. Name one by its id:\n"
+                       + "\n".join(f"  {j['id']}  {j['title']}" for j in found))

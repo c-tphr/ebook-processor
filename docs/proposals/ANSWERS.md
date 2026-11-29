@@ -33,6 +33,9 @@ Asked from 29 November 2026 on.
 | Q23. A notice when an EPUB was added before | Yes, by a fingerprint of the file's contents (option b) | After K45 and K123; the first pass over the stored books runs while the library keeps answering |
 | Q24. A batch left with one file | The form turns back into the form for a single book, keeping the chosen settings (option b) | |
 | Q25. Naming a book on the command line | Also by the end of its id or by its file's name, when that fits one book only (option b) | |
+| Q26. Your own section length on the Add form | Not now (option a) | |
+| Q27. One word for one thing | Settle the words on the pages and in what the commands print (option b). The brief question inside a section is called "Quick check" everywhere, and the glossary is changed to call it so | The report had recommended the pages only (c), and "Quick check" only while reading. A script that reads a word a command prints must change; `--json` keeps the stored words. Still to ask: whether the options `--ephemeral` and `--ephemeral-forms`, the setting's stored name and the ids (`s0001-e1`) keep their names, and how "Quick check" sits beside the glossary's existing "quick recall check" |
+| Q28. Narrow windows | The corrected top bar, with a "More" menu on narrow windows; no step for phones (option a) | |
 
 ## The check-and-revise project (from Q6)
 

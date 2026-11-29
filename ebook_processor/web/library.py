@@ -17,7 +17,7 @@ from http import HTTPStatus
 from pathlib import Path
 from typing import Any
 
-from .. import client, notes, reading, sources, srs
+from .. import notes, reading, running, sources, srs
 from .. import steer as steering
 from ..outputs import load_report, stem_of
 from ..pipeline import load_state
@@ -115,11 +115,11 @@ class Library:
             job_id = f"{stamp}-{slug[:40 - len(str(n)) - 1].rstrip('-')}-{n}"
         return job_id
 
-    # ---- a command in a terminal that works in this library by itself (see client.py)
+    # ---- a command in a terminal that works in this library by itself (see running.py)
 
     def _terminal(self) -> dict[str, Any] | None:
         """The command that is working in this library by itself, when there is one and it is not this process."""
-        holder = client.lock_holder(self.data)
+        holder = running.lock_holder(self.data)
         return holder if holder is not None and holder.get("pid") not in (None, os.getpid()) else None
 
     def _read_entry(self, path: Path, say: bool = False) -> dict[str, Any] | None:

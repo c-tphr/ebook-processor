@@ -15,7 +15,7 @@ from pathlib import Path
 
 import pytest
 
-from ebook_processor import client, update
+from ebook_processor import client, running, update
 from tests.helpers import called, command
 from tests.paths import FIXTURE
 
@@ -120,7 +120,7 @@ def test_a_record_is_removed_only_when_its_app_is_shown_to_be_gone(tmp_path, mon
     monkeypatch.setenv("EBOOK_PROCESSOR_HOME", str(tmp_path / "home"))
     app = make_web_app(tmp_path / "data").recorded()
     assert [r["port"] for r in update.servers()] == [app.port]
-    monkeypatch.setattr(update.socket, "create_connection", lambda *a, **k: (_ for _ in ()).throw(TimeoutError()))
+    monkeypatch.setattr(running.socket, "create_connection", lambda *a, **k: (_ for _ in ()).throw(TimeoutError()))
     assert [r["port"] for r in update.servers()] == [app.port]  # a look that gets no answer in time proves nothing
     monkeypatch.undo()
     monkeypatch.setenv("EBOOK_PROCESSOR_HOME", str(tmp_path / "home"))

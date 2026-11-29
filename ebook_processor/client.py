@@ -28,9 +28,10 @@ from typing import Any, Callable
 
 from . import update
 from .errors import UserError
+from .running import LOCK, lock_holder  # noqa: F401  their old names here: the tests and other modules use them
+from .running import take_lock as _take_lock
 
 DEFAULT_DATA = Path.home() / "ebook-processor-runs"
-LOCK = "terminal.json"
 SETTINGS_FILE = "reader-settings.json"  # what the app's settings window keeps (web/common.py has the same name)
 
 
@@ -44,61 +45,6 @@ class LibraryError(UserError):
     def __init__(self, message: str, status: int = 0, code: str | None = None):
         super().__init__(message, code=code)
         self.status = status
-
-
-# --------------------------------------------------------------------------
-# The mark of a command that works in a library by itself
-
-
-def lock_holder(data: Path) -> dict[str, Any] | None:
-    """The command that works in this library by itself right now: ``{"pid", "port"}``. None when there is none.
-    A mark left by a command that is gone is removed. ``{"pid": None}`` stands for a mark that is being written."""
-    path = data / LOCK
-    try:
-        said = json.loads(path.read_text(encoding="utf-8"))
-        if not isinstance(said, dict):
-            raise ValueError("not a mark")
-    except FileNotFoundError:
-        return None
-    except (OSError, ValueError):
-        if not update.unreadable_and_old(path):  # made a moment ago: its writer has not finished
-            return {"pid": None, "port": None}
-        said = {}
-    if said and not update.gone(said.get("pid"), said.get("port"), data):
-        return said
-    try:
-        path.unlink()
-    except OSError:
-        pass
-    return None
-
-
-def _take_lock(data: Path, port: int) -> bool:
-    """Leave the mark, unless another command has left one in the same moment."""
-    data.mkdir(parents=True, exist_ok=True)
-    text = json.dumps({"pid": os.getpid(), "port": port, "started": time.strftime("%Y-%m-%dT%H:%M:%S")})
-    mine = data / f".{LOCK}.{os.getpid()}.tmp"
-    try:
-        _write_new(mine, text, replace=True)
-        try:  # the mark appears with its whole content at once: it is never seen half written
-            os.link(mine, data / LOCK)
-        except FileExistsError:
-            return False
-        except OSError:  # a disk without hard links: made in one step all the same, and written at once
-            try:
-                _write_new(data / LOCK, text)
-            except FileExistsError:
-                return False
-    finally:
-        mine.unlink(missing_ok=True)
-    return True
-
-
-def _write_new(path: Path, text: str, replace: bool = False) -> None:
-    """Write a file readable by this account only. Without ``replace`` it must not exist (``FileExistsError``)."""
-    handle = os.open(path, os.O_CREAT | os.O_WRONLY | (os.O_TRUNC if replace else os.O_EXCL), 0o600)
-    with os.fdopen(handle, "w", encoding="utf-8") as out:
-        out.write(text)
 
 
 # --------------------------------------------------------------------------

@@ -32,7 +32,8 @@ LEFT_OUT_REASONS = {
 
 
 def slug(text: str) -> str:
-    return re.sub(r"[^a-z0-9]+", "-", text.lower()).strip("-")[:60] or "book"
+    """A tag made of a title: its letters and digits in every script, small, joined by "-"."""
+    return re.sub(r"[\W_]+", "-", text.lower()).strip("-")[:60] or "book"
 
 
 def left_out_reason(q: dict[str, Any]) -> str:

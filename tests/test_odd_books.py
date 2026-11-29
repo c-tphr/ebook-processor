@@ -128,3 +128,10 @@ def test_a_cards_passage_is_cut_at_about_four_thousand_characters(tmp_path):
     assert fields and all(len(f) <= PASSAGE_MAX + 50 for f in fields)
     doc = json.loads((out / "long.questions.json").read_text(encoding="utf-8"))
     assert any(len(e["text"]) > PASSAGE_MAX for q in doc["questions"] for e in q["passage"])   # the whole text stays here
+
+
+def test_a_tag_keeps_the_letters_of_every_script():
+    from ebook_processor.exports import slug
+    assert slug("The Lighthouse Keeper's Almanac") == "the-lighthouse-keeper-s-almanac"
+    assert slug("Война и мир") == "война-и-мир" and slug("灯台守の記録") == "灯台守の記録" and slug("Café: 1911") == "café-1911"
+    assert slug("!!!") == "book"

@@ -568,6 +568,8 @@ The rules were written for English books.
 | `text` | The cells of a table, the lines of a listing, the text of a formula. Pictures by caption and description only | The default |
 | `figures` | As `text`, and Claude also looks at each picture | Books whose diagrams carry the content. Slower and uses more of your plan |
 
+In `figures` mode Claude Code gets its tool for reading files, held to the folder of the book's pictures. That is the one mode in which the model can open a file of this computer. Codex cannot be held to a folder in the same way: with a Codex model, in every mode, the model can read files of this computer that your account can read.
+
 ### Choosing the models
 
 A model setting names a tool and a model:

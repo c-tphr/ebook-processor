@@ -40,7 +40,7 @@ import random
 from pathlib import Path
 from typing import Any
 
-from .store import load_json
+from .store import keep_aside, load_json
 
 FILE = "srs.json"
 VERSION = 1
@@ -171,8 +171,27 @@ def preview(card: dict[str, Any], today: _dt.date, settings: dict[str, Any]) -> 
 
 
 def load(folder: Path) -> dict[str, Any]:
-    return load_json(folder / FILE, VERSION, lambda: {"version": VERSION, "taken": {}, "cards": {}},
-                     lambda d: isinstance(d.get("cards"), dict))
+    """One deck's cards. A card that is not a card is dropped, and one that lacks members gets them as a new card
+    has them, so that one bad entry leaves Practice working; the file is kept aside first (``store.keep_aside``)."""
+    store = load_json(folder / FILE, VERSION, lambda: {"version": VERSION, "taken": {}, "cards": {}},
+                      lambda d: isinstance(d.get("cards"), dict))
+    cards, mended = {}, False
+    for pid, card in store["cards"].items():
+        if not isinstance(card, dict):
+            mended = True
+            continue
+        whole = {**new_card(), **card}
+        if not isinstance(whole["reviews"], list) or not all(isinstance(r, dict) for r in whole["reviews"]):
+            whole["reviews"] = [r for r in whole["reviews"] if isinstance(r, dict)] if isinstance(whole["reviews"], list) else []
+        if whole != card:
+            mended = True
+        cards[pid] = whole
+    if not isinstance(store.get("taken"), dict):
+        store["taken"], mended = {}, True
+    if mended:
+        keep_aside(folder / FILE)
+        store["cards"] = cards
+    return store
 
 
 def _taken(store: dict[str, Any], reading_state: dict[str, Any] | None) -> dict[str, str]:

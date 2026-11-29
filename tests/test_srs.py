@@ -328,3 +328,29 @@ def test_a_books_own_practice_has_no_card_of_the_notes(make_web_app, tmp_path):
     app.jobs.today = lambda: D + dt.timedelta(days=400)
     own = practise_all(call, only=book)
     assert own and all(job == book for job, _ in own)
+
+
+def test_one_bad_card_or_grade_leaves_practice_and_the_notebook_working(app):
+    call, clock = app
+    first, second = two_books(call)
+    for jid in (first, second):
+        met_at_its_checkpoint(call, jid, "c0001-p1", D)
+        met_at_its_checkpoint(call, jid, "c0002-p1", D)
+    practise_all(call)
+    cards = call.app.data / first / "srs.json"
+    store = json.loads(cards.read_text(encoding="utf-8"))
+    del store["cards"]["c0001-p1"]["reviews"]                     # a card without its reviews
+    store["cards"]["c0009-p9"] = "not a card"
+    cards.write_text(json.dumps(store), encoding="utf-8")
+    reading_file = call.app.data / first / "reading.json"
+    state = json.loads(reading_file.read_text(encoding="utf-8"))
+    state["grades"]["c0002-p1"] = "correct"                       # a grade of a shape the app does not write
+    state["x_attempts"].append({"id": "c0002-p1", "grade": 7})
+    reading_file.write_text(json.dumps(state), encoding="utf-8")
+    clock["today"] = D + dt.timedelta(days=400)
+    status, now = call("GET", "/api/practice")
+    assert status == 200 and now["counts"]["cards"] == 4
+    seen = practise_all(call)
+    assert {(job, pid) for job, pid in seen} >= {(second, "c0001-p1"), (second, "c0002-p1"), (first, "c0001-p1")}
+    assert call("GET", f"/api/jobs/{first}/notebook")[0] == 200
+    assert list((call.app.data / first).glob("srs.unreadable-*.json")) and list((call.app.data / first).glob("reading.unreadable-*.json"))

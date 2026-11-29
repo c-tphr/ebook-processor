@@ -521,9 +521,28 @@ def load_state(folder: Path) -> dict[str, Any] | None:
     except (ValueError, OSError):
         state = None
     if isinstance(state, dict) and state.get("version", STATE_VERSION) == STATE_VERSION:
+        if _drop_malformed(state):  # one bad entry leaves the rest usable; the file is copied as it was
+            keep_aside(path)
         return state
     keep_aside(path)  # copied before the next save writes a new state over it
     return None
+
+
+def _drop_malformed(state: dict[str, Any]) -> bool:
+    """Take out of a stored state the grades and answers of a shape the app cannot use (``clean_state`` does the
+    same at every save). True when something was taken out."""
+    grades = state.get("grades")
+    good = {pid: g for pid, g in grades.items() if isinstance(g, dict) and g.get("first") in ("correct", "incorrect")
+            and isinstance(g.get("at"), str)} if isinstance(grades, dict) else {}
+    attempts = state.get("x_attempts")
+    kept = [a for a in attempts if isinstance(a, dict) and isinstance(a.get("id"), str) and isinstance(a.get("at"), str)
+            and a.get("grade") in ("correct", "incorrect", "skipped")] if isinstance(attempts, list) else []
+    changed = ("grades" in state and good != grades) or ("x_attempts" in state and kept != attempts)
+    if "grades" in state:
+        state["grades"] = good
+    if "x_attempts" in state:
+        state["x_attempts"] = kept
+    return changed
 
 
 def summary(state: dict[str, Any] | None, question_ids: set[str] | None = None) -> dict[str, Any] | None:

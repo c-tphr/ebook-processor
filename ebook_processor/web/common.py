@@ -7,6 +7,9 @@
 from __future__ import annotations
 
 import re
+import threading
+from collections import deque
+from contextlib import contextmanager
 from http import HTTPStatus
 from pathlib import Path
 from typing import Any
@@ -16,6 +19,43 @@ from .. import steer as steering
 from ..prep.limits import MAX_PROMPTS
 from ..settings import Settings
 from ..steer import SteerError
+
+BATCH_MAX = 50  # the most files the Add form sends as one batch
+
+
+class Turn:
+    """One at a time, in the order asked. A run asks for its place when it is started (``ticket``) and takes its
+    turn in its own thread (``taking``): the books of a batch are then processed in the order they were added,
+    which a plain lock does not promise."""
+
+    def __init__(self) -> None:
+        self._lock = threading.Lock()
+        self._line: deque[threading.Event] = deque()
+        self._busy = False
+
+    def ticket(self) -> threading.Event:
+        """A place in the line, as an event that is set when its turn has come."""
+        mine = threading.Event()
+        with self._lock:
+            if self._busy:
+                self._line.append(mine)
+            else:
+                self._busy = True
+                mine.set()
+        return mine
+
+    @contextmanager
+    def taking(self, ticket: threading.Event) -> Any:
+        ticket.wait()
+        try:
+            yield
+        finally:
+            with self._lock:
+                if self._line:
+                    self._line.popleft().set()  # the turn goes straight to the next in line
+                else:
+                    self._busy = False
+
 
 JOB_ID_RE = re.compile(r"^[0-9]{8}-[0-9]{6}-[a-z0-9-]{1,40}$")
 EVENTS_KEPT = 300

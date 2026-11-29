@@ -44,7 +44,7 @@ from ..runner import default_backend  # noqa: F401  kept for the tests, which lo
 from ..runner import PipelineError, review_data
 from ..settings import DENSITIES, MAX_QUESTIONS, Settings, SettingsError, from_options
 from ..vault import Conflict, Vault
-from .common import JOB_ID_RE, NOTES_FOLDER, ApiError, _is_epub, _looked, _safe_name, _split_how, estimate, home_path
+from .common import JOB_ID_RE, NOTES_FOLDER, ApiError, Turn, _is_epub, _looked, _safe_name, _split_how, estimate, home_path
 from .library import Library, LibraryLock
 from .notes_folder import NotesFolder
 from .questions import Questions
@@ -97,7 +97,8 @@ class Jobs(Library, Runs, Study, Questions, NotesFolder):
         self.book_locks: dict[str, threading.RLock] = {}
         self._book_locks = threading.Lock()   # guards the dictionary above
         self._booked = threading.local()      # the book locks this thread holds
-        self.turn = threading.Lock()  # held by the run that is being processed
+        self.turn = Turn()  # one run is processed at a time, in the order the runs were started
+        self.on_hold: dict[str, str] = {}  # runs that wait for their turn and will not take it: id -> why (see runs.py)
         self.jobs: dict[str, dict[str, Any]] = {}
         self.cancels: dict[str, threading.Event] = {}
         self.stopping = threading.Event()  # set when the app ends: every model call still running gives up
@@ -123,7 +124,8 @@ class Jobs(Library, Runs, Study, Questions, NotesFolder):
             if not JOB_ID_RE.match(job["id"]) or job["id"] != path.parent.name:
                 continue
             if job["status"] in ACTIVE:  # the server stopped while this ran
-                job.update(status="stopped", message="The app was closed during this run. Press Continue.")
+                # held back, so that the books of a batch that was under way go on with one press
+                job.update(status="stopped", message="The app was closed during this run. Press Continue.", held=True)
             self.jobs[job["id"]] = job
 
     # The day, as every part asks for it. It stays on this class: the tests give ``Jobs`` another day here.
@@ -312,6 +314,8 @@ class Handler(BaseHTTPRequestHandler):
                     raise ApiError(HTTPStatus.BAD_REQUEST, "the plan is not JSON") from exc
                 data = self.upload()
                 return self.send_json(jobs.summary(jobs.add(name, data, settings, plan)), HTTPStatus.CREATED)
+            case ("POST", ["jobs", "continue"]):  # every run that was held back when the model could not be used
+                return self.send_json({"continued": jobs.continue_held()})
             case ("POST", ["jobs", "held"]):  # a file that is no EPUB, as the Add form holds it
                 request = self.json_body()
                 settings = self.settings(request.get("settings") or {})

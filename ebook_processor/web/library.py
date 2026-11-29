@@ -158,6 +158,7 @@ class Library:
     def summary(self, job: dict[str, Any]) -> dict[str, Any]:
         out = {k: job.get(k) for k in ("id", "file", "title", "created", "updated", "status", "message", "stage",
                                        "done", "total", "counts", "words", "kind", "origin")}
+        out["held"] = bool(job.get("held")) and job["status"] in ("stopped", "failed")  # waits to be continued with the others
         out["type"] = self.type_of(job)
         out["can_read"] = job["status"] == "done" and self.prepared(job["id"]).is_file()
         out.update(self._study(job["id"]) if out["can_read"] else {"reading": None, "practice": None, "notes": None})

@@ -17,7 +17,7 @@ from typing import Any
 
 from .. import sources
 from .. import steer as steering
-from ..llm import BackendCancelled, BackendError, Completion, UsageLimitError
+from ..llm import BackendCancelled, BackendError, BackendUnavailable, Completion, UsageLimitError, split_model
 from ..outputs import stem_of
 from ..pipeline import STATE_FILE
 from ..prep.epub import EpubError, load_book_bytes
@@ -287,9 +287,13 @@ class Runs:
         return job
 
     def add(self, name: str, data: bytes, settings: Settings, plan: Any = None, folder: Path | None = None) -> dict[str, Any]:
-        """Add a file of any kind the app takes, and start its run."""
+        """Add a file of any kind the app takes, and start its run. A file of a batch (``plan`` has ``batch``) must
+        be an EPUB: how any other file was read is for its reader to see and correct before it runs."""
         if _is_epub(name, data):
             return self.create(name, data, settings, plan)
+        if isinstance(plan, dict) and plan.get("batch") is True:
+            raise ApiError(HTTPStatus.BAD_REQUEST, "A batch takes EPUB files only. Add this file by itself: the form then "
+                                                   "shows how it was read, and you can correct that before it runs.")
         split_how = _split_how(plan.get("split") if isinstance(plan, dict) else None)
         return self.create_held(self.look_source(name, data, split_how, folder)["held"], settings, plan)
 
@@ -300,7 +304,11 @@ class Runs:
         """Add a book and start its run. ``plan`` holds what the reader wants from it: ``purpose``, whether their
         interests from the settings apply (``interests``), ``trial``, a chapter to try before the whole book, and
         ``type`` (book or article). ``made`` and ``original`` come with a file that was no EPUB: the EPUB made
-        from it is what is run, and the file as it was given is kept beside it."""
+        from it is what is run, and the file as it was given is kept beside it.
+
+        A book of a batch (``plan`` has ``batch``) runs unattended. It has no purpose of its own and no chapter to
+        try. What the settings say about the reader and how they like questions steers it in the reader's own
+        words, and the run does not wait for the reader to confirm how those words were read."""
         name = _safe_name(name)
         if made is not None:
             book = made.book
@@ -310,6 +318,9 @@ class Runs:
             except EpubError as exc:
                 raise ApiError(HTTPStatus.BAD_REQUEST, f"This file cannot be read as an EPUB: {exc}") from exc
         plan = plan if isinstance(plan, dict) else {}
+        unattended = plan.get("batch") is True
+        if unattended:
+            plan = {k: v for k, v in plan.items() if k not in ("purpose", "interests", "trial")}
         ui = self.ui_settings()
         interests = plan.get("interests") is not False
         mine = {"purpose": _text(plan.get("purpose")), "interests": interests, **self._own_texts(ui, interests)}
@@ -332,7 +343,7 @@ class Runs:
                    "status": "queued", "message": "Waiting to start", "stage": None, "done": None, "total": None,
                    "words": sum(len(sd.words) for sd in book.spine), "settings": settings.as_json(), "events": [],
                    "counts": None, "steer": mine, "chapters": chapters, "read_as": None, "confirmed": None, "spent": [],
-                   "reading_state": "wanted" if steered and ui.get("steer_confirm") is not False else "none",
+                   "reading_state": "wanted" if steered and ui.get("steer_confirm") is not False and not unattended else "none",
                    "trial": {"doc": trial, "state": "wanted"} if trial is not None else None}
             self.jobs[job_id] = job
             self._store(job)
@@ -345,9 +356,40 @@ class Runs:
             if job_id in self.cancels:
                 raise ApiError(HTTPStatus.CONFLICT, "this run is already going")
             job.update(status="queued", message="Waiting to start")
+            job.pop("held", None)
+            self.on_hold.pop(job_id, None)
             self.cancels[job_id] = threading.Event()
+            ticket = self.turn.ticket()  # its place in the line is taken now: books run in the order they were started
             self._store(job)
-        threading.Thread(target=self._work, args=(job_id,), name=f"run-{job_id}", daemon=True).start()
+        threading.Thread(target=self._work, args=(job_id, ticket), name=f"run-{job_id}", daemon=True).start()
+
+    # When the model cannot be used at all (the plan's usage limit is reached, or the tool is not ready), the books
+    # that wait for their turn would each fail for the same reason, one after another. They are held back instead:
+    # each ends as stopped without asking the model anything, and one press continues them all later.
+
+    @staticmethod
+    def _tools(job: dict[str, Any]) -> set[str]:
+        """The tools (Claude Code, Codex) a run's models are asked through."""
+        settings = job.get("settings") or {}
+        return {split_model(settings.get(k))[0] for k in ("model", "checker_model") if k == "model" or settings.get(k)}
+
+    def _hold_waiting(self, job_id: str, why: str) -> None:
+        """Hold back the runs that wait for their turn and use a tool this run could not use."""
+        with self.lock:
+            mine = self._tools(self.jobs[job_id])
+            for other, job in self.jobs.items():
+                if other != job_id and other in self.cancels and job["status"] == "queued" and mine & self._tools(job):
+                    self.on_hold[other] = (f"Waiting: {why}. Nothing was asked of the model for this book. Press Continue "
+                                           "when it can go on, here or for every waiting book in the library.")
+
+    def continue_held(self) -> list[str]:
+        """Start again every run that was held back, in the order the books were added. Returns their ids."""
+        with self.lock:
+            ids = [j["id"] for j in sorted(self.jobs.values(), key=lambda j: j["created"])
+                   if j.get("held") and j["status"] in ("stopped", "failed") and j["id"] not in self.cancels]
+            for job_id in ids:
+                self.start(job_id)
+        return ids
 
     def stop_all(self, wait: float = 5.0) -> None:
         """The app is ending: give up every model call, so that no model process is left behind and the runs save
@@ -403,15 +445,20 @@ class Runs:
             job.update(read_as=shown, reading_state="ready", status="asking", stage="reading", done=None, total=None,
                        message="Waiting for you: look at how your wishes were read.")
 
-    def _work(self, job_id: str) -> None:
+    def _work(self, job_id: str, ticket: threading.Event) -> None:
         job = self.jobs[job_id]
         cancel = self.cancels[job_id]
         folder = self.folder(job_id)
         ended: dict[str, Any] = {}  # what the run's entry says when this is over; nothing when it only waits for its reader
-        with self.turn:  # one book at a time
+        with self.turn.taking(ticket):  # one book at a time, in the order they were started
             try:
                 if cancel.is_set():
                     raise Cancelled()
+                with self.lock:
+                    held = self.on_hold.pop(job_id, None)
+                if held is not None:  # an earlier book found that the model cannot be used: this one does not try
+                    ended = {"status": "stopped", "message": held, "held": True}
+                    return
                 with self.lock:
                     job.update(status="running", message="Starting")
                     self._store(job)
@@ -444,8 +491,12 @@ class Runs:
             except Cancelled:
                 ended = {"status": "stopped", "message": "Stopped. Press Continue to go on where it left off."}
             except UsageLimitError as exc:
-                ended = {"status": "stopped", "message": f"{exc} Press Continue when your limit has reset; nothing "
-                                                         "done so far is lost."}
+                ended = {"status": "stopped", "held": True, "message": f"{exc} Press Continue when your limit has reset; "
+                                                                       "nothing done so far is lost."}
+                self._hold_waiting(job_id, "your plan's usage limit was reached while an earlier book was processed")
+            except BackendUnavailable as exc:
+                ended = {"status": "failed", "held": True, "message": str(exc)}
+                self._hold_waiting(job_id, f"an earlier book could not be processed ({str(exc).rstrip('.')})")
             except (PipelineError, BackendError, SettingsError) as exc:
                 ended = {"status": "failed", "message": str(exc)}
             except Exception as exc:  # noqa: BLE001 a fault of the tool: show it instead of leaving the run "running" for ever

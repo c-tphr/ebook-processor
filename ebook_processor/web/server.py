@@ -103,6 +103,7 @@ class Jobs(Library, Runs, Study, Questions, NotesFolder):
         self.on_hold: dict[str, str] = {}  # runs that wait for their turn and will not take it: id -> why (see runs.py)
         self.jobs: dict[str, dict[str, Any]] = {}
         self.cancels: dict[str, threading.Event] = {}
+        self.cut_off: set[str] = set()  # runs stopped because the app or the command ended (``stop_all``)
         self.stopping = threading.Event()  # set when the app ends: every model call still running gives up
         self.looked: dict[tuple[str, ...], float] = {}  # when the tools for these models were last found ready
         # A book's outline is kept for every book (it is small); the text of the last few books that were read.

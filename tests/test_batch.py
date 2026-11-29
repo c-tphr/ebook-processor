@@ -12,7 +12,7 @@ from ebook_processor.web.common import Turn
 from tests.helpers import Limited
 from tests.paths import FIXTURE
 from tests.scripted import Script
-from tests.webapp import settled
+from tests.webapp import settled, wait_for_run
 
 BATCH = {"batch": True}
 
@@ -133,9 +133,8 @@ def test_a_fault_of_one_book_stops_that_book_only(make_web_app):
     assert not app.call("GET", f"/api/jobs/{ids[1]}").data.get("held")
 
 
-def test_books_that_were_under_way_when_the_app_closed_go_on_with_one_press(make_web_app, tmp_path):
-    gate = threading.Event()
-
+def gated_model(gate: threading.Event):
+    """A stand-in for the model whose every call waits for ``gate``."""
     def model(settings):
         script = Script()
 
@@ -143,18 +142,43 @@ def test_books_that_were_under_way_when_the_app_closed_go_on_with_one_press(make
             gate.wait(20)
             return script.reply(role, system, prompt, schema)
         return ScriptedBackend(reply)
-    app = make_web_app(model=model)
-    ids = [add(app, f"book-{n}.epub", density="short").data["id"] for n in (1, 2)]
-    app.jobs.stop_all(wait=0.2)                                # the app ends: the entries are left as running and queued
+    return model
+
+
+def closed_during(app, gate: threading.Event, ids: list[str]) -> None:
+    """The app is stopped cleanly (Ctrl-C, or ``update``) while these books are under way, and closed once each
+    has saved how it ended."""
+    app.jobs.stop_all(wait=0.2)
     gate.set()
+    for i in ids:
+        wait_for_run(app.jobs, i)
     app.close()
-    for i in ids:                                              # as the files say when the app was killed
-        path = app.data / i / "job.json"
-        entry = json.loads(path.read_text(encoding="utf-8"))
-        entry["status"] = "queued"
-        path.write_text(json.dumps(entry), encoding="utf-8")
+
+
+def test_books_that_were_under_way_when_the_app_closed_go_on_with_one_press(make_web_app, tmp_path):
+    gate = threading.Event()
+    app = make_web_app(model=gated_model(gate))
+    ids = [add(app, f"book-{n}.epub", density="short").data["id"] for n in (1, 2)]
+    closed_during(app, gate, ids)                              # one running, one waiting for its turn
+    for i in ids:                                              # as the app left them: no file is changed by hand
+        entry = json.loads((app.data / i / "job.json").read_text(encoding="utf-8"))
+        assert entry["status"] == "stopped" and entry["held"] is True and "Press Continue" in entry["message"]
     again = make_web_app(data=app.data)
     listed = {j["id"]: (j["status"], j["held"]) for j in again.call("GET", "/api/jobs").data["jobs"]}
     assert listed == {i: ("stopped", True) for i in ids}
     assert again.call("POST", "/api/jobs/continue", json={}).data["continued"] == ids
     assert [again.wait(i)["status"] for i in ids] == ["done"] * 2
+
+
+def test_a_book_stopped_by_hand_is_not_continued_with_the_others_after_a_close(make_web_app):
+    gate = threading.Event()
+    app = make_web_app(model=gated_model(gate))
+    ids = [add(app, f"book-{n}.epub", density="short").data["id"] for n in (1, 2, 3, 4)]
+    assert app.call("POST", f"/api/jobs/{ids[2]}/cancel").status == 200       # the reader stops one with Stop
+    closed_during(app, gate, ids)                                              # before its turn came
+    again = make_web_app(data=app.data)
+    listed = {j["id"]: (j["status"], bool(j.get("held"))) for j in again.call("GET", "/api/jobs").data["jobs"]}
+    assert listed[ids[2]] == ("stopped", False) and all(listed[i] == ("stopped", True) for i in ids if i != ids[2])
+    continued = again.call("POST", "/api/jobs/continue", json={}).data["continued"]
+    assert continued == [i for i in ids if i != ids[2]]
+    assert [again.wait(i)["status"] for i in continued] == ["done"] * 3

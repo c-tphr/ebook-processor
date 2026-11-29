@@ -375,6 +375,7 @@ class Runs:
             job.update(status="queued", message="Waiting to start")
             job.pop("held", None)
             self.on_hold.pop(job_id, None)
+            self.cut_off.discard(job_id)
             self.cancels[job_id] = threading.Event()
             ticket = self.turn.ticket()  # its place in the line is taken now: books run in the order they were started
             self._store(job)
@@ -413,7 +414,9 @@ class Runs:
         themselves as stopped. Waits a few seconds for the runs to do that."""
         self.stopping.set()
         with self.lock:
-            for event in self.cancels.values():
+            for job_id, event in self.cancels.items():
+                if not event.is_set():
+                    self.cut_off.add(job_id)  # stopped by the end of the app, not by the reader's Stop
                 event.set()
             for asking in self.asks.values():
                 asking["cancel"].set()
@@ -507,7 +510,11 @@ class Runs:
                         job["spent"] = []
                 ended = {"status": "done", "message": "Finished", "counts": report["counts"], "stage": "done"}
             except Cancelled:
-                ended = {"status": "stopped", "message": "Stopped. Press Continue to go on where it left off."}
+                if job_id in self.cut_off:  # "Continue all" takes it up with the other books that were under way
+                    ended = {"status": "stopped", "held": True,
+                             "message": "The app or the command was stopped during this run. Press Continue."}
+                else:
+                    ended = {"status": "stopped", "message": "Stopped. Press Continue to go on where it left off."}
             except UsageLimitError as exc:
                 ended = {"status": "stopped", "held": True, "message": f"{exc} Press Continue when your limit has reset; "
                                                                        "nothing done so far is lost."}

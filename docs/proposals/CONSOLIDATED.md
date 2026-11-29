@@ -840,25 +840,29 @@ The questions that protect your data or your plan, or that block the most work, 
 
 #### Q2. Two tabs of one book: whose place wins
 
-**The question.** When a book is open in two tabs or windows, and both save your place, which place should the app keep?
+**The question.** When the same book is open in two tabs or two windows of your browser, and both save your place in it, which place should the app keep?
 
-**Why it comes up.** Today the tab that saves last wins, even if it is days old. Example (study-D8, seen): tab A is at chapter 2; tab B reads on to chapter 4; you close tab A, which saves as it closes; your place is back at chapter 2. The fault part of the same finding (the progress bar going back, preview marks lost) is fixed whatever you answer (K39).
+**Why it comes up.** The reader saves your place every few seconds while you read, and once more when its tab is closed. Today the save that arrives last wins, even when it comes from a tab you left days ago. The study-data review did this, sending the saves exactly as the page sends them (study-D8): tab A was open at chapter 2; in tab B the reviewer read on to chapter 4; then tab A was closed, and its closing save arrived last. The book now opened at chapter 2, and the library's progress bar for it fell back to tab A's value, although the app still knew the furthest point reached. Two smaller losses came with it: a mark "Previewed before reading" that tab B had recorded was dropped, and after a question was started over, the old tab brought an old mark back. Those losses are faults and are mended whatever you answer (K39). Yours to decide is only which place wins.
 
 **The options.**
 
-*(a) Keep: the last save wins.* Good: simple; if you deliberately go back in tab A and close tab B, tab A's place stays. Bad: closing an old tab moves you back. Cost: none.
+*(a) Leave it: the last save wins.* In practice: you read in one tab on Tuesday; a tab of the same book that you opened on Sunday is still there, and it closes when you quit the browser; on Wednesday the book opens at Sunday's place, and you find your page again through the contents. Good: one simple rule; if you deliberately go back in one tab and close the other last, that tab decides. Bad: a forgotten tab can undo days of reading without a word. Cost: none. Over months: each time it happens you look for your place by hand; nothing is lost, since the furthest point is kept.
 
-*(b) The tab that read last wins.* In practice: each save carries the time you last read in that tab; a save from a tab that read earlier does not move your place. Good: what you usually expect; an idle tab cannot undo your reading. Bad: a tab where you only looked and did not read counts by its last reading time. Cost: small (one rule in `reading.merge_state`), low risk. "Continue here" in the notebook still sets the place explicitly.
+*(b) The tab that read last wins.* In practice: each save carries the time you last read in that tab; a save from a tab whose reading time is older than the stored one does not move your place. Reading in any tab moves the place, forward or back, as you read. A place you set on purpose with "Continue here" in the notebook counts as the newest (mine: it has to be built so). Good: a forgotten tab can no longer move you back. Bad: a tab where you only looked, without reading, does not move your place, which is nearly always what you want. Cost: small: one rule where the app merges the saves of two pages. Risk: low. Rules out nothing.
 
-*(c) The last save wins, but progress never goes back.* That is the fault fix, which comes anyway; the place can still jump back.
+*(c) The last save wins for the place, but progress never goes back.* That is part of the fault fix that comes anyway (K39): the progress bar shows how far you have read, while the place can still jump back. Good: no new rule. Bad: the jump back stays.
 
-**The tradeoffs.** (b) protects the place from an old tab at the cost of one rule; (a) and (c) keep the place rule simple.
+*(d) One tab at a time (mine).* In practice: when you open a book that is already open in another tab, the older tab says "This book is open in another tab" and stops saving. Good: the question cannot arise. Bad: you can no longer keep two parts of one book open to compare them. Cost: small to medium: the tabs must tell each other, as they already do for a changed setting.
 
-**What the evidence says.** Seen with the page's own saves sent through the routes by study; a real second tab in a browser was not driven.
+**Who is affected.** Anyone who opens a book in two tabs or windows. The reader beside the notebook saves no place, so it is not affected. A second device that reaches the app (only possible with `--host`) behaves like a second tab.
 
-**Recommendation.** (b). study made no recommendation.
+**The tradeoffs.** Whether a tab you forgot may move your place back, against keeping the simplest rule. (b) protects your place at the cost of one rule; (d) removes the case but takes away two tabs of one book.
 
-**What waits.** K39's place rule. Meanwhile (c) is built.
+**What the evidence says and does not say.** The study review sent the saves through the app's own routes, as the page sends them, and saw the result; a real second tab in a browser was not driven. How often you have one book open twice is not known.
+
+**Recommendation.** (b). It keeps the place where you last read, which is what a reader expects, for one small rule. study made no recommendation.
+
+**What waits.** The rule for the place (the last part of K39). Meanwhile the progress bar and the marks are protected (stage ST3).
 
 #### Q3. How much of your answer history to keep
 
@@ -1012,27 +1016,31 @@ The questions that protect your data or your plan, or that block the most work, 
 
 #### Q9. Who may read the files the tool writes
 
-**The question.** Should the files the tool writes be readable by the other accounts of your computer, as the system's usual rule gives, or by you only?
+**The question.** On a computer with more than one account, should the files the tool writes be readable by the other accounts, as the system usually allows for a new file, or by you only?
 
-**Why it comes up.** Since 22 November every file written through `store.py` has the mode "owner only" (`0600`), because of how its temporary file is made: both EPUBs, `questions.json`, the text file and the report, and also your stores (`job.json`, `reading.json`, `notes.json`, `srs.json`, the settings). The Anki deck, the source copy and the input keep the usual mode, `0644` (perf-R7, measured; rt-perf, 12 files). Notes in the notes folder keep the usual mode too (rt-perf tried; my reading of `vault.py:464-473`). So a book copied to a shared folder cannot be read by another account, while your notes can. perf recommended going back to the system's rule; the security review shows other accounts as the threat of Q8. The two documents pull in opposite directions; only side by side does this show.
+**Why it comes up.** Every system gives a new file a mode that says who may read it. Since 22 November, when the tool's way of writing files was made safer (it writes a temporary file and then puts it in place), the files written that way are readable by your account only. perf looked at the folder of a processed book (perf-R7), and rt-perf counted again: twelve files were "yours only": both EPUBs, the questions file, the cards' text file and the report, and also the files of your own work (your answers and grades, your highlights and notes on the book, your cards, the library's entry, your settings). The Anki deck in the same folder, the copy of the original and the input were readable by every account, as before. The notes in your notes folder are written another way and stay readable by every account (rt-perf tried it; I read the code that writes them). So a book you copy to a shared folder for another account cannot be opened there, while your notes can be read by others. One more effect (mine, from how the file is written: `store.py:42-49`): a permission you change by hand is undone at the next edit or rebuild, because each write makes a new file that is yours only.
+
+perf asks to go back to the system's usual rule for every file. The security review shows other accounts of the computer as the main risk (Q8). Only side by side do the two documents pull against each other. And while the app runs without a key (Q8), any program or account can read your files through the app anyway; so the files' own modes matter most when the app is not running, or once a key exists.
 
 **The options.**
 
-*(a) Leave it.* Good: your stores and outputs are private. Bad: sharing an output needs `chmod`; the rule is accidental and uneven (the deck and the notes are not private).
+*(a) Leave it.* In practice: you want to give the book with visible checkpoints to your partner's account through a shared folder; they cannot open it until you change its permission (in the Mac's Finder, "Get Info"), and the next edit of the book makes it private again; the deck opens for them as it is. Good: most of your study files are private. Bad: the rule is an accident and uneven (the deck and your notes are readable, the rest not), and sharing needs a hand step after every rebuild. Cost: none. Over months: every shared book is a small chore.
 
-*(b) The system's rule for every file* (perf). Good: as before 22 November; one rule. Bad: your answers, grades, highlights and notes become readable by other accounts wherever your home folder allows it.
+*(b) The system's usual rule for every file (perf).* In practice: everything the tool writes is readable by other accounts wherever your home folder lets them in, as before 22 November. Good: one rule; sharing works without a step. Bad: what you typed at checkpoints, your grades, highlights and cards become readable by other accounts. Cost: small. Note (rt-perf): files written since 22 November keep "yours only" unless the change is told not to keep a mode the tool itself gave.
 
-*(c) The system's rule for outputs meant to be copied, owner only for your stores (mine).* In practice: the two EPUBs, the deck, the text file, `questions.json` and the report get the usual mode; `job.json`, `reading.json`, `notes.json`, `srs.json` and the settings stay yours only. Good: easy sharing of what is meant to be shared; private data stays private. Bad: two rules in one small function.
+*(c) Outputs as usual, your work private (mine).* In practice: the two EPUBs, the deck, the text file, the questions file and the report are readable as usual; the files of your answers, highlights, cards, settings and the library's entries stay yours only. Good: each file follows what it is for: outputs are made to be shared, your work is not. Bad: one list to keep right, and your notes stay readable as today unless (d). Cost: small.
 
-Note for every option (rt-perf): a file that exists keeps its mode, so files written since 22 November keep `0600` unless the fix leaves out a `0600` that the tool gave, or you run `chmod`.
+*(d) Everything yours only, notes included (mine).* In practice: on a shared computer no file of yours can be read by another account; Obsidian and other programs that run as you still read everything. Good: the most private. Bad: sharing anything needs a permission change; a sync program that runs as another account (rare) would stop working. Cost: small.
 
-**Who is affected.** Accounts that share a computer or a drive; a container reading the library. On Windows the modes do nothing.
+**Who is affected.** A computer with more than one account, a drive shared between accounts, a container that reads your library. On Windows these modes do nothing. On many Linux systems other accounts cannot enter your home folder at all, so the choice changes little there. On a Mac it depends on the home folder's settings, which nobody checked.
 
-**What the evidence says.** Measured on Linux by two reviewers. Not checked on macOS (its home folders' own rules).
+**The tradeoffs.** Easy sharing of the files meant to be shared, against keeping your study data and notes private; and the choice is worth only as much as Q8's answer, since without a key other accounts can read through the app.
 
-**Recommendation.** (c). perf recommended (b).
+**What the evidence says and does not say.** The modes were measured on Linux by two reviewers, and the notes' mode was tried by rt-perf; that a hand change is undone at the next write is my reading of the code. Not known: your Mac's home-folder settings, and whether any of your computers has another account.
 
-**What waits.** K47. Meanwhile nothing changes; K46 is built so that the notes keep their mode whatever you answer.
+**Recommendation.** (c), and (d) if a computer is shared with people you do not trust. perf recommended (b).
+
+**What waits.** The change of modes (K47). Meanwhile nothing changes, and the notes keep their mode (K46).
 
 #### Q10. Web pictures in a file of yours
 
@@ -1060,7 +1068,7 @@ Note for every option (rt-perf): a file that exists keeps its mode, so files wri
 
 ### 6.4 Practice
 
-The rules below follow the default scheduler of Mochi, as the README describes: Remembered multiplies a card's interval; Forgot halves it and sends the card to a "re-review" queue for the same day; forgotten there again, it drops to one day. None of these questions is about a fault; the faults of Practice (B11 to B13) are fixed anyway.
+Some words first, as the README uses them. A **card** is a practice question that has entered Practice; it is made the first time you answer the question at its **checkpoint** (the stop at the end of a section, where you recall the answer before reading on). A **new card** is one you have met but not yet remembered: you missed it or skipped it at its checkpoint. A card **joins the schedule** the first time you remember it. Its **interval** is the number of days until it should come back, and on that day it is **due**. "Remembered" multiplies the interval (by 1.8 unless you change it); "Forgot" halves it and puts the card into **re-review**, a queue of cards to see again the same day; forgotten there again, its interval drops to one day. A card learned today has its **first review** the same day. These rules follow the default scheduler of Mochi, as the README says. None of the questions below is about a fault; the faults of Practice (B11 to B13) are mended anyway.
 
 #### Q11. The card you just forgot
 
@@ -1088,265 +1096,343 @@ The rules below follow the default scheduler of Mochi, as the README describes: 
 
 **Recommendation.** (b) now; add (d) if you see long intervals collapse after quick misses. pages recommended (b); study made no recommendation and noted that the order and the reset are one question.
 
-**What waits.** The queue's rule, built after K126 moves the code into `srs.py`. Meanwhile as today.
+**What waits.** The rule for the queue. It is built after the Practice code has been gathered in one place (K126), or the same lines would be changed twice. Meanwhile as today.
 
 #### Q12. What "new cards per day" counts
 
-**The question.** Should the daily limit of new cards count every new card shown to you for the first time today, or, as today, only the new cards you remembered?
+**The question.** When you set a limit of new cards per day, should it count every new card you are shown for the first time that day, or, as today, only the new cards you remembered?
 
-**Why it comes up.** A new card you forget does not use the limit, so the next new card is offered: with a limit of 1 and four new cards, a reader who forgot each was shown all four; in a simulation with a limit of 5 and half the answers wrong, 17 new cards were shown on the first day (study-D4, seen). The code's own comment says it is meant; Mochi's documentation does not say. The default is "no limit", so this matters only if you set one.
+**Why it comes up.** The Practice tab of Settings has "New cards per day", with no limit unless you set one. Today a new card you forget does not use up the limit, so Practice offers the next new card at once. The study review set four new cards and a limit of 1, and pressed Forgot each time: Practice showed the first new card, then the second, the third and the fourth, all on the same day, and then the first again, round and round (study-D4). In a simulation of 20 days with a limit of 5 new cards a day and half of all answers wrong, 17 different new cards were shown on the first day. The code's own comment says the rule is meant ("joined the schedule today"); Mochi's documentation does not say how Mochi counts. The other fault of the limit, that each book's own Practice page gave the whole limit again, is mended anyway (K40).
 
 **The options.**
 
-*(a) Keep: only remembered new cards count.* In practice: on a good day you learn up to the limit; on a hard day you meet more. Good: the limit is the number of cards that join the schedule. Bad: a hard day brings much more new material than the limit says. Cost: none.
+*(a) Keep: only new cards you remembered count.* In practice: you set the limit to 5 because you have half an hour a day. On a good day you remember five new cards and Practice offers no more. On a tired evening you forget the first six new cards, and Practice keeps offering new ones: you may meet eleven or seventeen new questions in one sitting, and the forgotten ones come back later that evening too. Good: on every day exactly five cards join your schedule, so your later review load grows by the same amount each day. Bad: the hard days are the ones that bring the most new material, which is the opposite of what a limit is for. Cost: none. Over months: nothing is lost, but some sittings run far longer than planned.
 
-*(b) Count every new card shown for the first time today,* remembered or not; the forgotten ones still come back later that day, as now. In practice: a limit of 5 means at most 5 new cards a day. Good: a hard day shows at most the limit of new material, which is what a limit is for. Bad: on a hard day fewer cards join the schedule. Cost: small.
+*(b) Count every new card shown for the first time today,* remembered or not. In practice: a limit of 5 means you see at most five new cards a day; the ones you forget come back later that day as now, but no sixth new card appears. Good: the limit means what it says: the amount of new material in a day. Bad: on a hard day fewer cards join the schedule, so a large pile of new cards is worked through more slowly. Cost: small: a change in how the day's new cards are counted. Risk: low. Rules out nothing.
 
-(The study's option (c) counts both kinds as (b) does; it differs only in wording.)
+(The study's third option counts both kinds the same way as (b); it differs only in wording.)
 
-**Who is affected.** Only a reader who sets a limit.
+**Who is affected.** Only a reader who sets a limit. Most a reader who comes back after weeks with many new cards waiting (each book read but not practised leaves its missed questions as new cards).
 
-**What the evidence says.** Seen in the app and in simulations (study); nothing about how Mochi's app counts.
+**The tradeoffs.** How many cards should join your schedule each day, against how much new material you should face on a hard day.
 
-**Recommendation.** (b). study made none.
+**What the evidence says and does not say.** Seen in the app through its routes and in seeded simulations (study). Not known: how Mochi's own app counts, and how either rule feels over weeks of real study.
 
-**What waits.** The rule, with K126. Meanwhile as today; the per-page fault (B12) is fixed by K40 anyway.
+**Recommendation.** (b): a limit is usually set to keep a day's new material in hand, and (b) is the rule that does it. study made no recommendation.
+
+**What waits.** The counting rule. It waits until the Practice code is gathered in one place (K126), or the same lines would be changed twice. Meanwhile as today.
 
 #### Q13. A first review skipped for weeks
 
-**The question.** A card remembered once at its checkpoint, then not seen for three weeks: when you then remember it in Practice, should it get the credit for those three weeks?
+**The question.** A card that you remembered once at its checkpoint and then did not see for three weeks: when you remember it in Practice, should it get the credit for those three weeks?
 
-**Why it comes up.** Today it gets 1.8 times the 21 days it waited, 37.8 days (study-D12, seen). The README says an overdue card is credited with the time it actually waited. But the card had been recalled only once, minutes after reading.
+**Why it comes up.** A right answer at a checkpoint makes a card learned, with an interval of one day and its first review due the same day. If you skip that review and come back later, today's rule credits the time the card actually waited: the next interval is the waited days times 1.8. The study review answered a card right at its checkpoint on 1 December, left Practice alone, and remembered the card on 22 December: the new interval was 21 times 1.8, that is 37.8 days, so the card was next due on 29 January (study-D12). The README states the rule ("an overdue card is credited with the time it actually waited"); the README also says that this formula for an overdue card is the tool's own choice, since Mochi's documents leave it open. The card had been recalled only twice: once minutes after reading, once three weeks later.
 
 **The options.**
 
-*(a) Keep the credit.* In practice: its next review is in about five weeks. Good: remembering after three weeks is real evidence of memory, which is what spaced repetition rewards (mine). Bad: a card known from one recall gets a long interval at once. Cost: none.
+*(a) Keep the credit.* In practice: you read two books in early December, answering their checkpoints, and go away for three weeks. Back home, the checkpoint cards you still remember jump to intervals of five weeks or more; the ones you forget drop to a day and come back soon. Good: a recall after three weeks is real evidence that you know it (mine), and you are not asked again soon about what you just showed you remember; your daily load after a break stays low. Bad: a card known from two recalls gets a long interval at once; if you then forget it at five weeks, it halves to about nineteen days and starts again. Cost: none.
 
-*(b) No credit until the first Practice review.* In practice: the first Remembered in Practice gives 1.8 days, whatever the wait. Good: cautious. Bad: reviews of a card you clearly knew after three weeks are spent. Cost: small.
+*(b) No credit until the first Practice review.* In practice: back from the break, each remembered card comes back in about two days, then in about four, then a week, and only then grows. Good: cautious: several more short reviews before a card reaches long intervals. Bad: reviews spent on cards you clearly knew after three weeks; after a break your daily load is much higher. Cost: small.
 
-*(c) Credit at most a few times the interval.* In practice: the waited days count up to, say, four times the interval. Good: a middle way. Bad: one more number to choose. Cost: small.
+*(c) Credit at most a few times the interval.* In practice: the waited days count up to, say, four times the interval: a card at one day that waited three weeks counts as having waited four days, so it comes back in about a week. Good: a middle way between (a) and (b). Bad: one more number to choose, and no source says what it should be. Cost: small.
 
-**Who is affected.** A reader who skips the same-day first reviews.
+**Who is affected.** A reader who reads in bursts and practises later, or comes back after weeks. A reader who does the same-day first reviews is not affected.
 
-**What the evidence says.** The arithmetic is seen; whether such cards are then often forgotten is not known (it needs weeks of real use).
+**The tradeoffs.** Fewer reviews after a break, against a higher risk of forgetting a card that was learned only once.
 
-**Recommendation.** (a); (c) if such cards turn out to be forgotten at their next review. study made none.
+**What the evidence says and does not say.** The arithmetic was seen in the code and in the simulation (study). Not known: whether cards credited this way are often forgotten at their next review; that needs weeks of real use.
 
-**What waits.** Nothing.
+**Recommendation.** (a): remembering something after three weeks is the evidence spaced repetition is built on. Choose (c) if such cards turn out to be forgotten at their next review. study made no recommendation.
+
+**What waits.** Nothing. If you choose (b) or (c), the change comes after the Practice code is gathered in one place (K126).
 
 #### Q14. Due dates of short intervals
 
-**The question.** Should cards learned together be spread out sooner than today?
+**The question.** Cards learned on the same day come back on the same days for about three weeks. Should they be spread out sooner?
 
-**Why it comes up.** Due dates are moved by about 5% of the interval, which rounds to no day at all below an interval of ten days, so cards learned together come back together for about three weeks (1, 1.8, 3.2, 5.8, 10.5 days); a card remembered in re-review is never moved (study-D13, seen). The README says the dates are varied "slightly" without saying from when.
+**Why it comes up.** "Vary due dates slightly" is on by default: a due date is moved by about 5% of the interval, so that cards learned together do not always come back together (README). Rounded to whole days, 5% is no day at all below an interval of ten days. The study review worked it out and saw it in its simulations (study-D13): cards learned on the same day get intervals of 1, 1.8, 3.2, 5.8 and then 10.5 days, and each time they all come back on the same day, for about three weeks; only then do they begin to spread. A card remembered in re-review is never moved at all.
 
 **The options.**
 
-*(a) Keep, and write "from about ten days" in the README.* Good: no change in the schedule. Bad: cards learned together still return together for three weeks. Cost: a sentence.
+*(a) Keep, and write "from about ten days" in the README.* In practice: on a Monday you answer the thirty checkpoints of a long book; those cards fill Tuesday, then a Wednesday or Thursday, then a day the next week, as one block, with quieter days between. Good: short intervals stay exact. Bad: blocks of reviews on some days, few on others. Cost: a sentence. Over months: the block thins out by itself after three weeks.
 
-*(b) Move by at least one day from an interval of 3 or 4 days.* Good: cards spread sooner. Bad: one day is a large share of a short interval. Cost: small.
+*(b) Move by at least one day from an interval of three or four days.* In practice: from the third review on, some of the thirty cards come a day early, some a day late, so your days are more even. Good: a smoother daily load sooner. Bad: one day is a large share of a short interval: a three-day card seen after two days is reviewed a third too soon. Cost: small.
 
-*(c) Move the re-review's due date as the others are.* Good: one rule for all cards. Bad: none to speak of. Cost: small. It can go with (a) or (b).
+*(c) Move the re-review's due date as the others are.* In practice: cards you forgot and then remembered in re-review stop all returning on exactly the same later day. Good: one rule for all cards. Bad: none to speak of. Cost: small. It can go with (a) or (b).
 
-**What the evidence says.** Seen in the code and the simulations.
+**Who is affected.** A reader who learns many cards at once, such as a whole book's checkpoints in a day; not one who learns a few cards a day.
 
-**Recommendation.** (a) with (c). study made none.
+**The tradeoffs.** A smoother daily load against keeping short intervals exact.
+
+**What the evidence says and does not say.** Seen in the code and in the simulation (study). Not known: how Mochi spreads short intervals (it does not publish its amount), and how the blocks feel over real weeks.
+
+**Recommendation.** (a) with (c): the blocks end by themselves after three weeks, and (c) makes the rule the same for every card. study made no recommendation.
 
 **What waits.** Nothing.
 
 #### Q15. Taking back an answer in Practice
 
-**The question.** Should Practice offer "Undo" for the last answer, until you give the next one?
+**The question.** Should Practice let you take back your last answer, for example after pressing 1 (Forgot) when you meant 2 (Remembered)?
 
-**Why it comes up.** A slip of `1` for `2` cannot be undone (pages-O3). `DEFERRED.md` does not list it.
+**Why it comes up.** Practice is answered with two keys, 1 for Forgot and 2 for Remembered. The pages reviewer noted that a slip cannot be undone (pages-O3). By the rules above, a slip of Forgot on a card at 60 days halves it to 30 days and sends it to re-review; remembered there, it keeps 30 days. Nothing is lost from the card's history, but the slip costs you extra reviews. `DEFERRED.md` does not list it.
 
 **The options.**
 
-*(a) Leave it.* Good: no work; the schedule forgives one slip over time. Bad: a slip on a long interval costs it. Cost: none.
+*(a) Leave it.* In practice: you press 1 by mistake; the card comes back later today, you remember it, and it is next due in a month instead of two. Good: no work; the schedule absorbs a slip within weeks. Bad: every slip on a long interval costs reviews. Cost: none. Over months: a few extra reviews per slip.
 
-*(b) One Undo for the last answer of the session.* In practice: a button "Undo" until the next answer; the server puts the card back as it was. Good: a slip costs nothing. Bad: medium work (`srs.py`, a route, a kept state), and it must come after K126. Rules out nothing.
+*(b) One "Undo" for the last answer, until you answer the next card.* In practice: after a slip, the next card shows a small "Undo last answer"; pressing it brings back the previous card exactly as it was before your answer. Good: a slip costs nothing. Bad: more to build and keep: the app must remember each card as it was before your last answer, a new request to put it back, and the button. Cost: medium. It has to wait until the Practice code is gathered in one place (K126), or the same lines would be changed twice.
 
-**Recommendation.** (a), until a slip happens to you; then (b). This is also pages' advice.
+*(c) A short notice after each answer, with "Undo" for a few seconds (mine).* In practice: after each answer a notice "Remembered: next in 18 days. Undo" shows for five seconds, as some e-mail programs do. Good: you also see what each answer did. Bad: a notice after every card; about the same work as (b).
+
+**Who is affected.** Most a reader who answers fast with the keys.
+
+**The tradeoffs.** How much a wrong press should cost you, against one more button and one more kept state that must work forever.
+
+**What the evidence says and does not say.** pages saw only that there is no undo; what a slip costs follows from the rules. Nobody measured how often slips happen.
+
+**Recommendation.** (a) until a slip actually happens to you; then (b). This is also pages' advice.
 
 **What waits.** Nothing else.
 
 #### Q16. Grading words and keys
 
-**The question.** At a checkpoint an open question is graded "Correct (c)" or "Incorrect (x)"; in Practice "Remembered (2)" or "Forgot (1)". Should the two places share their words or their keys?
+**The question.** An open question (one you answer in your head, then mark yourself) is graded "Correct" (key c) or "Incorrect" (key x) at a checkpoint, and "Remembered" (key 2) or "Forgot" (key 1) in Practice. Should the two places share their words or their keys?
 
-**Why it comes up.** pages-O4 saw the difference. The README gives the reason for the words: a first grade at a checkpoint is not a review.
+**Why it comes up.** The pages reviewer graded open questions in both places and met two pairs of words and keys (pages-O4). The README gives the reason for the words: at a checkpoint you give a first grade, in Practice you review, in Mochi's words. In the reader, the key c also opens the contents when no checkpoint is open, and 1, 2 and 3 switch between the three views.
 
 **The options.**
 
-*(a) Keep both.* Good: each word says what it means there. Bad: two sets of keys to remember. Cost: none.
+*(a) Keep both.* In practice: at a checkpoint you press x when you did not recall; in Practice you press 1. Good: each word says what it means in its place. Bad: two habits for your fingers. Cost: none.
 
-*(b) Keep the words; both places take both pairs of keys.* Good: no key to remember. Bad: rt-pages found that in the reader `2` changes the view a moment after a checkpoint closes, so a quick second press does something else. Cost: four lines.
+*(b) Keep the words, and let both places take both pairs of keys.* In practice: x or 1 means "not recalled" everywhere, c or 2 means "recalled". Good: one habit. Bad: rt-pages found a catch: in the reader, 2 also switches to the scroll view, and a moment after a checkpoint closes it does that; a quick double press grades and then changes your view. Cost: four lines, and a guard for that moment.
 
-*(c) One pair of words.* Good: one vocabulary. Bad: loses the difference the README explains.
+*(c) One pair of words everywhere.* In practice: "Remembered" and "Forgot" also at checkpoints. Good: one vocabulary. Bad: loses the difference between a first grade and a review that the README explains. Cost: small, texts and tests.
 
-**Recommendation.** (a): it costs nothing, and (b) is less safe than it looked. pages recommended (b).
+**Who is affected.** Readers who grade with the keyboard.
+
+**The tradeoffs.** One habit for your fingers against a key that may do something else a moment later.
+
+**What the evidence says and does not say.** pages saw the two pairs; rt-pages read the keys of the reader. Nobody measured whether readers mix them up.
+
+**Recommendation.** (a): it costs nothing, and (b) proved less safe than it looked. pages recommended (b).
 
 **What waits.** Nothing.
 
 #### Q17. Rereading beside the card in Practice
 
-**The question.** Should "Reread the section" in Practice open the passage beside the card, as "Open" does in the notebook, when the window is wide?
+**The question.** When you want to reread a card's section from Practice, should the section open beside the card, as a passage opens beside the notebook, instead of in the full reader?
 
-**Why it comes up.** `DEFERRED.md` passed it over; pages-O13 found it cheap now. rt-pages found more work than "about ten lines": the side reader talks to the notebook, its "Continue here" would move your place from Practice, and the keys `1` and `2` go to the frame once it has the focus.
+**Why it comes up.** In Practice, "Reread the section" opens the full reader at the section, and you come back to Practice afterwards. In the notebook, "Open" shows a passage in a reader beside the notebook when the window is wide enough (1,100 pixels or more). `DEFERRED.md` passed over the same for Practice; the pages reviewer found it cheap now that the side reader is general (pages-O13). rt-pages read the code and found more work than "about ten lines": the side reader reports to the notebook, its "Continue here" would move your reading place from within Practice, and once it has the keyboard, the keys 1 and 2 go to it and not to Practice.
 
 **The options.**
 
-*(a) Leave the link to the full reader.* Good: no work. Bad: you leave Practice to reread.
+*(a) Leave the link to the full reader.* In practice: you press Reread, read the section in the reader, and come back to Practice. Good: no work. Bad: you leave Practice to reread. Cost: none.
 
-*(b) The side reader beside the card.* Good: you reread and grade in one view. Bad: medium work; its keys and its "Continue here" need care. It comes after K120 and K126.
+*(b) The section beside the card.* In practice: on a wide window, the section opens in the right half; you read with the card still in view, and grade. Good: reread and grade in one view. Bad: its keys and its "Continue here" need care so that they do not change your place or grade by accident. Cost: medium. It has to wait until cards are shown without reading the whole book (K120) and the Practice code is in one place (K126), or the same code would be changed twice.
 
-**Recommendation.** (a) for now; (b) if you reread from Practice often. pages recommended (b).
+*(c) A panel with the section's text under the card (mine).* In practice: a button shows the whole section as plain text under the card; no highlights or notes there. Good: simpler than (b); works on any width. Bad: not the real reader. Cost: small to medium.
+
+**Who is affected.** Readers who reread from Practice; (b) only on wide windows.
+
+**The tradeoffs.** Staying in Practice while you reread, against one more panel whose keys must be got right.
+
+**What the evidence says and does not say.** pages and rt-pages read the code; nobody built it. How often you reread from Practice is not known.
+
+**Recommendation.** (a) for now; (b) if you find yourself rereading from Practice often. pages recommended (b).
 
 **What waits.** Nothing else.
 
 #### Q18. Two editing gaps
 
-**The question.** (i) Should a question that came from a highlight be reworded where you notice its flaw, at a checkpoint or in Practice? (ii) Should a practice question be able to change its kind (for example from multiple choice to open)?
+**The question.** (i) When a question made from one of your highlights turns out to be flawed at a checkpoint or in Practice, should you be able to reword it there? (ii) Should a practice question be able to change its kind (for example from multiple choice to an open question)?
 
-**Why it comes up.** pages-O14: (i) becomes one button and an existing route after K108; (ii) exists today for ephemeral questions only. rt-pages asks what (i) does to the grade and the card. `DEFERRED.md` lists both as not chosen.
+**Why it comes up.** (i) Today "Edit question" at a checkpoint and in Practice is for the book's own questions only; a question from a highlight is reworded in the notebook or in the reader's Questions panel (pages-O14; `DEFERRED.md` lists it as not chosen). After the three copies of the question form become one (K108), it is one button and a route that exists. rt-pages asks what then happens to the question's grade and card. (ii) "A question keeps its kind" (README); today you take it out and add one of the other kind, which starts with no history. The model can already rewrite an ephemeral question into a practice kind when you keep it.
 
 **The options.**
 
-*(i)(a) No:* such a question is reworded in the notebook or the reader's panel, as today. *(i)(b) Yes, keeping the grade and the card,* as an edit of a book's own question does (README: "Editing does not touch the grade or the practice schedule"); "Start this card over" stays a separate press. Cost: small after K108.
+*(i)(a) No.* In practice: you note the flaw, later open the notebook, find the highlight and reword it there. Good: no work. Bad: the flaw is easy to forget by then.
 
-*(ii)(a) No:* take the question out and add one of the other kind. *(ii)(b) Yes,* as a model call with its own refusals. Cost: small to medium; one call each time.
+*(i)(b) Yes, keeping the grade and the card.* In practice: at the checkpoint you press "Edit question", the same window as for a book's question opens, you save; your grade and the card's schedule stay, as for a book's own question (README: "Editing does not touch the grade or the practice schedule"); "Start this card over" stays a separate press. Good: you mend a flaw where you see it. Bad: one more place where edits happen. Cost: small after K108.
+
+*(ii)(a) No.* In practice: as today: take it out, add one of the other kind. Good: a card's history always belongs to one kind of task. Bad: the new question starts from nothing.
+
+*(ii)(b) Yes, by the model.* In practice: "Change its kind" asks the model to rewrite the question in the other kind, for you to check and keep; the model may refuse (a fact that makes no true-or-false statement). Good: a better kind without losing the question. Bad: a model call each time, with its own refusals; and a choice to make: should the card keep its history when the task changes? Cost: small to medium.
+
+*(ii)(c) Yes, by hand (mine).* In practice: you write the new form yourself in the edit window. Good: no model call. Bad: more typing; the same choice about the history. Cost: small to medium.
+
+**Who is affected.** (i) readers who make questions from highlights; (ii) readers who use several kinds of question.
+
+**The tradeoffs.** (i) mending a flaw where you notice it, against one more place where edits happen; (ii) a kind that fits better, against a model call and the question of what a changed card's history means.
+
+**What the evidence says and does not say.** pages read the routes and found them ready; nobody built either. How often you meet a flawed highlight question, or want another kind, is not known.
 
 **Recommendation.** (i)(b); (ii)(a) until you want it. pages recommended the same.
 
-**What waits.** (i) after K108.
+**What waits.** (i) after the question form is one (K108), or a fourth copy of it would be made.
 
 ### 6.5 Making and changing questions
 
 #### Q19. A higher-order question with no recall prompt
 
-**The question.** A question that asks you to reason with what you read should come with help ("Help me recall"): a cue, or a supporting ephemeral question. When it has none, what should happen?
+**The question.** A higher-order question asks you to reason with what you read (explain, compare, apply), and it should come with help that you can ask for at the checkpoint ("Help me recall"). When such a question has no help, what should happen?
 
-**Why it comes up.** The pathway's rule (`pathway_drafter.md` 12.3: "Every higher-order question has one") is found by the code and then dropped: a draft without a cue is kept without a word; a withdrawn supporting question leaves the main one without help; a revision may empty the cue (model-M5, ran with the stand-in). At the checkpoint, "Help me recall" then has nothing to show.
+**Why it comes up.** This is about books prepared with ephemeral questions (brief questions asked inside a section, to keep your attention or to build toward the checkpoint). The rules the model follows say that every higher-order question gets help: either a short recall prompt (a cue) or a supporting ephemeral question. The model-pipeline review drafted a book with the stand-in and gave one reasoning question no cue: the run finished without a warning, and at the checkpoint "Help me recall" had nothing to show (model-M5). The same happened when the only supporting ephemeral question failed its checks and was withdrawn, and when a revision emptied the cue. The code finds the missing help and then drops what it found.
 
 **The options.**
 
-*(a) Keep the question, say so in the report, and let the checkpoint say "No recall prompt for this question"* (the page line is mine). Good: a paid question is kept, and you know. Bad: no help for that question. Cost: small.
+*(a) Keep the question, and say so* (the line on the page is mine). In practice: at the checkpoint the question is asked as usual; "Help me recall" says "There is no recall prompt for this question"; the run's report lists such questions. Good: a question you paid for is kept, and nothing is hidden. Bad: no help for that one question. Cost: small.
 
-*(b) Make it a recall question* (empty its reasoning). Good: the rule holds. Bad: it changes what the question asks of you. Cost: small.
+*(b) Turn it into a recall question.* In practice: the question stays, but it is treated as plain recall, without the evidence a good answer accounts for. Good: the rule "every higher-order question has help" holds again. Bad: it changes what the question asks of you. Cost: small.
 
-*(c) Ask the drafter for a cue* (mine). Good: the help exists. Bad: one more call for each such question. Cost: small.
+*(c) Ask the drafter for a cue (mine).* In practice: during the run, one more call writes the missing cue, which is then checked. Good: the help exists. Bad: one more call of your plan for each such question. Cost: small.
 
-**Who is affected.** Only books prepared with ephemeral questions (the graduated pathway).
+**Who is affected.** Only books prepared with ephemeral questions; others have no such questions.
 
-**What the evidence says.** Proved with the stand-in; how often a real model leaves out a cue is not known (experiment 4 of N1).
+**The tradeoffs.** Keeping every question you paid for, with or without help, against one more call to give it help.
 
-**Recommendation.** (a); (c) only if experiment 4 shows it often.
+**What the evidence says and does not say.** Proved with the stand-in only. No real model has run this part of the tool yet (`DEFERRED.md`: "The graduated pathway with a real model: Not tried"), so how often a real model leaves out a cue is not known; experiment 4 (N1) would show it.
 
-**What waits.** K75's action. Meanwhile the rule is checked and the report says it.
+**Recommendation.** (a); choose (c) if experiment 4 shows that it happens often.
+
+**What waits.** The action for such a question (K75). Meanwhile the rule is checked again after each check and revision, and the report says it.
 
 #### Q20. Whose wishes a rewrite follows after you change a book's purpose
 
-**The question.** On a finished book you can change "What do you want from this book?". Should "Rewrite" and "Save and check" of the book's own questions then follow your new words, or the words the book was processed with?
+**The question.** When you change "What do you want from this book?" on a finished book, should a later "Rewrite" of one of the book's own questions follow your new words, or the words the book was processed with?
 
-**Why it comes up.** In the app they follow your new words, taken from the library's entry (read by arch and rt-arch; read again by me in `web/runs.py:65-74`); for a folder made with `-o` they follow the run's words. `DEFERRED.md` says only that a changed purpose "guides questions on highlights from then on". rt-arch asked that this be put to you (arch 7.2).
+**Why it comes up.** The purpose (what you want from a book) is sent to the model with every request that writes questions; the reading of your wishes is the model's statement of it that you confirmed. Suppose you processed a book "for my work on lighthouses" and later change the purpose on its page to "for an exam on Paine's arguments". You open one of its questions, write "make it harder" and press Rewrite: the model is told the exam, not the lighthouses (read by arch and rt-arch; read again by me in the code that builds the request). For a book processed into a folder of its own with `-o`, a rewrite follows the words it was processed with. `DEFERRED.md` decided only that a changed purpose "guides questions on highlights from then on". rt-arch asked that this be put to you (arch 7.2).
 
 **The options.**
 
-*(a) The newest words, and the README says so.* Good: you changed them for a reason. Bad: a rewritten question may lean another way than the book's other questions. Cost: a README line.
+*(a) The newest words, and the README says so.* In practice: rewritten questions lean toward the exam, while the book's other questions still lean toward the lighthouses; the deck mixes both. Good: you changed the words for a reason, and rewrites follow it. Bad: one book's questions may pull two ways. Cost: a README line.
 
-*(b) Always the words the book was processed with.* Good: one book, one purpose. Bad: your change then helps only questions on highlights. Cost: small.
+*(b) Always the words the book was processed with.* In practice: every rewrite matches the book's other questions; your new purpose steers only new questions from highlights. Good: one book, one purpose. Bad: your change does not reach rewrites of the book's own questions. Cost: small.
 
-*(c) Ask in the rewrite window which to use* (mine). Good: your choice each time. Bad: one more control. Cost: small.
+*(c) Show it in the rewrite window, with a choice (mine).* In practice: the window says "Written for: an exam on Paine's arguments (your words now) / work on lighthouses (as processed)". Good: your choice each time, and you see what the model is told. Bad: one more control. Cost: small.
 
-**Recommendation.** (a).
+**Who is affected.** Only a reader who changes the purpose of a finished book.
 
-**What waits.** A README line, or the rule of (b) or (c).
+**The tradeoffs.** A book whose questions agree with each other, against a book that follows what you want now.
+
+**What the evidence says and does not say.** Read in the code by two reviewers and by me; nobody ran a rewrite with a real model after a change of purpose. How often you change a finished book's purpose is not known.
+
+**Recommendation.** (a): a change of purpose is a deliberate act, and rewrites should honour it; the README line makes it known.
+
+**What waits.** The README line, or the rule of (b) or (c).
 
 #### Q21. After an edit: the other files at once, or later
 
-**The question.** When you save an edit, should every file be written before the app answers (as today), or should the book with visible checkpoints, the deck, the text file and the report be written just after, as is done after a question on a highlight?
+**The question.** When you save an edit of a question, should every file of the book be written again before the window closes (as today), or should the slower files follow a moment later?
 
-**Why it comes up.** A saved edit takes 1.3 to 1.6 s at 53,000 words, 5.9 s at 200,000 words (rt-perf) and 14 s at 500,000 (perf). K121 makes it about half without any change you see. The README promises that a saved change is in every file straight away (perf-D1).
+**Why it comes up.** The README promises that a saved change is in the reader, Practice, the notebook and every file straight away, and that saving takes a second or two because the files are written again. The performance reviewer saved one edit in a book of 53,000 words: 1.3 to 1.6 seconds; in a made-up book of 500,000 words, 14 seconds (perf-D1). rt-perf measured 5.9 seconds at 200,000 words. Most of that time the book is being read seven times over; the planned change (K121) removes most of the repeats and should halve the time, without anything you can see changing.
 
 **The options.**
 
-*(a) At once, after K121.* Good: every file is always current. Bad: a long book's edit still takes seconds. Cost: none beyond K121.
+*(a) At once, after that change.* In practice: you save an edit; the window waits about 0.8 seconds for an ordinary book, about three seconds for a very long one; then every file, the deck included, is current. Good: whatever you download is always up to date. Bad: a long book's edit still takes seconds. Cost: none beyond K121.
 
-*(b) The four files later.* Good: an edit of a long book answers sooner. Bad: for a moment a download may be one change behind; the README's promise changes. Cost: small (the mechanism exists for questions on highlights).
+*(b) The slower files later.* In practice: the e-reader edition and the questions file are written at once; the book with visible checkpoints, the Anki deck, the cards' text file and the report are rebuilt in the background, as already happens after a question from a highlight; the window closes in under a second even for a long book. Good: quick saves on long books. Bad: for a moment after a save, a download can be one change behind; the README's promise changes. Cost: small (the mechanism exists).
 
-**What the evidence says.** Measured by perf and rt-perf; the time after K121 is an estimate (rt-perf: about 3 s at 200,000 words).
+**Who is affected.** Owners of long books who edit many questions; for an ordinary book the difference is small.
 
-**Recommendation.** (a); measure after K121; (b) only if an edit of your longest book still takes more than about three seconds (perf, rt-perf).
+**The tradeoffs.** A quicker save on long books, against files that are always current the moment you save.
 
-**What waits.** K121 step 6.
+**What the evidence says and does not say.** Measured with the stand-in by two reviewers; the time after the planned change is an estimate (about three seconds at 200,000 words, rt-perf). Nobody timed an edit on your Mac.
+
+**Recommendation.** (a); measure after the planned change; choose (b) only if an edit of your longest book still takes more than about three seconds (perf and rt-perf say the same).
+
+**What waits.** The last step of K121. Meanwhile nothing changes.
 
 ### 6.6 The library and adding books
 
 #### Q22. The library as it grows
 
-**The question.** Which of these should the library get: a filter by title; a choice of order; a way to tell apart books of one title; a title that you can change?
+**The question.** Which of these should the library get: a filter by title, a choice of order, a way to tell apart books of one title, a title you can change?
 
-**Why it comes up.** Three adds of one file gave three rows "The Lighthouse Keeper's Almanac" with the same date; nothing filters or orders the list; an EPUB's title cannot be changed (pages-O9, seen). With batches of up to 50 books this will be felt.
+**Why it comes up.** The pages reviewer added the test book three times: the library showed three rows "The Lighthouse Keeper's Almanac", with the same date, and nothing to tell them apart; there was no field to filter the list and no order but newest first; and an EPUB's title cannot be changed, because the Add form's title field is only for what is not an EPUB (pages-O9, seen). A batch can add up to 50 books at once, so the list will grow quickly.
 
 **The options** (each stands alone):
 
-*(a) A filter field above the list,* in the page only. Good: finds a book at once. Cost: small.
+*(a) A filter field above the list.* In practice: you type "Paine" and only the rows that match stay. Good: finds a book at once in a long list. Bad: none to speak of. Cost: small, in the page only.
 
-*(b) A choice of order* (added, last read, title). Good: the library reads as you like. Cost: small.
+*(b) A choice of order: added, last read, or title.* In practice: a small control above the list, remembered by your browser. Good: the library reads the way you think of it. Bad: one more control. Cost: small.
 
-*(c') The time of adding, small, under a title that occurs twice.* pages proposed the file's name, but rt-pages showed that three adds of one file share it; the time tells them apart. Cost: small.
+*(c') The time of adding under a title that occurs twice.* In practice: under the second and third "Almanac", a small line "added 29 November, 09:16". pages proposed the file's name, but rt-pages showed that three adds of one file have one file name, so the time is what tells them apart. Good: duplicates become clear. Cost: small.
 
-*(d) A title you can change on a book's page.* Good: two "Essays" become two names. Bad: a route, and the notes folder must rename the book's file as it does a note's. Cost: medium.
+*(d) A title you can change on a book's page.* In practice: "Rename" on the book's page changes the title in the library and the reader, and the book's file in your notes folder is renamed, with the links to it rewritten, as when you rename a note. Good: two "Essays" become two names. Bad: more to build and to get right in your notes folder: an Obsidian window open at that moment may show a link as broken until it reloads; and a choice of whether the output files' titles change too. Cost: medium.
 
-**Who is affected.** A large library, and anyone who adds a book twice.
+**Who is affected.** A large library; anyone who adds a book twice; for (d), a notes folder opened in Obsidian.
 
-**Recommendation.** (a) and (c') now; (d) when two of your books first share a title; (b) with the first need. pages recommended the same, with the file's name for (c).
+**The tradeoffs.** A few small aids that cost almost nothing, against a renaming feature that reaches into your notes folder.
+
+**What the evidence says and does not say.** pages saw the three rows and the missing controls; rt-pages showed the flaw of (c). Nobody tried a library of hundreds of real books.
+
+**Recommendation.** (a) and (c') now; (d) when two of your books first share a title; (b) when you first want it. pages recommended the same, with the file's name for (c).
 
 **What waits.** Nothing else.
 
 #### Q23. A notice when an EPUB was added before
 
-**The question.** When you add an EPUB that is already in your library, should the Add form say "You added this on …", as it does for articles and documents?
+**The question.** When you add an EPUB that is already in your library, should the Add form say "You added this on …", as it already does for an article or a document?
 
-**Why it comes up.** The README promises the notice under "Articles and documents" (`README.md:240`), and the batch's code already expects it for EPUBs, but the server never sends it for an EPUB (pages-D8; rt-pages: a missing feature, not a broken promise; I read the README's line).
+**Why it comes up.** The pages reviewer added the same EPUB three times, and no notice came (pages-D8). For a Markdown or Word file, or a web address, added again, the form does say when you added it. The README makes the promise in its section "Articles and documents" (`README.md:240`); the code that lists a batch already reads such a notice for EPUBs, but the server never sends one for an EPUB. rt-pages called it a missing feature, not a broken promise; I read the README's line and agree.
 
 **The options.**
 
-*(a) Leave it.* Good: nothing stored changes. Bad: an EPUB is added twice without a word.
+*(a) Leave it.* In practice: you drop a book you already have; the form treats it as new; you find the duplicate later in the library. Good: nothing more is stored. Bad: duplicates arrive unnoticed, and each one is processed again in full (a second run of your plan) unless you see it in time. Cost: none.
 
-*(b) Build it.* In practice: each added EPUB's hash is stored in its entry; the first look after the change hashes every stored EPUB once. Good: the form says when you added it, for EPUBs too. Bad: one more member in `job.json`; the first look reads every stored book, so it must run outside the library's lock (after K123) and must not write the entry of a book that a command is processing (rt-pages). Cost: small to medium, after K45 and K123.
+*(b) Build it.* In practice: the app keeps a fingerprint of each EPUB you add (a hash of its bytes); when you drop a book again, the form says "You added this on 12 November" and still lets you add it as a second entry. The first time after the change, the app reads every stored book once to note its fingerprint; this must run while the library keeps answering, and must not touch the entry of a book that a command in a terminal is processing (rt-pages). Good: no unnoticed second run. Bad: one more thing stored for every book, and a one-time pass over the library. Cost: small to medium. It waits until the code that makes a library entry has been reworked for speed (K45, K123), or the same lines would be changed twice.
 
-**Recommendation.** (b). rt-pages: the evidence leans to building it.
+*(c) Compare by name and size only (mine).* In practice: the form says "You may have added this before" when a book of the same file name and size exists. Good: no pass over the library. Bad: a renamed copy is missed, and two different files of one name and size would be taken for one. Cost: small.
 
-**What waits.** K112.
+**Who is affected.** Large libraries, batches, anyone who keeps copies of books in several folders.
+
+**The tradeoffs.** Being told about a duplicate before paying for it again, against one more thing stored and computed for every book.
+
+**What the evidence says and does not say.** pages saw that no notice comes; rt-pages read the code. Nobody measured how long the first pass takes on a large library.
+
+**Recommendation.** (b): it prevents a paid second run, and the page already has the sentence. rt-pages: the evidence leans to building it.
+
+**What waits.** The notice (K112). Meanwhile as today.
 
 #### Q24. A batch left with one file
 
-**The question.** When you take files out of a batch until one is left, should the form turn back into the single-book form, with the purpose box and the trial chapter?
+**The question.** When you take files out of a batch until only one is left, should the form turn back into the form for a single book?
 
-**Why it comes up.** Today it stays "Process 1 book", without a purpose or a trial, until "Start over" (pages-O6, seen). The README describes today's behaviour.
+**Why it comes up.** Dropping several EPUBs makes a batch: the same settings for all, one after another, with no purpose and no trial chapter (README). The pages reviewer dropped several files and took them out again until one was left: the form still said "Process 1 book", with no box for what you want from the book and no "Try one chapter first"; only "Start over" brought the single-book form back (pages-O6, seen). The README describes this behaviour as it is.
 
 **The options.**
 
-*(a) Leave it.* Good: no change; "Start over" is one press away. Bad: a single book processed as a batch gets no purpose and no trial.
+*(a) Leave it.* In practice: you drop two books by mistake, remove one, and press "Process 1 book": it runs without asking what you want from it and without a trial chapter, or you press "Start over" and choose the file again. Good: nothing to build. Bad: easy to process a single book without the purpose you would have given. Cost: none.
 
-*(b) One file left gives the single-book form.* Good: the form fits what is there. Bad: what was typed in the batch form must carry over. Cost: small.
+*(b) Back to the single-book form.* In practice: when one file is left, the form shows the purpose box and the trial chapter, keeping the settings you chose. Good: the form fits what you are adding. Bad: one more state of the form to keep working. Cost: small.
 
-**Recommendation.** (b), lightly: rt-pages found the case weak.
+**Who is affected.** Anyone who drops several files at once.
 
-**What waits.** K106 item 9.
+**The tradeoffs.** One press saved now and then, against one more state of the Add form to maintain.
+
+**What the evidence says and does not say.** pages saw it; rt-pages found the case weak, since "Start over" is one press away. Nobody counted how often it happens.
+
+**Recommendation.** (b), lightly.
+
+**What waits.** The change (item 9 of K106).
 
 #### Q25. Naming a book on the command line
 
-**The question.** Besides its full id or a part of its title, should `BOOK` on the command line also accept the end of the id or the file's name, when they fit one book only?
+**The question.** On the command line, a book is named by its full id or by a part of its title. Should the end of its id or its file's name also work, when it fits one book only?
 
-**Why it comes up.** The pages reviewer typed `fixture`, the end of the id and the file's name, and got "No book of the library is called 'fixture'" (pages-O8). That `rebuild` and `questions` name books differently is corrected anyway (K16).
+**Why it comes up.** The pages reviewer processed `fixture.epub` from a terminal and then typed `ebook-processor questions fixture`; the answer was "No book of the library is called 'fixture'". The book's id was `20261129-091653-fixture`, and its title is "The Lighthouse Keeper's Almanac" (pages-O8). That two commands followed two different rules for naming a book is a fault and is mended anyway (K16).
 
 **The options.**
 
-*(a) Leave it.* Good: one simple rule. Bad: the name you are most likely to remember, the file's, does not work.
+*(a) Leave it.* In practice: you look up the id with `ebook-processor library`, or type a word of the title. Good: one simple rule. Bad: the name you are most likely to remember, the file's, does not work. Cost: none.
 
-*(b) Also the end of the id or the file's name,* when it fits one book only; two fits are listed, as today. Good: fewer misses. Bad: one more rule in the one function that resolves a name. Cost: small.
+*(b) Also the end of the id or the file's name.* In practice: `ebook-processor questions paine` finds "paine-essays.epub"; when the word fits two books, the command lists both and does nothing, as it already does for titles. Good: fewer misses. Bad: a word that fits one book today may fit two after you add another; the command then asks you to be precise, and touches nothing. Cost: small, in the one place that resolves a name.
+
+**Who is affected.** Readers who use the command line.
+
+**The tradeoffs.** Fewer failed commands, against a rule that is a little longer to explain.
+
+**What the evidence says and does not say.** pages ran it. That a name fitting two books touches neither is guarded by a test (td's deliberate fault C4 was caught).
 
 **Recommendation.** (b). pages recommended the same.
 
@@ -1354,15 +1440,21 @@ The rules below follow the default scheduler of Mochi, as the README describes: 
 
 #### Q26. Your own section length on the Add form
 
-**The question.** Should the Add form offer "Your own" section length, with two numbers, as `--section-words` does on the command line?
+**The question.** Should the Add form let you type your own section length, as the command line can?
 
-**Why it comes up.** The server already takes it; the form offers three lengths only (pages, small list: "nobody may want it").
+**Why it comes up.** The Add form offers three section lengths: short (300 to 1,000 words), medium (600 to 2,000) and long (1,500 to 4,000). On the command line, `--section-words 800-1500` takes any range, and the server already accepts it from the form; the form has no field for it (pages, its list of small things: "nobody may want it").
 
 **The options.**
 
-*(a) Leave it.* Good: a simple form. Bad: the command line can do what the form cannot.
+*(a) Leave it.* In practice: you pick the nearest of the three lengths, or use the command line for an odd one. Good: a short form. Bad: the form cannot do what the command line can. Cost: none.
 
-*(b) A fourth choice "Your own".* Good: parity with the command line. Bad: one more control. Cost: small.
+*(b) A fourth choice "Your own".* In practice: you choose it and type 800 and 1,500; the estimate follows. Good: the exact length you want. Bad: one more field on a long form; a very short range can push a long book past the e-reader's limits, which the estimate would then warn about (K61). Cost: small.
+
+**Who is affected.** A reader with a firm idea of section length.
+
+**The tradeoffs.** A control you might use now and then, against one more field on a form that is already long.
+
+**What the evidence says and does not say.** pages read the form and the server; nobody asked readers whether they want it.
 
 **Recommendation.** (a), unless you want it.
 
@@ -1372,55 +1464,73 @@ The rules below follow the default scheduler of Mochi, as the README describes: 
 
 #### Q27. One word for one thing
 
-**The question.** Should the pages use one word for each thing, and which words? And should what the commands print change too?
+**The question.** Should the pages use one word for each thing, and which words? And should the words the commands print in a terminal change too?
 
-**Why it comes up.** "Book" and "run" for one entry ("Delete run", "no such run"); "Quick check", "Questions while you read", "Asked while reading" and "Ephemeral question" for one thing; "None" and "Off" for one choice; "Kind" for four things; "Page" and "Pages"; "done" and "Finished"; "sections" and "checkpoints" in the two estimates (pages-O1, seen). The new wording of refusals (K26) waits on the same choice. Commands print some of these words, and scripts may read them (rt-pages).
+**Why it comes up.** The pages reviewer met several names for one thing (pages-O1, seen). The button on a book's page says "Delete run" and asks "Delete this run of ... and all its files?", while the command is `remove` and the README says "Remove a book"; refusals say "no such run". A brief question inside a section (an ephemeral question) is called "Quick check" in its own heading in the reader, "Questions while you read" in the row under it, "Asked while reading" on the book's page and "Ephemeral questions" in Settings. The reader offers "All, Fewer, None" for how many to ask, and Settings "All, Fewer, Off" for the same setting. "Kind" means the kind of question, the kind of book, the entry's type and the kind of note. The two estimates count "sections" and "checkpoints". The rewording of the app's refusals into sentences (K26) waits on the same choice. Some of these words are printed by commands, and a script of yours may read them (rt-pages).
 
 **The options.**
 
-*(a) Leave them.* Good: no work, nothing breaks. Bad: a reader meets three names for one thing.
+*(a) Leave them.* In practice: you work out that four names mean one thing. Good: no work; nothing breaks. Bad: every new reader of the pages meets the confusion. Cost: none.
 
-*(b) Settle each pair on the pages and on the command line* (pages-U10's list). Good: one language everywhere. Bad: scripts that read the commands' words must change (`--json` keeps the stored words either way). Cost: small, texts only, many tests to follow.
+*(b) Settle each pair on the pages and on the command line* (pages' list). In practice: "book" for the entry everywhere ("Remove book"), one name for the brief question, "None" in both places, "Finished" in the terminal too. Good: one language everywhere. Bad: a script that reads the terminal's words (for example looks for "done") must change; the machine-readable output (`--json`) keeps the stored words either way. Cost: small, mostly texts, with many tests that quote them.
 
-*(c) Settle the pages' words, and keep what commands print* (rt-pages' missing option). Good: no script breaks. Bad: the terminal and the pages still differ in places. Cost: small.
+*(c) Settle the pages' words, and keep what commands print* (rt-pages' missing option). In practice: the pages speak one language; the terminal keeps its words. Good: no script breaks. Bad: the terminal and the pages still differ here and there. Cost: small.
 
-And one word to choose for a brief question inside a section. *(1) "Ephemeral question" everywhere*, the glossary's term. *(2) "Quick check" wherever a reader meets one, "ephemeral" in Settings, the Add form and the documents*: pages' least sure point; "Quick check" is friendlier and close to the glossary's "Quick recall check".
+And one word to choose, for a brief question inside a section. *(1) "Ephemeral question" everywhere*, the glossary's term. *(2) "Quick check" wherever a reader meets one while reading, and "ephemeral question" in Settings, on the Add form and in the documents*: the pages reviewer was least sure here; "Quick check" is friendlier, and close to the glossary's "Quick recall check".
+
+**Who is affected.** Everyone who reads the pages; for (b), anyone whose scripts read the terminal's words.
+
+**The tradeoffs.** One language everywhere, against not breaking whatever reads the terminal's words today.
+
+**What the evidence says and does not say.** pages saw every pair; rt-pages counted the tests that quote the old texts. Nobody asked readers which words they understand.
 
 **Recommendation.** (c), with "book" for the entry, "None" in both places, and (2) for the brief question. pages recommended (b) with "Ephemeral question".
 
-**What waits.** K26 and K110. Meanwhile the words stay.
+**What waits.** The new texts and refusals (K26, K110). Meanwhile the words stay as they are.
 
 #### Q28. Narrow windows
 
-**The question.** How far should the reader fit narrow windows?
+**The question.** How far should the reader fit narrow windows: a laptop with an idea note open beside the text, a tablet, a phone?
 
-**Why it comes up.** At 820 pixels the book's title vanishes from the reader's bar; with an idea note open on a 1,400-pixel laptop the bar wraps to three rows; at 390 pixels it takes a fifth of the screen (pages-D13; rt-pages: the squeeze starts at 1,100). `DEFERRED.md` passes over phones and tablets, and the app listens on this computer only unless `--host` is given.
+**Why it comes up.** The pages reviewer opened the reader at 820 pixels wide, a tablet's width: the book's title was gone from the top bar and "Book page" stood on three lines; on a 1,400-pixel laptop with an idea note open beside the text, the bar wrapped to three rows; at 390 pixels, a phone's width, the bar took a fifth of the screen (pages-D13). rt-pages found the squeeze begins at 1,100 pixels, and tried the plan's own fix: at 390 pixels it made the reader 507 pixels wide, cutting the text off. `DEFERRED.md` passes over phones and tablets, and the app listens on this computer only unless `--host` is given.
 
 **The options.**
 
-*(a) The corrected top bar, without the phone step.* In practice: the bar stays one row from about 560 pixels up and in the side reader (rt-pages' style; the plan's own style made the reader wider than a phone). Good: mends the laptop case with an idea note, and tablets. Cost: small.
+*(a) The corrected top bar, without a phone step.* In practice: the bar stays one row from about 560 pixels up, and in the reader beside the notebook; less used buttons move into a "More" menu when the window is narrow. Good: mends the laptop with an idea note, which is the common case, and tablets. Bad: one menu more on narrow windows. Cost: small (rt-pages' tested style).
 
-*(b) Also hide the book map below 480 pixels,* so that a phone is usable, though not designed for. Good: reading on a phone becomes possible. Bad: the map is gone on small screens. Cost: small.
+*(b) Also hide the book map below 480 pixels.* In practice: on a phone the strip of sections at the bottom is hidden; the percentage and the page arrows stay. Good: reading on a phone becomes possible, though the app was not designed for it. Bad: the map is gone on small screens. Cost: small.
 
-*(c) Nothing.* Bad: the laptop case stays.
+*(c) Nothing.* In practice: the laptop with an idea note keeps a three-row bar. Bad: the laptop case stays. Cost: none.
 
-**Recommendation.** (a). pages recommended (a) with its own style.
+**Who is affected.** Laptop users who write idea notes beside the text; tablet users; phone users (only with `--host`).
 
-**What waits.** K109's step 6.
+**The tradeoffs.** A reader that fits the laptop and the tablet, against going further for phones, which the app was never designed for.
+
+**What the evidence says and does not say.** Emulated window widths in Chromium; no real tablet or phone; rt-pages tried its corrected style at nine widths and in the side reader.
+
+**Recommendation.** (a). pages recommended (a), with its own style.
+
+**What waits.** The phone part (step 6 of K109). The corrected bar itself comes meanwhile (ST6).
 
 #### Q29. Several ephemeral questions at one turn of the page
 
-**The question.** In the page view, a wide spread can hold several paragraphs, so their ephemeral questions come one after another at the turn of the page (three in a row in the test chapter). What should happen?
+**The question.** In the page view on a wide window, the questions of several paragraphs can come one after another at a single turn of the page. What should happen?
 
-**Why it comes up.** pages-O11, seen; it follows from the design (`DEFERRED.md`: the page view asks at the page a paragraph ends on). The scroll view and RSVP ask each at its place.
+**Why it comes up.** Ephemeral questions are brief questions asked inside a section, right after the paragraph they are about. In the page view (whole pages, two side by side on a wide window) the reader asks them before the turn of the page their paragraph ends on. The pages reviewer read the test chapter that way: one spread held several such paragraphs, and at the turn of the page three questions came in a row (pages-O11, seen). The scroll view and RSVP ask each one at its own place. This follows from the design (`DEFERRED.md`).
 
 **The options.**
 
-*(a) Leave it.* Bad: a run of questions with no sign of its end.
+*(a) Leave it.* In practice: you turn the page: a question, reveal, continue; another, reveal, continue; a third; with no sign of how many are left. Good: you meet every question you chose to have. Bad: a run of interruptions with no visible end. Cost: none.
 
-*(b) At most one at a turn,* the others counted as passed. Good: reading flows. Bad: questions you chose to have are skipped.
+*(b) At most one at a turn.* In practice: one question at the turn; the others count as passed, and are still listed on the book's page under "Asked while reading". Good: reading flows. Bad: you skip questions you chose to have. Cost: small.
 
-*(c) Keep all, and say "1 of 3" in the head.* Good: you know the run of questions ends. Cost: one line.
+*(c) Keep all, and say "1 of 3" in the question's head.* In practice: the same run of questions, but you see where you are in it. Good: you know the run ends. Bad: still three interruptions. Cost: one line.
+
+**Who is affected.** Readers who use ephemeral questions in the page view on a wide window. Choosing "Fewer" in the reader already halves them.
+
+**The tradeoffs.** Fewer interruptions, against meeting every question you chose to have.
+
+**What the evidence says and does not say.** pages saw three in a row in the test chapter; rt-pages did not check it. How it feels across a whole long book is not known.
 
 **Recommendation.** (c). pages recommended the same.
 
@@ -1430,73 +1540,95 @@ And one word to choose for a brief question inside a section. *(1) "Ephemeral qu
 
 #### Q30. How `beta` finds the version being worked on
 
-**The question.** `ebook-processor beta` switches to the development branch named in the code (`claude/dreamy-allen-6un3tt`, the branch of one working session). How should it find that branch?
+**The question.** `ebook-processor beta` switches your installation to the version being worked on, which lives on one branch of the project's repository. How should it find that branch?
 
-**Why it comes up.** sys-Y12 (read) gives four cases: the branch deleted (`beta` fails, without saying what to type); the work moved to another branch (`beta` says "Already up to date" and stays on old work); the branch rewritten (the app comes back on old code, or on old beta code when you were on `main`); a squash merge with pruning (it tells you to push commits that are not yours). arch 7.9 named the same risk. Over time one of these is certain.
+**Why it comes up.** Today the branch's name is written into the tool: `claude/dreamy-allen-6un3tt`, the branch of one working session (arch 7.9). The systems review read what happens when that branch changes (sys-Y12). The simplest case: the work moves to a new branch and the old one is left; you run `beta`, it says "Already up to date", and you stay on old work without knowing. Three more cases: the branch is deleted (`beta` fails without saying what to type instead); it is rewritten, as working branches often are (the app comes back on the old code, and if you were on the main version you land on an old test version); or it is merged and pruned (`update` tells you to "push" commits that are not yours). Over time one of these is certain.
 
 **The options.**
 
-*(a) A fixed branch named `beta` on the remote,* which is moved to the work to try. When your local copy has no commits of its own, the remote's is taken as it is; a clear sentence when it is missing; `update` always leaves it. Good: old installations keep working without a change. Bad: someone must move `beta`. Cost: small to medium.
+*(a) A fixed branch named `beta`.* In practice: whoever prepares a version to try moves the branch `beta` to it; `ebook-processor beta` always fetches `beta`; if that branch was rewritten and your copy holds no work of your own, your copy simply takes the new one; when `beta` is missing, the message says that `update` goes back to the main version. Good: installations that exist keep working without any change on your side. Bad: someone must remember to move `beta`. Cost: small to medium.
 
-*(b) The name kept in a file on `main`,* read after fetching `main`. Good: the name can change freely. Bad: one more fetch each time.
+*(b) The name kept in a file on the main version.* In practice: `beta` first reads a small file on the main branch that names the branch to try, then switches to it. Good: the name can change freely. Bad: one more fetch each time; the file must be kept current. Cost: small.
 
-*(c) Tags `beta-*`.* Good: each test version is named. Bad: a tag for every version to try.
+*(c) Tags.* In practice: each version to try gets a tag `beta-...`, and `beta` installs the newest. Good: each test version has a name you can return to. Bad: a tag must be made for every version. Cost: small.
 
-*(d) No `beta` command:* the README gives `beta --branch NAME`. Good: no code. Bad: you need the name each time.
+*(d) No `beta` command.* In practice: you are told the branch's name and run `beta --branch NAME`. Good: no code. Bad: you need the name every time. Cost: none.
+
+**Who is affected.** You, and anyone who tries versions before they reach the main one. Someone who only runs `update` is not affected.
+
+**The tradeoffs.** One command that always finds the version to try, against one more thing that someone must keep moving.
+
+**What the evidence says and does not say.** Read by sys, from the tool's update code and git's documented behaviour; the tests cover only a branch that does not exist; nobody ran the rewrite case.
 
 **Recommendation.** (a), as sys recommended.
 
-**What waits.** K118. Meanwhile `beta --branch NAME` works.
+**What waits.** The change (K118). Meanwhile `ebook-processor beta --branch NAME` works.
 
 #### Q31. Windows itself, or only WSL
 
-**The question.** Is Windows itself a system the tool supports, or only Windows through WSL?
+**The question.** Is Windows itself a system the tool supports, or only Windows through WSL (the Linux that runs inside Windows)?
 
-**Why it comes up.** The README says "Windows through WSL", yet the code has Windows branches throughout, CI runs the tests on Windows, `DEFERRED.md` says you have seen the tools work there, and the README's Codex section speaks of "Windows itself" (sys-D2). Four small Windows faults are known (B54, B55, B56, and the shared port of B22).
+**Why it comes up.** The README says "Windows through WSL". Yet the code has branches for Windows itself throughout, the tests run on Windows after every push, `DEFERRED.md` says you have seen the tools work there, and the README's own section on Codex speaks of "Windows itself" (sys-D2). The systems review found four small faults on Windows itself, by reading and by imitating the conditions: a command whose output goes to a file ends in an error at the first letter outside Western European; `update` cannot start the app again when a folder's name holds a space, such as the default `C:\Users\Jane Doe\...`; a second app can start on a port that is in use; and the app can wait for ever at its start when a tool's check hangs.
 
 **The options.**
 
-*(a) Windows itself.* In practice: the four fixes (in the order anyway, since they harm no other system), and Windows install steps in the README. Good: the README says what the code already does. Bad: one more system to keep working. Cost: small beyond the fixes.
+*(a) Windows itself is supported.* In practice: the README gives install steps for Windows (a Python from python.org, a virtual environment, the command on your path); the four fixes are made (they are in the order of work anyway, since they harm no other system); the Windows tests keep it working. Good: the README says what the code already does. Bad: one more system to keep in mind at every change. Cost: small beyond the fixes.
 
-*(b) WSL only.* In practice: the README stays as it is. Good: one fewer promise. Bad: you, and anyone else, use Windows itself unsupported.
+*(b) Only WSL.* In practice: the README stays as it is; using Windows itself is at your own risk; the Windows branches stay in the code. Good: one fewer promise. Bad: you, and anyone else, use Windows itself without a promise. Cost: none.
+
+**Who is affected.** You when you use Windows; any other Windows user.
+
+**The tradeoffs.** A promise that matches what the code already does, against one more system to keep working on every change.
+
+**What the evidence says and does not say.** The four faults were read, or imitated on Linux; nothing was run on Windows here. You have seen the tools work on Windows (`DEFERRED.md`).
 
 **Recommendation.** (a), as sys recommended: the work is mostly done.
 
-**What waits.** The README's promise and its Windows install steps.
+**What waits.** The README's promise and its Windows install steps. The four fixes come meanwhile (ST1, ST2).
 
 #### Q32. How to install on a Mac
 
-**The question.** Which way should the README give to install on a Mac (and on Linux and WSL)?
+**The question.** Which way of installing should the README give for a Mac (and for Linux and WSL)?
 
-**Why it comes up.** The README's `python3 -m pip install -e .` fails on a new Mac and on WSL (B57, read by sys).
+**Why it comes up.** The README says `python3 -m pip install -e .`. The systems review read what that does (sys-Y1): on a new Mac with only Apple's tools, `python3` is Python 3.9, which is too old for the tool; a Python from Homebrew refuses with "externally-managed-environment" and suggests a virtual environment that the README does not describe; on Ubuntu under WSL the same refusal, or no pip at all; and when pip installs for your account only, the command lands in a folder that is not on your path ("command not found"). The automatic tests never see this, because their machines give a Python that accepts the command.
 
 **The options.**
 
-*(a) A virtual environment in a fixed place,* with three commands. Good: works with every usual Python; `update` keeps working. Cost: small (K117 writes it as the default).
+*(a) A virtual environment in a fixed place.* In practice: three commands in the README: make an environment in `~/.ebook-processor/venv`, install the tool into it, and put the command on your path; `update` then keeps using that environment. Good: works with every usual Python, and `update` keeps working. Bad: three steps where there was one. Cost: small (it is written as the default meanwhile, K117).
 
-*(b) `pipx install -e`.* Good: one command. Bad: not checked with `update`.
+*(b) pipx.* In practice: one command, `pipx install -e`, makes the environment for you. Good: short to type. Bad: not checked with `update`, which installs with the tool's own Python.
 
-*(c) A small `install.sh`* that makes the environment and the link. Good: one step for a new user. Bad: a script to keep in step. Cost: small to medium.
+*(c) An install script.* In practice: one script that makes the environment and the link for you. Good: one step for a new user. Bad: a script to keep in step with the README. Cost: small to medium.
+
+**Who is affected.** A new user on a Mac or on WSL; your own Mac if its Python is affected (step 1 of the five-minute check says, N2).
+
+**The tradeoffs.** A few explicit commands that always work, against one command that is easier to type but less checked.
+
+**What the evidence says and does not say.** Read by sys from pip's, Homebrew's and Ubuntu's documented behaviour; nobody installed on a real Mac here.
 
 **Recommendation.** (a) now; (c) later if other people install the tool. sys recommended the same.
 
-**What waits.** Nothing beyond K117.
+**What waits.** Nothing beyond the README's new text (K117).
 
 #### Q33. Keeping the computer awake during a run
 
-**The question.** Should the tool keep the computer from sleeping while it processes books?
+**The question.** While the tool processes books, should it keep the computer from going to sleep?
 
-**Why it comes up.** A batch started in the evening may have done one or two books by morning, because the computer slept (sys-Y15, a guess; nothing is lost, the run waits).
+**Why it comes up.** A batch started in the evening may have done one or two books by morning, because the computer went to sleep (sys-Y15). Nothing is lost: the run waits, and goes on when the computer wakes. Nothing in the tool asks the system to stay awake. This is the systems reviewer's reasoning from how macOS and Windows sleep, not something anyone ran.
 
 **The options.**
 
-*(a) Yes, while a run processes, with a switch in Settings* (macOS's own `caffeinate`, Windows' system call). Good: a night's batch finishes. Bad: a laptop on battery stays awake. Cost: small.
+*(a) Yes, while a run is processing, with a switch in Settings.* In practice: you start a batch of ten books at night and go to bed; the Mac stays awake until the last book is done, then may sleep; the display can still turn off. Good: the night's work is done by morning. Bad: a laptop on battery runs down. Cost: small (macOS and Windows each have a standard way).
 
-*(b) No: a sentence in the README* (`caffeinate -i ebook-processor serve` on a Mac). Good: no code. Bad: you must remember it.
+*(b) No, a sentence in the README.* In practice: you start the app with `caffeinate -i ebook-processor serve` on a Mac when you want it to stay awake. Good: no code. Bad: you must remember it.
 
-*(c) Only while on mains power* (mine; macOS's tool has such a mode; not tried here). Good: no battery drain. Bad: an unplugged laptop still sleeps.
+*(c) Only while on mains power (mine).* In practice: plugged in, the computer stays awake for the run; on battery it sleeps as usual. Good: no drained battery. Bad: an unplugged laptop still stops overnight. Cost: small (macOS's tool has such a mode; not tried here).
 
-**What the evidence says.** A guess: nobody ran a long batch on a Mac or a Windows laptop.
+**Who is affected.** Laptops on macOS and Windows; a desktop that never sleeps is not affected.
+
+**The tradeoffs.** A night's work done by morning, against a computer that stays awake, and a battery that drains, while it works.
+
+**What the evidence says and does not say.** A guess from the systems' documented behaviour; step 7 of the five-minute check on your Mac shows its sleep settings (N2).
 
 **Recommendation.** (a) with the switch, as sys recommended; (c) if battery matters to you.
 
@@ -1504,29 +1636,33 @@ And one word to choose for a brief question inside a section. *(1) "Ephemeral qu
 
 #### Q34. A kept EPUBCheck report for the tests
 
-**The question.** May the tests keep EPUBCheck's report of a file by the file's hash, so that Java is started less often?
+**The question.** EPUBCheck is the official checker of EPUB files, and some tests run it to prove that the books the tool makes are valid. May the tests keep its report of a file, by a fingerprint of the file, so that it is not run again on the same file?
 
-**Why it comes up.** About twelve starts of Java take 53 to 58 s of a test run, and seven of the twelve check the same file (perf-P6, rt-perf). The approved plan of 22 November left a report cache out: "the cache would change the app, not only the tests" (`docs/reviews/PLAN.md:319`). P6 still adds a variable that the product reads (rt-perf: this is yours to decide, and the plan did not list it).
+**Why it comes up.** EPUBCheck runs on Java, and each start takes about four and a half seconds. The performance red team counted twelve starts of Java in a test run, 53 seconds in all, and seven of the twelve checked the same unchanged file (rt-perf; the plan measured 58 s, perf-P6). The plan of 22 November, which you approved, left a report cache out, with the reason "the cache would change the app, not only the tests" (`docs/reviews/PLAN.md:319`). The new proposal still adds a setting that the product itself reads, so rt-perf asks for your word.
 
 **The options.**
 
-*(a) Leave it.* Good: every test that names EPUBCheck runs it. Bad: about a minute per full run.
+*(a) Leave it.* In practice: every full test run starts Java twelve times. Good: every test named "with real EPUBCheck" runs it. Bad: about a minute of every full run. Cost: none.
 
-*(b) Reports kept for one test session only.* Good: every run still starts Java once per different file, so the tests still prove what their names say; about half the time saved. Cost: small.
+*(b) Reports kept for one test run only.* In practice: within one run, each different file is checked once (six starts instead of twelve), and the next run starts again from nothing. Good: every run still proves that EPUBCheck works; about half the time saved. Bad: a small change in the product's EPUBCheck code. Cost: small.
 
-*(c) Reports kept between runs, and one test always runs the real EPUBCheck.* Good: most of the time saved. Bad: the other tests read stored reports.
+*(c) Reports kept between runs, and one test always runs the real EPUBCheck.* In practice: after the first run, only that one test starts Java. Good: most of the time saved, and one test still proves the real call works. Bad: the other tests read stored reports.
 
-*(d) As the plan wrote it:* kept between runs. Bad: a test named "passes with real EPUBCheck" then reads a JSON file, and a new Java or a broken call would no longer fail any test (rt-perf).
+*(d) As the plan wrote it: reports kept between runs for every test.* In practice: after the first run no test starts Java. Good: the most time saved. Bad: a test named "passes with real EPUBCheck" then reads a stored file, so a new Java or a broken call would no longer fail any test (rt-perf).
 
-**Who is affected.** Only whoever runs the tests, and CI's time. A user's `--epubcheck` is not changed.
+**Who is affected.** Only whoever runs the tests, mostly the agents who build the next changes, and the time of the automatic tests. A user's `--epubcheck` is not changed by any option.
 
-**Recommendation.** (b).
+**The tradeoffs.** A faster test run, against tests that still prove that EPUBCheck really runs.
 
-**What waits.** K5.
+**What the evidence says and does not say.** rt-perf counted the starts and checked that the same files give the same fingerprints in two runs; nobody built or tried the cache.
+
+**Recommendation.** (b): it keeps what the tests prove and saves about half.
+
+**What waits.** The change (K5). Meanwhile as today.
 
 ### 6.9 Called a decision by a source, decided here
 
-These were put to the owner by a source, or hide a small product choice, and this report decides them as technical choices or as corrections. Overrule any of them by saying so.
+These were put to the owner by a source, or hide a small product choice, and this report decides them as technical choices or as corrections. Overrule any of them by saying so. Three rows change what you would see; they are marked **You would notice**, so that overruling them is a real choice.
 
 | Source | What it asked | Decided here | Why it is not a question |
 | --- | --- | --- | --- |
@@ -1536,7 +1672,7 @@ These were put to the owner by a source, or hide a small product choice, and thi
 | perf-D4 | Force `reading.json` to disk at every save | Yes for stores written on an action of yours; not for `reading.json` until its cost on the Mac is measured (K46, N2) | A durability setting with no visible effect; only its cost is unknown |
 | perf-D7 | Show a command's progress in the app | Yes, every event stored (K54) | The app shows "Starting" for a whole run: a defect (rt-pages, rt-perf) |
 | perf-D8 | `pytest-xdist` | Try it on a branch (K6) | Tooling |
-| pages-O5 | Enter after a miss | Continue has the focus (K104) | rt-pages: the reread's focus is an accident of a general rule |
+| pages-O5 | Enter after a miss | Continue has the focus (K104) | rt-pages: the reread's focus is an accident of a general rule. **You would notice:** at a checkpoint, after you mark an open question "Incorrect", Enter goes on to the next question; to reread the section you press Tab once more, or click it. Today Enter starts the reread |
 | pages-O12 | Settings the app does not know | Keep them; judge only the changed name; a stored wrong value is ignored (K44) | Technical (rt-pages); keeping them lets an older version leave a newer one's settings alone |
 | model-M13 | What a change of the instructions should do to a run | Record the version per part and name both in the report; never refuse to continue (K71) | Refusing would spend the plan again |
 | study-D9 | Keep or drop the answers of a question that left the book | Keep, and do not count (K37) | The reviewer's kinder rule; it loses nothing |
@@ -1544,10 +1680,10 @@ These were put to the owner by a source, or hide a small product choice, and thi
 | sec-X13 | How to make the cards' text file safe | A README note; the file's text is not changed (K90) | Other apps read that text as written |
 | io-F5 | Drop or refuse a spine that lists a document twice | Drop, with a warning (K64) | What users want (io); EPUBCheck calls it an error anyway |
 | io-F6 | Prefer Western European when guessing an encoding | Take the detector's best answer, and warn (K92) | The detector was right in every wrong case |
-| io-F11 | How long a passage in the exports may be | Cut at 4,000 characters at a sentence end (K95) | A card's passage is a reminder; only broken books pass it |
+| io-F11 | How long a passage in the exports may be | Cut at 4,000 characters at a sentence end (K95) | A card's passage is a reminder; only broken books pass it. **You would notice:** in the Anki deck and the cards' text file, a supporting passage longer than about 4,000 characters (a long page of text) ends with "…"; the book, the reader and Practice are not changed |
 | pages-U2 step 4 | What Space does while the contents are open | The contents panel has the focus and Space acts in it, said in the commit (K104) | Follows from giving the panel the keyboard |
 | pages-U2 step 11 | A keyboard trap at a checkpoint | Not done (K105) | A checkpoint is not modal |
-| pages-U7 item 5 | A page that loads again when its tab gets the focus | Yes, at most once in two seconds, never over an open form (K106) | Comfort with no risk to data once guarded |
+| pages-U7 item 5 | A page that loads again when its tab gets the focus | Yes, at most once in two seconds, never over an open form (K106) | Comfort with no risk to data once guarded. **You would notice:** when you come back to a tab of the app (for example after adding a book from a terminal, or changing something in another tab), the library or the book's page brings itself up to date within two seconds; nothing you are typing is redrawn |
 | pages-U6 item 6, sys-Y11's header | A line when the app was started again in another version | Not now (K113) | Never produced; technical |
 | pages-U11 item 1 | Minutes since the last step on a run's page | Not now (K54) | The Activity list shows each event's time |
 | pages-U5 part A | Which notice wins when two arrive | Both may stand, as in the reader today (K24) | A detail of the page |

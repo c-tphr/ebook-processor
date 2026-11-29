@@ -17,6 +17,10 @@ Asked from 29 November 2026 on.
 | Q7. Books not in English | A warning only, for now (option a') | The owner explicitly wants to return to support for Chinese, Japanese, Korean and other scripts that are not Latin: it is in `DEFERRED.md` |
 | Q8. Other programs and accounts on the computer | No key; a sentence in the README (option a) | |
 | Q9. Who may read the files the tool writes | Everything readable by the owner's account only, the notes included (option d) | Sharing an output with another account then needs a change of its permission by hand |
+| Q10. Web pictures in a local file | A tick on the form for each file: "Fetch the pictures from the web" (option c) | The report had recommended fetching at Process (b). Still to ask: whether the tick is on or off when the form opens |
+| Q11. The card you just forgot | At least one other card comes between, whenever any other card waits (option b) | The cut of the interval to one day after a quick second miss stays for now |
+| Q12. What "new cards per day" counts | Every new card shown for the first time that day, remembered or not (option b) | |
+| Q13. A first review skipped for weeks | Keep the credit for the whole wait (option a) | No change to the code |
 
 ## The check-and-revise project (from Q6)
 

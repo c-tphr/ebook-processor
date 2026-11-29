@@ -185,6 +185,15 @@ def serve_command(record: dict[str, Any] | None) -> list[str]:
     return cmd
 
 
+def restart(cmd: list[str]) -> None:
+    """Become the app again: on POSIX this process is replaced by it. On Windows ``execv`` does not quote its
+    arguments, so a space in the user's name or in ``--data`` would break the start: the app is run as a child
+    there, and this process ends with its exit status."""
+    if os.name == "nt":
+        sys.exit(subprocess.call(cmd))
+    os.execv(cmd[0], cmd)
+
+
 def commands_at_work(running: list[dict[str, Any]]) -> list[str]:
     """The commands that work by themselves in the default library or in a library of a running app, as
     "process PID" (``running.lock_holder``). Their code and their instructions must not change under them."""
@@ -201,7 +210,7 @@ def commands_at_work(running: list[dict[str, Any]]) -> list[str]:
 
 def update(serve: bool = True, force: bool = False, say: Callable[[str], None] = print,
            installer: Callable[[Path], None] = install,
-           launch: Callable[[list[str]], Any] = lambda cmd: os.execv(cmd[0], cmd), branch: str = BRANCH) -> int:
+           launch: Callable[[list[str]], Any] = lambda cmd: restart(cmd), branch: str = BRANCH) -> int:
     """Run the update to the latest ``branch``. Returns the exit status (0 done). With ``serve``, it ends by
     becoming the app."""
     repo = repo_root()

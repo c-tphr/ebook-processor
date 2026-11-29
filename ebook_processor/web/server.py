@@ -751,6 +751,7 @@ def serve(data: Path, host: str, port: int, open_browser: bool, notes_folder: Pa
         if update.same_folder(record.get("data"), data):
             raise PipelineError(f"The app is already running for this library, at http://localhost:{record['port']}/. "
                                 "Open that address, or stop that app first.")
+    print(f"ebook-processor {__version__} is starting ...", flush=True)  # the tools are asked next: that can take a while
     presence = running.Presence(data, "app", lambda text: print(text, flush=True))
     presence.claim()  # the library may be open on another computer: then this app does not start
     try:
@@ -759,6 +760,9 @@ def serve(data: Path, host: str, port: int, open_browser: bool, notes_folder: Pa
         presence.stop()
         raise PipelineError(f"the app cannot listen on port {port} ({exc.strerror or exc}). Is it already running? "
                             "Give --port to use another port.") from exc
+    except BaseException:
+        presence.stop()
+        raise
     port = server.server_address[1]
     library: Jobs = server.RequestHandlerClass.jobs
     presence.on_other = library.seen_elsewhere

@@ -424,3 +424,62 @@ def test_stop_is_seen_at_once_while_a_name_lookup_hangs(monkeypatch):
     started = time.monotonic()
     assert halt() == "cancel" and time.monotonic() - started < 2
     assert not link.lost() and time.monotonic() - started < 2   # the last answer, at once
+
+
+# --------------------------------------------------------------------------
+# Windows: the restart; short tool calls
+
+
+def test_a_short_tool_call_that_hangs_ends_within_its_limit_with_all_it_started(tmp_path):
+    import subprocess
+
+    from ebook_processor import llm
+    from tests.programs import alive, make_program
+
+    child = tmp_path / "child.pid"
+    program = make_program(tmp_path / "bin", "tool", "import subprocess, sys, pathlib, time\n"
+                           "grandchild = subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(120)'])\n"
+                           f"pathlib.Path({str(child)!r}).write_text(str(grandchild.pid))\ntime.sleep(120)\n")
+    started = time.monotonic()
+    with pytest.raises(subprocess.TimeoutExpired):
+        llm.run_short([program, "--version"], 2)
+    assert time.monotonic() - started < 15
+    until = time.monotonic() + 10
+    while alive(int(child.read_text())) and time.monotonic() < until:
+        time.sleep(0.1)
+    assert not alive(int(child.read_text()))                   # what the tool started is gone too
+    done = llm.run_short([sys.executable, "-c", "print('1.2.3')"], 30)
+    assert done.returncode == 0 and done.stdout.strip() == "1.2.3"
+
+
+@pytest.mark.skipif(os.name != "nt", reason="on POSIX the restart replaces the process (os.execv)")
+def test_the_restart_on_windows_starts_a_program_whose_path_holds_a_space(tmp_path):
+    from tests.programs import make_program
+
+    said = tmp_path / "said.txt"
+    program = make_program(tmp_path / "with space", "app", f"import pathlib, sys\npathlib.Path({str(said)!r}).write_text(' '.join(sys.argv[1:]))\n")
+    with pytest.raises(SystemExit) as ended:
+        update.restart([program, "--data", str(tmp_path / "my library")])
+    assert ended.value.code == 0 and said.read_text() == f"--data {tmp_path / 'my library'}"
+
+
+def test_the_restart_on_posix_becomes_the_app(monkeypatch):
+    calls = []
+    monkeypatch.setattr(update.os, "name", "posix")
+    monkeypatch.setattr(update.os, "execv", lambda path, args: calls.append((path, args)))
+    update.restart(["/usr/bin/app", "serve"])
+    assert calls == [("/usr/bin/app", ["/usr/bin/app", "serve"])]
+
+
+def test_serve_says_it_is_starting_before_it_asks_the_tools(tmp_path, monkeypatch, capsys):
+    from ebook_processor.web import server
+
+    monkeypatch.setenv("EBOOK_PROCESSOR_HOME", str(tmp_path / "home"))
+
+    def asked():
+        assert "is starting ..." in capsys.readouterr().out
+        raise Started()
+    monkeypatch.setattr(server, "claude_status", asked)
+    with pytest.raises(Started):
+        server.serve(tmp_path / "data", "127.0.0.1", 0, False)
+    assert not (tmp_path / "data" / running.OPEN_ON).exists()   # a start that fails leaves no mark

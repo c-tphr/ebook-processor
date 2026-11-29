@@ -256,6 +256,16 @@ def _end_tree(proc: subprocess.Popen[str]) -> None:
         pass
 
 
+def run_short(cmd: list[str], timeout: float, input: str = "", cwd: str | None = None) -> subprocess.CompletedProcess[str]:
+    """A short call of a tool (its version, its models), like ``subprocess.run`` with a time limit. At the limit
+    the whole of it is ended, also what a script (npm's ``.cmd`` on Windows) started, and
+    ``subprocess.TimeoutExpired`` is raised: ``subprocess.run`` would wait for such a grandchild."""
+    try:
+        return run_process(cmd, input, cwd or os.getcwd(), timeout)
+    except _Halted:
+        raise subprocess.TimeoutExpired(cmd, timeout) from None
+
+
 def run_process(cmd: list[str], prompt: str, cwd: str, timeout: float,
                 halt: Callable[[], str | None] | None = None) -> subprocess.CompletedProcess[str]:
     """Run a program to its end with ``prompt`` as its input, like ``subprocess.run``, but so that it can be
@@ -404,7 +414,7 @@ class ClaudeCodeBackend:
 "(https://code.claude.com/docs/en/setup), run 'claude' once and sign in, then try again. To use Codex "
                 "instead, choose a Codex model (--model codex).")
         try:
-            out = subprocess.run([path, "--version"], capture_output=True, text=True, timeout=60)
+            out = run_short([path, "--version"], 60)
         except (OSError, subprocess.TimeoutExpired) as exc:
             raise BackendUnavailable(f"Claude Code could not be started: {exc}") from exc
         self.version = out.stdout.strip() or None
@@ -423,8 +433,7 @@ class ClaudeCodeBackend:
                "--tools", ""]
         try:
             with tempfile.TemporaryDirectory(prefix="ebook-processor-") as tmp:
-                proc = subprocess.run(cmd, input=request + "\n", capture_output=True, text=True, encoding="utf-8",
-                                      timeout=timeout, cwd=tmp)
+                proc = run_short(cmd, timeout, request + "\n", tmp)
         except (OSError, subprocess.TimeoutExpired):
             return []
         for line in proc.stdout.splitlines():
@@ -593,8 +602,8 @@ class CodexBackend:
                 "(npm install -g @openai/codex), run 'codex login' and sign in with your ChatGPT account, then "
                 "try again.")
         try:
-            version = subprocess.run([path, "--version"], capture_output=True, text=True, timeout=60)
-            login = subprocess.run([path, "login", "status"], capture_output=True, text=True, timeout=60)
+            version = run_short([path, "--version"], 60)
+            login = run_short([path, "login", "status"], 60)
         except (OSError, subprocess.TimeoutExpired) as exc:
             raise BackendUnavailable(f"Codex could not be started: {exc}") from exc
         said = f"{login.stdout}\n{login.stderr}"
@@ -699,8 +708,7 @@ class CodexBackend:
         """``codex debug models``: first as Codex refreshes it, then as shipped with the program."""
         said = ""
         for extra in ([], ["--bundled"]):
-            proc = subprocess.run([self.program(), "debug", "models", *extra], capture_output=True, text=True,
-                                  encoding="utf-8", timeout=timeout)
+            proc = run_short([self.program(), "debug", "models", *extra], timeout)
             try:
                 catalogue = json.loads(proc.stdout).get("models")
             except (ValueError, AttributeError):

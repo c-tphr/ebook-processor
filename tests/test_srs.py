@@ -232,3 +232,99 @@ def test_an_answer_overruled_after_it_was_taken_in_puts_the_card_right():
     a, b = store["cards"]["a"], store["cards"]["b"]
     assert a["state"] == "learned" and [r["remembered"] for r in a["reviews"]] == [True] and a["reviews"][0]["text"] == "lighthouse"
     assert [r["remembered"] for r in b["reviews"]] == [False, True] and not srs.take_in(store, state, S, D)
+
+
+# --------------------------------------------------------------------------
+# Practice across several books
+
+
+def met_at_its_checkpoint(call, jid: str, qid: str, day: dt.date, grade: str = "correct") -> None:
+    """The reader answers a question at its checkpoint on ``day``, past its section."""
+    at = f"{day.isoformat()}T09:00:00"
+    state = call("GET", f"/api/jobs/{jid}/reading")[1]
+    state.update(position={"chapter": 3, "word": 0, "mode": "page"}, x_furthest={"chapter": 3, "word": 0},
+                 x_attempts=state.get("x_attempts", []) + [{"id": qid, "at": at, "grade": grade, "text": "", "where": "read"}],
+                 grades={**state.get("grades", {}), qid: {"first": grade, "at": at}})
+    assert call("PUT", f"/api/jobs/{jid}/reading", json_body=state)[0] == 200
+
+
+def practise_all(call, only: str | None = None, remembered: bool = True) -> list[tuple[str, str]]:
+    """Answer every card Practice offers now; gives (book, card) in the order they came."""
+    seen = []
+    q = f"?job={only}" if only else ""
+    now = call("GET", "/api/practice" + q)[1]
+    while now["card"] and len(seen) < 50:
+        seen.append((now["card"]["job"], now["card"]["id"]))
+        body = {"job": now["card"]["job"], "id": now["card"]["id"], "remembered": remembered, **({"only": only} if only else {})}
+        now = call("POST", "/api/practice/answer", json_body=body)[1]
+    return seen
+
+
+def due_of(app, jid: str, qid: str) -> str:
+    return json.loads((app.data / jid / "srs.json").read_text(encoding="utf-8"))["cards"][qid]["due"]
+
+
+def two_books(call) -> tuple[str, str]:
+    call("PUT", "/api/practice/settings", json_body={"fuzz": False})
+    first = call("POST", "/api/books/import?name=first.prepared.epub", PREPARED.read_bytes())[1]["id"]
+    second = call("POST", "/api/books/import?name=second.prepared.epub", PREPARED.read_bytes())[1]["id"]
+    return first, second
+
+
+def test_practice_across_books_shows_the_most_overdue_card_first_and_the_earliest_next_day(app):
+    call, clock = app
+    first, second = two_books(call)
+    met_at_its_checkpoint(call, second, "c0001-p1", D)              # the second book's card is learned first
+    practise_all(call)
+    clock["today"] = D + dt.timedelta(days=20)
+    met_at_its_checkpoint(call, first, "c0001-p1", clock["today"])
+    practise_all(call)                                              # both cards are reviewed today, then wait
+    dues = {jid: due_of(call.app, jid, "c0001-p1") for jid in (first, second)}
+    counts = call("GET", "/api/practice")[1]["counts"]
+    assert counts["next_due"] == min(dues.values()) and counts["next_count"] == list(dues.values()).count(min(dues.values()))
+    clock["today"] = D + dt.timedelta(days=400)                     # both are due; the one due earlier comes first
+    shown = call("GET", "/api/practice")[1]["card"]
+    assert shown["job"] == min(dues, key=dues.get)
+
+
+def test_practice_across_books_takes_the_card_forgotten_longest_ago_first(app):
+    from ebook_processor import store
+
+    call, clock = app
+    first, second = two_books(call)
+    for jid in (first, second):
+        met_at_its_checkpoint(call, jid, "c0001-p1", D)
+    practise_all(call)
+    clock["today"] = D + dt.timedelta(days=400)                     # both due
+    for jid in (second, first):                                     # forgotten: the second book's card first
+        stamp = store.now()
+        assert call("POST", "/api/practice/answer", json_body={"job": jid, "id": "c0001-p1", "remembered": False})[0] == 200
+        while store.now() == stamp:                                 # the next answer is at a later time
+            pass
+    shown = call("GET", "/api/practice")[1]["card"]
+    assert (shown["job"], shown["again"]) == (second, True)
+
+
+def test_a_practice_answer_takes_in_the_readers_answers_first(app):
+    call, _ = app
+    jid, _ = two_books(call)
+    met_at_its_checkpoint(call, jid, "c0001-p1", D)                 # no look at Practice since
+    status, _ = call("POST", "/api/practice/answer", json_body={"job": jid, "id": "c0001-p1", "remembered": True})
+    assert status == 200 and "c0001-p1" in json.loads((call.app.data / jid / "srs.json").read_text(encoding="utf-8"))["cards"]
+
+
+def test_a_books_own_practice_has_no_card_of_the_notes(make_web_app, tmp_path):
+    import shutil
+
+    from ebook_processor import assist
+    from tests.paths import LIBRARY
+
+    shutil.copytree(LIBRARY, tmp_path / "library")
+    app = make_web_app(data=tmp_path / "library" / "books", model=None, today=D)
+    call = app.function()
+    every = practise_all(call)
+    assert any(job == assist.DECK for job, _ in every)                 # the notes' card is in Practice for all books
+    book = next(j["id"] for j in app.call("GET", "/api/jobs").data["jobs"] if j.get("kind") != "imported" and j["practice"])
+    app.jobs.today = lambda: D + dt.timedelta(days=400)
+    own = practise_all(call, only=book)
+    assert own and all(job == book for job, _ in own)

@@ -293,10 +293,14 @@ def test_the_graph_a_neighbourhood_what_to_revisit_and_the_timeline(app):
     os.utime(app.folder / "Alone.md", (then, then))
     app.jobs.vault().refresh(force=True)
     line = app("GET", "/api/timeline")[1]
-    assert [d["day"] for d in line["days"]] == [today, "2026-03-09", "2026-01-05"]
+    # the days as the app shows them: in this computer's own time zone, whatever it is
+    utc = datetime.timezone.utc
+    edited = datetime.datetime(2026, 3, 9, 12, tzinfo=utc).astimezone().date().isoformat()
+    written = datetime.datetime(2026, 1, 5, 12, tzinfo=utc).astimezone().date().isoformat()
+    assert [d["day"] for d in line["days"]] == [today, edited, written]
     assert [n["id"] for n in line["days"][1]["edited"]] == [alone["id"]] and [n["id"] for n in line["days"][2]["written"]] == [b["id"]]
     assert b["id"] in {n["id"] for n in line["days"][0]["edited"]} and b["id"] not in {n["id"] for n in line["days"][0]["written"]}
-    assert [d["day"] for d in app("GET", "/api/timeline?before=2026-03-09")[1]["days"]] == ["2026-01-05"]
+    assert [d["day"] for d in app("GET", f"/api/timeline?before={edited}")[1]["days"]] == [written]
     assert app("GET", "/api/timeline?before=yesterday")[0] == 400
     # a day holds so many of a kind and says how many there are: a copied folder has every note on one day
     assert day["counts"] == {"written": 3, "edited": 0, "quick": 1} and day["books"][0]["counts"] == {"highlights": 1, "notes": 1}

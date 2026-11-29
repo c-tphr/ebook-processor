@@ -229,6 +229,23 @@ def test_a_note_changed_on_disk_is_not_written_over(vault):
     assert vault.save(made["id"], "Typed in the app", None, forced["token"])["token"] == forced["token"]  # nothing to write
 
 
+def test_a_link_that_could_not_be_rewritten_is_reported(vault, monkeypatch):
+    old = vault.create("Old name", "")
+    vault.create("First", "A [[Old name]].")
+    vault.create("Second", "Another [[Old name]].")
+    real = Vault._write
+
+    def refuse_first(self, path, text):
+        if path.name == "First.md":
+            raise VaultError("First.md is open in another program")
+        return real(self, path, text)
+    monkeypatch.setattr(Vault, "_write", refuse_first)
+    renamed = vault.rename(old["id"], "New name")
+    assert renamed["relinked"] == 1 and renamed["not_relinked"] == ["First.md"]
+    assert "[[Old name]]" in (vault.root / "First.md").read_text(encoding="utf-8")
+    assert "[[New name]]" in (vault.root / "Second.md").read_text(encoding="utf-8")
+
+
 def test_rename_moves_the_file_and_rewrites_every_link(vault):
     old = vault.create("Old name", "See [[Old name#Part]] and myself.\n\n## Part\n")
     a = vault.create("First", "A [[Old name]], an [[old NAME|alias]], a part [[Old name#Part]], an embed ![[Old name]],\n"

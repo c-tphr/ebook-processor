@@ -314,3 +314,9 @@ def test_a_second_page_of_a_book_does_not_remove_the_answers_of_the_first(app):
     kept = app("GET", f"/api/jobs/{jid}/reading")[1]
     assert [a["text"] for a in kept["x_attempts"]] == ["typed"] and kept["x_stats"]["seconds"]["page"] == 1800
     assert app("GET", "/api/practice")[1]["counts"]["cards"] == 1
+
+
+def test_the_reading_speed_is_kept_within_its_range():
+    for wpm, kept in ((59, 240), (1201, 240), (True, 240), (60, 60), (1200, 1200), (320, 320)):
+        state = reading.clean_state({"overrides": {"wpm": wpm}}, "sha", set())
+        assert state["overrides"]["wpm"] == kept, wpm

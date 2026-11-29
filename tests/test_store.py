@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 import sys
 import threading
 
@@ -76,3 +77,13 @@ def test_a_stored_file_is_loaded_or_an_empty_store_is_given(tmp_path):
     path.write_text('{"version": 2, "items": ["x"]}', encoding="utf-8")
     assert store.load_json(path, 2, empty, lambda d: isinstance(d.get("items"), list))["items"] == ["x"]
     assert store.now().endswith("Z") and len(store.now()) == 20
+
+
+def test_a_forced_write_reaches_the_disk(tmp_path, monkeypatch):
+    synced: list[int] = []
+    real = os.fsync
+    monkeypatch.setattr(os, "fsync", lambda fd: synced.append(fd) or real(fd))
+    store.write_json(tmp_path / "state.json", {"a": 1}, sync=True)
+    assert len(synced) == 1
+    store.write_json(tmp_path / "state.json", {"a": 2})
+    assert len(synced) == 1                                     # a write that is not forced is not forced

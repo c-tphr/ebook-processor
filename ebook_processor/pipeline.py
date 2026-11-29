@@ -1190,7 +1190,9 @@ def read_check(reply: Any, wanted: dict[str, tuple[dict[str, Any], set[str]]], j
                        "evidence": clean_text(entry.get("evidence")),
                        "problem": "" if passed else clean_text(entry.get("problem")) or "The checker gave no reason.",
                        "suggested_fix": "" if passed else clean_text(entry.get("suggested_fix")),
-                       "minor_note": clean_text(entry.get("minor_note")) if passed else ""}
+                       # a problem stated beside a pass is kept as a note: the question still passes (D6, M6)
+                       "minor_note": " ".join(t for t in (clean_text(entry.get("minor_note")), clean_text(entry.get("problem")))
+                                              if t) if passed else ""}
     for qid in wanted:
         if qid not in usable and not any(p.startswith(qid) for p in problems):
             problems.append(f"{qid} has no entry; judge every question listed")

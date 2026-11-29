@@ -82,3 +82,16 @@ def test_a_misspelt_reference_and_a_citation_after_the_question_s_place_are_name
     reply = {"prompts": [{"id": "c0001-p1", "supported_by_section": True, "citations": ["d01-p00​1"]}]}
     _, _, problems = pipeline.read_check(reply, {"c0001-p1": ({"id": "c0001-p1"}, {"d01-p001"})}, {}, criteria)
     assert "is not written as a paragraph reference" in problems[0]
+
+
+def test_a_problem_stated_beside_a_pass_is_kept_as_a_note_and_the_question_passes(tmp_path):
+    def noted(role, reply):
+        if role == "check":
+            for entry in reply["prompts"]:
+                if entry["id"] == "c0001-p1":
+                    entry["problem"] = "The answer could name the year."
+        return reply
+    run_book(FIXTURE, tmp_path / "out", SHORT, backend=through(Script(), noted))
+    q = next(q for q in state_of(tmp_path / "out")["questions"] if q["id"] == "c0001-p1")
+    assert q["status"] == "passed" and q["minor_note"] == "The answer could name the year." and q["problem"] == ""
+    assert "The answer could name the year." in (tmp_path / "out" / "fixture.report.md").read_text(encoding="utf-8")

@@ -28,15 +28,16 @@ def book(tmp_path: Path, kind: str) -> Path:
     if kind == "short":
         chapters = [(f"c{n:03d}.xhtml", xhtml(f"<h1>Note {n}</h1><p>{WORDS * 3}</p>")) for n in range(600)]
     elif kind == "many":
-        chapters = [(f"c{n:03d}.xhtml", xhtml(f"<h1>Chapter {n}</h1><p>{WORDS * 4}</p>")) for n in range(300)]
+        chapters = [(f"c{n:03d}.xhtml", xhtml(f"<h1>Chapter {n}</h1><p>{WORDS * 8}</p>")) for n in range(300)]
     else:
-        chapters = [(f"{'a-chapter-with-a-name-that-goes-on-' * 3}{n:03d}.xhtml", xhtml(f"<h1>Chapter {n}</h1><p>{WORDS * 4}</p>"))
+        chapters = [(f"{'a-chapter-with-a-name-that-goes-on-' * 3}{n:03d}.xhtml", xhtml(f"<h1>Chapter {n}</h1><p>{WORDS * 8}</p>"))
                     for n in range(200)]
     return make_epub(tmp_path / f"{kind}.epub", chapters)
 
 
 SENTENCES = {
-    "short": "This book would get at least 600 sections. The e-reader's checkpoint file can hold 512",
+    "short": "This book would get at least 600 sections, unless most of its short chapter files are left out as front or "
+             "back matter. The e-reader's checkpoint file can hold 512",
     "many": "This book has 300 chapter files. The e-reader's checkpoint file can name 256.",
     "names": "The names of this book's chapter files are longer together than the e-reader's checkpoint file can hold.",
 }
@@ -46,7 +47,9 @@ SENTENCES = {
 def test_each_book_is_refused_before_any_call_with_its_own_sentence(kind, tmp_path):
     epub = book(tmp_path, kind)
     limits = book_limits(load_book(epub), SHORT)
-    assert any(SENTENCES[kind] in entry["sentence"] and entry["certain"] for entry in limits)
+    # a short file may be front or back matter, which the drafter may leave out: likely, not certain
+    assert any(SENTENCES[kind] in entry["sentence"] and entry["certain"] == (kind != "short") and entry["likely"]
+               and not entry["helps"] for entry in limits)
     backend = Script().backend()
     with pytest.raises(PipelineError) as refused:
         run_book(epub, tmp_path / "out", SHORT, backend=backend)
@@ -103,3 +106,19 @@ def test_the_estimate_says_so_and_counts_short_documents(tmp_path, capsys):
     assert steer.estimate(words, SHORT)["words"] == sum(words) > 0               # short documents count
     assert cli.main(["estimate", str(epub), "--density", "short"]) == 0
     assert SENTENCES["short"] in capsys.readouterr().out
+
+
+def test_the_stand_in_cuts_each_file_of_the_body_into_a_section_of_its_own(tmp_path):
+    """The rule behind "certain": a file of the body is in at least one section, and a section in one file."""
+    epub = book(tmp_path, "many")
+    run_book(epub, tmp_path / "out", SHORT, backend=Script().backend(), without_ereader=True)
+    sections = state_of(tmp_path / "out")["sections"]
+    assert len({s["chapter_href"] for s in sections}) == 300 and len(sections) >= 300
+
+
+def test_only_a_longer_section_length_can_help_the_estimate_s_entry():
+    from ebook_processor.prep.limits import limits_of
+    likely = limits_of([450_000], 20, SHORT)                                     # one long file: about 530 sections at least
+    assert [(e["limit"], e["certain"], e["likely"], e["helps"]) for e in likely] == [("sections", False, True, True)]
+    assert "A longer section length gives fewer." in likely[0]["sentence"]
+    assert limits_of([450_000], 20, from_options(density="long")) == []

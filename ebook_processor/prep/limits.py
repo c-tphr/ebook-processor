@@ -201,12 +201,14 @@ def check_limits(raw: bytes, data: Any) -> list[Limit]:
 
 def book_limits(book: Any, settings: Any) -> list[dict[str, Any]]:
     """The limits of the checkpoint file that ``book`` (a ``prep.epub.Book``) will exceed, known before any model
-    call. Each entry: ``{"limit": "chapters" | "names" | "sections", "have", "most", "certain", "sentence"}``.
+    call. Each entry: ``{"limit": "chapters" | "names" | "sections", "have", "most", "certain", "likely", "helps",
+    "sentence"}``.
 
-    Certain: the chapter files with text (each is a distinct ``chapter_href``), the bytes of their names, and the
-    least number of sections, one for each document with words (a section does not cross chapter files). Likely
-    (``certain`` False, ``likely`` True): the fewest sections the estimate gives at this section length is over the
-    limit, where a longer section length helps. Only possible (both False): the most it gives is over the limit."""
+    Certain: the chapter files of the body (each is a distinct ``chapter_href``), the bytes of the names, and the
+    least number of sections, one for each such file. Likely (``certain`` False, ``likely`` True): the same counted
+    with the short files, which may be left out as front or back matter, or the fewest sections the estimate gives
+    at this section length, where a longer section length helps. Only possible (both False): the most the estimate
+    gives is over the limit. ``limits_of`` says how a file of the body is told."""
     docs = [sd for sd in book.spine if sd.is_xhtml and sd.blocks and sd.words]  # as steer.chapter_list has them
     return limits_of([len(sd.words) for sd in docs], chapter_names(book), settings)
 
@@ -216,31 +218,45 @@ def chapter_names(book: Any) -> int:
     return sum(len(sd.href.encode("utf-8")) + 1 for sd in book.spine if sd.is_xhtml and sd.blocks and sd.words)
 
 
+SHORT_DOCUMENT = 150  # words; a shorter document may be left out as front or back matter (a title page, a dedication)
+
+
 def limits_of(doc_words: list[int], names: int, settings: Any) -> list[dict[str, Any]]:
-    """``book_limits`` from the words of each chapter file with text and the bytes of their names."""
+    """``book_limits`` from the words of each chapter file with text and the bytes of their names.
+
+    Each document of the body gets at least one section: the drafter may leave out only front matter, back matter
+    and an editor's text, and a section does not cross chapter files. A short document may be such matter, so it
+    counts towards a limit that is likely, not certain. (A long document of back matter, an index or collected
+    notes, may also be left out; a book over a limit only by a few such documents is the one case where "certain"
+    is not.) ``helps``: a longer section length gives fewer sections."""
     from ..steer import estimate  # the tool's estimate; this module is otherwise the engine's alone
 
+    body = sum(w >= SHORT_DOCUMENT for w in doc_words)
     out: list[dict[str, Any]] = []
+
+    def entry(limit: str, have: int, most: int, certain: bool, sentence: str, likely: bool = True, helps: bool = False) -> None:
+        out.append({"limit": limit, "have": have, "most": most, "certain": certain, "likely": likely, "helps": helps,
+                    "sentence": sentence})
+
     if len(doc_words) > MAX_CHAPTERS:
-        out.append({"limit": "chapters", "have": len(doc_words), "most": MAX_CHAPTERS, "certain": True, "likely": True,
-                    "sentence": f"This book has {len(doc_words)} chapter files. The e-reader's checkpoint file can name "
-                                f"{MAX_CHAPTERS}."})
+        entry("chapters", len(doc_words), MAX_CHAPTERS, body > MAX_CHAPTERS,
+              f"This book has {len(doc_words)} chapter files. The e-reader's checkpoint file can name {MAX_CHAPTERS}."
+              + ("" if body > MAX_CHAPTERS else " Only short ones that are front or back matter may be left out."))
     if names > STRING_POOL_BYTES:
-        out.append({"limit": "names", "have": names, "most": STRING_POOL_BYTES, "certain": True, "likely": True,
-                    "sentence": "The names of this book's chapter files are longer together than the e-reader's "
-                                "checkpoint file can hold."})
+        entry("names", names, STRING_POOL_BYTES, body == len(doc_words),
+              "The names of this book's chapter files are longer together than the e-reader's checkpoint file can hold.")
     if len(doc_words) > MAX_SECTIONS:
-        out.append({"limit": "sections", "have": len(doc_words), "most": MAX_SECTIONS, "certain": True, "likely": True,
-                    "sentence": f"This book would get at least {len(doc_words)} sections. The e-reader's checkpoint file "
-                                f"can hold {MAX_SECTIONS}; a longer section length cannot help, because a section "
-                                "does not cross chapter files."})
+        entry("sections", len(doc_words), MAX_SECTIONS, body > MAX_SECTIONS,
+              f"This book would get at least {body if body > MAX_SECTIONS else len(doc_words)} sections"
+              + ("" if body > MAX_SECTIONS else ", unless most of its short chapter files are left out as front or back matter")
+              + f". The e-reader's checkpoint file can hold {MAX_SECTIONS}; a longer section length cannot help, because "
+                "a section does not cross chapter files.")
         return out
     low, high = estimate(doc_words, settings)["sections"]
     if high > MAX_SECTIONS:
-        out.append({"limit": "sections", "have": low if low > MAX_SECTIONS else high, "most": MAX_SECTIONS,
-                    "certain": False, "likely": low > MAX_SECTIONS,
-                    "sentence": f"This book may get more than {MAX_SECTIONS} sections. A longer section length "
-                                "gives fewer."})
+        entry("sections", low if low > MAX_SECTIONS else high, MAX_SECTIONS, False,
+              f"This book may get more than {MAX_SECTIONS} sections. A longer section length gives fewer.",
+              likely=low > MAX_SECTIONS, helps=True)
     return out
 
 

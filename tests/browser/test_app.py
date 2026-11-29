@@ -197,3 +197,44 @@ def test_a_book_too_large_for_the_e_reader_is_stopped_and_can_go_on_without_its_
             break
         page.wait_for_timeout(100)
     assert all(j["id"] != made for j in book.call("GET", "/jobs")["jobs"])
+
+
+def test_where_a_longer_section_length_helps_the_form_offers_to_change_it(page: Page, book: App):
+    likely = {"error": "This book may get more than 512 sections. A longer section length gives fewer. Without the e-reader edition ...",
+              "code": "too_large", "limits": [{"limit": "sections", "have": 530, "most": 512, "certain": False, "likely": True,
+                                               "helps": True, "sentence": "This book may get more than 512 sections."}]}
+    page.goto(book.url + "/#/add")
+    page.locator("#app form input[type=file]").set_input_files(str(FIXTURE))
+    page.route("**/api/jobs?*", lambda route: route.fulfill(status=409, content_type="application/json", body=json.dumps(likely))
+               if route.request.method == "POST" else route.continue_())
+    page.get_by_role("button", name="Process book").click()
+    box = page.locator("#too-large")
+    expect(box).to_contain_text("This book may get more than 512 sections.")
+    expect(box).not_to_contain_text("No section length helps")
+    box.get_by_role("button", name="Change the section length").click()
+    expect(box).to_be_hidden()
+    assert page.evaluate("() => !!document.activeElement.closest('[aria-label=\"Section length\"]')")
+
+
+def test_the_tick_of_a_batch_sends_its_books_on_without_the_e_reader_edition(page: Page, book: App, tmp_path):
+    other = tmp_path / "Another copy.epub"
+    other.write_bytes(FIXTURE.read_bytes())
+    sent: list[str] = []
+
+    def added(route):
+        if route.request.method != "POST":
+            return route.continue_()
+        sent.append(route.request.url)
+        route.fulfill(status=201, content_type="application/json", body=json.dumps({"id": "20260101-000000-fake"}))
+    page.goto(book.url + "/#/add")
+    tick = page.locator("#batch-too-large")
+    expect(tick).to_be_hidden()                                           # only a batch has it
+    page.locator("#app form .drop input[type=file]").set_input_files([str(FIXTURE), str(other)])
+    expect(page.locator("#batch-count")).to_contain_text("2 books to process")
+    tick.locator("input").check()
+    page.route("**/api/jobs?*", added)
+    page.get_by_role("button", name="Process 2 books").click()
+    page.wait_for_url("**/#/")
+    from urllib.parse import parse_qs, urlsplit
+    plans = [json.loads(parse_qs(urlsplit(url).query)["plan"][0]) for url in sent]
+    assert plans == [{"batch": True, "without_ereader": True}] * 2

@@ -1,0 +1,14 @@
+{
+  "version": 1,
+  "taken": {},
+  "cards": {
+    "nq370faa6a": {
+      "state": "new",
+      "interval": 0.0,
+      "due": null,
+      "last": null,
+      "again": false,
+      "reviews": []
+    }
+  }
+}

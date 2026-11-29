@@ -1,0 +1,45 @@
+# d01 d001.xhtml
+# Spine position 1 of 1 (linear). Title: The Forged Letter.
+# 13 blocks (d01-p001 to d01-p013), 652 words.
+# Each block: [reference] kind, word count, source id; then its text. A draft cites these references.
+# [^N] is a footnote mark (not a word). [Image: ...], [Table: ...], [Code: ...] stand for non-prose blocks;
+# their caption, cell and code words count in the word stream (RSVP pauses at them).
+
+[d01-p001] heading h1, 3 words
+The Forged Letter
+
+[d01-p002] heading h2, 3 words
+The Council Road
+
+[d01-p003] paragraph, 71 words
+Tomas left the steward’s house before the bells, with the letter sewn into the lining of his coat. Two roads lead from Harrow Gate to the council at Venn. The ridge road is the quick one, a day and a half over the high ground, and it is the road every courier is told to take. The river road follows the Arl through the low meadows and takes almost three days.
+
+[d01-p004] paragraph, 72 words
+At the fork he stopped. A carter coming down from the hills told him the bridge at Stone Ford had gone in the spring flood and would not carry a horse. So Tomas turned his mare onto the river road, the slow one, and resigned himself to three days of mud. He did not think the delay mattered. He had been told only that the letter must arrive with its seal unbroken.
+
+[d01-p005] paragraph, 83 words
+Tomas did not know what he carried. The letter claimed to come from the old duke, and granted the steward the wardship of the Arl valley. The duke had never seen it. The steward, Maren, had ordered it written two nights before, and the scribe Ilse had copied the duke’s hand from an old charter until the two could not be told apart. Only those two knew the letter was forged: Maren, who wanted the valley, and Ilse, who wanted her debts paid.
+
+[d01-p006] paragraph, 66 words
+Ilse had asked for one thing in return for her silence, and Maren had promised it. Then Maren pressed the duke’s seal into the wax herself, with a ring that had been reported lost a year ago. The wax was still soft when she gave the letter to Tomas. She watched him ride out and told the gatekeeper that the courier had gone by the ridge.
+
+[d01-p007] paragraph, 57 words
+On the river road Tomas slept in a mill, crossed the Arl twice by ferry and lost half a day to a lame mare. Nobody stopped him and nobody asked his business. He reached Venn on the evening of the third day, washed the mud from his boots at the trough, and asked for the council’s clerk.
+
+[d01-p008] paragraph, 79 words
+The council read the letter the next morning. Councillor Varga held it to the window, turned it over and smiled. The seal was whole and the ribbon had not been cut. A letter that had spent three days on the open road, she said, and had come through with its seal unbroken, was a letter nobody had dared to touch. To her the slow road proved the letter honest, and she moved that the wardship be granted at once.
+
+[d01-p009] paragraph, 80 words
+Councillor Oduya asked to see the wax. It was bright, he said, far brighter than a seal that had lain in a duke’s writing desk ought to be. And why would a grant of such weight come by the river road, with one rider, when the duke’s own couriers always took the ridge? Somebody had wanted this letter to arrive late, or to arrive unseen. He would not vote until a rider had gone to the duke and come back.
+
+[d01-p010] paragraph, 41 words
+Varga laughed at him, and the vote was put off until the afternoon. Tomas, waiting in the yard for his answer, heard his own road discussed through the open window, and for the first time wondered what was in the letter.
+
+[d01-p011] heading h2, 3 words
+The Afternoon Vote
+
+[d01-p012] paragraph, 44 words
+The council met again when the sun was past the tower. Oduya had sent his own rider north by the ridge road an hour earlier, without telling anyone. Varga had spent the same hour among the benches, and she had the votes she needed.
+
+[d01-p013] paragraph, 50 words
+The clerk read the letter aloud a second time. Nobody spoke against it but Oduya, and the wardship of the Arl valley was granted to the steward by nine votes to one. Tomas was given a sealed answer and a fresh horse, and told to take the ridge road home.

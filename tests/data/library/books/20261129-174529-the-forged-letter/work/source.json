@@ -1,0 +1,36 @@
+{
+  "format": "rsvp-prep-source",
+  "version": 1,
+  "source_file": "The Forged Letter.epub",
+  "source_sha256": "d549c14d375fb83af9c125204ea40c6e28e1540f154eb4da4ba46d2c4ece7322",
+  "title": "The Forged Letter",
+  "language": "en",
+  "opf_path": "OEBPS/content.opf",
+  "opf_dir": "OEBPS",
+  "spine": [
+    {
+      "index": 1,
+      "prefix": "d01",
+      "idref": "d001",
+      "href": "d001.xhtml",
+      "media_type": "application/xhtml+xml",
+      "linear": true,
+      "title": "The Forged Letter",
+      "text_file": "text/d01-d001.txt",
+      "blocks": 13,
+      "first_paragraph": "d01-p001",
+      "last_paragraph": "d01-p013",
+      "words": 652,
+      "footnote_blocks": 0
+    }
+  ],
+  "toc": [
+    {
+      "label": "The Forged Letter",
+      "href": "d001.xhtml",
+      "depth": 1,
+      "source": "nav",
+      "paragraph": "d01-p001"
+    }
+  ]
+}

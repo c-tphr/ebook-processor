@@ -1,0 +1,65 @@
+# The files the tool keeps
+
+This is the list of every file the tool writes and reads again, who writes it, and its version. A library of today is kept as test data in `tests/data/library/` (made by `tests/data/make_library.py`), and `tests/test_library_of_today.py` opens it with the tool as it is now.
+
+## The rules
+
+The owner decided these on 29 November 2026 (the answer to Q1 in `docs/proposals/ANSWERS.md`):
+
+1. A newer version of the tool reads every library of today, or converts it.
+2. A change of a stored shape comes with a one-time conversion of the existing files, and a test that converts the kept library in `tests/data/library/`.
+3. An older version of the tool that meets files written by a newer one is not guarded. Nothing is done for it.
+4. A file of the reader's work that cannot be used is copied aside before anything is written over it, and the book's page says so (part C, package C1 of `docs/implementation/`).
+5. No change may leave an existing library unreadable, or lose a reader's place, answers, grades, cards, highlights or notes.
+
+Every file below is written whole: to a temporary file in the same folder, which is then moved into place (`store.write_bytes`). A file that is cut short is therefore the old file or the new one, never half of each.
+
+## Per library
+
+The library is the folder `--data` names (by default `~/ebook-processor-runs`).
+
+| File | What it holds | Written by | Version |
+| --- | --- | --- | --- |
+| `reader-settings.json` | The saved settings: the Add form's choices (`add_...`), the reader's wishes (`steer_about`, `steer_style`, `steer_confirm`), the notes folder, the look of the pages and the other choices of Settings | The app (`Library.ui_settings`), the command `defaults` | None: one object of names and values. A name the tool does not know is kept |
+| `terminal.json` | The mark of a command that works in the library by itself: its process number and the port of its own server | A command (`client.open_library`) | None. Removed when the command ends |
+| `notes-practice/questions.json` | The questions made from notes of the notes folder | The app (`assist.py`) | 1 |
+| `notes-practice/srs.json` | The Practice cards of those questions | The app (`srs.py`) | 1 |
+| `<book id>/` | One folder per book of the library: see below | | |
+
+Outside the library, in `~/.ebook-processor/servers/<port>.json` (or `$EBOOK_PROCESSOR_HOME`), is the record of a running app: its address, its library and a token that lets `update` stop it. It is removed when the app ends.
+
+## Per book
+
+Each book of the library has a folder named by its id (`20261118-101500-almanac`).
+
+| File | What it holds | Written by | Version |
+| --- | --- | --- | --- |
+| `job.json` | The entry of the book in the library: its title, file, status, settings, the reader's wishes and their reading, the events of its run, its counts | The app (`Library._store`) | None: one object. The pages and the commands read its members |
+| `input/<file>` | The file the book was made from, as it was added | The app | |
+| `work/state.json` | The run: its settings, its sections, its questions with every check and revision, the usage of the models. Everything else of the book is built from it | The engine (`pipeline.py`), and every change of a question (`runner.change_run`) | `format: "ebook-processor-state"`, `version: 1` |
+| `work/source.epub`, `work/source.json`, `work/structure.json`, `work/draft.json`, `work/validation.json`, `work/text/` | What the run read and sent, and the last checks of the e-reader book | The engine | |
+| `reading.json` | The reader's place, reading speed, answers at the checkpoints (`x_attempts`), first grades (`grades`), questions started over (`x_restarted`), what was shown and helped | The app (`reading.merge_state`, `Study`) | `version: 1` |
+| `srs.json` | The Practice cards of the book, each with its reviews, and the answers already taken in (`taken`) | The app (`srs.py`) | 1 |
+| `notes.json` | Highlights, notes on them and on the book, and questions made from highlights | The app (`notes.py`, `highlight_questions.py`) | 1 |
+| `process.json` | What was set aside in the Process view | The app (`process.py`) | 1 |
+| `pathway.json` | The questions inside the sections (the graduated pathway), for the reader | Every build of the book (`outputs.py`) | `format: "ebook-processor-pathway"`, `version: 1` |
+| `outline.json` | The book's chapters and words, kept so that the library need not open the book | The app (`reading.py`) | `OUTLINE_FORMAT` 1. Built again when it does not fit the book |
+| `<stem>.prepared.epub`, `<stem>.checkpoints.epub`, `<stem>.questions.json`, `<stem>.anki.apkg`, `<stem>.cards.tsv`, `<stem>.report.json`, `<stem>.report.md` | The outputs: the e-reader book, the book with visible checkpoints, the questions as data, the Anki deck, the cards as text, the report | Every build of the book (`outputs.py`) | The questions file: `format: "ebook-processor-questions"`, `version: 1`. All of them are built again from `work/state.json` |
+
+A book imported as a prepared book has only `job.json`, its `<stem>.prepared.epub`, and the reader's files.
+
+## In the notes folder
+
+The notes folder is a folder of Markdown files, which other programs (Obsidian) also open and write.
+
+| File | What it holds | Written by |
+| --- | --- | --- |
+| `<title>.md`, `Inbox/<title>.md` | A note: its properties between `---` lines (its `id` among them), then its text | The app (`vault.py`) and the reader's own programs |
+| `Books/<title>.md`, `Articles/<title>.md` | The file of a book: its highlights and notes, written by the app from the book's `notes.json`. Edits made there are overwritten | The app (`bookfile.py`) |
+| `.trash/` | Notes that were deleted, to be put back | The app |
+
+The questions made from notes, and their cards, are kept in the library (`notes-practice/`), not in the notes folder.
+
+## Conversions
+
+None yet. Each one-time conversion of stored files is listed here with its name, its date and what it changes.

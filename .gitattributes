@@ -2,3 +2,5 @@
 # (tests/prep/test_fixture_current.py), so their line ends are the same on every system.
 tests/data/books/fixture.draft.json text eol=lf
 tests/data/books/fixture.expected.json text eol=lf
+# The kept library is test data: its files are kept byte for byte, with no change of line ends.
+tests/data/library/** -text

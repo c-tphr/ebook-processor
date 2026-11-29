@@ -1,0 +1,180 @@
+{
+  "format": "rsvp-prep-structure",
+  "version": 2,
+  "source_sha256": "d549c14d375fb83af9c125204ea40c6e28e1540f154eb4da4ba46d2c4ece7322",
+  "opf_path": "OEBPS/content.opf",
+  "documents": [
+    {
+      "index": 1,
+      "prefix": "d01",
+      "href": "d001.xhtml",
+      "zip_path": "OEBPS/d001.xhtml",
+      "media_type": "application/xhtml+xml",
+      "linear": true,
+      "text_file": "text/d01-d001.txt",
+      "word_count": 652,
+      "blocks": [
+        {
+          "ref": "d01-p001",
+          "number": 1,
+          "kind": "heading",
+          "element": "h1",
+          "source_id": null,
+          "word_count": 3,
+          "level": 1,
+          "first_word": 0,
+          "path": "/html[1]/body[1]/h1[1]",
+          "line": 8,
+          "anchor_placement": "inside"
+        },
+        {
+          "ref": "d01-p002",
+          "number": 2,
+          "kind": "heading",
+          "element": "h2",
+          "source_id": null,
+          "word_count": 3,
+          "level": 2,
+          "first_word": 3,
+          "path": "/html[1]/body[1]/h2[1]",
+          "line": 9,
+          "anchor_placement": "inside"
+        },
+        {
+          "ref": "d01-p003",
+          "number": 3,
+          "kind": "paragraph",
+          "element": "p",
+          "source_id": null,
+          "word_count": 71,
+          "first_word": 6,
+          "path": "/html[1]/body[1]/p[1]",
+          "line": 10,
+          "anchor_placement": "inside"
+        },
+        {
+          "ref": "d01-p004",
+          "number": 4,
+          "kind": "paragraph",
+          "element": "p",
+          "source_id": null,
+          "word_count": 72,
+          "first_word": 77,
+          "path": "/html[1]/body[1]/p[2]",
+          "line": 11,
+          "anchor_placement": "inside"
+        },
+        {
+          "ref": "d01-p005",
+          "number": 5,
+          "kind": "paragraph",
+          "element": "p",
+          "source_id": null,
+          "word_count": 83,
+          "first_word": 149,
+          "path": "/html[1]/body[1]/p[3]",
+          "line": 12,
+          "anchor_placement": "inside"
+        },
+        {
+          "ref": "d01-p006",
+          "number": 6,
+          "kind": "paragraph",
+          "element": "p",
+          "source_id": null,
+          "word_count": 66,
+          "first_word": 232,
+          "path": "/html[1]/body[1]/p[4]",
+          "line": 13,
+          "anchor_placement": "inside"
+        },
+        {
+          "ref": "d01-p007",
+          "number": 7,
+          "kind": "paragraph",
+          "element": "p",
+          "source_id": null,
+          "word_count": 57,
+          "first_word": 298,
+          "path": "/html[1]/body[1]/p[5]",
+          "line": 14,
+          "anchor_placement": "inside"
+        },
+        {
+          "ref": "d01-p008",
+          "number": 8,
+          "kind": "paragraph",
+          "element": "p",
+          "source_id": null,
+          "word_count": 79,
+          "first_word": 355,
+          "path": "/html[1]/body[1]/p[6]",
+          "line": 15,
+          "anchor_placement": "inside"
+        },
+        {
+          "ref": "d01-p009",
+          "number": 9,
+          "kind": "paragraph",
+          "element": "p",
+          "source_id": null,
+          "word_count": 80,
+          "first_word": 434,
+          "path": "/html[1]/body[1]/p[7]",
+          "line": 16,
+          "anchor_placement": "inside"
+        },
+        {
+          "ref": "d01-p010",
+          "number": 10,
+          "kind": "paragraph",
+          "element": "p",
+          "source_id": null,
+          "word_count": 41,
+          "first_word": 514,
+          "path": "/html[1]/body[1]/p[8]",
+          "line": 17,
+          "anchor_placement": "inside"
+        },
+        {
+          "ref": "d01-p011",
+          "number": 11,
+          "kind": "heading",
+          "element": "h2",
+          "source_id": null,
+          "word_count": 3,
+          "level": 2,
+          "first_word": 555,
+          "path": "/html[1]/body[1]/h2[2]",
+          "line": 18,
+          "anchor_placement": "inside"
+        },
+        {
+          "ref": "d01-p012",
+          "number": 12,
+          "kind": "paragraph",
+          "element": "p",
+          "source_id": null,
+          "word_count": 44,
+          "first_word": 558,
+          "path": "/html[1]/body[1]/p[9]",
+          "line": 19,
+          "anchor_placement": "inside"
+        },
+        {
+          "ref": "d01-p013",
+          "number": 13,
+          "kind": "paragraph",
+          "element": "p",
+          "source_id": null,
+          "word_count": 50,
+          "first_word": 602,
+          "path": "/html[1]/body[1]/p[10]",
+          "line": 20,
+          "anchor_placement": "inside"
+        }
+      ],
+      "footnotes": []
+    }
+  ]
+}

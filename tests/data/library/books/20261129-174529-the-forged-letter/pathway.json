@@ -1,0 +1,35 @@
+{
+  "format": "ebook-processor-pathway",
+  "version": 1,
+  "mode": "linked",
+  "questions": {
+    "c0001-p1": {
+      "reasoning": "explain",
+      "accounts_for": [
+        "The letter came by the slow river road, with one rider, and took three days.",
+        "Its seal arrived unbroken.",
+        "The wax of the seal was unusually bright and fresh."
+      ],
+      "help": [
+        "s0001-e1"
+      ]
+    }
+  },
+  "ephemeral": [
+    {
+      "id": "s0001-e1",
+      "section": "s0001",
+      "after": "d01-p005",
+      "purpose": "linked",
+      "prompt": "Who knows that the letter Tomas carries was forged?",
+      "answer": "Only the steward Maren, who ordered it, and the scribe Ilse, who wrote it.",
+      "supporting_paragraphs": [
+        "d01-p005"
+      ],
+      "supports": [
+        "c0001-p1"
+      ],
+      "promoted": null
+    }
+  ]
+}

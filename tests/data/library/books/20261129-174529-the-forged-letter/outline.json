@@ -1,0 +1,182 @@
+{
+  "format": 1,
+  "of": [
+    1795974329932684575,
+    3856
+  ],
+  "manifest": {
+    "title": "The Forged Letter",
+    "authors": [],
+    "sha256": "d549c14d375fb83af9c125204ea40c6e28e1540f154eb4da4ba46d2c4ece7322",
+    "language": "en",
+    "words": 652,
+    "chapters": [
+      {
+        "index": 1,
+        "title": "The Forged Letter",
+        "words": 652,
+        "prose": 652
+      }
+    ],
+    "sections": [
+      {
+        "id": "s0001",
+        "label": "The Council Road",
+        "chapter": 1,
+        "start": 0,
+        "end": 555,
+        "checkpoint": "c0001",
+        "prompts": [
+          {
+            "id": "c0001-p1",
+            "prompt": "Why do Councillors Varga and Oduya react so differently to the way the steward's letter was delivered?",
+            "answer": "Both look at the same facts. Varga takes the unbroken seal after three days on the slow road as proof that nobody tampered with the letter. Oduya takes the fresh wax and the slow road with a single rider as signs that someone wanted the letter to arrive late or unseen."
+          }
+        ]
+      },
+      {
+        "id": "s0002",
+        "label": "The Afternoon Vote",
+        "chapter": 1,
+        "start": 555,
+        "end": 652,
+        "checkpoint": "c0002",
+        "prompts": [
+          {
+            "id": "c0002-p1",
+            "prompt": "How did the council vote on the wardship of the Arl valley?",
+            "answer": "It granted the wardship to the steward by nine votes to one, Oduya alone voting against."
+          }
+        ]
+      }
+    ],
+    "toc": [
+      {
+        "label": "The Forged Letter",
+        "depth": 1,
+        "chapter": 1,
+        "word": 0
+      }
+    ]
+  },
+  "data": {
+    "format": "rsvp-checkpoints",
+    "version": 1,
+    "book": {
+      "title": "The Forged Letter",
+      "language": "en",
+      "source_sha256": "d549c14d375fb83af9c125204ea40c6e28e1540f154eb4da4ba46d2c4ece7322",
+      "instructions_version": "2.3"
+    },
+    "sections": [
+      {
+        "id": "s0001",
+        "chapter_href": "d001.xhtml",
+        "start_anchor": "rsvp-s0001-start",
+        "end_anchor": "rsvp-s0001-end",
+        "label": "The Council Road",
+        "word_count": 555
+      },
+      {
+        "id": "s0002",
+        "chapter_href": "d001.xhtml",
+        "start_anchor": "rsvp-s0002-start",
+        "end_anchor": "rsvp-s0002-end",
+        "label": "The Afternoon Vote",
+        "word_count": 97
+      }
+    ],
+    "checkpoints": [
+      {
+        "id": "c0001",
+        "section": "s0001",
+        "prompts": [
+          {
+            "id": "c0001-p1",
+            "prompt": "Why do Councillors Varga and Oduya react so differently to the way the steward's letter was delivered?",
+            "answer": "Both look at the same facts. Varga takes the unbroken seal after three days on the slow road as proof that nobody tampered with the letter. Oduya takes the fresh wax and the slow road with a single rider as signs that someone wanted the letter to arrive late or unseen."
+          }
+        ]
+      },
+      {
+        "id": "c0002",
+        "section": "s0002",
+        "prompts": [
+          {
+            "id": "c0002-p1",
+            "prompt": "How did the council vote on the wardship of the Arl valley?",
+            "answer": "It granted the wardship to the steward by nine votes to one, Oduya alone voting against."
+          }
+        ]
+      }
+    ]
+  },
+  "file": "The Forged Letter.prepared.epub",
+  "blocks": {
+    "d01-p001": [
+      1,
+      0,
+      3
+    ],
+    "d01-p002": [
+      1,
+      3,
+      6
+    ],
+    "d01-p003": [
+      1,
+      6,
+      77
+    ],
+    "d01-p004": [
+      1,
+      77,
+      149
+    ],
+    "d01-p005": [
+      1,
+      149,
+      232
+    ],
+    "d01-p006": [
+      1,
+      232,
+      298
+    ],
+    "d01-p007": [
+      1,
+      298,
+      355
+    ],
+    "d01-p008": [
+      1,
+      355,
+      434
+    ],
+    "d01-p009": [
+      1,
+      434,
+      514
+    ],
+    "d01-p010": [
+      1,
+      514,
+      555
+    ],
+    "d01-p011": [
+      1,
+      555,
+      558
+    ],
+    "d01-p012": [
+      1,
+      558,
+      602
+    ],
+    "d01-p013": [
+      1,
+      602,
+      652
+    ]
+  }
+}

@@ -1,0 +1,151 @@
+{
+  "format": "rsvp-validation",
+  "version": 1,
+  "tool": {
+    "name": "ebook_processor.prep",
+    "version": "1.1.0",
+    "word_rules_version": 1,
+    "epubcheck_version": null
+  },
+  "created": "2026-11-29T17:45:30Z",
+  "original": {
+    "file": "fixture.epub",
+    "sha256": "9b35113fe38d8374524edd01a5ef06e20f3035e1fdb4232eb0ed58e0a16ca92c"
+  },
+  "prepared": {
+    "file": "fixture.prepared.epub",
+    "sha256": "149ba4b7534a861552a1cd3b986f06c26e0735a4be54da88746f6044295371b8"
+  },
+  "draft": {
+    "file": "draft.json",
+    "sha256": "bad915cec5c43cde26117b75bfeef1e26bf3ffc7ba030492452b78ac29a50d1b"
+  },
+  "coverage_mode": "draft",
+  "passed": false,
+  "checks": [
+    {
+      "name": "open",
+      "title": "Both files open as EPUBs and every spine document parses",
+      "status": "pass",
+      "failures": [],
+      "details": []
+    },
+    {
+      "name": "source-hash",
+      "title": "The checkpoint file names the original's SHA-256, and the original was not changed",
+      "status": "pass",
+      "failures": [],
+      "details": [
+        "source_sha256 matches the original (9b35113fe38d8374524edd01a5ef06e20f3035e1fdb4232eb0ed58e0a16ca92c)"
+      ]
+    },
+    {
+      "name": "checkpoint-item",
+      "title": "The package declares rsvp/checkpoints.json exactly once, as application/json",
+      "status": "pass",
+      "failures": [],
+      "details": []
+    },
+    {
+      "name": "checkpoint-file",
+      "title": "The checkpoint file passes its schema and cross-reference rules (unique ids, plain text)",
+      "status": "pass",
+      "failures": [],
+      "details": [
+        "8 sections, 8 checkpoints, 8 prompts"
+      ]
+    },
+    {
+      "name": "firmware-limits",
+      "title": "The checkpoint file is within the firmware's limits",
+      "status": "pass",
+      "failures": [],
+      "details": [
+        "4256 bytes"
+      ]
+    },
+    {
+      "name": "anchors",
+      "title": "Every section's two anchors exist once, in its chapter, as empty spans, in order, without overlap",
+      "status": "pass",
+      "failures": [],
+      "details": [
+        "8 of 8 sections resolved to two anchors in their chapter"
+      ]
+    },
+    {
+      "name": "word-boundaries",
+      "title": "Every anchor sits between two words, outside tables and code blocks",
+      "status": "pass",
+      "failures": [],
+      "details": [
+        "16 anchors checked"
+      ]
+    },
+    {
+      "name": "coverage",
+      "title": "Sections cover the body text; everything else is footnotes or listed excluded matter",
+      "status": "pass",
+      "failures": [],
+      "details": [
+        "exclusions from the draft",
+        "text/title.xhtml: words 0-19 excluded by the draft: Front matter: title page.",
+        "text/title.xhtml: 0 of 20 words in sections, 0 in footnotes",
+        "text/chapter-1.xhtml: 427 of 451 words in sections, 24 in footnotes",
+        "text/chapter-2.xhtml: 608 of 608 words in sections, 0 in footnotes",
+        "text/chapter-3.xhtml: 321 of 321 words in sections, 0 in footnotes",
+        "text/endnotes.xhtml: 0 of 34 words in sections, 34 in footnotes"
+      ]
+    },
+    {
+      "name": "exclusions",
+      "title": "Excluded text is front, back or editorial matter, not the body of the book",
+      "status": "pass",
+      "failures": [],
+      "details": [
+        "text/title.xhtml: 20 words excluded; the EPUB marks it as front-back (landmarks type titlepage)",
+        "excluded words that count against the limit: 0 of the book's 1376 words outside footnotes (limit 10%)"
+      ]
+    },
+    {
+      "name": "word-counts",
+      "title": "Every section's word_count equals the words between its anchors",
+      "status": "pass",
+      "failures": [],
+      "details": [
+        "8 sections counted"
+      ]
+    },
+    {
+      "name": "text-unchanged",
+      "title": "Every spine document has the original's words, flags, markers and footnote marks",
+      "status": "pass",
+      "failures": [],
+      "details": [
+        "5 spine documents compared word for word"
+      ]
+    },
+    {
+      "name": "archive-unchanged",
+      "title": "Only the anchors, one manifest line and the checkpoint file differ from the original",
+      "status": "pass",
+      "failures": [],
+      "details": [
+        "12 original members; changed: OEBPS/content.opf, OEBPS/text/chapter-1.xhtml, OEBPS/text/chapter-2.xhtml, OEBPS/text/chapter-3.xhtml"
+      ]
+    },
+    {
+      "name": "epubcheck",
+      "title": "EPUBCheck reports no errors",
+      "status": "not-run",
+      "failures": [
+        {
+          "code": "epubcheck-unavailable",
+          "location": "fixture.prepared.epub",
+          "message": "EPUBCheck could not be run (not asked for; run with the EPUBCheck option to include it); an unchecked file is not a pass"
+        }
+      ],
+      "details": []
+    }
+  ]
+}

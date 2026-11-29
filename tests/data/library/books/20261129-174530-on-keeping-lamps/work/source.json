@@ -1,0 +1,36 @@
+{
+  "format": "rsvp-prep-source",
+  "version": 1,
+  "source_file": "On Keeping Lamps.epub",
+  "source_sha256": "f87163d1fc26a4ccec166572776fdd450411c4ad01f96be0600d9a69904ceb18",
+  "title": "On Keeping Lamps",
+  "language": "en",
+  "opf_path": "OEBPS/content.opf",
+  "opf_dir": "OEBPS",
+  "spine": [
+    {
+      "index": 1,
+      "prefix": "d01",
+      "idref": "d001",
+      "href": "d001.xhtml",
+      "media_type": "application/xhtml+xml",
+      "linear": true,
+      "title": "On Keeping Lamps",
+      "text_file": "text/d01-d001.txt",
+      "blocks": 18,
+      "first_paragraph": "d01-p001",
+      "last_paragraph": "d01-p018",
+      "words": 801,
+      "footnote_blocks": 1
+    }
+  ],
+  "toc": [
+    {
+      "label": "On Keeping Lamps",
+      "href": "d001.xhtml",
+      "depth": 1,
+      "source": "nav",
+      "paragraph": "d01-p001"
+    }
+  ]
+}

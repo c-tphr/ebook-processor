@@ -16,3 +16,4 @@ NEGATIVE = BOOKS / "negative"                # books that are wrong, each in one
 
 CHECKPOINTS = DATA / "checkpoints"
 WORDS = DATA / "words"
+LIBRARY = DATA / "library"                   # a library of today, kept as test data (tests/data/make_library.py)

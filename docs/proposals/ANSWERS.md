@@ -21,6 +21,10 @@ Asked from 29 November 2026 on.
 | Q11. The card you just forgot | At least one other card comes between, whenever any other card waits (option b) | The cut of the interval to one day after a quick second miss stays for now |
 | Q12. What "new cards per day" counts | Every new card shown for the first time that day, remembered or not (option b) | |
 | Q13. A first review skipped for weeks | Keep the credit for the whole wait (option a) | No change to the code |
+| Q14. Due dates of short intervals | Keep the variation as it is, say "from about ten days" in the README, and vary the due date of a re-reviewed card as the others are (options a and c) | |
+| Q15. Taking back an answer in Practice | An "Undo" button on the next card, for the last answer. And a setting, off by default, that shows a notice after every answer (what the answer did, with Undo) | The owner's own combination of options (b) and (c). Medium work; it waits until the Practice code is gathered in one place (K126) |
+| Q16. Grading words and keys | Keep the words of each place; both places take both pairs of keys: x or 1 for not recalled, c or 2 for recalled (option b) | The report had recommended keeping both (a). To be built with a guard: in the reader the key 2 also switches the view, and a moment after a checkpoint closes a second quick press must not change the view |
+| Q17. Rereading beside the card in Practice | Leave the link to the full reader (option a) | |
 
 ## The check-and-revise project (from Q6)
 

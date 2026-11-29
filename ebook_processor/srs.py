@@ -40,6 +40,7 @@ import random
 from pathlib import Path
 from typing import Any
 
+from .reading import trim_reviews
 from .store import keep_aside, load_json
 
 FILE = "srs.json"
@@ -100,6 +101,7 @@ def _log(card: dict[str, Any], at: str, remembered: bool, kind: str, text: str =
     if text:
         entry["text"] = text[:4000]
     card["reviews"].append(entry)
+    trim_reviews(card)  # what was typed is kept for three reviews; every result is kept
 
 
 def new_card() -> dict[str, Any]:

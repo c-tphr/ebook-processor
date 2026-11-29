@@ -370,14 +370,16 @@ def clean_state(raw: Any, sha256: str, known: set[str], checks: set[str] | None 
     for pid, g in (raw.get("grades") if isinstance(raw.get("grades"), dict) else {}).items():
         if pid in known and isinstance(g, dict) and g.get("first") in ("correct", "incorrect") and isinstance(g.get("at"), str):
             state["grades"][pid] = {"first": g["first"], "at": g["at"][:32]}
-    for a in (raw.get("x_attempts") if isinstance(raw.get("x_attempts"), list) else [])[-5000:]:
+    for a in raw.get("x_attempts") if isinstance(raw.get("x_attempts"), list) else []:
         if isinstance(a, dict) and a.get("id") in known and a.get("grade") in ("correct", "incorrect", "skipped") \
                 and isinstance(a.get("at"), str):
             state["x_attempts"].append({"id": a["id"], "at": a["at"][:32], "grade": a["grade"],
                                         "text": str(a.get("text") or "")[:4000],
                                         "where": a.get("where") if a.get("where") in ("read", "review") else "read",
                                         # a typed answer the app judged wrong and the reader counted as right
-                                        **({"overruled": True} if a.get("overruled") is True else {})})
+                                        **({"overruled": True} if a.get("overruled") is True else {}),
+                                        **({"trimmed": True} if a.get("trimmed") is True else {})})
+    state["x_attempts"] = trim_texts(state["x_attempts"])
     for pid, at in (raw.get("x_cleared") if isinstance(raw.get("x_cleared"), dict) else {}).items():
         if pid in known and isinstance(at, str):
             state["x_cleared"][pid] = at[:32]
@@ -498,7 +500,32 @@ def merge_state(old: dict[str, Any] | None, new: dict[str, Any], known: set[str]
             mine[pid] = max(at, mine.get(pid, ""))
         if mine:
             new["x_restarted"] = mine
+    new["x_attempts"] = trim_texts(new.get("x_attempts") or [])  # after the merge: an old tab brings no text back
+    new["trimmed"] = 1
     return new
+
+
+def trim_texts(attempts: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Every answer's result is kept; what was typed only for three answers of each question: the first, the one
+    before the latest and the latest (the owner's rule). Another answer loses its text and says ``trimmed``."""
+    return _trim(attempts, "id")
+
+
+def _trim(entries: list[dict[str, Any]], by: str | None) -> list[dict[str, Any]]:
+    times: dict[Any, list[tuple[str, int]]] = {}
+    for n, entry in enumerate(entries):
+        times.setdefault(entry.get(by) if by else None, []).append((str(entry.get("at", "")), n))
+    keep: set[int] = set()
+    for rows in times.values():
+        rows.sort()
+        keep |= {rows[0][1], *(n for _, n in rows[-2:])}
+    return [{**{k: v for k, v in e.items() if k != "text"}, "trimmed": True} if n not in keep and e.get("text") else e
+            for n, e in enumerate(entries)]
+
+
+def trim_reviews(card: dict[str, Any]) -> None:
+    """The same rule over the reviews of one card in Practice."""
+    card["reviews"] = _trim(card.get("reviews") or [], None)
 
 
 def local_now() -> str:

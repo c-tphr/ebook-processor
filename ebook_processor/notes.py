@@ -179,7 +179,8 @@ def notebook(book: ReadingBook, store: dict[str, Any], reading_state: dict[str, 
 
     attempts: dict[str, list[dict[str, Any]]] = {}
     for a in (reading_state or {}).get("x_attempts") or []:
-        attempts.setdefault(a["id"], []).append({"at": a["at"], "grade": a["grade"], "text": a.get("text") or ""})
+        attempts.setdefault(a["id"], []).append({"at": a["at"], "grade": a["grade"], "text": a.get("text") or "",
+                                                 **({"trimmed": True} if a.get("trimmed") else {})})
 
     def asked(q: dict[str, Any]) -> dict[str, Any]:
         """A question made from a highlight, with what the reader has answered to it so far."""

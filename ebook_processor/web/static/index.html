@@ -970,9 +970,12 @@ async function showNotebook(id) {
   }
   function answer(a) {
     const typed = a.attempts.filter((t) => t.text).map((t) => t.text);
+    // an answer whose typed text is no longer kept (only three are): its day and its result
+    const trimmed = a.attempts.filter((t) => t.trimmed).map((t) => h("p", { class: "m mute trimmed" },
+      h("span", { class: "hang" }, "Answered"), `${day(t.at)}: ${t.grade === "correct" ? "recalled" : t.grade === "skipped" ? "skipped" : "missed"} (what you typed is no longer kept)`));
     return h("div", { class: "ans" },
       h("p", { class: "asked" }, h("span", { class: "hang" }, h("span", { class: a.first === "correct" ? "lab blue" : a.first ? "lab inv" : "lab" }, a.first === "correct" ? "Recalled" : a.first ? "Missed" : "Not graded")), QForms.plain(a).question),
-      typed.map((t) => h("p", {}, h("span", { class: "hang m mute" }, "Answered"), t)), h("p", {}, h("span", { class: "hang m mute" }, "Reference"), QForms.plain(a).answer),
+      trimmed, typed.map((t) => h("p", {}, h("span", { class: "hang m mute" }, "Answered"), t)), h("p", {}, h("span", { class: "hang m mute" }, "Reference"), QForms.plain(a).answer),
       h("div", { class: "row" }, h("a", { class: "m", ...openAt(a.go.chapter, a.go.word) }, "Open the passage"),
         data.editable ? h("button", { class: "text", "aria-label": "Edit question " + a.id, onclick: () => QForms.openEditor({ job: id, id: a.id, onChange: () => load() }) }, "Edit question") : null,
         a.previewed ? h("span", { class: "m mute", title: "The question was shown at the start of its section, before you read it" }, "Previewed before reading") : null,

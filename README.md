@@ -405,6 +405,8 @@ A highlight is a run of words, in the same positions the three views share, so i
 
 Each book has a **notebook**, opened from its page: the book's chapters and sections as an outline and, under each section, your note on it, your highlights and notes in reading order, and the answers you gave at its checkpoint (the question, what you typed, the reference answer, and whether you recalled it). Notes can be written and edited there too. **Export Markdown** downloads the notebook as one file, with or without the checkpoint answers; sections where you marked and wrote nothing are left out of the file.
 
+**What is kept of your answers.** The result of every answer stays: its time and whether you recalled it. What you typed is kept for three answers of each question: the first, the one before the latest and the latest. An older answer shows in the notebook by its day and result, with "(what you typed is no longer kept)". The same holds for the answers you type in Practice.
+
 **Open** on a note, a highlight, a section or a checkpoint answer shows its place in the book **beside the notebook**: the reader takes one side of the window, opens at the passage and lights its paragraph for a moment. For a checkpoint answer, that is the paragraph the answer comes from. This needs a window at least 1,100 pixels wide; in a narrower one, or with Ctrl or Cmd held, the full reader opens instead.
 
 The reader beside the notebook is for looking things up. It does not move your place in the book, count reading time or stop at checkpoints, and the whole text is open, also what you have not read yet. In it you can:

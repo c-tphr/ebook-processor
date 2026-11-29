@@ -71,6 +71,25 @@ class Study:
             write_json(self.folder(job_id) / reading.STATE_FILE, state)
         return state
 
+    def trim_answers_once(self) -> None:
+        """What was typed is kept for three answers of a question (``reading.trim_texts``). The files of a library
+        made before that rule are trimmed once, at the first start after it, and marked so (``trimmed``); a book a
+        command is processing is left to that command."""
+        decks = [self.folder(i) for i in self.jobs if i not in self.elsewhere] + [self.data / assist.FOLDER]
+        for folder in decks:
+            state = reading.load_state(folder)
+            if state is not None and state.get("trimmed") != 1:
+                state["x_attempts"] = reading.trim_texts(state.get("x_attempts") or [])
+                state["trimmed"] = 1
+                write_json(folder / reading.STATE_FILE, state)
+            if (folder / srs.FILE).is_file():
+                cards = srs.load(folder)
+                if cards.get("trimmed") != 1:
+                    for card in cards["cards"].values():
+                        reading.trim_reviews(card)
+                    cards["trimmed"] = 1
+                    write_json(folder / srs.FILE, cards)
+
     # ---- highlights and notes
 
     def notes_do(self, job_id: str, change: Any = None) -> dict[str, Any]:

@@ -139,6 +139,7 @@ class Jobs(Library, Runs, Study, Questions, NotesFolder):
                 # held back, so that the books of a batch that was under way go on with one press
                 job.update(status="stopped", message="The app was closed during this run. Press Continue.", held=True)
             self.jobs[job["id"]] = job
+        self.trim_answers_once()  # a library made before only three typed answers of a question were kept
 
     # The day, as every part asks for it. It stays on this class: the tests give ``Jobs`` another day here.
     today = staticmethod(_dt.date.today)

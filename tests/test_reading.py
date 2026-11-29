@@ -324,3 +324,47 @@ def test_the_reading_speed_is_kept_within_its_range():
     for wpm, kept in ((59, 240), (1201, 240), (True, 240), (60, 60), (1200, 1200), (320, 320)):
         state = reading.clean_state({"overrides": {"wpm": wpm}}, "sha", set())
         assert state["overrides"]["wpm"] == kept, wpm
+
+
+# --------------------------------------------------------------------------
+# What is kept of the answers: every result, and the typed text of three
+
+
+def seven(pid: str = "c0001-p1") -> list[dict]:
+    return [{"id": pid, "at": f"2026-12-0{n}T10:00:00", "grade": "incorrect" if n % 2 else "correct",
+             "text": f"answer {n}", "where": "read"} for n in range(1, 8)]
+
+
+def test_seven_answers_keep_seven_results_and_three_texts():
+    kept = reading.trim_texts(seven())
+    assert [(a["at"], a["grade"]) for a in kept] == [(a["at"], a["grade"]) for a in seven()]
+    assert [a.get("text") for a in kept] == ["answer 1", None, None, None, None, "answer 6", "answer 7"]
+    assert [bool(a.get("trimmed")) for a in kept] == [False, True, True, True, True, False, False]
+
+
+def test_a_tab_that_still_holds_every_text_brings_none_back():
+    stored = reading.new_state("ab" * 32)
+    stored["x_attempts"] = seven()
+    merged = reading.merge_state(None, reading.clean_state(stored, "ab" * 32, {"c0001-p1"}), {"c0001-p1"})
+    again = reading.new_state("ab" * 32)
+    again["x_attempts"] = seven()                                  # an old tab with all seven texts
+    merged = reading.merge_state(merged, reading.clean_state(again, "ab" * 32, {"c0001-p1"}), {"c0001-p1"})
+    assert len(merged["x_attempts"]) == 7 and sum(bool(a.get("text")) for a in merged["x_attempts"]) == 3
+
+
+def test_a_card_with_seven_reviews_keeps_three_texts_and_its_schedule():
+    import datetime as dt
+
+    from ebook_processor import srs
+
+    settings = srs.clean_settings({"fuzz": False})
+    plain, trimmed = srs.new_card(), srs.new_card()
+    for n in range(7):
+        today = dt.date(2026, 12, 1) + dt.timedelta(days=3 * n)
+        for card in (plain, trimmed):
+            srs.answer(card, n % 3 != 0, today, settings, f"{today.isoformat()}T10:00:00", "review", f"typed {n}")
+        plain["reviews"] = [{**r, "text": r.get("text") or f"typed {i}"} for i, r in enumerate(plain["reviews"])]
+    assert len(trimmed["reviews"]) == 7 and sum(bool(r.get("text")) for r in trimmed["reviews"]) == 3
+    same = ("state", "interval", "due", "last", "again")
+    assert {k: trimmed[k] for k in same} == {k: plain[k] for k in same}         # the schedule does not depend on texts
+    assert [r["remembered"] for r in trimmed["reviews"]] == [r["remembered"] for r in plain["reviews"]]

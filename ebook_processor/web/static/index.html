@@ -88,6 +88,12 @@ input::placeholder { color: var(--mute); }
 .drop strong { display: block; font: 500 24px/1.1 var(--grot); letter-spacing: -0.03em; margin-bottom: 14px; }
 .drop .row { justify-content: center; }
 .drop strong + .m { display: block; margin: -6px 0 14px; }
+.batch { margin-top: 18px; border: 1px solid var(--ink); padding: 14px 16px 6px; }
+.batch-list { list-style: none; margin: 10px 0 0; padding: 0; }
+.batch-list li { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 4px 16px; align-items: baseline; padding: 7px 0; border-top: 1px solid var(--ghost); }
+.batch-list li .t { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.batch-list li small { grid-column: 1 / -1; color: var(--mute); font-size: 13px; } .batch-list li small.bad { color: var(--ink); }
+.batch-list li.bad .t { color: var(--mute); text-decoration: line-through; text-decoration-thickness: 1px; }
 .seen { margin-top: 18px; padding: 16px 18px; background: var(--sheet); border: 1px solid var(--ghost); }
 .seen .grid2 { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 0 18px; }
 .seen .field { margin-top: 0; } .seen .grid2 { margin-bottom: 12px; } .seen .check { display: flex; gap: 8px; align-items: center; }
@@ -441,6 +447,7 @@ const ACCEPTED_FILES = ".epub,.md,.markdown,.txt,.text,.html,.htm,.xhtml,.docx,.
 const SOURCE_NAMES = { markdown: "Markdown file", text: "Text file", html: "HTML file", docx: "Word file", saved: "Saved page", web: "Web page", epub: "EPUB" };
 // What is typed in the Add form's field: a web address ("example.org/essay" counts), or else a path on this computer.
 const isAddress = (text) => /^https?:\/\//i.test(text) || (/^[\w-]+(\.[\w-]+)*\.[a-z]{2,}(\/|$)/i.test(text) && !/\.(epub|md|markdown|txt|text|html?|xhtml|docx|mhtml?)$/i.test(text));
+const BATCH_MAX = 50;                   // the most files of one batch (web/common.py has the same number)
 const PURPOSE_HINT = "For example: I am reading this to decide how to price our product. I want to come away able to explain the main models and when each one fails.";
 
 /* ---------- home ---------- */
@@ -449,7 +456,7 @@ function showAdd() {
   let file = null, looked = null, lookedOf = null;   // looked: what the app knows of the chosen book (words, chapters)
   const error = h("div", { class: "msg err", role: "alert", hidden: true });
   const name = h("span", { class: "m mute" }, "No file chosen");
-  const input = h("input", { type: "file", accept: ACCEPTED_FILES, hidden: true, onchange: () => choose(input.files[0]) });
+  const input = h("input", { type: "file", accept: ACCEPTED_FILES, multiple: true, hidden: true, onchange: () => { choose(input.files); input.value = ""; } });
   const pathInput = h("input", { type: "text", placeholder: "https://example.org/an-essay   or   /home/you/Books/Title.epub", id: "path", onchange: () => typed(),
     // Enter here shows what was found; it does not start the run before the reader has seen it
     onkeydown: (e) => { if (e.key === "Enter") { e.preventDefault(); typed(); } } });
@@ -487,8 +494,11 @@ function showAdd() {
       ...(looked.warnings || []).map((w) => h("p", { class: "msg", style: "margin:10px 0 0" }, w)),
       looked.seen_before ? h("p", { class: "msg", id: "seen-before", style: "margin:10px 0 0" }, `You added this on ${day(looked.seen_before)}. Adding it again makes a second entry.`) : null);
   }
-  function choose(f) {
-    if (!f) return;
+  function choose(files) {              // one file is the book of this form; several are a batch
+    files = [...(files || [])];
+    if (!files.length) return;
+    if (files.length > 1 || batch.length) return addToBatch(files);
+    const f = files[0];
     file = f; pathInput.value = "";
     name.textContent = `${f.name} / ${(f.size / 1048576).toFixed(1)} MB`; name.classList.remove("mute");
     look();
@@ -496,9 +506,68 @@ function showAdd() {
   const drop = h("div", { class: "drop reg",
     ondragover: (e) => { e.preventDefault(); drop.classList.add("over"); },
     ondragleave: () => drop.classList.remove("over"),
-    ondrop: (e) => { e.preventDefault(); drop.classList.remove("over"); choose(e.dataTransfer.files[0]); } },
-    h("strong", {}, "Drop a file here"), h("span", { class: "m mute" }, "EPUB, Markdown, text, HTML, Word, or a saved web page"),
+    ondrop: (e) => { e.preventDefault(); drop.classList.remove("over"); choose(e.dataTransfer.files); } },
+    h("strong", {}, "Drop a file here"), h("span", { class: "m mute" }, "EPUB, Markdown, text, HTML, Word, or a saved web page. Several EPUB files at one time make a batch."),
     h("div", { class: "row" }, h("button", { type: "button", onclick: () => input.click() }, "Choose a file"), name), input);
+
+  // A batch: several EPUB files, processed with the same settings one after another and without waiting for the
+  // reader. Each file is looked at first, for its length and to see that it can be read. There is no text of what
+  // you want from each book, no reading to confirm and no trial chapter: what Settings says about you applies.
+  let batch = [], lookLine = Promise.resolve(), adding = false;   // batch: { file, state: "looking" | "ok" | "bad" | "added", title, words, chapters, note }
+  const batchBox = h("div", { class: "batch", id: "batch", hidden: true });
+  const batchNote = h("div", { class: "want", id: "batch-note", hidden: true, style: "margin-top:26px;border-top:1px solid var(--ghost);padding-top:18px" });
+  const ready = () => batch.filter((b) => b.state === "ok");
+  function addToBatch(files) {
+    if (!batch.length) { file = null; pathInput.value = ""; looked = lookedOf = null; name.textContent = "No file chosen"; name.classList.add("mute"); drawSeen(); }
+    let left = 0;
+    for (const f of files) {
+      if (batch.some((b) => b.file.name === f.name && b.file.size === f.size)) continue;   // the same file, given twice
+      if (batch.length >= BATCH_MAX) { left++; continue; }
+      const epub = /\.epub$/i.test(f.name);
+      const entry = { file: f, state: epub ? "looking" : "bad", note: epub ? "" : "Not an EPUB. Add it by itself: the form then shows how it was read, and you can correct that." };
+      batch.push(entry);
+      if (epub) lookLine = lookLine.then(() => lookAt(entry));   // one after another: fifty uploads at once help nobody
+    }
+    error.hidden = !left;
+    if (left) error.textContent = `A batch takes up to ${BATCH_MAX} files. ${left} more ${left === 1 ? "was" : "were"} left out.`;
+    drawBatch();
+  }
+  async function lookAt(entry) {
+    if (!batch.includes(entry)) return;
+    try {
+      const got = await api(`/look?name=${encodeURIComponent(entry.file.name)}&split=auto`, { method: "POST", body: entry.file, headers: { "Content-Type": "application/octet-stream" } });
+      Object.assign(entry, got.held ? { state: "bad", note: "This file is not an EPUB inside. Add it by itself." }
+        : { state: "ok", title: got.title, words: got.words, chapters: got.chapters, note: got.seen_before ? `You added this on ${day(got.seen_before)}. Adding it again makes a second entry.` : "" });
+    } catch (err) { Object.assign(entry, { state: "bad", note: err.message }); }
+    if (batch.includes(entry)) { drawBatch(); estimate(); }
+  }
+  function leaveBatch() { batch = []; error.hidden = true; drawBatch(); estimate(); }
+  function drawBatch() {
+    const on = batch.length > 0, ok = ready(), looking = batch.some((b) => b.state === "looking");
+    batchBox.hidden = batchNote.hidden = !on;
+    pathField.hidden = want.hidden = on;
+    if (on) { seen.hidden = true; $("try").hidden = true; }
+    const go = $("go");
+    if (go && !adding) { go.disabled = on && (!ok.length || looking); go.textContent = on ? `Process ${ok.length} book${ok.length === 1 ? "" : "s"}` : "Process " + kindSel.value; }
+    if (!on) return next();
+    const words = ok.reduce((n, b) => n + b.words, 0);
+    put(batchBox,
+      h("div", { class: "row", style: "justify-content:space-between;align-items:baseline" },
+        h("span", { class: "m", id: "batch-count" }, `${ok.length} book${ok.length === 1 ? "" : "s"} to process` + (words ? ` / ${fmt(words)} words` : "") + (looking ? " / looking at the files" : "")),
+        h("button", { class: "text", type: "button", id: "batch-clear", disabled: adding, onclick: leaveBatch }, "Start over")),
+      h("ol", { class: "batch-list" }, batch.map((b) => h("li", { class: b.state, "data-file": b.file.name },
+        h("span", { class: "t" }, b.title || b.file.name),
+        h("span", { class: "m mute" }, b.state === "looking" ? "Looking" : b.state === "added" ? "Added" : b.state === "bad" ? "Left out" : `${fmt(b.words)} words`),
+        b.state === "added" || adding ? h("span") : h("button", { class: "text", type: "button", "aria-label": "Take " + b.file.name + " out of the batch",
+          onclick: () => { batch = batch.filter((x) => x !== b); drawBatch(); estimate(); } }, "Remove"),
+        b.note ? h("small", { class: b.state === "bad" ? "bad" : "" }, b.note) : null))));
+    const v = AppSettings.values;
+    put(batchNote, h("span", { class: "m" }, "What you want from these books"),
+      h("p", { style: "margin:8px 0 0;max-width:80ch" }, "A batch runs from its first book to its last without waiting for you. There is no text for each book, no reading of your wishes to confirm, and no trial chapter. "
+        + (v.steer_about || v.steer_style ? "What Settings says about you and how you like questions steers every book, in your own words." : "Settings can hold what matters to you and how you like questions; that would steer every book.")),
+      h("button", { class: "text", type: "button", style: "padding-left:0", onclick: () => AppSettings.open("questions") }, v.steer_about || v.steer_style ? "Change it in Settings" : "Open Settings"));
+    after.textContent = "The books are added to your library at once and run one after another, in this order. If your plan's usage limit is reached, the books that wait stay waiting, and one press in the library continues them.";
+  }
 
   const field = (label, control, hint) => h("label", { class: "field" }, h("span", { class: "m" }, label), control, hint ? h("small", {}, hint) : null);
   const options = addForm = AppSettings.processing(info, AppSettings.runDefaults(), () => estimate());   // starts from the defaults in Settings
@@ -507,7 +576,8 @@ function showAdd() {
   const purpose = h("textarea", { id: "purpose", maxlength: (info.limits || {}).text || 2000, placeholder: PURPOSE_HINT, oninput: () => { estimate(); next(); } });
   const useAbout = h("input", { type: "checkbox", checked: true, id: "use-about", onchange: () => { estimate(); next(); } });
   const about = h("div"), after = h("small", { style: "display:block;color:var(--mute);margin-top:10px;font-size:13px;max-width:80ch" });
-  const steered = () => !!(purpose.value.trim() || (useAbout.checked && AppSettings.values.steer_about) || AppSettings.values.steer_style);
+  const steered = () => (batch.length ? !!(AppSettings.values.steer_about || AppSettings.values.steer_style)
+    : !!(purpose.value.trim() || (useAbout.checked && AppSettings.values.steer_about) || AppSettings.values.steer_style));
   function drawAbout() {
     const v = AppSettings.values, open = h("button", { class: "text", type: "button", onclick: () => AppSettings.open("questions") }, v.steer_about || v.steer_style ? "Change" : "Open Settings");
     put(about,
@@ -516,10 +586,12 @@ function showAdd() {
         v.steer_about || v.steer_style
           ? (v.steer_style ? "How you like questions, from Settings, applies to every book." : "Settings has nothing yet on how you like questions.")
           : "Settings can also hold what matters to you in general and how you like questions, for every book."), open));
+    if (batch.length) drawBatch();
     estimate(); next();
   }
   options.steer = drawAbout;
   function next() {                     // what pressing a button leads to
+    if (batch.length) return;           // a batch says its own (drawBatch)
     after.textContent = !steered() ? "" : AppSettings.values.steer_confirm === false
       ? "Your words go to the question writers as they are. (Settings can show you first how they were read.)"
       : "First the model shows how it reads what you want, with a look at the book's chapters. Nothing else runs until you confirm.";
@@ -555,28 +627,32 @@ function showAdd() {
     $("try").hidden = !chapter;
     estimate();
   }
-  function estimate() {                 // follows the options as they change
+  function estimate() {                 // follows the options as they change; for a batch, all of its books together
     clearTimeout(estTimer);
-    if (!looked) { est.hidden = true; return; }
+    const chapters = batch.length ? ready().flatMap((b) => b.chapters) : looked ? looked.chapters : [];
+    if (!chapters.length) { est.hidden = true; ++estCall; return; }
     estTimer = setTimeout(async () => {
       const mine = ++estCall;
       try {
-        const e = await api("/estimate", { method: "POST", json: { words: looked.chapters.map((c) => c.words), settings: options.read(), steered: steered() } });
-        if (mine === estCall && looked) { put(est, estimateText(e)); est.hidden = false; }
+        const e = await api("/estimate", { method: "POST", json: { words: chapters.map((c) => c.words), settings: options.read(), steered: steered() } });
+        if (mine === estCall) { put(est, estimateText(e)); est.hidden = false; }
       } catch (err) { if (mine === estCall) est.hidden = true; }
     }, 150);
   }
 
   let trial = false;
+  const pathField = h("div", { style: "margin-top:18px" }, field("Or a web address, or the path of a file on this computer", pathInput));
+  const want = h("div", { class: "want", style: "margin-top:26px;border-top:1px solid var(--ghost);padding-top:18px" },
+    h("label", { class: "field" }, h("span", { class: "m", id: "want-label" }, "What do you want from this book?"), purpose, h("small", {}, "Why you are reading it and what you want to keep from it. The questions favour what bears on this, and the parts of the book that do may get more of them. Every answer still comes from the book. Leave it empty for questions on each section's own main ideas.")),
+    about);
   const form = h("form", { onsubmit: submit },
     drop,
-    h("div", { style: "margin-top:18px" }, field("Or a web address, or the path of a file on this computer", pathInput)),
+    batchBox,
+    pathField,
     seen,
     options.main,
     h("details", { class: "adv" }, h("summary", {}, "Advanced"), options.advanced),
-    h("div", { class: "want", style: "margin-top:26px;border-top:1px solid var(--ghost);padding-top:18px" },
-      h("label", { class: "field" }, h("span", { class: "m", id: "want-label" }, "What do you want from this book?"), purpose, h("small", {}, "Why you are reading it and what you want to keep from it. The questions favour what bears on this, and the parts of the book that do may get more of them. Every answer still comes from the book. Leave it empty for questions on each section's own main ideas.")),
-      about),
+    want, batchNote,
     est, error,
     h("div", { class: "actions" }, h("button", { class: "primary", type: "submit", id: "go", onclick: () => { trial = false; } }, "Process book"),
       h("span", { class: "row want", id: "try", hidden: true }, h("button", { type: "submit", id: "go-try", onclick: () => { trial = true; } }, "Try on a chapter"), chapterBox),
@@ -584,9 +660,33 @@ function showAdd() {
     after,
     h("small", { class: "mute", style: "display:block;margin-top:10px;font-size:13px;max-width:80ch" }, "The original file is only read. Runs use your Claude plan, or your ChatGPT plan for Codex models. A trial writes and checks the questions of one chapter, so that you can see them before the whole book is processed; the chapter is kept if you go on unchanged."));
 
+  // The books of a batch are sent one after another, so they are in the library, and run, in the order shown.
+  async function submitBatch(settings) {
+    const todo = ready();
+    if (!todo.length) return;
+    adding = true; $("go").disabled = true; drawBatch();
+    const plan = encodeURIComponent(JSON.stringify({ batch: true })), sent = encodeURIComponent(JSON.stringify(settings));
+    let failed = 0;
+    for (const [n, b] of todo.entries()) {
+      $("go").textContent = `Adding ${n + 1} of ${todo.length}`;
+      try {
+        await api(`/jobs?name=${encodeURIComponent(b.file.name)}&settings=${sent}&plan=${plan}`, { method: "POST", body: b.file, headers: { "Content-Type": "application/octet-stream" } });
+        b.state = "added"; b.note = "";
+      } catch (err) { b.state = "bad"; b.note = err.message; failed++; }
+      drawBatch();
+    }
+    adding = false;
+    if (!failed) { location.hash = "#/"; return; }
+    const added = todo.length - failed;
+    error.textContent = `${failed} of ${todo.length} could not be added; the list says why. ` + (added ? `${added} ${added === 1 ? "is" : "are"} in your library and will run.` : "");
+    error.hidden = false;
+    batch = batch.filter((b) => b.state !== "added");   // what is left is what was not added
+    drawBatch();
+  }
   async function submit(e) {
     e.preventDefault(); error.hidden = true;
     const settings = options.read();
+    if (batch.length) return submitBatch(settings);
     const path = pathInput.value.trim();
     if (!file && !path) { error.textContent = "Choose a file first."; error.hidden = false; return; }
     const plan = { purpose: purpose.value, interests: useAbout.checked };
@@ -620,7 +720,7 @@ function showAdd() {
   put(app,
     h("a", { class: "back m", href: "#/" }, "← Library"),
     h("div", { class: "title" }, h("h1", {}, "Add a book or article"),
-      h("p", { style: "margin:0;max-width:46ch" }, "Give it an EPUB, the address of an article on the web, or a document as a Markdown, text, HTML or Word file. It divides the text into sections, writes recall questions for the end of each one, has them checked against the text, and puts it in your library with its checkpoints.")),
+      h("p", { style: "margin:0;max-width:46ch" }, "Give it an EPUB, the address of an article on the web, or a document as a Markdown, text, HTML or Word file. It divides the text into sections, writes recall questions for the end of each one, has them checked against the text, and puts it in your library with its checkpoints. Several EPUB files given together are processed one after another with the same settings.")),
     info.claude.ok ? null : info.codex && info.codex.ok
       ? h("div", { class: "msg" }, "Claude Code is not ready, so choose a Codex model under Advanced, or make one the default in Settings. ", h("span", { class: "mute" }, info.claude.error))
       : h("div", { class: "msg err", role: "alert" }, info.claude.error),
@@ -634,12 +734,12 @@ function showAdd() {
 const dur = (seconds) => { const m = Math.round(seconds / 60); return m >= 60 ? `${Math.floor(m / 60)} h ${m % 60} min` : `${m} min`; };
 function showLibrary() {
   const app = $("app");
-  const hero = h("section", { class: "hero" }), runs = h("div", { class: "runs" });
+  const hero = h("section", { class: "hero" }), runs = h("div", { class: "runs" }), heldBox = h("div");
   const tools = h("div", { class: "row", style: "justify-content:flex-end;margin-bottom:16px" }, h("a", { class: "btn", href: "#/add" }, "Add book or article"));
   let only = "";                        // the library narrowed to books or to articles
   try { only = localStorage.getItem("library-kind") || ""; } catch (e) { /* no storage: every entry is shown */ }
   put(app, hero, band("Library",
-    tools,
+    tools, heldBox,
     runs, info.data ? h("div", { style: "margin-top:14px" }, kv("Kept in", info.data)) : null));
   // Without a book in progress, the hero's picture is the product: stretches of text, and a stop after each.
   const widths = [9, 15, 7, 12, 18, 8, 13];
@@ -681,6 +781,14 @@ function showLibrary() {
         h("button", { type: "button", "aria-pressed": String(only === kind), onclick: () => choose(kind) }, label))) : null,
       cards ? h("a", { class: "btn" + (waiting ? " primary" : ""), href: "#/practice" }, waiting ? `Practice ${waiting}` : "Practice") : null,
       h("a", { class: "btn", href: "#/add" }, "Add book or article"));
+    const held = jobs.filter((j) => j.held);
+    put(heldBox, held.length > 1 ? h("div", { class: "msg", id: "held", style: "display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap;margin-bottom:14px" },
+      h("span", {}, `${held.length} books were held back and wait to go on. Each says why.`),
+      h("button", { type: "button", id: "continue-held", onclick: async (e) => {
+        e.currentTarget.disabled = true;
+        try { await api("/jobs/continue", { method: "POST", json: {} }); } catch (err) { alert(err.message); }
+        clearTimeout(timer); refresh();
+      } }, `Continue all ${held.length}`)) : null);
     const shown = jobs.filter((j) => !only || j.type === only);
     // While a run goes on the list is asked for every 2.5 seconds. Only the rows whose data changed are replaced:
     // a row that has the keyboard's place keeps it, where the whole list used to be drawn anew.

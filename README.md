@@ -149,6 +149,18 @@ It opens `http://localhost:8765/` in your browser. Drop a file on the page (or t
 
 The app opens on your **library**: every book with how far you have read and how many questions you recalled on the first try, and the book you were last reading on top. **Add book or article** processes a new file, or takes a `Book.prepared.epub` made elsewhere as it is.
 
+### Several books at one time
+
+Drop several EPUB files on the Add form, or choose several, and they are a **batch**: the same settings for all, one book after another.
+
+- **The list.** Each file is looked at first. The form lists the books with their length, gives one estimate for all of them, and says which files are left out and why: a file that is not an EPUB, or one that cannot be read. You can take a file out, add more, or start over.
+- **Unattended.** A batch runs from its first book to its last without waiting for you. So it has no "What do you want from this book?", no reading of your wishes to confirm, and no trial chapter. What Settings says about you and how you like questions still steers every book, in your own words.
+- **EPUB files only.** A Markdown, text, HTML or Word file, or a web address, is added by itself, where the form shows how it was read and you can correct that first.
+- **In the library.** Each book is in your library at once, as waiting. They run in the order of the list, and you stop, continue or delete each one as you do any book. Up to 50 files make one batch.
+- **When a book cannot finish.** A fault of one book (a model reply that cannot be used, a book the format cannot hold) stops that book, and the next one starts. When the model cannot be used at all, because your plan's usage limit is reached or Claude Code or Codex is not ready, the books that wait are not tried: each is stopped without asking the model anything, and says so. The library then shows how many were held back, and **Continue all** starts them again in order. Books that were under way when the app was closed are continued the same way.
+
+Runs take their turn in the order they were started, whether they came as a batch or one by one.
+
 ### Articles and documents
 
 The app also takes what is not a book and not an EPUB:

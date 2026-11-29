@@ -9,6 +9,7 @@ import urllib.parse
 
 from ebook_processor.llm import BackendUnavailable, ScriptedBackend, UsageLimitError
 from ebook_processor.web.common import Turn
+from tests.helpers import Limited
 from tests.paths import FIXTURE
 from tests.scripted import Script
 from tests.webapp import settled
@@ -72,25 +73,6 @@ def test_a_batch_takes_epub_files_only_and_what_it_says_of_the_purpose_is_droppe
     assert app.call("GET", "/api/jobs").data["jobs"][0]["held"] is False
     # by itself the same Markdown file is taken, as before
     assert add(app, "notes.md", plan={}, body=b"# A title\n\n" + b"Some words of text. " * 80).status == 201
-
-
-class Limited:
-    """A stand-in for the model that fails every call with one error until it is told that the model is back. Its
-    first call waits for ``go``, so that a test can add its other books while the first one is being processed."""
-
-    def __init__(self, error: Exception):
-        self.error, self.back, self.calls, self.go = error, False, 0, threading.Event()
-
-    def __call__(self, settings):
-        script = Script()
-
-        def reply(role, system, prompt, schema):
-            self.calls += 1
-            self.go.wait(20)
-            if not self.back:
-                raise self.error
-            return script.reply(role, system, prompt, schema)
-        return ScriptedBackend(reply)
 
 
 def test_at_the_usage_limit_the_waiting_books_are_held_back_and_one_press_continues_them(make_web_app):

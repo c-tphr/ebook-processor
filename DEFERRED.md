@@ -240,6 +240,19 @@ Three reviews of the code and a plan for what they found are in `docs/reviews/`.
 - **One shared card for a highlight's questions, one style sheet for both pages, the side panels of a note's page as functions of their own** (`structure/P4`, `P3`, `P6`). No fault depends on them; they are for when those parts are next worked on. The other views of the library page stay in its one script until they are reworked; the graph and the Process view have moved to files of their own.
 - **Not reviewed by anyone:** Windows and macOS in real use; the real tools and real web pages; the logic of the EPUB engine beyond the word pass and the zip reader; how a typed answer is matched (`forms.js`); a hostile Word file beyond its size.
 
+### Several books at one time (the batch)
+
+Built on 2026-11-29. Considered and left for later:
+
+| Item | What it means |
+| --- | --- |
+| Other files than EPUB in a batch | A Markdown, text, HTML or Word file is added by itself, where the form shows how it was read (owner's decision). A batch of web addresses is not offered either |
+| A text of what you want, for the whole batch | A batch has no purpose text and confirms no reading (owner's decision): only what Settings says about the reader steers its books |
+| The batch as a thing of its own | The books of a batch are books of the library like any other (owner's decision). There is no page for a batch, no count of how far it is, and no button that stops all of it. The entry of a book does not say which batch it came with |
+| A batch from the command line | `ebook-processor process` takes one book. A loop in the shell does the same as a batch there |
+| Waiting for the usage limit by itself | When the limit is reached the waiting books are held back until **Continue all** is pressed. The app does not start them again by itself when the limit resets: it is not told when that is |
+| A batch larger than 50 files | The form takes 50 at one time. More can be added as a second batch while the first runs |
+
 ### The graduated pathway (ephemeral questions)
 
 Built on 2026-11-23 from `docs/COMPREHENSION-PLAN.md`. Considered and left for later:

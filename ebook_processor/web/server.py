@@ -420,7 +420,7 @@ class Handler(BaseHTTPRequestHandler):
             case ("POST", ["estimate"]):
                 request = self.json_body()
                 return self.send_json(estimate(request.get("words"), self.settings(request.get("settings") or {}),
-                                               request.get("steered") is True))
+                                               request.get("steered") is True, request.get("names")))
 
             # ---- one run
 

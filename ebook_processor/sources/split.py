@@ -8,6 +8,7 @@ from . import clean as C
 from .pack import Doc
 
 LONG = 5000  # words; a shorter piece stays whole
+SHORT = 300  # words; a shorter chapter is joined to the next (each chapter is a file, and the e-reader names 256)
 
 
 def level(root: Any) -> str | None:
@@ -50,4 +51,19 @@ def split(root: Any, title: str, how: str = "auto") -> list[Doc]:
             opening.append(el)
     if sum(C.words(e) for e in opening if e.tag not in C.HEADINGS):
         docs.insert(0, Doc(title, opening))  # what stands before the first chapter, when it says something
-    return docs
+    return _joined(docs)
+
+
+def _joined(docs: list[Doc]) -> list[Doc]:
+    """Chapters under ``SHORT`` words joined to the one after them (the last to the one before), keeping the
+    first one's title."""
+    out: list[Doc] = []
+    for doc in docs:
+        if out and sum(C.words(e) for e in out[-1].elements) < SHORT:
+            out[-1].elements.extend(doc.elements)
+        else:
+            out.append(doc)
+    if len(out) > 1 and sum(C.words(e) for e in out[-1].elements) < SHORT:
+        last = out.pop()
+        out[-1].elements.extend(last.elements)
+    return out

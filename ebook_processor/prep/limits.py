@@ -193,3 +193,61 @@ def check_limits(raw: bytes, data: Any) -> list[Limit]:
                          f"section ids, checkpoint ids, section references and distinct chapter hrefs need {pool} "
                          f"bytes of string pool; the firmware limit is {STRING_POOL_BYTES}"))
     return out
+
+
+# --------------------------------------------------------------------------
+# Before a run: whether the book can get an e-reader edition at all
+
+
+def book_limits(book: Any, settings: Any) -> list[dict[str, Any]]:
+    """The limits of the checkpoint file that ``book`` (a ``prep.epub.Book``) will exceed, known before any model
+    call. Each entry: ``{"limit": "chapters" | "names" | "sections", "have", "most", "certain", "sentence"}``.
+
+    Certain: the chapter files with text (each is a distinct ``chapter_href``), the bytes of their names, and the
+    least number of sections, one for each document with words (a section does not cross chapter files). Likely
+    (``certain`` False, ``likely`` True): the fewest sections the estimate gives at this section length is over the
+    limit, where a longer section length helps. Only possible (both False): the most it gives is over the limit."""
+    docs = [sd for sd in book.spine if sd.is_xhtml and sd.blocks and sd.words]  # as steer.chapter_list has them
+    return limits_of([len(sd.words) for sd in docs], chapter_names(book), settings)
+
+
+def chapter_names(book: Any) -> int:
+    """The bytes the names of the book's chapter files with text take in the checkpoint file's string pool."""
+    return sum(len(sd.href.encode("utf-8")) + 1 for sd in book.spine if sd.is_xhtml and sd.blocks and sd.words)
+
+
+def limits_of(doc_words: list[int], names: int, settings: Any) -> list[dict[str, Any]]:
+    """``book_limits`` from the words of each chapter file with text and the bytes of their names."""
+    from ..steer import estimate  # the tool's estimate; this module is otherwise the engine's alone
+
+    out: list[dict[str, Any]] = []
+    if len(doc_words) > MAX_CHAPTERS:
+        out.append({"limit": "chapters", "have": len(doc_words), "most": MAX_CHAPTERS, "certain": True, "likely": True,
+                    "sentence": f"This book has {len(doc_words)} chapter files. The e-reader's checkpoint file can name "
+                                f"{MAX_CHAPTERS}."})
+    if names > STRING_POOL_BYTES:
+        out.append({"limit": "names", "have": names, "most": STRING_POOL_BYTES, "certain": True, "likely": True,
+                    "sentence": "The names of this book's chapter files are longer together than the e-reader's "
+                                "checkpoint file can hold."})
+    if len(doc_words) > MAX_SECTIONS:
+        out.append({"limit": "sections", "have": len(doc_words), "most": MAX_SECTIONS, "certain": True, "likely": True,
+                    "sentence": f"This book would get at least {len(doc_words)} sections. The e-reader's checkpoint file "
+                                f"can hold {MAX_SECTIONS}; a longer section length cannot help, because a section "
+                                "does not cross chapter files."})
+        return out
+    low, high = estimate(doc_words, settings)["sections"]
+    if high > MAX_SECTIONS:
+        out.append({"limit": "sections", "have": low if low > MAX_SECTIONS else high, "most": MAX_SECTIONS,
+                    "certain": False, "likely": low > MAX_SECTIONS,
+                    "sentence": f"This book may get more than {MAX_SECTIONS} sections. A longer section length "
+                                "gives fewer."})
+    return out
+
+
+def stops(limits: list[dict[str, Any]]) -> bool:
+    """Whether a run must stop and ask: a limit that is certain or likely, not one that is only possible."""
+    return any(entry["likely"] for entry in limits)
+
+
+WITHOUT = ("Without the e-reader edition the questions, the Anki deck, the cards' text file and the book with "
+           "visible checkpoints are still made. The app's own reader and Practice cannot open such a book.")

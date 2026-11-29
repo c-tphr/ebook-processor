@@ -131,24 +131,29 @@ def build_outputs(book: Book, original: bytes, state: dict[str, Any], out_dir: P
     checks: list[dict[str, Any]] = []
     prepared_ok = False
     name = f"{stem}.prepared.epub"
-    try:
-        prepared = prepared if prepared is not None else build_bytes(book, draft_raw).data
-    except BuildError as exc:
-        # A book built earlier stays: it is what the reader opens, and an older book is better than none.
-        files["prepared"] = name if (out_dir / name).is_file() else None
-        notes.append("The firmware-format book could not be built: " + "; ".join(str(i) for i in exc.issues[:5])
-                     + ". A book this size exceeds what the firmware's checkpoint file can hold; a longer section "
-                       "length gives fewer sections."
-                     + (" The book built before this is kept, without the last changes." if files["prepared"] else ""))
+    if state.get("without_ereader"):  # the reader said to go on without it (pipeline.too_large)
+        files["prepared"] = None
+        notes.append("The e-reader edition was not made, as you asked: the book is larger than the e-reader's "
+                     "checkpoint file can hold.")
     else:
-        write_bytes(out_dir / name, prepared)
-        files["prepared"] = name
-        outcome = validate_bytes(original, state["source"]["file"], prepared, name, draft_raw, "draft.json",
-                                 epubcheck=None if epubcheck else _no_epubcheck, created=now())
-        write_json(work / "validation.json", outcome.result)
-        checks = outcome.result["checks"]
-        prepared_ok = all(c["status"] == PASS or (c["name"] == "epubcheck" and c["status"] == NOT_RUN and not epubcheck)
-                          for c in checks)
+        try:
+            prepared = prepared if prepared is not None else build_bytes(book, draft_raw).data
+        except BuildError as exc:
+            # A book built earlier stays: it is what the reader opens, and an older book is better than none.
+            files["prepared"] = name if (out_dir / name).is_file() else None
+            notes.append("The firmware-format book could not be built: " + "; ".join(str(i) for i in exc.issues[:5])
+                         + ". A book this size exceeds what the firmware's checkpoint file can hold; a longer section "
+                           "length gives fewer sections."
+                         + (" The book built before this is kept, without the last changes." if files["prepared"] else ""))
+        else:
+            write_bytes(out_dir / name, prepared)
+            files["prepared"] = name
+            outcome = validate_bytes(original, state["source"]["file"], prepared, name, draft_raw, "draft.json",
+                                     epubcheck=None if epubcheck else _no_epubcheck, created=now())
+            write_json(work / "validation.json", outcome.result)
+            checks = outcome.result["checks"]
+            prepared_ok = all(c["status"] == PASS or (c["name"] == "epubcheck" and c["status"] == NOT_RUN and not epubcheck)
+                              for c in checks)
 
     # 2. visible checkpoints
     name = f"{stem}.checkpoints.epub"

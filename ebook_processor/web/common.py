@@ -19,7 +19,7 @@ from typing import Any
 
 from .. import sources
 from .. import steer as steering
-from ..prep.limits import MAX_PROMPTS
+from ..prep.limits import MAX_PROMPTS, chapter_names, limits_of
 from ..settings import Settings
 from ..errors import UserError
 from ..llm import BackendError, UsageLimitError
@@ -106,7 +106,7 @@ def answer_for(exc: UserError) -> tuple[int, dict[str, Any]]:
         status, message = HTTPStatus.NOT_FOUND, str(exc)
     else:
         status, message = exc.status or HTTPStatus.BAD_REQUEST, str(exc)
-    body: dict[str, Any] = {"error": message}
+    body: dict[str, Any] = {**(exc.extra or {}), "error": message}
     if exc.code:
         body["code"] = exc.code
     return int(status), body
@@ -149,7 +149,7 @@ def suggested_chapter(chapters: list[dict[str, Any]]) -> int | None:
 def _looked(book: Any, title: str) -> dict[str, Any]:
     chapters = steering.chapter_list(book)
     return {"title": title, "words": sum(c["words"] for c in chapters), "chapters": chapters,
-            "suggested": suggested_chapter(chapters)}
+            "suggested": suggested_chapter(chapters), "names": chapter_names(book)}
 
 
 def _is_epub(name: str, data: bytes) -> bool:
@@ -166,10 +166,14 @@ def _whole(value: Any) -> bool | None:
     return value if isinstance(value, bool) else None
 
 
-def estimate(words: Any, settings: Settings, steered: bool) -> dict[str, Any]:
+def estimate(words: Any, settings: Settings, steered: bool, names: Any = None) -> dict[str, Any]:
+    """The estimate of a run. With ``names`` (the bytes of the chapter files' names, from a look at one book) it
+    also gives the limits of the e-reader's checkpoint file the book will or may exceed (``limits``)."""
     if not isinstance(words, list) or len(words) > 5000 or not all(isinstance(w, int) and not isinstance(w, bool) and 0 <= w < 10**8 for w in words):
         raise ApiError(HTTPStatus.BAD_REQUEST, "'words' is the list of the chapters' lengths")
     out = steering.estimate(words, settings, steered)
+    if isinstance(names, int) and not isinstance(names, bool) and 0 <= names < 10**8:
+        out["limits"] = limits_of([w for w in words if w], names, settings)
     out["max_questions"] = settings.max_questions
     out["steered"] = steered
     out["firmware_limit"] = MAX_PROMPTS if out["questions"][1] > MAX_PROMPTS else None

@@ -18,8 +18,9 @@ from .. import sources
 from .. import steer as steering
 from ..llm import BackendCancelled, BackendError, BackendUnavailable, Completion, UsageLimitError, split_model
 from ..outputs import stem_of
-from ..pipeline import STATE_FILE
+from ..pipeline import STATE_FILE, too_large
 from ..prep.epub import EpubError, load_book_bytes
+from ..prep.limits import book_limits, stops
 from ..runner import Cancelled, PipelineError, default_backend, models_for, rebuild, run_book, trial_dir, try_chapter, work_dir
 from ..settings import Settings
 from ..steer import Steer, SteerError
@@ -345,6 +346,10 @@ class Runs:
         trial = plan.get("trial")
         if trial is not None and (isinstance(trial, bool) or trial not in {c["index"] for c in chapters}):
             raise ApiError(HTTPStatus.BAD_REQUEST, "choose a chapter of the book to try")
+        without_ereader = plan.get("without_ereader") is True
+        limits = book_limits(book, settings)
+        if stops(limits) and not without_ereader:  # before anything is kept or asked: the Add form asks the reader
+            raise too_large(limits)
         with self.lock:
             job_id = self._new_id(stem_of(name))
             folder = self.folder(job_id)
@@ -360,6 +365,8 @@ class Runs:
                    "counts": None, "steer": mine, "chapters": chapters, "read_as": None, "confirmed": None, "spent": [],
                    "reading_state": "wanted" if steered and confirm and not unattended else "none",
                    "trial": {"doc": trial, "state": "wanted"} if trial is not None else None}
+            if without_ereader:
+                job["without_ereader"] = True
             self.jobs[job_id] = job
             self._store(job)
         self.start(job_id)
@@ -507,7 +514,8 @@ class Runs:
                 try:
                     if trial and trial["state"] == "wanted":
                         tried = try_chapter(epub, folder, settings, trial["doc"], backend=backend, progress=progress,
-                                            cancel=cancel, steer=steer, spent=spent)
+                                            cancel=cancel, steer=steer, spent=spent,
+                                            without_ereader=bool(job.get("without_ereader")))
                         with self.lock:
                             trial.update(state="done", sections=len(tried["sections"]),
                                          questions=sum(q["kept"] for sec in tried["sections"] for q in sec["questions"]))
@@ -515,7 +523,7 @@ class Runs:
                                        message="Waiting for you: the chapter you tried is ready to look at.")
                         return
                     report = run_book(epub, folder, settings, backend=backend, progress=progress, cancel=cancel,
-                                      steer=steer, spent=spent)
+                                      steer=steer, spent=spent, without_ereader=bool(job.get("without_ereader")))
                 finally:  # the calls made before the run are in its totals from the moment it has a state
                     if any((work_dir(f) / STATE_FILE).is_file() for f in (folder, trial_dir(folder))):
                         job["spent"] = []

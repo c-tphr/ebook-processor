@@ -369,10 +369,10 @@ def estimate(doc_words: list[int], settings: Settings, steered: bool = False) ->
     middle = (settings.min_words + settings.max_words) / 2
     words = 0
     for w in doc_words:
+        words += w  # a short document's words are read too
         if w < 150:  # a title page, a dedication: most often left out
             high_s += 1 if w >= 40 else 0
             continue
-        words += w
         low = max(1, round(w / (middle * 1.3)))
         high = max(low, round(w / (middle * 0.75)), 2 if w >= settings.min_words * 2 else 1)
         low_s, high_s = low_s + low, high_s + high

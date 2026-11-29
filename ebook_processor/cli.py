@@ -40,7 +40,7 @@ from .errors import UserError
 from . import steer as steering
 from .pipeline import STATE_FILE, load_state
 from .prep.epub import EpubError, load_book
-from .prep.limits import MAX_PROMPTS
+from .prep.limits import MAX_PROMPTS, book_limits
 from .llm import UsageLimitError
 from .runner import ready_backend
 from .runner import Cancelled, PipelineError, default_out_dir, rebuild, run_book, trial_dir, try_chapter, work_dir
@@ -166,6 +166,8 @@ def make_parser() -> argparse.ArgumentParser:
     p.add_argument("-o", "--output", type=Path, help="a folder of its own for the run, in place of the library (one file)")
     p.add_argument("--detach", action="store_true", help="hand the work to the running app and return at once")
     p.add_argument("--again", action="store_true", help="add a file a second time although an unfinished book of it is in the library")
+    p.add_argument("--without-ereader", action="store_true",
+                   help="process a book that is too large for the e-reader's checkpoint file, without the e-reader edition")
     add_library_options(p, settings=True)
     add_source_options(p)
     add_run_options(p)
@@ -539,7 +541,8 @@ def process_into_folder(args: argparse.Namespace) -> int:
         steer, spent = confirmed_steer(args, epub, out_dir, settings, cancel)
         if not trial:
             print(estimate_line(load_book(epub), settings, steer is not None), file=sys.stderr)
-            report = run_book(epub, out_dir, settings, progress=Printer(), cancel=cancel, steer=steer, spent=spent)
+            report = run_book(epub, out_dir, settings, progress=Printer(), cancel=cancel, steer=steer, spent=spent,
+                              without_ereader=bool(getattr(args, "without_ereader", False)))
         else:
             listed = steering.chapter_list(load_book(epub))
             chapters = {c["index"]: c for c in listed}
@@ -548,7 +551,7 @@ def process_into_folder(args: argparse.Namespace) -> int:
             if args.try_chapter not in chapters:
                 raise PipelineError(f"there is no chapter {args.try_chapter}; 'ebook-processor estimate' lists them")
             print_trial(try_chapter(epub, out_dir, settings, args.try_chapter, progress=Printer(), cancel=cancel,
-                                    steer=steer, spent=spent))
+                                    steer=steer, spent=spent, without_ereader=bool(getattr(args, "without_ereader", False))))
             return EXIT_OK
     except KeyboardInterrupt:
         cancel.set()
@@ -588,6 +591,8 @@ def cmd_estimate(args: argparse.Namespace) -> int:
     books = [_book_of(name, args) for name in args.epub]
     for book, named in books:
         print(f"{book.title or named}: {estimate_line(book, settings, steered)}")
+        for entry in book_limits(book, settings):  # what the e-reader's checkpoint file cannot or may not hold
+            print("  " + entry["sentence"])
     if len(books) > 1:
         words = [c["words"] for book, _ in books for c in steering.chapter_list(book)]
         e = steering.estimate(words, settings, steered)

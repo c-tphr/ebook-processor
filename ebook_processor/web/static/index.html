@@ -436,7 +436,8 @@ function estimateText(e) {              // e: what /api/estimate gives
     h("small", { id: "estimate-most" }, `Your maximum of ${e.max_questions} at a checkpoint allows up to ${fmt(e.ceiling)}.`
       + (room ? ` For sections of this length the model seldom writes more than about ${e.usual} at a checkpoint${e.steered ? "" : ", unless a section bears on what you want from the book"}, so a higher maximum changes the estimate little.` : "")),
     h("small", {}, "The model decides both numbers within your limits: more questions for a long or dense section and for one that bears on what you want from the book."
-      + (e.firmware_limit ? ` The firmware edition holds at most ${fmt(e.firmware_limit)} questions: with more than that it is not written.` : ""))];
+      + (e.firmware_limit ? ` The firmware edition holds at most ${fmt(e.firmware_limit)} questions: with more than that it is not written.` : "")),
+    ...(e.limits || []).map((l) => h("small", { class: "too-large" }, l.sentence))];   // what the e-reader's file cannot hold
 }
 function chapterSelect(chapters, chosen) {
   const sel = h("select", { "aria-label": "Chapter" }, chapters.filter((c) => c.words >= 100).map((c) => h("option", { value: c.index }, `${c.title} / ${fmt(c.words)} words`)));
@@ -517,6 +518,8 @@ function showAdd() {
   let batch = [], lookLine = Promise.resolve(), adding = false;   // batch: { file, state: "looking" | "ok" | "bad" | "added", title, words, chapters, note }
   const batchBox = h("div", { class: "batch", id: "batch", hidden: true });
   const batchNote = h("div", { class: "want", id: "batch-note", hidden: true, style: "margin-top:26px;border-top:1px solid var(--ghost);padding-top:18px" });
+  const batchTooLarge = h("label", { class: "check", id: "batch-too-large", hidden: true, style: "margin-top:14px" },
+    h("input", { type: "checkbox" }), h("span", {}, "Process books that are too large for the e-reader, without its edition"));
   const ready = () => batch.filter((b) => b.state === "ok");
   function addToBatch(files) {
     if (!batch.length) { file = null; pathInput.value = ""; looked = lookedOf = null; name.textContent = "No file chosen"; name.classList.add("mute"); drawSeen(); }
@@ -545,7 +548,7 @@ function showAdd() {
   function leaveBatch() { batch = []; error.hidden = true; drawBatch(); estimate(); }
   function drawBatch() {
     const on = batch.length > 0, ok = ready(), looking = batch.some((b) => b.state === "looking");
-    batchBox.hidden = batchNote.hidden = !on;
+    batchBox.hidden = batchNote.hidden = batchTooLarge.hidden = !on;
     pathField.hidden = want.hidden = on;
     if (on) { seen.hidden = true; $("try").hidden = true; }
     const go = $("go");
@@ -635,13 +638,28 @@ function showAdd() {
     estTimer = setTimeout(async () => {
       const mine = ++estCall;
       try {
-        const e = await api("/estimate", { method: "POST", json: { words: chapters.map((c) => c.words), settings: options.read(), steered: steered() } });
+        const e = await api("/estimate", { method: "POST", json: { words: chapters.map((c) => c.words), settings: options.read(), steered: steered(),
+                                                                  names: !batch.length && looked ? looked.names : undefined } });
         if (mine === estCall) { put(est, estimateText(e)); est.hidden = false; }
       } catch (err) { if (mine === estCall) est.hidden = true; }
     }, 150);
   }
 
-  let trial = false;
+  let trial = false, withoutEreader = false;
+  // A book too large for the e-reader's checkpoint file: the app stops before any call and asks (code too_large)
+  const tooLarge = h("div", { class: "msg err", role: "alert", id: "too-large", hidden: true });
+  function askTooLarge(data) {
+    const helps = data.limits.some((l) => l.likely && !l.certain);   // only then a longer section length gives fewer
+    put(tooLarge, h("p", { style: "margin:0 0 10px" }, data.error),
+      helps ? null : h("p", { style: "margin:0 0 10px" }, "No section length helps with this book."),
+      h("span", { class: "row" },
+        h("button", { class: "primary", type: "button", id: "go-without", onclick: () => { withoutEreader = true; tooLarge.hidden = true; form.requestSubmit($("go")); } }, "Go on without the e-reader edition"),
+        helps ? h("button", { type: "button", id: "change-length", onclick: () => {
+          tooLarge.hidden = true; const adv = form.querySelector("details.adv"); if (adv) adv.open = true;
+          (form.querySelector('[aria-label="Section length"] input:checked') || form.querySelector('[aria-label="Section length"] input'))?.focus();
+        } }, "Change the section length") : null));
+    tooLarge.hidden = false;
+  }
   const pathField = h("div", { style: "margin-top:18px" }, field("Or a web address, or the path of a file on this computer", pathInput));
   const want = h("div", { class: "want", style: "margin-top:26px;border-top:1px solid var(--ghost);padding-top:18px" },
     h("label", { class: "field" }, h("span", { class: "m", id: "want-label" }, "What do you want from this book?"), purpose, h("small", {}, "Why you are reading it and what you want to keep from it. The questions favour what bears on this, and the parts of the book that do may get more of them. Every answer still comes from the book. Leave it empty for questions on each section's own main ideas.")),
@@ -654,7 +672,8 @@ function showAdd() {
     options.main,
     h("details", { class: "adv" }, h("summary", {}, "Advanced"), options.advanced),
     want, batchNote,
-    est, error,
+    est, error, tooLarge,
+    batchTooLarge,
     h("div", { class: "actions" }, h("button", { class: "primary", type: "submit", id: "go", onclick: () => { trial = false; } }, "Process book"),
       h("span", { class: "row want", id: "try", hidden: true }, h("button", { type: "submit", id: "go-try", onclick: () => { trial = true; } }, "Try on a chapter"), chapterBox),
       h("button", { class: "text", type: "button", style: "margin-left:auto", onclick: () => AppSettings.open("add") }, "Change what this form starts with")),
@@ -666,7 +685,7 @@ function showAdd() {
     const todo = ready();
     if (!todo.length) return;
     adding = true; $("go").disabled = true; drawBatch();
-    const plan = encodeURIComponent(JSON.stringify({ batch: true })), sent = encodeURIComponent(JSON.stringify(settings));
+    const plan = encodeURIComponent(JSON.stringify({ batch: true, ...(batchTooLarge.querySelector("input").checked ? { without_ereader: true } : {}) })), sent = encodeURIComponent(JSON.stringify(settings));
     let failed = 0;
     for (const [n, b] of todo.entries()) {
       $("go").textContent = `Adding ${n + 1} of ${todo.length}`;
@@ -693,6 +712,8 @@ function showAdd() {
     const plan = { purpose: purpose.value, interests: useAbout.checked };
     if (looked) plan.type = kindSel.value;   // before the file was looked at, the app's own guess stands
     if (trial && chapter) plan.trial = +chapter.value;
+    if (withoutEreader) plan.without_ereader = true;
+    withoutEreader = false; tooLarge.hidden = true;
     const held = looked && looked.held;
     if (held) Object.assign(plan, { title: titleIn.value.trim(), author: authorIn.value.trim(), split: splitHow, whole: wholeHow });
     $("go").disabled = $("go-try").disabled = true; $("go").textContent = "Reading the " + kindSel.value;
@@ -705,7 +726,11 @@ function showAdd() {
       try { job = held ? await api("/jobs/held", { method: "POST", json: { held, settings, plan } }) : await whole(); }
       catch (err) { if (!held || err.status !== 410) throw err; job = await whole(); }   // no longer held: send the file itself
       location.hash = "#/run/" + job.id;
-    } catch (err) { error.textContent = err.message; error.hidden = false; $("go").disabled = $("go-try").disabled = false; noun(); }
+    } catch (err) {
+      $("go").disabled = $("go-try").disabled = false; noun();
+      if (err.data && err.data.code === "too_large") return askTooLarge(err.data);
+      error.textContent = err.message; error.hidden = false;
+    }
   }
   drawAbout();
 

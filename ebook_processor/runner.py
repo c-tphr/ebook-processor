@@ -100,16 +100,18 @@ def _ready(epub: Path, settings: Settings, backend: Backend | None, progress: Pr
 
 def run_book(epub: Path, out_dir: Path, settings: Settings, backend: Backend | None = None,
              progress: Progress | None = None, cancel: threading.Event | None = None, steer: Steer | None = None,
-             spent: list[Completion] | None = None) -> dict[str, Any]:
+             spent: list[Completion] | None = None, without_ereader: bool = False) -> dict[str, Any]:
     """Process ``epub`` into ``out_dir`` (continuing an unfinished run there) and return the report. A chapter
-    tried before with the same options and the same steer is taken over as it is."""
+    tried before with the same options and the same steer is taken over as it is. A book too large for the
+    e-reader edition is refused before any call (``pipeline.too_large``) unless ``without_ereader``."""
     epub, backend = _ready(epub, settings, backend, progress, cancel)
     work = work_dir(out_dir)
     try:
         trial = load_state(work_dir(trial_dir(out_dir)))
     except PipelineError:
         trial = None
-    book, state = process(epub, work, settings, backend, progress, cancel, steer, carry=trial, spent=spent)
+    book, state = process(epub, work, settings, backend, progress, cancel, steer, carry=trial, spent=spent,
+                          without_ereader=without_ereader)
     original = (work / SOURCE_COPY).read_bytes()
     if progress:
         progress({"stage": "build", "message": "building the books, the deck and the report", "done": None,
@@ -119,7 +121,7 @@ def run_book(epub: Path, out_dir: Path, settings: Settings, backend: Backend | N
 
 def try_chapter(epub: Path, out_dir: Path, settings: Settings, chapter: int, backend: Backend | None = None,
                 progress: Progress | None = None, cancel: threading.Event | None = None, steer: Steer | None = None,
-                spent: list[Completion] | None = None) -> dict[str, Any]:
+                spent: list[Completion] | None = None, without_ereader: bool = False) -> dict[str, Any]:
     """Write and check the questions of one document of the book (``chapter`` is its spine index), and nothing
     else: no books are built. Returns what ``review_data`` gives for it. A trial that was made of another chapter,
     or in another way, is replaced."""
@@ -135,7 +137,8 @@ def try_chapter(epub: Path, out_dir: Path, settings: Settings, chapter: int, bac
             and Settings.from_json(old["settings"]).drafting_key() == settings.drafting_key()
         if not same:
             shutil.rmtree(folder, ignore_errors=True)
-    process(epub, work, settings, backend, progress, cancel, steer, only={chapter}, spent=spent)
+    process(epub, work, settings, backend, progress, cancel, steer, only={chapter}, spent=spent,
+            without_ereader=without_ereader)
     return review_data(folder)
 
 
@@ -250,7 +253,7 @@ def change_run(out_dir: Path, change: Any, build: bool = True) -> Any:
     before = json.dumps(state, sort_keys=True)
     result = change(book, state)
     # before anything is written: a change the e-reader's format cannot hold is refused, not half kept
-    prepared = _fits(book, state) if build else None
+    prepared = _fits(book, state) if build and not state.get("without_ereader") else None  # no edition to keep whole
     if json.dumps(state, sort_keys=True) != before:  # a look at the run writes nothing: it could undo a change made meanwhile
         write_json(work_dir(out_dir) / STATE_FILE, state)
     if build:

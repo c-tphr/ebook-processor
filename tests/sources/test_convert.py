@@ -131,9 +131,13 @@ def test_a_title_is_put_in_front_when_the_text_has_none() -> None:
 
 def test_a_long_file_is_cut_at_its_headings_and_a_short_one_is_not() -> None:
     chapters = "\n\n".join(f"## Part {n}\n\n{body(2200)}" for n in range(1, 4))
-    made = sources.convert("long.md", f"# The Book\n\nA few words before.\n\n{chapters}".encode())
+    made = sources.convert("long.md", f"# The Book\n\n{body(400)}\n\n{chapters}".encode())
     assert [sd.title for sd in made.book.spine] == ["The Book", "Part 1", "Part 2", "Part 3"]
     assert made.found == {"rule": "headings", "count": 4, "example": "Part 3"} and made.words > 5000
+    # a piece under 300 words is joined to the next: each is a file, and the e-reader's checkpoint file names 256
+    joined = sources.convert("long.md", f"# The Book\n\nA few words before.\n\n{chapters}".encode())
+    assert [sd.title for sd in joined.book.spine] == ["The Book", "Part 2", "Part 3"]
+    assert "A few words before." in shown(joined) and ">Part 1<" in shown(joined)
     whole = sources.convert("long.md", f"# The Book\n\n{chapters}".encode(), split_how="none")
     assert len(whole.book.spine) == 1 and whole.found is None
     short = sources.convert("short.md", f"# Essay\n\n## One\n\n{body(300)}\n\n## Two\n\n{body(300)}".encode())

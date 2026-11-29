@@ -11,14 +11,18 @@ from __future__ import annotations
 
 class UserError(Exception):
     """Something went wrong that the person can act on. ``status`` is the app's answer for it when the class
-    does not decide (400 when neither does); ``code`` is a short name that a page can decide on."""
+    does not decide (400 when neither does); ``code`` is a short name that a page can decide on; ``extra`` holds
+    more members of the app's answer, for a page that acts on them."""
 
     status: int | None = None
     code: str | None = None
+    extra: dict | None = None
 
-    def __init__(self, *args: object, status: int | None = None, code: str | None = None):
+    def __init__(self, *args: object, status: int | None = None, code: str | None = None, extra: dict | None = None):
         super().__init__(*args)
         if status is not None:
             self.status = status
         if code is not None:
             self.code = code
+        if extra is not None:
+            self.extra = extra

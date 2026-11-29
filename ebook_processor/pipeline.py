@@ -39,7 +39,8 @@ from .prep.build import _preflight
 from .prep.draft import check_draft
 from .prep.epub import Block, Book, EpubError, SpineDoc, load_book
 from .prep.extract import extract
-from .prep.limits import MAX_LABEL_CHARS
+from .prep.limits import MAX_LABEL_CHARS, book_limits, stops
+from .prep.limits import WITHOUT as WITHOUT_EREADER
 from .prep.validate import exclusion_category
 from .settings import INSTRUCTIONS_VERSION, Settings
 from .steer import Steer
@@ -60,6 +61,13 @@ Progress = Callable[[dict[str, Any]], None]
 
 class PipelineError(UserError):
     """The run cannot go on; the message says why."""
+
+
+def too_large(limits: list[dict[str, Any]]) -> PipelineError:
+    """The refusal of a book whose e-reader edition cannot be made, before any model call. The page reads the
+    limits from the answer (``limits``) and offers to go on without the edition."""
+    return PipelineError(" ".join(entry["sentence"] for entry in limits) + " " + WITHOUT_EREADER, status=409,
+                         code="too_large", extra={"limits": limits})
 
 
 class Cancelled(Exception):
@@ -541,11 +549,14 @@ def sort_questions(state: dict[str, Any]) -> None:
 class Run:
     def __init__(self, epub: Path, work: Path, settings: Settings, backend: Backend, progress: Progress | None = None,
                  cancel: threading.Event | None = None, steer: Steer | None = None, only: set[int] | None = None,
-                 carry: dict[str, Any] | None = None, spent: list[Completion] | None = None):
+                 carry: dict[str, Any] | None = None, spent: list[Completion] | None = None,
+                 without_ereader: bool = False):
         """``steer`` is what the reader wants from the book. ``only`` keeps the run to some documents (a trial of
         one chapter). ``carry`` is the finished state of such a trial, whose chapter a new run takes over instead
-        of writing it again. ``spent`` are calls made for this run before it started (the reading of the steer)."""
+        of writing it again. ``spent`` are calls made for this run before it started (the reading of the steer).
+        ``without_ereader``: the reader said to go on with a book too large for the e-reader edition."""
         self.epub, self.work, self.settings, self.backend = epub, work, settings, backend
+        self.without_ereader = without_ereader
         self.steer = steer if steer is not None and not steer.empty else None
         self.only, self.carry, self.spent = only, carry, spent or []
         self.progress = progress or (lambda event: None)
@@ -660,6 +671,10 @@ class Run:
         if not any(sd.blocks for sd in self.book.spine):
             raise PipelineError(f"{self.epub.name} has no text to prepare")
         existing = load_state(self.work)
+        going_on = self.without_ereader or bool((existing or {}).get("without_ereader"))
+        limits = book_limits(self.book, self.settings)
+        if stops(limits) and not going_on:  # before any call: no run is paid for a book that cannot be read
+            raise too_large(limits)
         if existing is not None:
             if existing["source"]["sha256"] != self.book.sha256:
                 raise PipelineError(f"{self.work} holds a run of another book ({existing['source']['file']}); "
@@ -686,6 +701,8 @@ class Run:
             for completion in self.spent:
                 count_call(self.state["usage"], "reading", completion)
             self.take_over()
+        if going_on:
+            self.state["without_ereader"] = True
         copy = self.work / SOURCE_COPY  # rebuilding the outputs later needs the book, wherever the original goes
         if not copy.is_file():  # in one step: a short copy would refuse every later edit
             copy_file(self.epub, copy)
@@ -1194,10 +1211,11 @@ def draft_issues(book: Book, state: dict[str, Any]) -> list[str]:
 
 def process(epub: Path, work: Path, settings: Settings, backend: Backend, progress: Progress | None = None,
             cancel: threading.Event | None = None, steer: Steer | None = None, only: set[int] | None = None,
-            carry: dict[str, Any] | None = None, spent: list[Completion] | None = None) -> tuple[Book, dict[str, Any]]:
+            carry: dict[str, Any] | None = None, spent: list[Completion] | None = None,
+            without_ereader: bool = False) -> tuple[Book, dict[str, Any]]:
     """Run (or continue) the models' part of a run. Returns the book and the final state."""
     try:
-        run = Run(epub, work, settings, backend, progress, cancel, steer, only, carry, spent)
+        run = Run(epub, work, settings, backend, progress, cancel, steer, only, carry, spent, without_ereader)
     except EpubError as exc:
         raise PipelineError(str(exc)) from exc
     return run.book, run.run()

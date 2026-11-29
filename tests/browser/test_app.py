@@ -172,3 +172,28 @@ def test_practice_takes_the_keys_of_a_checkpoint_as_well(page: Page, book: App):
     cards = json.loads((book.folder / "srs.json").read_text(encoding="utf-8"))["cards"]
     said = sorted(card["reviews"][-1]["remembered"] for card in cards.values() if card["reviews"])
     assert said == [False, True]
+
+
+def test_a_book_too_large_for_the_e_reader_is_stopped_and_can_go_on_without_its_edition(page: Page, book: App, tmp_path):
+    from tests.prep.bookmaker import make_epub, xhtml
+    words = "The keeper climbs the tower at dusk and trims the wick of the great lamp. " * 6
+    epub = make_epub(tmp_path / "Many Chapters.epub", [(f"c{n:03d}.xhtml", xhtml(f"<h1>Chapter {n}</h1><p>{words}</p>")) for n in range(300)])
+    page.goto(book.url + "/#/add")
+    page.locator("#app form input[type=file]").set_input_files(str(epub))
+    expect(page.locator("#app .est")).to_contain_text("This book has 300 chapter files.")   # said before anything starts
+    page.get_by_role("button", name="Process book").click()
+    box = page.locator("#too-large")
+    expect(box).to_contain_text("This book has 300 chapter files. The e-reader's checkpoint file can name 256.")
+    expect(box).to_contain_text("No section length helps with this book.")
+    expect(box.get_by_role("button", name="Change the section length")).to_have_count(0)   # for this book no length helps
+    box.get_by_role("button", name="Go on without the e-reader edition").click()
+    page.wait_for_url("**/#/run/**")
+    made = page.url.rsplit("/", 1)[-1]
+    assert book.call("GET", f"/jobs/{made}")["title"] == "Test Book"
+    # the app is shared with the other tests: this book goes again
+    book.web.call("POST", f"/api/jobs/{made}/cancel")
+    for _ in range(100):
+        if book.web.call("DELETE", f"/api/jobs/{made}").status < 400:
+            break
+        page.wait_for_timeout(100)
+    assert all(j["id"] != made for j in book.call("GET", "/jobs")["jobs"])

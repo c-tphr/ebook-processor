@@ -1,0 +1,25 @@
+"""The model's replies are read and reported rightly (D6): each case is a reply fed through the stand-in."""
+
+from __future__ import annotations
+
+from ebook_processor.llm import ScriptedBackend
+from ebook_processor.runner import run_book
+from tests.helpers import SHORT, state_of
+from tests.paths import FIXTURE
+from tests.scripted import Script
+
+
+def through(script: Script, change) -> ScriptedBackend:
+    """The stand-in, with ``change(role, reply)`` applied to each of its replies."""
+    return ScriptedBackend(lambda role, system, prompt, schema: change(role, script.reply(role, system, prompt, schema)))
+
+
+def test_a_revision_that_cannot_be_used_keeps_the_real_number_of_checks_and_says_why(tmp_path):
+    script = Script(fail={"c0002-p1": 9})
+    run_book(FIXTURE, tmp_path / "out", SHORT,
+             backend=through(script, lambda role, reply: {"revisions": []} if role == "revise" else reply))
+    q = next(q for q in state_of(tmp_path / "out")["questions"] if q["id"] == "c0002-p1")
+    assert q["status"] == "failed" and q["checks"] == 1 and "c0002-p1" in q["revision_refused"]
+    report = (tmp_path / "out" / "fixture.report.md").read_text(encoding="utf-8")
+    assert "It failed the check (1 check), and its revision could not be used: " in report
+    assert "still failed the check after the last revision" not in report

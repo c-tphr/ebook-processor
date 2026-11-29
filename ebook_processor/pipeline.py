@@ -964,7 +964,8 @@ class Run:
                     self.state["exclusions_reviewed"] = True
                 self.save()
             self.redraft_rejected_exclusions()
-            failed = self.questions_by_section(lambda q: q["status"] == "failed" and q["checks"] < self.settings.rounds)
+            failed = self.questions_by_section(lambda q: q["status"] == "failed" and q["checks"] < self.settings.rounds
+                                               and not q.get("revision_refused"))
             if failed:
                 items = [{**self.section_item(s), "failed": failed[s["id"]],
                           "others": [q for q in self.every()
@@ -1043,8 +1044,8 @@ class Run:
         with self.lock:
             for qid, (q, _) in wanted.items():
                 entry = good.get(qid)
-                if entry is None:  # no usable revision: the question stays failed, for good
-                    q["checks"] = self.settings.rounds
+                if entry is None:  # no usable revision: the question stays failed, for good, with why
+                    q["revision_refused"] = next((p for p in problems if qid in p), "the reviser gave no revision for it")
                     continue
                 q["history"].append({"check": q["checks"], "prompt": q["prompt"], "answer": q["answer"],
                                      **qforms.members(q),

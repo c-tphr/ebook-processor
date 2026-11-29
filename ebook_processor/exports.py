@@ -38,6 +38,10 @@ def slug(text: str) -> str:
 def left_out_reason(q: dict[str, Any]) -> str:
     if q["status"] in KEPT_STATUSES and q.get("removed"):
         return LEFT_OUT_REASONS["removed"]
+    if q["status"] == "failed" and q.get("revision_refused"):
+        checks = q.get("checks", 1)
+        return (f"It failed the check ({checks} check{'s' if checks != 1 else ''}), and its revision could not be used: "
+                f"{q['revision_refused'].rstrip('.')}.")
     return LEFT_OUT_REASONS.get(q["status"], q["status"])
 
 

@@ -513,7 +513,7 @@ A question becomes a **card** when you meet it at its checkpoint. From then on i
 
 A session shows the most overdue cards first (cards due the same day in random order), then re-reviews, then new cards, then the first reviews of cards learned that day. Questions of sections you have not read never appear. You can type your recall before revealing the answer, open the supporting passage from the book, and jump to reread the section.
 
-The schedule's numbers are in **Settings**, on the Practice tab. Mochi documents the rules above but not its numbers, so the defaults are this tool's:
+The schedule's numbers are in **Settings**, on the Practice tab. A value out of its range is refused with the range it may have. Mochi documents the rules above but not its numbers, so the defaults are this tool's:
 
 | Setting | Default | Where the value comes from |
 | --- | --- | --- |
@@ -521,7 +521,7 @@ The schedule's numbers are in **Settings**, on the Practice tab. Mochi documents
 | Forgot multiplies by | 0.5 | Reported by two Mochi users as its default; not in Mochi's documentation |
 | Starting interval | 1 day | This tool's choice |
 | Longest interval | none | Mochi has the option; off unless set |
-| New cards per day | no limit | Mochi has the option; off unless set |
+| New cards per day | no limit | Mochi has the option; off unless set. It counts every new card shown for the first time that day, remembered or not, over all your books and notes together; the Practice button shows how many cards Practice then offers |
 | First review the same day | on | Mochi's rule since 2020; off makes it the day after |
 | Vary due dates slightly | on | Mochi's rule (on by default). The amount, about 5% of the interval, is this tool's |
 

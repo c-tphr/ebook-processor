@@ -126,12 +126,47 @@ class Study:
         except ValueError:
             return srs.clean_settings(None)
 
+    def offered(self, only: str | None = None) -> int:
+        """How many cards Practice offers now, across every book or in one: the number the Practice button
+        shows. It is the length of the line Practice makes, worked out by the same functions, without a card."""
+        today, settings = self.today(), self.srs_settings()
+        with self.lock:
+            ids = [j["id"] for j in sorted(self.jobs.values(), key=lambda j: j["created"])
+                   if j["status"] == "done" and self.prepared(j["id"]).is_file()]
+        lines, elsewhere = [], 0
+        for job_id in ids:
+            store = srs.load(self.folder(job_id))
+            if not store["cards"]:
+                continue
+            if only is not None and job_id != only:
+                elsewhere += srs.new_today(store, today)
+                continue
+            known = {p["id"] for c in self.book(job_id).data["checkpoints"] for p in c["prompts"]}
+            known |= hq.ids(notes.load(self.folder(job_id)))
+            lines.append((job_id, srs.deck_line(store, today, dict.fromkeys(known, 0), known)))
+        notes_deck = srs.load(self.data / assist.FOLDER)
+        if notes_deck["cards"]:
+            if only is None:
+                vault = self.vault()
+                vault.refresh()
+                with vault.lock:
+                    known = set(assist.practice_prompts(vault, assist.load(self.data)))
+                lines.append((assist.DECK, srs.deck_line(notes_deck, today, dict.fromkeys(known, 0), known)))
+            else:
+                elsewhere += srs.new_today(notes_deck, today)
+        return srs.join_lines(lines, today, settings["new_per_day"], elsewhere)["counts"]["offered"]
+
     def save_srs_settings(self, raw: Any) -> dict[str, Any]:
         """Keep the practice settings a page sent, and give them back as they are kept."""
-        settings = srs.clean_settings(raw)
         with self.lock:
-            write_json(self.data / "srs-settings.json", settings)
-        return settings
+            path = self.data / "srs-settings.json"
+            try:
+                stored = json.loads(path.read_text(encoding="utf-8")) if path.is_file() else {}
+            except ValueError:
+                stored = {}
+            changed = srs.check_settings(raw, stored if isinstance(stored, dict) else {})
+            write_json(path, changed)
+        return srs.clean_settings(changed)
 
     def cards(self, job_id: str) -> dict[str, Any]:
         """The book's cards, brought up to date with what was answered in the reader."""
@@ -175,7 +210,12 @@ class Study:
         for job_id, store, manifest, prompts in decks:
             stores[job_id] = (store, manifest, prompts)
             lines.append((job_id, srs.deck_line(store, today, {pid: n for n, pid in enumerate(prompts)}, set(prompts))))
-        joined = srs.join_lines(lines, today, settings["new_per_day"])
+        elsewhere = 0  # Practice of one book: the new cards shown today in the others count against the limit too
+        if only is not None and settings["new_per_day"] is not None:
+            with self.lock:
+                others = [self.folder(j) for j in self.jobs if j != only] + [self.data / assist.FOLDER]
+            elsewhere = sum(srs.new_today(srs.load(folder), today) for folder in others if (folder / srs.FILE).is_file())
+        joined = srs.join_lines(lines, today, settings["new_per_day"], elsewhere)
         total, line = joined["counts"], joined["line"]
         card = None
         if line:

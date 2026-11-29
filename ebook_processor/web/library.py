@@ -300,7 +300,7 @@ class Library:
             marked = notes.load(folder)
             # answered counts the book's own questions: a question that left it keeps its grade, as history
             made = {"reading": reading.summary(reading.load_state(folder), own | hq.ids(marked)),
-                    "practice": srs.counts(cards, today),
+                    "practice": srs.counts(cards, today, own | hq.ids(marked)),
                     "notes": {"highlights": len(marked["highlights"]),
                               "notes": len(marked["notes"]) + sum(bool(h.get("note")) for h in marked["highlights"])}}
             self.studied[job_id] = (stamps(), made)
@@ -345,6 +345,8 @@ class Library:
         job["unreadable"] = self.kept_aside(self.folder(job_id))
         if job["can_read"]:
             job["results"] = reading.results(reading.load_state(self.folder(job_id)))
+            if job.get("practice"):
+                job["practice"] = {**job["practice"], "offered": self.offered(job_id)}  # what the button says
             job["waiting"] = self.process_waiting(job_id)
         # what the reader wants from the book: their words for it, and the reading of them that is waiting or was used
         mine = job.pop("steer", None) or {}

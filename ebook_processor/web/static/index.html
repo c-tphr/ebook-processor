@@ -747,8 +747,8 @@ function showLibrary() {
   const strip = h("div", { class: "map big", role: "img", "aria-label": "A book as a row of sections, with a checkpoint at the end of each" },
     widths.map((w) => h("div", { class: "col", style: `--w:${w}` }, h("span", { class: "sec" }), h("i"))));
   async function refresh() {
-    let jobs, ofNotes, other;
-    try { ({ jobs, notes_practice: ofNotes, other_computer: other } = await api("/jobs")); } catch (e) {
+    let jobs, ofNotes, other, offered;
+    try { ({ jobs, notes_practice: ofNotes, other_computer: other, practice_offered: offered } = await api("/jobs")); } catch (e) {
       if (!lost(e, runs)) return put(runs, h("p", { class: "msg err" }, e.message));
       timer = setTimeout(refresh, 5000); return;   // the app did not answer: what is drawn stays, and the page asks again
     }
@@ -775,7 +775,7 @@ function showLibrary() {
           jobs.length ? null : h("div", { class: "actions" }, h("a", { class: "btn primary", href: "#/add" }, "Add your first book"))));
     }
     // the cards made from notes are practised with those of the books
-    const waiting = jobs.reduce((n, j) => n + (j.practice ? j.practice.due + j.practice.again + j.practice.new : 0), ofNotes ? ofNotes.due + ofNotes.again + ofNotes.new : 0);
+    const waiting = offered || 0;   // what Practice offers now: the day's limit on new cards included
     const cards = jobs.reduce((n, j) => n + (j.practice ? j.practice.cards : 0), ofNotes ? ofNotes.cards : 0);
     const mixed = jobs.some((j) => j.type === "article") && jobs.some((j) => j.type !== "article");
     if (!mixed) only = "";
@@ -1398,7 +1398,8 @@ async function showPractice(only) {
     : h("a", { class: "btn", href: `/read/${c.job}?go=${encodeURIComponent(c.go)}` }, "Reread the section"));
   function draw() {
     const c = data.card, n = data.counts;
-    const tally = [n.due ? `${n.due} due` : null, n.new ? `${n.new} new` : null, n.again ? `${n.again} to see again` : null].filter(Boolean).join(" / ");
+    const tally = [n.due ? `${n.due} due` : null, n.learned_today ? `${n.learned_today} learned today` : null, n.new ? `${n.new} new` : null,
+      n.again ? `${n.again} to see again` : null].filter(Boolean).join(" / ");
     if (!c) {
       return put(box, h("div", { class: "done" },
         h("div", { class: "head" }, h("span", { class: "m" }, "Practice"), h("span", { class: "m" }, `${fmt(n.cards)} card${n.cards === 1 ? "" : "s"}`)),
@@ -1530,7 +1531,7 @@ async function showRun(id) {
           job.can_read && job.notes && job.notes.highlights + job.notes.notes ? h("a", { class: "btn", id: "b-process", href: "#/notes/process?book=" + id,
             title: "Make idea notes from what you marked in this book" }, job.waiting ? `Process ${job.waiting}` : "Process") : null,
           job.practice && job.practice.cards ? h("a", { class: "btn", href: "#/practice/" + id },
-            (() => { const n = job.practice.due + job.practice.again + job.practice.new; return n ? `Practice ${n}` : "Practice"; })()) : null,
+            (() => { const n = job.practice.offered || 0; return n ? `Practice ${n}` : "Practice"; })()) : null,
           job.status === "asking" || job.status === "tried" ? h("span", { class: "m" }, job.status === "asking" ? "Look at how your wishes were read, below." : "Look at the chapter you tried, below.") : null,
           job.elsewhere ? h("span", { class: "m", id: "elsewhere" }, "A command in a terminal is processing this book. It can be stopped and changed here when that command has finished.") : null,
           active && !job.elsewhere ? h("button", { onclick: act("/cancel") }, "Stop") : null,

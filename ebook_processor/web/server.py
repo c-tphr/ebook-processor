@@ -343,7 +343,7 @@ class Handler(BaseHTTPRequestHandler):
 
             case ("GET", ["jobs"]):
                 return self.send_json({"jobs": jobs.listing(), "notes_practice": jobs.notes_practice(),
-                                       "other_computer": jobs.other_computer})
+                                       "practice_offered": jobs.offered(), "other_computer": jobs.other_computer})
             case ("POST", ["jobs"]):
                 name = (query.get("name") or ["book.epub"])[0]
                 try:

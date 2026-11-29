@@ -360,18 +360,18 @@ def test_one_bad_card_or_grade_leaves_practice_and_the_notebook_working(app):
 # The line of Practice, without the app
 
 
-def store_of(**cards) -> dict:
+def deck_of(**cards) -> dict:
     return {"version": 1, "taken": {}, "cards": cards}
 
 
-def learned(due: str, again: bool = False, last_at: str = "2026-11-01T10:00:00") -> dict:
+def learned_card(due: str, again: bool = False, last_at: str = "2026-11-01T10:00:00") -> dict:
     return {**srs.new_card(), "state": "learned", "interval": 4.0, "due": due, "last": due, "again": again,
             "reviews": [{"at": last_at, "remembered": not again, "kind": "review", "interval": 4.0, "due": due}]}
 
 
 def test_a_decks_line_says_its_counts_and_its_cards_by_kind():
-    store = store_of(**{"c0001-p1": learned("2026-11-25"), "c0002-p1": srs.new_card(),
-                        "c0003-p1": learned("2026-11-30", again=True)})
+    store = deck_of(**{"c0001-p1": learned_card("2026-11-25"), "c0002-p1": srs.new_card(),
+                        "c0003-p1": learned_card("2026-11-30", again=True)})
     line = srs.deck_line(store, D, {"c0001-p1": 0, "c0002-p1": 1, "c0003-p1": 2}, {"c0001-p1", "c0002-p1", "c0003-p1"})
     assert [pid for _, _, pid in line["kinds"]["due"]] == ["c0001-p1"]
     assert [pid for _, _, pid in line["kinds"]["new"]] == ["c0002-p1"]
@@ -380,11 +380,76 @@ def test_a_decks_line_says_its_counts_and_its_cards_by_kind():
 
 
 def test_lines_are_joined_most_overdue_first_and_the_limit_counts_over_every_deck():
-    one = srs.deck_line(store_of(**{"a": learned("2026-11-28"), "n1": srs.new_card()}), D, {"a": 0, "n1": 1}, {"a", "n1"})
-    two = srs.deck_line(store_of(**{"b": learned("2026-11-20"), "n2": srs.new_card(),
-                                    "r": learned("2026-11-29", again=True, last_at="2026-11-29T08:00:00")}),
+    one = srs.deck_line(deck_of(**{"a": learned_card("2026-11-28"), "n1": srs.new_card()}), D, {"a": 0, "n1": 1}, {"a", "n1"})
+    two = srs.deck_line(deck_of(**{"b": learned_card("2026-11-20"), "n2": srs.new_card(),
+                                    "r": learned_card("2026-11-29", again=True, last_at="2026-11-29T08:00:00")}),
                         D, {"b": 0, "n2": 1, "r": 2}, {"b", "n2", "r"})
     joined = srs.join_lines([("one", one), ("two", two)], D, 1)
     assert joined["line"] == [("two", "b"), ("one", "a"), ("two", "r"), ("one", "n1")]   # one new card today
     assert joined["counts"]["due"] == 2 and joined["counts"]["new"] == 1 and joined["counts"]["cards"] == 5
     assert srs.join_lines([("one", one), ("two", two)], D, None)["line"][-1] == ("two", "n2")
+
+
+# --------------------------------------------------------------------------
+# The daily limit, the count on the button, the settings
+
+
+def many_new(call, jid: str, n: int) -> None:
+    """``n`` questions of the book met at their checkpoints and missed: new cards."""
+    review = call("GET", f"/api/jobs/{jid}/book")[1]
+    ids = [p["id"] for s in review["sections"] for p in s["prompts"]][:n]
+    state = call("GET", f"/api/jobs/{jid}/reading")[1]
+    at = f"{D.isoformat()}T09:00:00"
+    state.update(position={"chapter": 4, "word": 0, "mode": "page"}, x_furthest={"chapter": 4, "word": 0},
+                 x_attempts=[{"id": i, "at": at, "grade": "skipped", "text": "", "where": "read"} for i in ids])
+    assert call("PUT", f"/api/jobs/{jid}/reading", json_body=state)[0] == 200
+
+
+def test_the_daily_limit_counts_every_new_card_shown_and_holds_over_every_book(app):
+    call, _ = app
+    first, second = two_books(call)
+    assert call("PUT", "/api/practice/settings", json_body={"new_per_day": 2})[0] == 200
+    for jid in (first, second):
+        many_new(call, jid, 4)
+    shown_first = practise_all(call, only=first, remembered=False)     # every answer wrong
+    shown_second = practise_all(call, only=second, remembered=False)
+    new_cards = {pid for job, pid in shown_first + shown_second}
+    assert len({(job, pid) for job, pid in shown_first + shown_second}) == 2 and len(new_cards) <= 2
+    assert call("GET", "/api/practice")[1]["counts"]["new"] == 2 and call("GET", "/api/practice")[1]["card"]["state"] == "new"
+
+
+def test_a_limit_with_every_answer_wrong_shows_that_many_new_cards(app):
+    call, _ = app
+    jid, _ = two_books(call)
+    assert call("PUT", "/api/practice/settings", json_body={"new_per_day": 3})[0] == 200
+    many_new(call, jid, 4)                                         # four new cards wait
+    shown = practise_all(call, remembered=False)
+    assert len({pid for _, pid in shown}) == 3                     # forgotten, each still counts as one shown today
+
+
+def test_the_count_on_the_button_is_what_practice_serves(app):
+    call, clock = app
+    first, second = two_books(call)
+    assert call("PUT", "/api/practice/settings", json_body={"new_per_day": 3})[0] == 200
+    for jid in (first, second):
+        many_new(call, jid, 4)
+    met_at_its_checkpoint(call, first, "c0001-p1", D)
+    listing = call("GET", "/api/jobs")[1]
+    offered = listing["practice_offered"]
+    book = call("GET", f"/api/jobs/{first}")[1]["practice"]["offered"]
+    assert offered == len(set(practise_all(call, remembered=True))) and offered > 0   # the cards it then serves
+    clock["today"] = D + dt.timedelta(days=1)
+    assert book >= 1
+
+
+def test_practice_settings_refuse_a_value_out_of_range_and_keep_the_rest(app):
+    call, _ = app
+    assert call("PUT", "/api/practice/settings", json_body={"new_per_day": 12, "remember_multiplier": 2.0})[0] == 200
+    status, said = call("PUT", "/api/practice/settings", json_body={"remember_multiplier": 9})
+    assert status == 400 and said["error"] == "Remembered multiplies by: a number from 1.1 to 5."
+    status, kept = call("PUT", "/api/practice/settings", json_body={"fuzz": False})         # a body with one name
+    assert status == 200 and kept["new_per_day"] == 12 and kept["remember_multiplier"] == 2.0 and kept["fuzz"] is False
+    assert call("PUT", "/api/practice/settings", json_body={"a_later_setting": 3})[0] == 200
+    stored = json.loads((call.app.data / "srs-settings.json").read_text(encoding="utf-8"))
+    assert stored["a_later_setting"] == 3 and stored["new_per_day"] == 12                  # a name it does not know is kept
+    assert call("PUT", "/api/practice/settings", json_body={"new_per_day": 2.5})[0] == 400

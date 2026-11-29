@@ -40,6 +40,7 @@ import random
 from pathlib import Path
 from typing import Any
 
+from .errors import UserError
 from .reading import trim_reviews
 from .store import keep_aside, load_json
 
@@ -64,6 +65,8 @@ _random = random.Random()
 
 
 def clean_settings(raw: Any) -> dict[str, Any]:
+    """The Practice settings as stored, with a value that cannot be used taken for its default (for reading the
+    file; a change is judged by ``check_settings``)."""
     out = dict(DEFAULTS)
     if not isinstance(raw, dict):
         return out
@@ -263,9 +266,48 @@ def take_in(store: dict[str, Any], reading_state: dict[str, Any] | None, setting
 
 
 def new_today(store: dict[str, Any], today: _dt.date) -> int:
-    """New cards that joined the schedule today in practice (for the daily limit)."""
-    return sum(1 for c in store["cards"].values()
-               for r in c["reviews"] if r["kind"] == "new" and r["remembered"] and r["at"][:10] == day(today))
+    """New cards shown in Practice for the first time today, remembered or not (the owner's rule for the daily
+    limit)."""
+    shown = 0
+    for card in store["cards"].values():
+        first = next((r for r in card["reviews"] if r["kind"] == "new"), None)
+        shown += first is not None and str(first["at"])[:10] == day(today)
+    return shown
+
+
+LABELS = {"remember_multiplier": "Remembered multiplies by", "forget_multiplier": "Forgot multiplies by",
+          "first_interval": "The first interval, in days", "max_interval": "The longest interval, in days",
+          "new_per_day": "New cards per day"}
+
+
+def check_settings(raw: Any, stored: dict[str, Any]) -> dict[str, Any]:
+    """The Practice settings with what a page changed: each name it sends is judged alone. A value out of range
+    is refused with a sentence that names the range; a name this version does not know is kept as it is; what
+    was set before and is not sent stays."""
+    if not isinstance(raw, dict):
+        raise UserError("The Practice settings are an object of names and values.")
+    out = dict(stored)
+    for key, value in raw.items():
+        if key in LIMITS:
+            low, high = LIMITS[key]
+            whole = key == "new_per_day"
+            fits = isinstance(value, (int, float)) and not isinstance(value, bool) and low <= value <= high \
+                and (not whole or isinstance(value, int))
+            if value is None and key in OPTIONAL:
+                out[key] = None
+            elif not fits:
+                kind = "a whole number" if whole else "a number"
+                raise UserError(f"{LABELS[key]}: {kind} from {low:g} to {high:g}"
+                                + (", or nothing for no limit." if key in OPTIONAL else "."), status=400)
+            else:
+                out[key] = value if whole else float(value)
+        elif key in ("fuzz", "same_day_first_review"):
+            if not isinstance(value, bool):
+                raise UserError(f"{key.replace('_', ' ').capitalize()}: yes or no.", status=400)
+            out[key] = value
+        else:
+            out[key] = value  # a setting of another version: kept
+    return out
 
 
 def counts(store: dict[str, Any], today: _dt.date, known: set[str] | None = None) -> dict[str, Any]:
@@ -337,11 +379,14 @@ def deck_line(store: dict[str, Any], today: _dt.date, order: dict[str, int], kno
     return {"counts": counts(store, today, known), "new_done": new_today(store, today), "kinds": kinds}
 
 
-def join_lines(lines: list[tuple[str, dict[str, Any]]], today: _dt.date, new_per_day: int | None) -> dict[str, Any]:
+def join_lines(lines: list[tuple[str, dict[str, Any]]], today: _dt.date, new_per_day: int | None,
+               done_elsewhere: int = 0) -> dict[str, Any]:
     """The line of Practice across decks: ``lines`` holds ``(deck, deck_line(...))`` in the order of the
     library. Due cards come first, the most overdue first; then the re-reviews, forgotten longest ago first; then
     new cards, as many as the day's limit leaves; then same-day first reviews; then the new cards that wait for
-    their first review. Gives the counts across decks and the line as ``(deck, pid)``."""
+    their first review. The day's limit counts the new cards shown today in every deck: ``done_elsewhere`` are
+    those of decks not in ``lines`` (Practice of one book). A new card already shown today needs no room again.
+    Gives the counts across decks (``offered``: the cards the line holds) and the line as ``(deck, pid)``."""
     total = {"due": 0, "again": 0, "new": 0, "cards": 0, "next_due": None, "next_count": 0}
     kinds: dict[str, list[tuple[str, str, str, str]]] = {"due": [], "new": [], "again": [], "first": [], "later": []}
     new_done = 0
@@ -355,11 +400,13 @@ def join_lines(lines: list[tuple[str, dict[str, Any]]], today: _dt.date, new_per
             total["next_due"] = c["next_due"]
         for kind, cards in line["kinds"].items():
             kinds[kind] += [(due, key, deck, pid) for due, key, pid in cards]
-    room = None if new_per_day is None else max(0, new_per_day - new_done)
+    room = None if new_per_day is None else max(0, new_per_day - new_done - done_elsewhere)
     fresh = kinds["new"] if room is None else kinds["new"][:room]
     later = sorted(kinds["later"], key=lambda t: t[1])
-    later = later if room is None else later[:max(0, room - len(fresh))]
     total["new"] = len(fresh) + len(later)
     line = sorted(kinds["due"]) + sorted(kinds["again"], key=lambda t: t[1]) + fresh \
         + sorted(kinds["first"], key=lambda t: t[1]) + later
+    total["learned_today"] = len(kinds["first"])  # learned today, waiting for the first review: not "due"
+    total["due"] -= len(kinds["first"])
+    total["offered"] = len(line)
     return {"counts": total, "line": [(deck, pid) for _, _, deck, pid in line]}

@@ -100,3 +100,31 @@ def test_a_listing_whose_lines_look_like_the_task_is_marked_and_drafted_into_the
     sections = state_of(tmp_path / "out")["sections"]
     covered = {s["chapter_href"] for s in sections}
     assert covered == {"c1.xhtml", "c2.xhtml"}
+
+
+def test_a_cards_passage_is_cut_at_about_four_thousand_characters(tmp_path):
+    import csv
+    import io
+    import sqlite3
+    import zipfile
+
+    from ebook_processor.exports import PASSAGE_MAX
+    long = " ".join(f"The keeper trims wick number {n} and logs the hour." for n in range(900))   # one paragraph
+    epub = make_epub(tmp_path / "long.epub", [("c1.xhtml", xhtml(f"<h1>Chapter 1</h1><p>{long}</p>")), ("c2.xhtml", chapter(2))])
+    run_book(epub, tmp_path / "out", SHORT, backend=Script().backend())
+    out = tmp_path / "out"
+    rows = list(csv.reader(io.StringIO((out / "long.cards.tsv").read_text(encoding="utf-8")), delimiter="\t"))
+    passages = [r[6] for r in rows[1:]]
+    assert any(p.endswith(" …") for p in passages) and all(len(p) <= PASSAGE_MAX + 2 for p in passages)
+    cut = next(p for p in passages if p.endswith(" …"))
+    assert cut[:-2].endswith(".")                                                    # at the end of a sentence
+    with zipfile.ZipFile(out / "long.anki.apkg") as z:
+        (tmp_path / "c.anki2").write_bytes(z.read("collection.anki2"))
+    db = sqlite3.connect(tmp_path / "c.anki2")
+    try:
+        fields = [flds.split("\x1f")[5] for (flds,) in db.execute("select flds from notes")]
+    finally:
+        db.close()
+    assert fields and all(len(f) <= PASSAGE_MAX + 50 for f in fields)
+    doc = json.loads((out / "long.questions.json").read_text(encoding="utf-8"))
+    assert any(len(e["text"]) > PASSAGE_MAX for q in doc["questions"] for e in q["passage"])   # the whole text stays here

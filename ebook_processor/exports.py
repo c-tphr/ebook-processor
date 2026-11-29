@@ -172,8 +172,27 @@ def add_from_highlights(doc: dict[str, Any], book: Book, asked: list[dict[str, A
     return added
 
 
+PASSAGE_MAX = 4000  # characters of a card's passage: a chapter read as one paragraph would give the whole chapter
+
+
+def card_passage(q: dict[str, Any]) -> list[str]:
+    """The paragraphs of a card's passage, cut after about ``PASSAGE_MAX`` characters at a sentence end, with "…".
+    The questions file keeps the references and the whole texts."""
+    out, size = [], 0
+    for p in q["passage"]:
+        text = p["text"]
+        if size + len(text) > PASSAGE_MAX:
+            room = max(0, PASSAGE_MAX - size)
+            cut = max(text.rfind(end, 0, room) for end in (". ", "? ", "! "))
+            out.append((text[:cut + 1] if cut > room // 2 else text[:room].rsplit(" ", 1)[0]) + " …")
+            break
+        out.append(text)
+        size += len(text) + 2
+    return out
+
+
 def _passage_plain(q: dict[str, Any]) -> str:
-    return "\n\n".join(p["text"] for p in q["passage"])
+    return "\n\n".join(card_passage(q))
 
 
 def tsv_text(doc: dict[str, Any], cards: str = "all") -> str:
@@ -226,7 +245,7 @@ def write_anki(doc: dict[str, Any], path: Path, cards: str = "all") -> int:
                         description=f"Retrieval-practice questions for {doc['book']['title']}, made by "
                                     "ebook-processor.")
     for q in selected_cards(doc, cards):
-        passage = "<br><br>".join(_html(p["text"]) for p in q["passage"])
+        passage = "<br><br>".join(_html(text) for text in card_passage(q))
         front, back, choices = card_text(q)
         front = _html(front) + ("<ol type=\"A\">" + "".join(f"<li>{_html(c)}</li>" for c in choices) + "</ol>" if choices else "")
         deck.add_note(genanki.Note(

@@ -317,23 +317,27 @@ def _with_retries(tool: str, role: str, retries: int, backoff: tuple[float, ...]
         except BackendError as exc:
             if not getattr(exc, "transient", False):
                 raise
-            last = str(exc)
+            last, most = str(exc), getattr(exc, "most", retries)
         if link is not None and link.down():
             link.wait(cancel, None if sleep is time.sleep else sleep)
             continue
         attempt += 1
-        if attempt > retries:
-            raise BackendError(f"{tool} did not answer the {role} request after {retries + 1} attempts: {last}")
+        if attempt > min(retries, most):
+            raise BackendError(f"{tool} did not answer the {role} request after {attempt} attempts: {last}")
         pause(backoff[min(attempt - 1, len(backoff) - 1)])
 
 
 _LIMIT_RE = re.compile(r"usage limit|hit your limit|limit reached|out of extra usage|quota", re.I)
-_TRANSIENT_RE = re.compile(r"structured.?output|overloaded|rate.?limit|timed? ?out|timeout|connection|temporarily|\b5\d\d\b|ECONNRESET|socket", re.I)
+_RATE_RE = re.compile(r"\brate\b|rate.?limit|too many requests", re.I)  # a short limit of requests: not the plan's
+_STRUCTURED_RE = re.compile(r"structured.?output", re.I)  # its reply did not fit the schema: one more try at most
+_OLD_RE = re.compile(r"unknown option|unrecognized option|unexpected argument", re.I)
+_TRANSIENT_RE = re.compile(r"overloaded|rate.?limit|timed? ?out|timeout|connection|temporarily|\b5\d\d\b|ECONNRESET|socket", re.I)
 _LOGIN_RE = re.compile(r"/login|not logged in|invalid api key|authentication|unauthorized|\b401\b", re.I)
 
 
 def extract_json(text: str) -> dict[str, Any] | None:
-    """The JSON object in a reply that was meant to be only JSON (fenced or with stray text around it)."""
+    """The JSON object in a reply that was meant to be only JSON (fenced, or with stray text before or after it,
+    which may itself hold braces)."""
     text = text.strip()
     for candidate in (text, *re.findall(r"```(?:json)?\s*\n(.*?)\n\s*```", text, re.S)[::-1]):
         try:
@@ -342,13 +346,16 @@ def extract_json(text: str) -> dict[str, Any] | None:
             continue
         if isinstance(value, dict):
             return value
-    start, end = text.find("{"), text.rfind("}")
-    if 0 <= start < end:
+    decoder = json.JSONDecoder()
+    start = text.find("{")
+    while start >= 0:
         try:
-            value = json.loads(text[start : end + 1])
+            value, _ = decoder.raw_decode(text, start)
         except ValueError:
-            return None
-        return value if isinstance(value, dict) else None
+            value = None
+        if isinstance(value, dict):
+            return value
+        start = text.find("{", start + 1)
     return None
 
 
@@ -365,6 +372,7 @@ class ClaudeCodeBackend:
     sleep: Callable[[float], None] = field(default=time.sleep, repr=False)
     cancel: threading.Event | None = field(default=None, repr=False)  # set: calls are given up at once
     link: Connection | None = field(default=None, repr=False)  # watches whether Claude can be reached
+    version: str | None = field(default=None, repr=False)  # as ``check_available`` found it
 
     def program(self) -> str:
         """What to start: on Windows the full path, as only an .exe starts by its bare name there."""
@@ -382,7 +390,8 @@ class ClaudeCodeBackend:
             out = subprocess.run([path, "--version"], capture_output=True, text=True, timeout=60)
         except (OSError, subprocess.TimeoutExpired) as exc:
             raise BackendUnavailable(f"Claude Code could not be started: {exc}") from exc
-        return out.stdout.strip() or "unknown version"
+        self.version = out.stdout.strip() or None
+        return self.version or "unknown version"
 
     def list_models(self, timeout: float = 45.0) -> list[dict[str, Any]]:
         """The models this login may use, as Claude Code reports them. No model is called.
@@ -472,10 +481,11 @@ class ClaudeCodeBackend:
             result = None
         if not isinstance(result, dict):
             text = (proc.stderr or proc.stdout or "").strip()[-600:]
-            raise self._classify(text or f"Claude Code exited with status {proc.returncode} and no output", None)
+            raise self._classify(text or f"Claude Code exited with status {proc.returncode} and no output", None,
+                                 self.version)
         if result.get("is_error") or proc.returncode != 0:
             raise self._classify(str(result.get("result") or result.get("subtype") or proc.stderr.strip()[-600:]),
-                                 result.get("api_error_status"))
+                                 result.get("api_error_status"), self.version)
         data = result.get("structured_output")
         if not isinstance(data, dict):
             data = extract_json(str(result.get("result") or ""))
@@ -494,26 +504,37 @@ class ClaudeCodeBackend:
         )
 
     @staticmethod
-    def _classify(message: str, status: Any) -> BackendError:
+    def _classify(message: str, status: Any, version: str | None = None) -> BackendError:
         if _LOGIN_RE.search(message) or status == 401:
             return BackendUnavailable(f"Claude Code is not signed in ({message}). Run 'claude' in a terminal, sign "
                                       "in with /login, then try again.")
+        if _OLD_RE.search(message):
+            return BackendUnavailable(f"Claude Code{' ' + version if version else ''} is too old for this tool. Update it "
+                                      f"(`claude update`, or `brew upgrade claude-code`) and try again. ({message})")
+        if _RATE_RE.search(message):  # before the plan's own words: "Rate limit reached" is a short wait
+            return _transient(message)
         if _LIMIT_RE.search(message):
             return UsageLimitError(f"Claude's usage limit is reached ({message}).")
+        if _STRUCTURED_RE.search(message):
+            return _transient(message, most=1)
         if _TRANSIENT_RE.search(message) or status in (429, 500, 502, 503, 529):
             return _transient(message)
         return BackendError(f"Claude Code reported an error: {message}")
 
 
-def _transient(message: str) -> BackendError:
+def _transient(message: str, most: int | None = None) -> BackendError:
+    """A failure that may pass: the call is made again. ``most``: how many more tries this kind is worth."""
     exc = BackendError(message)
     exc.transient = True  # type: ignore[attr-defined]
+    if most is not None:
+        exc.most = most  # type: ignore[attr-defined]
     return exc
 
 
 _CODEX_LIMIT_RE = re.compile(r"usage limit|usage_limit|out of credits|purchase more credits|quota", re.I)
 _CODEX_LOGIN_RE = re.compile(r"not logged in|codex login|log in again|sign in again|unauthorized|\b401\b|token (is |has )?expired", re.I)
-_CODEX_TRANSIENT_RE = re.compile(r"stream disconnected|reconnect|overloaded|high demand|rate.?limit|timed? ?out|timeout|connection|"
+_CODEX_TRANSIENT_RE = re.compile(r"stream disconnected|reconnect|overloaded|high demand|rate.?limit|\b429\b|too many requests|"
+                                 r"timed? ?out|timeout|connection|"
                                  r"network|temporarily|\b5\d\d\b|ECONNRESET|socket", re.I)
 
 

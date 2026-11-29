@@ -80,3 +80,21 @@ def test_a_stop_during_the_stage_continues_there(tmp_path):
     backend = again.backend()
     run_book(FIXTURE, tmp_path / "out", ATTENTION, backend=backend)
     assert {c["role"] for c in backend.calls} == {"cue"} and state_of(tmp_path / "out")["stage"] == "done"
+
+
+def test_a_cue_a_revision_dropped_in_the_check_loop_is_written_by_the_last_stage(tmp_path):
+    """A revision of a higher-order question may come back without its cue (the stand-in's always does). The rule
+    is not run inside the loop: the stage after it sees the question as the loop left it."""
+    script = Script(fail={"c0002-p1": 1})                                       # a higher-order question of the fixture
+
+    def reply(role, system, prompt, schema):
+        answer = script.reply(role, system, prompt, schema)
+        if role == "revise":                                                    # still higher-order, its cue gone
+            for r in answer["revisions"]:
+                r.update(reasoning="explain", cue_prompt="", cue_answer="")
+        return answer
+    run_book(FIXTURE, tmp_path / "out", ATTENTION, backend=ScriptedBackend(reply))
+    state = state_of(tmp_path / "out")
+    revised = [q for q in higher(state) if q["history"]]
+    assert revised and all(q["cue"] and q["cue"]["prompt"].startswith("What does the section name first") for q in revised)
+    assert state["without_cue"] == []

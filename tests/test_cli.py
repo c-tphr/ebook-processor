@@ -66,7 +66,7 @@ def test_the_end_of_the_input_at_a_reading_starts_nothing(tmp_path, monkeypatch,
         def complete(self, **kw):
             roles.append(kw["role"])
             return script.backend().complete(**kw)
-    monkeypatch.setattr(cli, "ready_backend", lambda *a, **k: Backend())
+    monkeypatch.setattr(runner, "BACKEND_FACTORY", lambda settings: Backend())
     args = [str(FIXTURE), "-o", str(tmp_path / "out"), "--density", "short", "--purpose", "How the lamp is kept."]
     for typed in ((Terminal.END,), ("", Terminal.END), ("", "f", Terminal.END)):   # at each of the three prompts
         Terminal(monkeypatch, *typed)
@@ -79,7 +79,7 @@ def test_the_end_of_the_input_at_a_reading_starts_nothing(tmp_path, monkeypatch,
 
 def test_the_command_line_shows_the_reading_and_tries_a_chapter(tmp_path, monkeypatch, capsys):
     script = Script()
-    monkeypatch.setattr(cli, "ready_backend", lambda *a, **k: type("B", (), {
+    monkeypatch.setattr(runner, "BACKEND_FACTORY", lambda settings: type("B", (), {
         "check_available": lambda self, models=None: None,
         "complete": lambda self, **kw: script.backend().complete(**kw)})())
     seen = {}
@@ -125,12 +125,6 @@ def test_the_command_line_estimates_and_processes_a_file(tmp_path: Path, capsys,
     assert cli.main(["estimate", str(tmp_path / "tiny.txt")]) == 1 and "too short to make questions" in capsys.readouterr().err
     assert runner.default_out_dir(essay) == tmp_path / "my_essay-processed"
 
-    def stand_in(*args, **kwargs):
-        backend = Script().backend()
-        backend.check_available = lambda models=None: {}
-        return backend
-
-    monkeypatch.setattr(runner, "default_backend", stand_in)
     out_dir = tmp_path / "my_essay-processed"
     assert cli.main([str(essay), "-o", str(out_dir)]) == 0
     assert (out_dir / "On Keeping Lamps.epub").is_file() and (out_dir / "On Keeping Lamps.prepared.epub").is_file()
@@ -142,12 +136,6 @@ def test_the_command_line_estimates_and_processes_a_file(tmp_path: Path, capsys,
 def test_the_command_line_takes_an_address(tmp_path: Path, the_web, capsys, monkeypatch) -> None:
     monkeypatch.chdir(tmp_path)
 
-    def stand_in(*args, **kwargs):
-        backend = Script().backend()
-        backend.check_available = lambda models=None: {}
-        return backend
-
-    monkeypatch.setattr(runner, "default_backend", stand_in)
     assert cli.main(["estimate", the_web + "/essay"]) == 0 and capsys.readouterr().out.startswith("On Keeping Lamps: ")
     assert cli.main(["estimate", the_web + "/forbidden"]) == 1 and "refused to give the page" in capsys.readouterr().err
     out_dir = tmp_path / "On Keeping Lamps-processed"

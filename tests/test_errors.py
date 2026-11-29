@@ -12,11 +12,11 @@ import pkgutil
 import pytest
 
 import ebook_processor
-from ebook_processor import cli
+from ebook_processor import cli, runner
 from ebook_processor.errors import UserError
 from ebook_processor.llm import BackendUnavailable
 from ebook_processor.web import runs as web_runs
-from tests.helpers import run, scripted_tools, state_of
+from tests.helpers import run, state_of
 from tests.paths import FIXTURE
 from tests.scripted import Script
 
@@ -60,7 +60,6 @@ def test_a_text_that_is_too_long_is_refused_with_a_sentence(option, tmp_path, mo
     assert cli.main(["estimate", str(FIXTURE), option, "x" * 3000]) == 1
     err = capsys.readouterr().err
     assert "the limit is 2,000" in err and err.startswith("ebook-processor: ") and "Traceback" not in err
-    scripted_tools(monkeypatch)
     assert cli.main([str(FIXTURE), "-o", str(tmp_path / "out"), option, "x" * 3000, "--no-reading"]) == 1
     assert "the limit is 2,000" in capsys.readouterr().err
 
@@ -83,7 +82,8 @@ class NotReady:
 def test_a_tool_that_is_not_ready_is_said_in_a_sentence_on_a_books_page(make_web_app, monkeypatch):
     app = make_web_app(model=Script())
     job = app.process_fixture(density="short")
-    app.jobs.backend_factory = None
+    app.jobs.backend_factory = None                                     # no stand-in: the tools are looked for
+    monkeypatch.setattr(runner, "BACKEND_FACTORY", None)
     monkeypatch.setattr(web_runs, "default_backend", lambda *a, **k: NotReady())
     at = f"/api/jobs/{job['id']}/book-questions"
     for path, body in ((f"{at}/c0001-p1/check", {}), (f"{at}/c0001-p1/rewrite", {"wish": "Harder."}),

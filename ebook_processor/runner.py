@@ -7,7 +7,7 @@ import json
 import shutil
 import threading
 from pathlib import Path
-from typing import Any, Iterable
+from typing import Any, Callable, Iterable
 
 from . import forms as qforms
 from . import pathway, sources
@@ -44,6 +44,11 @@ def trial_dir(out_dir: Path) -> Path:
 # notes folder) is given up much sooner than a call of a run, which may take half an hour and is tried four times.
 WAITING = {"timeout": 300.0, "retries": 1, "backoff": (5.0,)}
 
+# The one place where a stand-in for the model is put: the tests set a function from settings to a backend here,
+# and every backend of the tool (a run, the app, a command, a question command) is then made by it. None in the
+# tool: Claude Code and Codex.
+BACKEND_FACTORY: Callable[[Settings], Backend] | None = None
+
 
 def default_backend(settings: Settings, progress: Progress | None = None,
                     cancel: threading.Event | None = None, waiting: bool = False) -> Backends:
@@ -74,7 +79,9 @@ def models_for(settings: Settings, roles: Iterable[str]) -> list[str]:
 def ready_backend(settings: Settings, roles: Iterable[str] = ("draft", "check"), progress: Progress | None = None,
                   cancel: threading.Event | None = None, waiting: bool = False) -> Backends:
     """A backend whose tools are there for these roles. Claude Code and Codex both stand ready; only the ones the
-    roles' models name are looked for."""
+    roles' models name are looked for. A stand-in set in ``BACKEND_FACTORY`` is used as it is."""
+    if BACKEND_FACTORY is not None:
+        return BACKEND_FACTORY(settings)
     backend = default_backend(settings, progress, cancel, waiting)
     backend.check_available(models_for(settings, roles))
     return backend

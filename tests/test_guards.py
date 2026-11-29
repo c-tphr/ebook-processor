@@ -10,7 +10,7 @@ import sys
 import pytest
 
 from tests.helpers import child_environment, command, guarded, install_guard
-from tests.paths import REPO
+from tests.paths import FIXTURE, REPO
 from tests.programs import make_program
 
 
@@ -102,3 +102,20 @@ def test_serve_takes_its_default_library_when_it_runs(monkeypatch, tmp_path):
     monkeypatch.setattr(server, "serve", lambda data, *rest: seen.append(data))
     assert cli.main(["serve", "--no-open"]) == 0
     assert seen == [(tmp_path / "chosen").resolve()]
+
+
+def test_a_run_into_a_folder_uses_the_one_stand_in_and_starts_no_program(tmp_path, monkeypatch):
+    """Nothing is patched but ``runner.BACKEND_FACTORY`` (``tests/conftest.py``: ``own_home``)."""
+    from ebook_processor import cli, runner
+
+    started: list = []
+    real = subprocess.Popen
+
+    class Watched(real):  # type: ignore[misc, valid-type]
+        def __init__(self, args, *more, **how):
+            started.append(args)
+            super().__init__(args, *more, **how)
+    monkeypatch.setattr(subprocess, "Popen", Watched)
+    assert runner.BACKEND_FACTORY is not None
+    assert cli.main([str(FIXTURE), "--density", "short", "-o", str(tmp_path / "out")]) == 0
+    assert (tmp_path / "out" / "fixture.prepared.epub").is_file() and started == []

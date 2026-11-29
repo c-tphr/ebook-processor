@@ -20,7 +20,7 @@ from urllib.parse import urlencode
 
 import pytest
 
-from ebook_processor import cli_questions, client, editing, srs
+from ebook_processor import cli_questions, client, editing, runner, srs
 from ebook_processor import forms as qforms
 from ebook_processor.runner import PipelineError, rebuild, run_book
 from ebook_processor.settings import from_options
@@ -101,7 +101,7 @@ def make_kit(tmp_path, monkeypatch, make_web_app):
     def make(where: str, book: bytes | None = None, name: str = "fixture.epub", model: Callable[[Any], Any] = plain,
              run_model: Callable[[Any], Any] | None = None, **settings: Any) -> Kit:
         kit = Kit(where, tmp_path / "data", run_model or model)
-        monkeypatch.setattr(client, "BACKEND_FACTORY", lambda s: kit.model(s))
+        monkeypatch.setattr(runner, "BACKEND_FACTORY", lambda s: kit.model(s))
         data = FIXTURE.read_bytes() if book is None else book
         if where == "folder":
             epub = tmp_path / name

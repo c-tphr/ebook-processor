@@ -18,7 +18,7 @@ import threading
 
 from ebook_processor import cli, client
 from ebook_processor.llm import ScriptedBackend
-from tests.helpers import Terminal, scripted_tools
+from tests.helpers import Terminal
 from tests.paths import FIXTURE, PREPARED, REPO
 from tests.scripted import Script
 
@@ -132,7 +132,6 @@ def test_each_command_asks_the_route_it_is_named_for(make_web_app, tmp_path, the
         return ScriptedBackend(reply)
 
     app = make_web_app(tmp_path / "data", model=model).recorded()
-    scripted_tools(monkeypatch)                                    # for the run into a folder of its own
     routes = app_routes()
     asked: dict[str, set[str]] = {}
     current = [""]

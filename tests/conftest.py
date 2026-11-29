@@ -70,13 +70,14 @@ def epubcheck_reports():
 @pytest.fixture(autouse=True)
 def own_home(monkeypatch, tmp_path_factory):
     """No test finds the app of the person who runs the tests, or writes into their library: the folder where a
-    running app leaves its record, and the library a command uses when none is named, are folders of the test."""
-    from ebook_processor import client
+    running app leaves its record, and the library a command uses when none is named, are folders of the test.
+    Every backend the tool makes is the stand-in for the model (``runner.BACKEND_FACTORY``)."""
+    from ebook_processor import client, runner
 
     home = tmp_path_factory.mktemp("home")
     monkeypatch.setenv("EBOOK_PROCESSOR_HOME", str(home / "records"))
     monkeypatch.setattr(client, "DEFAULT_DATA", home / "library")
-    monkeypatch.setattr(client, "BACKEND_FACTORY", lambda settings: Script().backend())
+    monkeypatch.setattr(runner, "BACKEND_FACTORY", lambda settings: Script().backend())
 
 
 @pytest.fixture(autouse=True)

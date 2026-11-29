@@ -32,7 +32,7 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import parse_qs, unquote, urlparse
 
-from .. import __version__, notes, reading
+from .. import __version__, notes, reading, runner
 from .. import highlight_questions as hq  # noqa: F401  kept for the tests, which reach the module as server.hq
 from .. import srs  # noqa: F401  kept for the tests, which reach the module as server.srs
 from .. import steer as steering
@@ -711,7 +711,8 @@ class AppServer(ThreadingHTTPServer):
 def make_server(data: Path, host: str = "127.0.0.1", port: int = 8765, backend_factory: Any = None,
                 claude: dict[str, Any] | None = None, models: list[dict[str, Any]] | None = None,
                 shutdown_token: str | None = None, codex: dict[str, Any] | None = None) -> ThreadingHTTPServer:
-    """``claude``, ``codex`` and ``models`` are asked of the two tools once, when the app starts, unless given."""
+    """``claude``, ``codex`` and ``models`` are asked of the two tools once, when the app starts, unless given.
+    Without ``backend_factory`` the runs use ``runner.BACKEND_FACTORY``: Claude Code and Codex, or the tests' stand-in."""
     claude = claude if claude is not None else claude_status()
     if codex is None:  # a caller that gives the models has said what there is: Codex is not looked for
         codex = codex_status() if models is None else {"ok": False, "installed": False, "error": "not looked for"}
@@ -724,7 +725,7 @@ def make_server(data: Path, host: str = "127.0.0.1", port: int = 8765, backend_f
     # the tool: updating the files while the app runs changes nothing until it is started again. Read on every
     # request, a new page would be served by old code, and fail on whatever the new page asks for.
     pages = {name: (STATIC / name).read_bytes() for name in PAGES}
-    handler = type("BoundHandler", (Handler,), {"jobs": Jobs(data, backend_factory), "claude": claude, "codex": codex,
+    handler = type("BoundHandler", (Handler,), {"jobs": Jobs(data, backend_factory or runner.BACKEND_FACTORY), "claude": claude, "codex": codex,
                                                 "models": models, "pages": pages, "shutdown_token": shutdown_token,
                                                 "hosts": LOCAL_HOSTS if _host_name(host) in LOCAL_HOSTS else None})
     server = AppServer((host, port), handler)

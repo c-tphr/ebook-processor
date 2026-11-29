@@ -14,9 +14,9 @@ from pathlib import Path
 
 import pytest
 
-from ebook_processor import cli, cli_library, client, update
+from ebook_processor import cli, cli_library, client, runner, update
 from ebook_processor.llm import ScriptedBackend, UsageLimitError
-from tests.helpers import Limited, Terminal, called, command, scripted_tools
+from tests.helpers import Limited, Terminal, called, command
 from tests.paths import FIXTURE, PREPARED
 from tests.scripted import Script
 from tests.sources.makers import MARKDOWN, body
@@ -37,7 +37,7 @@ def library_with(model, with_app: bool, tmp_path: Path, monkeypatch, make_web_ap
     """A library whose runs ask ``model``, a stand-in of the test's own, in either form: the command's own server
     gets it, and so does the app when there is one."""
     data = tmp_path / "data"
-    monkeypatch.setattr(client, "BACKEND_FACTORY", model)
+    monkeypatch.setattr(runner, "BACKEND_FACTORY", model)
     if with_app:
         make_web_app(data, model=model).recorded()
     return data
@@ -140,8 +140,8 @@ def test_detach_needs_the_app(tmp_path, capsys):
 
 def test_a_file_that_is_in_the_library_unfinished_is_not_added_twice(tmp_path, monkeypatch, capsys):
     data = tmp_path / "data"
-    monkeypatch.setattr(client, "BACKEND_FACTORY", Limited(UsageLimitError("The usage limit is reached.")))
-    client.BACKEND_FACTORY.go.set()
+    monkeypatch.setattr(runner, "BACKEND_FACTORY", Limited(UsageLimitError("The usage limit is reached.")))
+    runner.BACKEND_FACTORY.go.set()
     assert run(FIXTURE, *SHORT, data=data) == 3                    # stopped: it can be continued
     assert "continue" in capsys.readouterr().err
     assert run(FIXTURE, *SHORT, data=data) == 1
@@ -334,7 +334,7 @@ def test_at_a_terminal_the_reader_says_what_follows_a_tried_chapter(form, monkey
 
 def test_a_tried_chapter_shows_why_a_question_was_left_out(tmp_path, monkeypatch, capsys):
     script = Script(fail={"c0001-p1": 9})                                   # one question the check does not pass
-    monkeypatch.setattr(client, "BACKEND_FACTORY", lambda settings: script.backend())
+    monkeypatch.setattr(runner, "BACKEND_FACTORY", lambda settings: script.backend())
     data = tmp_path / "data"
     assert run(FIXTURE, *SHORT, "--try-chapter", "suggested", data=data) == 0
     out = capsys.readouterr().out
@@ -416,7 +416,6 @@ def test_books_held_at_the_usage_limit_are_continued_with_one_command(with_app, 
 
 
 def test_a_finished_folder_becomes_a_full_book_and_a_prepared_book_is_imported(form, tmp_path, monkeypatch, capsys):
-    scripted_tools(monkeypatch)
     out_dir = tmp_path / "alone"
     assert run(FIXTURE, *SHORT, "-o", out_dir) == 0
     assert books(form) == []                                                # a folder of its own is not in the library
@@ -436,15 +435,9 @@ def test_a_finished_folder_becomes_a_full_book_and_a_prepared_book_is_imported(f
 
 
 def test_a_folder_whose_run_is_not_finished_is_not_added(form, tmp_path, monkeypatch, capsys):
-    from ebook_processor import runner
-
     limited = Limited(UsageLimitError("Claude's usage limit is reached."))
     limited.go.set()
-    def stand_in(*args, **kwargs):
-        backend = limited(None)
-        backend.check_available = lambda models=None: {}
-        return backend
-    monkeypatch.setattr(runner, "default_backend", stand_in)
+    monkeypatch.setattr(runner, "BACKEND_FACTORY", limited)
     out_dir = tmp_path / "alone"
     assert run(FIXTURE, *SHORT, "-o", out_dir) == 3                         # stopped at the limit: a run, not finished
     assert (out_dir / "work" / "state.json").is_file()
@@ -462,7 +455,6 @@ def link_or_skip(target: Path, link: Path) -> None:
 
 
 def test_a_folder_with_a_link_is_not_added(form, tmp_path, monkeypatch, capsys):
-    scripted_tools(monkeypatch)
     out_dir = tmp_path / "alone"
     assert run(FIXTURE, *SHORT, "-o", out_dir) == 0
     secret = tmp_path / "secret"
@@ -766,7 +758,6 @@ def test_an_entry_is_said_to_be_a_book_or_an_article(form, capsys):
 
 
 def test_a_question_is_started_over_from_a_terminal(form, tmp_path, monkeypatch, capsys):
-    scripted_tools(monkeypatch)
     assert run(FIXTURE, *SHORT, data=form) == 0
     book = books(form)[0]["id"]
     stamp = "2026-12-01T10:00:00"

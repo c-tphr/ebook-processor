@@ -19,7 +19,7 @@ One row per work package, in the order of the plan's parts. The state is one of:
 | A13 | One rule for what BOOK names, and the file's name | done | df1d828 |  | find_book's not-found error has code no_book; rebuild uses it to keep the 'holds no run' sentence for a path. |
 | A14 | Output that a Windows console or a pipe cannot encode | done | 39d0f7b |  | pip's output in update.install is decoded the same way. |
 | A15 | The model tools' messages | done | f03eb51 |  | A 429 that says the plan's own words ('hit your limit') stays the plan's limit; 'rate' or 'too many requests' is temporary. The message table is hand-written: real messages wait for the owner (section 6). |
-| B1 | One place for the model's stand-in | not started | | | |
+| B1 | One place for the model's stand-in | done |  |  | make_server falls back to runner.BACKEND_FACTORY; a Jobs made directly does not (test_recovery's look at the real backends needed no change). scripted_tools and the patches of cli.ready_backend and runner.default_backend in test_cli are gone. |
 | B2 | Requests to this computer never go through a proxy | not started | | | |
 | B3 | A mark or a record is removed only on proof | not started | | | |
 | B4 | A second app on the same library is refused | not started | | | |

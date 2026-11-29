@@ -154,7 +154,7 @@ class FolderBook:
     def _models(state: dict[str, Any], roles: tuple[str, ...]) -> tuple[Settings, Any, Steer | None]:
         """The run's settings, a backend for a call the reader waits for, and what the reader wanted from the book."""
         settings = Settings.from_json(state["settings"])
-        backend = client.BACKEND_FACTORY(settings) if client.BACKEND_FACTORY else runner.ready_backend(settings, roles, waiting=True)
+        backend = runner.ready_backend(settings, roles, waiting=True)
         steer = Steer.from_json(state.get("steer"))
         return settings, backend, None if steer.empty else steer
 

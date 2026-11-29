@@ -63,7 +63,7 @@ def guarded(real: type, tools: set[str]) -> type:
             found = (shutil.which(first) or (first if os.path.isfile(first) else None)) if first else None
             if found is not None and os.path.realpath(found) in tools:
                 raise AssertionError(f"a test tried to start {found}: no test asks a real model. Give the run a stand-in "
-                                     "(tests/scripted.py), or runner.default_backend one (tests/helpers.py: scripted_tools).")
+                                     "(tests/scripted.py), or set runner.BACKEND_FACTORY.")
             super().__init__(args, *more, **how)
 
     return Guarded
@@ -126,19 +126,6 @@ class Limited:
         return ScriptedBackend(reply)
 
 
-def scripted_tools(monkeypatch) -> None:
-    """A run that is given no backend (``ebook-processor Book.epub -o FOLDER``) looks for Claude Code and Codex.
-    After this it finds the stand-in for the model in their place."""
-    from ebook_processor import runner
-
-    def stand_in(*args, **kwargs):
-        backend = Script().backend()
-        backend.check_available = lambda models=None: {}
-        return backend
-
-    monkeypatch.setattr(runner, "default_backend", stand_in)
-
-
 class Terminal:
     """A terminal with a person at it: what they type, in order, and what they were asked. ``Terminal.END`` among
     the lines typed is the end of the input there (Ctrl-D, or a script that ran out of answers). The prompts
@@ -170,7 +157,7 @@ import faulthandler, pathlib, sys, time
 faulthandler.dump_traceback_later(40, file=sys.stderr)  # for a command that hangs: where each thread stands
 from tests.helpers import install_guard
 install_guard(data=pathlib.Path(sys.argv[2]))
-from ebook_processor import cli, client
+from ebook_processor import cli, runner
 from ebook_processor.llm import ScriptedBackend
 from tests.scripted import Script
 
@@ -189,7 +176,7 @@ def factory(settings):
     return ScriptedBackend(reply)
 
 
-client.BACKEND_FACTORY = factory
+runner.BACKEND_FACTORY = factory
 sys.exit(cli.main(sys.argv[3:]))
 """
 

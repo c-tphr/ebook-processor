@@ -26,6 +26,7 @@ import time  # noqa: F401  kept for the tests, which reach the module as server.
 import webbrowser
 from http import HTTPStatus
 from concurrent.futures import ThreadPoolExecutor
+import socket
 import socketserver
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -701,9 +702,16 @@ def _host_name(value: str | None) -> str:
 class AppServer(ThreadingHTTPServer):
     """The app's server. Python's own asks the system for the full name of the computer when it starts
     (``socket.getfqdn``). Nothing here uses that name, and on some computers, Macs above all, the question takes half
-    a minute: the app would start that much later, and so would every command that works without the app."""
+    a minute: the app would start that much later, and so would every command that works without the app.
+
+    On Windows a port may be shared by two servers that both ask to reuse it: there the port is asked for alone."""
+
+    if os.name == "nt":
+        allow_reuse_address = False
 
     def server_bind(self) -> None:
+        if os.name == "nt":
+            self.socket.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
         socketserver.TCPServer.server_bind(self)
         self.server_name, self.server_port = self.server_address[:2]
 
@@ -737,6 +745,10 @@ def serve(data: Path, host: str, port: int, open_browser: bool, notes_folder: Pa
     """``notes_folder`` points the app at a notes folder, as the field in Settings does; it is remembered."""
     from .. import update
 
+    for record in update.servers():  # a second app on one library would process its books a second time
+        if update.same_folder(record.get("data"), data):
+            raise PipelineError(f"The app is already running for this library, at http://localhost:{record['port']}/. "
+                                "Open that address, or stop that app first.")
     try:
         server = make_server(data, host, port)
     except OSError as exc:

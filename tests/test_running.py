@@ -169,3 +169,34 @@ def test_a_command_stopped_for_a_moment_keeps_its_mark_and_its_book(tmp_path, ma
         first.wait(10)
 
 
+
+# --------------------------------------------------------------------------
+# A second app on the same library
+
+
+class Started(Exception):
+    """The app got past its checks and would now start."""
+
+
+def test_a_second_app_on_the_same_library_is_refused_with_the_address_of_the_first(tmp_path, monkeypatch, make_web_app):
+    from ebook_processor.runner import PipelineError
+    from ebook_processor.web import server
+
+    monkeypatch.setenv("EBOOK_PROCESSOR_HOME", str(tmp_path / "home"))
+    first = make_web_app(tmp_path / "data").recorded()
+
+    def started(*args, **kwargs):
+        raise Started()
+    monkeypatch.setattr(server, "make_server", started)
+    with pytest.raises(PipelineError, match=f"already running for this library, at http://localhost:{first.port}/"):
+        server.serve(tmp_path / "data", "127.0.0.1", 0, False)
+    with pytest.raises(Started):                                # another library: it starts
+        server.serve(tmp_path / "other", "127.0.0.1", 0, False)
+
+
+def test_two_servers_cannot_share_one_port(tmp_path, make_web_app):
+    from ebook_processor.web import server
+
+    first = make_web_app(tmp_path / "data")
+    with pytest.raises(OSError):
+        server.AppServer(("127.0.0.1", first.port), server.Handler)

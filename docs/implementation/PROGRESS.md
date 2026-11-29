@@ -22,7 +22,7 @@ One row per work package, in the order of the plan's parts. The state is one of:
 | B1 | One place for the model's stand-in | done |  |  | make_server falls back to runner.BACKEND_FACTORY; a Jobs made directly does not (test_recovery's look at the real backends needed no change). scripted_tools and the patches of cli.ready_backend and runner.default_backend in test_cli are gone. |
 | B2 | Requests to this computer never go through a proxy | done |  |  | local_request lives in update.py until B6 moves it; client uses it. busy() gives None when the app did not answer, and update then refuses without --force. |
 | B3 | A mark or a record is removed only on proof | done |  |  | The red team's rule (refused connection, or /api/info naming another library or no app of this tool) is gone() in update.py, until B6. A mark is made with its whole content at once (a hard link of a private file; on a disk without hard links, O_EXCL and a write). test_update's junk-record test now ages its file: a young unreadable record is kept by the new rule. The SIGSTOP test (25 s) is marked slow. |
-| B4 | A second app on the same library is refused | not started | | | |
+| B4 | A second app on the same library is refused | done |  |  | The check is in serve, before make_server; on Windows AppServer asks for the port with SO_EXCLUSIVEADDRUSE and no reuse. |
 | B5 | `update` sees a command at work; a run reads its instructions once | not started | | | |
 | B6 | All of it in one module, `running.py` | not started | | | |
 | B7 | One library from two computers | not started | | | |

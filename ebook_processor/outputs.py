@@ -392,7 +392,7 @@ def report_markdown(r: dict[str, Any]) -> str:
         ("Ephemeral questions", pathway.MODE_WORDS.get(s.get("ephemeral", "none"), "none")),
         ("Checks per question", "none" if s["rounds"] == 0 else f"up to {s['rounds']}"),
         ("Question previews", "a page before each section, in the book with visible checkpoints" if s.get("preview") else "none"),
-        ("Instructions version", r["instructions_version"]),
+        ("Instructions version", _versions(r)),
         ("Models", models),
         ("Calls to the models", f"{u['calls']} ({u['input_tokens']:,} tokens in, {u['output_tokens']:,} out; "
                                 f"{_price(u)}{u['seconds'] / 60:.0f} minutes of model time)"),
@@ -407,6 +407,15 @@ def report_markdown(r: dict[str, Any]) -> str:
         if r["steer"]["chapters"]:
             lines += ["**Parts of the book it bears on most**", ""] + [f"- {c['doc']}: {c['why']}" for c in r["steer"]["chapters"]] + [""]
     return "\n".join(lines).rstrip() + "\n"
+
+
+def _versions(r: dict[str, Any]) -> str:
+    """The version of the model's instructions, or each of them when the run was continued after they changed."""
+    seen = r["usage"].get("instructions") or {}
+    if len(seen) < 2:
+        return r["instructions_version"]
+    return (", ".join(f"{v} ({n} call{'s' if n != 1 else ''})" for v, n in seen.items())
+            + ": the run was continued after the instructions changed")
 
 
 def _retry_rows(u: dict[str, Any]) -> list[tuple[str, str]]:

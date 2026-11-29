@@ -508,6 +508,9 @@ def add_usage(usage: dict[str, Any], other: dict[str, Any]) -> None:
 
     add(usage, other)
     usage["longest_seconds"] = max(usage.get("longest_seconds", 0.0), other.get("longest_seconds", 0.0))  # not a sum
+    for version, n in other.get("instructions", {}).items():
+        seen = usage.setdefault("instructions", {})
+        seen[version] = seen.get(version, 0) + n
     usage.setdefault("again", []).extend(other.get("again", []))
     failed = usage.setdefault("failed", _failed())
     for key in ("calls", "input_tokens", "output_tokens"):
@@ -643,6 +646,9 @@ class Run:
             raise
         with self.lock:
             count_call(self.state["usage"], role, completion)
+            # the instructions' version of each call: a run continued across a change says so (D6, M13)
+            seen = self.state["usage"].setdefault("instructions", {})
+            seen[INSTRUCTIONS_VERSION] = seen.get(INSTRUCTIONS_VERSION, 0) + 1
         return completion
 
     def asked_again(self, role: str, where: dict[str, Any], why: str, message: str) -> None:

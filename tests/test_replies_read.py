@@ -95,3 +95,25 @@ def test_a_problem_stated_beside_a_pass_is_kept_as_a_note_and_the_question_passe
     q = next(q for q in state_of(tmp_path / "out")["questions"] if q["id"] == "c0001-p1")
     assert q["status"] == "passed" and q["minor_note"] == "The answer could name the year." and q["problem"] == ""
     assert "The answer could name the year." in (tmp_path / "out" / "fixture.report.md").read_text(encoding="utf-8")
+
+
+def test_a_run_continued_after_the_instructions_changed_names_both_versions(tmp_path, monkeypatch):
+    import pytest
+
+    from ebook_processor import pipeline
+    from ebook_processor.llm import UsageLimitError
+    script, made = Script(), {"calls": 0}
+
+    def limited(role, system, prompt, schema):
+        made["calls"] += 1
+        if made["calls"] == 3:
+            raise UsageLimitError("the plan's limit")
+        return script.reply(role, system, prompt, schema)
+    with pytest.raises(UsageLimitError):
+        run_book(FIXTURE, tmp_path / "out", SHORT, backend=ScriptedBackend(limited))
+    monkeypatch.setattr(pipeline, "INSTRUCTIONS_VERSION", "9.9")
+    run_book(FIXTURE, tmp_path / "out", SHORT, backend=Script().backend())
+    seen = state_of(tmp_path / "out")["usage"]["instructions"]
+    assert len(seen) == 2 and seen["9.9"] > 0                                    # both versions, each with its calls
+    report = (tmp_path / "out" / "fixture.report.md").read_text(encoding="utf-8")
+    assert "the run was continued after the instructions changed" in report

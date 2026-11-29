@@ -122,26 +122,32 @@ class Questions:
                 write_json(self.folder(job_id) / srs.FILE, cards)
         return self.book_question(job_id, made["id"])
 
-    def _forget_answers(self, job_id: str, qid: str) -> None:
-        """Take a question's grade and its card away (the caller holds the lock). What was answered stays as history."""
+    def _forget_answers(self, job_id: str, qid: str, deleted: bool = False) -> None:
+        """Take a question's grade and its card away (the caller holds the lock). What was answered stays as
+        history, unless the question was ``deleted``. A page that still holds what was taken away does not bring
+        it back: the time is kept, and a grade, an answer or a preview from before it is not taken in again."""
         folder = self.folder(job_id)
         cards = self.cards(job_id)  # first, so that answers already given are not taken in again as new ones
         if cards["cards"].pop(qid, None) is not None:
             write_json(folder / srs.FILE, cards)
         state = reading.load_state(folder)
         if state is not None:
-            was = state.get("grades", {}).get(qid)
-            if was:  # a page that still shows this grade must not bring it back with its next save
-                state.setdefault("x_restarted", {})[qid] = was.get("at")
+            restarted = state.setdefault("x_restarted", {})
+            # the time is no earlier than what it takes away, also when a page's clock runs ahead of this computer's
+            taken = [str((state.get("grades", {}).get(qid) or {}).get("at", ""))]
+            taken += [str(a.get("at", "")) for a in state.get("x_attempts", []) if a.get("id") == qid]
+            restarted[qid] = max(reading.local_now(), str(restarted.get(qid, "")), *taken)
             for part in ("grades", "x_cleared", "x_previewed", "x_helped"):
                 state.get(part, {}).pop(qid, None)
+            if deleted:
+                state["x_attempts"] = [a for a in state.get("x_attempts", []) if a.get("id") != qid]
             write_json(folder / reading.STATE_FILE, state)
 
     def delete_question(self, job_id: str, qid: str) -> dict[str, Any]:
         with self.booked(job_id):
             self._edit(job_id, lambda book, state: editing.delete(state, qid))
             with self.lock:
-                self._forget_answers(job_id, qid)
+                self._forget_answers(job_id, qid, deleted=True)
         return {"deleted": qid}
 
     def restart_question(self, job_id: str, qid: str) -> dict[str, Any]:

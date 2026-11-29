@@ -161,6 +161,9 @@ def test_a_question_of_the_readers_own_joins_its_section(out):
         change_run(out, lambda book, state: editing.delete(state, "c0002-p1"))
     again = change_run(out, lambda book, state: editing.add(state, book, "s0002", {"question": "Why?", "answer": "Because."}))
     assert again["id"] == "c0002-p4"
+    change_run(out, lambda book, state: editing.delete(state, "c0002-p4"))       # the last one: its number stays used
+    after = change_run(out, lambda book, state: editing.add(state, book, "s0002", {"question": "How?", "answer": "So."}))
+    assert after["id"] == "c0002-p5"
     for raw, said in (({"question": "Why?", "answer": ""}, "The answer is empty"), ({"question": "Why?", "answer": "x", "form": {"form": "essay"}}, "the kinds of question"),
                       ({"question": "Why?", "answer": "x", "supporting_paragraphs": []}, "at least one paragraph")):
         with pytest.raises(editing.EditError, match=said):
@@ -383,3 +386,78 @@ def test_looking_at_a_question_writes_nothing(app):
     assert state_file.stat().st_mtime_ns == stamp
     assert app("POST", f"/jobs/{app.id}/book-questions/c0002-p1/check")[0] == 200   # a check is kept with the question
     assert state_file.stat().st_mtime_ns != stamp
+
+
+def test_a_deleted_questions_answers_do_not_show_under_a_new_one(app):
+    """study-D6: the answers of a deleted question are gone with it, and its number is not given again."""
+    at = f"/jobs/{app.id}/book-questions"
+    added = app("POST", at, json_body={"section": "s0001", "question": "Why?", "answer": "Because."})[1]
+    state = app("GET", f"/jobs/{app.id}/reading")[1]
+    old_answer = {"id": added["id"], "at": "2026-11-20T10:00:00", "grade": "incorrect", "text": "a guess", "where": "read"}
+    state.update(x_attempts=[old_answer], grades={added["id"]: {"first": "incorrect", "at": "2026-11-20T10:00:00"}})
+    assert app("PUT", f"/jobs/{app.id}/reading", json_body=state)[0] == 200
+    app("DELETE", f"{at}/{added['id']}")
+    assert app("PUT", f"/jobs/{app.id}/reading", json_body=state)[0] == 200       # a tab that still holds the answer
+    kept = app("GET", f"/jobs/{app.id}/reading")[1]
+    assert all(a["id"] != added["id"] for a in kept["x_attempts"]) and added["id"] not in kept["grades"]
+    fresh = app("POST", at, json_body={"section": "s0001", "question": "And how?", "answer": "So."})[1]
+    assert fresh["id"] != added["id"]
+    notebook = app("GET", f"/jobs/{app.id}/notebook")[1]
+    assert "a guess" not in json.dumps(notebook)
+
+
+def test_a_question_that_left_the_book_keeps_its_answers_and_is_not_counted(app):
+    """study-D7: the answer of a question that was taken out stays, and the library counts the book's own only."""
+    state = app("GET", f"/jobs/{app.id}/reading")[1]
+    answer = {"id": "c0001-p1", "at": "2026-11-20T10:00:00", "grade": "correct", "text": "", "where": "read"}
+    state.update(position={"chapter": 3, "word": 0, "mode": "page"}, x_attempts=[answer],
+                 grades={"c0001-p1": {"first": "correct", "at": "2026-11-20T10:00:00"}})
+    assert app("PUT", f"/jobs/{app.id}/reading", json_body=state)[0] == 200
+    assert app("POST", f"/jobs/{app.id}/rebuild", json_body={"removed": ["c0001-p1"]})[0] == 200
+    later = app("GET", f"/jobs/{app.id}/reading")[1]
+    later["x_stats"]["seconds"] = {"page": 30, "scroll": 0, "rsvp": 0}
+    assert app("PUT", f"/jobs/{app.id}/reading", json_body=later)[0] == 200    # a save after it: the answer stays
+    kept = app("GET", f"/jobs/{app.id}/reading")[1]
+    assert [a["id"] for a in kept["x_attempts"]] == ["c0001-p1"] and "c0001-p1" in kept["grades"]
+    listed = next(j for j in app("GET", "/jobs")[1]["jobs"] if j["id"] == app.id)
+    assert listed["reading"]["answered"] == 0                                    # not one of the book's questions now
+
+
+def test_a_question_started_over_twice_gets_no_grade_back_from_an_old_tab(app):
+    """study-D8: the latest start-over time is kept, and anything older is not taken in again."""
+    at = f"/jobs/{app.id}/book-questions"
+    state = app("GET", f"/jobs/{app.id}/reading")[1]
+    old_tab = {**state, "position": {"chapter": 3, "word": 0, "mode": "page"}, "x_furthest": {"chapter": 3, "word": 0},
+               "grades": {"c0001-p1": {"first": "incorrect", "at": "2026-11-20T10:00:00"}},
+               "x_attempts": [{"id": "c0001-p1", "at": "2026-11-20T10:00:00", "grade": "incorrect", "text": "", "where": "read"}],
+               "x_previewed": {"c0001-p1": "2026-11-20T09:00:00"}}
+    assert app("PUT", f"/jobs/{app.id}/reading", json_body=old_tab)[0] == 200
+    app("POST", f"{at}/c0001-p1/restart", json_body={})
+    second = app("GET", f"/jobs/{app.id}/reading")[1]
+    second.update(grades={"c0001-p1": {"first": "correct", "at": "2026-11-25T10:00:00"}},
+                  x_attempts=second["x_attempts"] + [{"id": "c0001-p1", "at": "2026-11-25T10:00:00", "grade": "correct",
+                                                      "text": "", "where": "read"}])
+    assert app("PUT", f"/jobs/{app.id}/reading", json_body=second)[0] == 200
+    app("POST", f"{at}/c0001-p1/restart", json_body={})                          # started over a second time
+    assert app("PUT", f"/jobs/{app.id}/reading", json_body=old_tab)[0] == 200      # the first tab saves again
+    kept = app("GET", f"/jobs/{app.id}/reading")[1]
+    assert "c0001-p1" not in kept["grades"] and "c0001-p1" not in kept.get("x_previewed", {})
+
+
+def test_the_tab_that_read_last_has_the_place_and_continue_here_wins_over_both(app):
+    """study-D9 and the owner's answer to Q2."""
+    state = app("GET", f"/jobs/{app.id}/reading")[1]
+    tab_a = {**state, "position": {"chapter": 2, "word": 10, "mode": "page"}, "x_furthest": {"chapter": 2, "word": 10},
+             "x_stats": {**state["x_stats"], "last_read": "2026-11-20T10:00:00"}}
+    tab_b = {**state, "position": {"chapter": 4, "word": 5, "mode": "page"}, "x_furthest": {"chapter": 4, "word": 5},
+             "x_stats": {**state["x_stats"], "last_read": "2026-11-20T11:00:00"}}
+    for tab in (tab_a, tab_b, tab_a):                                            # tab A is closed last
+        assert app("PUT", f"/jobs/{app.id}/reading", json_body=tab)[0] == 200
+    kept = app("GET", f"/jobs/{app.id}/reading")[1]
+    assert kept["position"]["chapter"] == 4 and kept["x_progress"] > 0
+    progress = kept["x_progress"]
+    assert app("PUT", f"/jobs/{app.id}/reading/place", json_body={"chapter": 2, "word": 0})[0] == 200
+    for tab in (tab_b, tab_a):                                                   # both tabs save once more
+        assert app("PUT", f"/jobs/{app.id}/reading", json_body=tab)[0] == 200
+    kept = app("GET", f"/jobs/{app.id}/reading")[1]
+    assert kept["position"]["chapter"] == 2 and kept["x_progress"] == progress  # set on purpose; how far stays

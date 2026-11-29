@@ -16,6 +16,7 @@ Positions are (chapter, word): the chapter is the 1-based place of its document 
 
 from __future__ import annotations
 
+import datetime as _dt
 import json
 import posixpath
 import re
@@ -422,7 +423,7 @@ def _merge_attempts(old: list[dict[str, Any]], new: list[dict[str, Any]], known:
     The stored ones keep their order and a new one goes to the end, so a page may send only what is new, and a page
     opened earlier cannot take away what a later one saved. The reader overruling the app changes an answer in place:
     for an answer both hold, the copy that says so wins."""
-    out = [a for a in old if isinstance(a, dict) and (known is None or a.get("id") in known)]
+    out = [a for a in old if isinstance(a, dict)]  # also of a question that left the book: they are its history
     where = {(a.get("id"), a.get("at")): n for n, a in enumerate(out)}
     for a in new:
         n = where.get((a["id"], a["at"]))
@@ -450,7 +451,14 @@ def merge_state(old: dict[str, Any] | None, new: dict[str, Any], known: set[str]
     bring it back.
     """
     if old:
-        new["x_attempts"] = _merge_attempts(old.get("x_attempts") or [], new.get("x_attempts") or [], known)
+        restarted = {pid: at for pid, at in (old.get("x_restarted") or {}).items() if isinstance(at, str)}
+        # what a page sends from before a question was started over (or deleted) is not taken in
+        sent = [a for a in new.get("x_attempts") or [] if not str(a.get("at", "")) <= restarted.get(a.get("id"), "")]
+        new["x_attempts"] = _merge_attempts(old.get("x_attempts") or [], sent, known)
+        # the place: the tab that read last wins; a tab that stays open with an older place does not move it back
+        if old.get("position") and str((new.get("x_stats") or {}).get("last_read") or "") < \
+                str((old.get("x_stats") or {}).get("last_read") or ""):
+            new["position"] = old["position"]
         was, now = old.get("x_stats") or {}, new.setdefault("x_stats", {})
         for part in ("seconds", "words"):
             for mode, value in (was.get(part) or {}).items():
@@ -468,24 +476,45 @@ def merge_state(old: dict[str, Any] | None, new: dict[str, Any], known: set[str]
         for eid, done in (old.get("x_checks") or {}).items():
             if isinstance(done, dict) and (eid not in met or str(done.get("at")) > str(met[eid].get("at"))):
                 met[eid] = done
-        helped = new.setdefault("x_helped", {})
-        for pid, at in (old.get("x_helped") or {}).items():
-            if isinstance(at, str) and (pid not in helped or at < helped[pid]):
-                helped[pid] = at
+        for part in ("x_helped", "x_previewed"):  # the first time stays: an older page cannot take it away
+            marks = new.setdefault(part, {})
+            for pid, at in (old.get(part) or {}).items():
+                if isinstance(at, str) and (pid not in marks or at < marks[pid]):
+                    marks[pid] = at
         overruled = {(a["id"], a["at"]) for a in new.get("x_attempts", []) if a.get("overruled")}
         for pid, grade in old.get("grades", {}).items():
             mine = new["grades"].get(pid)
             if mine and mine.get("at") == grade.get("at") and (pid, grade.get("at")) in overruled:
                 continue
             new["grades"][pid] = grade
-        restarted = old.get("x_restarted") or {}
-        for pid, at in restarted.items():
-            if pid not in old.get("grades", {}) and new["grades"].get(pid, {}).get("at") == at:
+        for pid, at in restarted.items():  # a grade, or a preview, from before the question was started over
+            if pid not in old.get("grades", {}) and str(new["grades"].get(pid, {}).get("at", "~")) <= at:
                 del new["grades"][pid]
                 new.get("x_cleared", {}).pop(pid, None)
-        if restarted:
-            new["x_restarted"] = dict(restarted)
+            if str(new.get("x_previewed", {}).get(pid, "~")) <= at:
+                new["x_previewed"].pop(pid, None)
+        mine = {pid: at for pid, at in (new.get("x_restarted") or {}).items() if isinstance(at, str)}
+        for pid, at in restarted.items():  # the latest time a question was started over is kept
+            mine[pid] = max(at, mine.get(pid, ""))
+        if mine:
+            new["x_restarted"] = mine
     return new
+
+
+def local_now() -> str:
+    """The time now as the pages write times (this computer's own, to the second, no zone): stored times of the
+    reader's state are compared as text."""
+    return _dt.datetime.now().strftime("%Y-%m-%dT%H:%M:%S")
+
+
+def progress_at(manifest: dict[str, Any], place: dict[str, Any] | None) -> float:
+    """The share of the book's words before a place: of the furthest place, how far the reader has read."""
+    order = [c["index"] for c in manifest["chapters"]]
+    if not place or place.get("chapter") not in order or not manifest.get("words"):
+        return 0.0
+    words = {c["index"]: c["words"] for c in manifest["chapters"]}
+    before = sum(words[c] for c in order[:order.index(place["chapter"])]) + int(place.get("word") or 0)
+    return round(min(1.0, before / manifest["words"]), 4)
 
 
 def place(state: dict[str, Any], manifest: dict[str, Any], chapter: int, word: int) -> dict[str, Any]:
@@ -506,8 +535,8 @@ def place(state: dict[str, Any], manifest: dict[str, Any], chapter: int, word: i
     if not far or far.get("chapter") not in order \
             or (order.index(chapter), word) > (order.index(far["chapter"]), far.get("word", 0)):
         state["x_furthest"] = {"chapter": chapter, "word": word}
-    before = sum(words[c] for c in order[:order.index(chapter)]) + word
-    state["x_progress"] = round(min(1.0, before / manifest["words"]), 4) if manifest["words"] else 0.0
+    state["x_progress"] = progress_at(manifest, state["x_furthest"])
+    state.setdefault("x_stats", {})["last_read"] = local_now()  # a place set on purpose is the newest
     state.pop("active_checkpoint", None)
     return state
 

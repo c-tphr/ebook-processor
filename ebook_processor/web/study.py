@@ -49,8 +49,10 @@ class Study:
             known |= hq.ids(notes.load(self.folder(job_id)))  # questions from highlights are graded too
             checks = pathway.ids(pathway.load(self.folder(job_id)))  # ephemeral questions: met, never graded
             old = reading.load_state(self.folder(job_id))
+            manifest = book.manifest()
             state = reading.merge_state(old, reading.clean_state(raw, book.data["book"]["source_sha256"], known, checks),
-                                        known, [c["index"] for c in book.manifest()["chapters"]])
+                                        known, [c["index"] for c in manifest["chapters"]])
+            state["x_progress"] = reading.progress_at(manifest, state.get("x_furthest"))  # after the merge
             write_json(self.folder(job_id) / reading.STATE_FILE, state)
         return state
 

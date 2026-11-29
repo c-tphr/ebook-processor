@@ -459,10 +459,10 @@ def test_an_added_question_is_deleted_and_an_edited_one_is_put_back(make_kit, ca
         kit.q("restore", "c0001-p1")
     # as data
     assert kit.q("add", "s0002", "--question", "How many steps?", "--answer", "One hundred and twelve.") == 0
-    capsys.readouterr()
-    assert kit.q("delete", "c0002-p2", "--json") == 0
+    capsys.readouterr()                                       # a new number: c0002-p2 was deleted, and is not given again
+    assert kit.q("delete", "c0002-p3", "--json") == 0
     said = capsys.readouterr()
-    assert json.loads(said.out) == {"deleted": "c0002-p2"} and said.err == "Deleted c0002-p2.\n"
+    assert json.loads(said.out) == {"deleted": "c0002-p3"} and said.err == "Deleted c0002-p3.\n"
 
 
 @pytest.mark.parametrize("where", WHERE)
@@ -615,12 +615,12 @@ def test_a_question_of_another_kind_than_the_practice_kinds_is_kept_as_the_setti
     said = capsys.readouterr()
     assert "The model could not rewrite it in a practice kind: " in said.err and "could not rewrite the question that way. It keeps its own kind." in said.err
     assert kit.question("c0001-p4")["form"] == "choice"
-    # "ask": at a terminal the reader chooses; with nobody there it keeps its kind
+    # "ask": at a terminal the reader chooses; with nobody there it keeps its kind (the numbers go on: none is given twice)
     for qid in ("c0001-p2", "c0001-p3", "c0001-p4"):
         assert kit.q("delete", qid) == 0
     kit.model = lambda s: messenger.script().backend()
     kit.saved(promote_kind="ask")
-    assert kit.q("keep", road, "--as-written") == 0 and kit.question("c0001-p2")["form"] == "choice"
+    assert kit.q("keep", road, "--as-written") == 0 and kit.question("c0001-p5")["form"] == "choice"
     monkeypatch.setattr(cli_questions, "at_terminal", lambda: True)
     answers = ["r", ""]
     monkeypatch.setattr("builtins.input", lambda *a: answers.pop(0))
@@ -629,20 +629,20 @@ def test_a_question_of_another_kind_than_the_practice_kinds_is_kept_as_the_setti
     said = capsys.readouterr()
     assert ("Asked while reading, s0001-e2 is a multiple-choice question. This book's practice questions are of these kinds: open question.\n"
             "Enter: keep its kind   r: have the model rewrite it in a practice kind >") in said.err
-    assert qforms.form_of(kit.question("c0001-p3")) == "open"
-    assert kit.q("keep", gate, "--as-written") == 0 and kit.question("c0001-p4")["form"] == "choice" and answers == []
+    assert qforms.form_of(kit.question("c0001-p6")) == "open"
+    assert kit.q("keep", gate, "--as-written") == 0 and kit.question("c0001-p7")["form"] == "choice" and answers == []
     # the end of the input keeps nothing: it is not "Enter"
-    assert kit.q("delete", "c0001-p4") == 0
+    assert kit.q("delete", "c0001-p7") == 0
     monkeypatch.setattr("builtins.input", ended)
     capsys.readouterr()
     with pytest.raises(editing.EditError, match="the input ended"):          # cli.main says it and exits with 1
         kit.q("keep", gate, "--as-written")
-    assert "c0001-p4" not in kit.ids()
+    assert "c0001-p8" not in kit.ids()
     # --in-practice-kind asks for the rewrite whatever the setting says, also together with a wish
     monkeypatch.setattr(cli_questions, "at_terminal", lambda: False)
     kit.saved(promote_kind="keep")
     assert kit.q("keep", gate, "--in-practice-kind", "--wish", "the lie at the gate") == 0
-    made = kit.question("c0001-p4")
+    made = kit.question("c0001-p8")
     assert qforms.form_of(made) == "open" and made["answer"].endswith("(as asked: the lie at the gate)")
 
 

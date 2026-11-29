@@ -207,6 +207,24 @@ def restore(state: dict[str, Any], qid: str) -> dict[str, Any]:
     return q
 
 
+def number_of(qid: str) -> int:
+    """The number of a question in its section: 3 for ``c0002-p3``."""
+    tail = qid.rsplit("-p", 1)[-1]
+    return int(tail) if tail.isdigit() else 0
+
+
+def next_question_id(state: dict[str, Any], section: dict[str, Any]) -> str:
+    """The id for a new question of a section. A number once given is never given again, also after its question
+    was deleted: answers kept under an id would otherwise show under another question. The highest number of each
+    section is kept in ``state["next"]["questions"]``; a run made before it was kept counts from the ids it holds
+    (``runner.change_run`` also counts the reader's answers once)."""
+    highest = state.setdefault("next", {}).setdefault("questions", {})
+    seen = [number_of(q["id"]) for q in state["questions"] if q["section"] == section["id"]]
+    n = max([int(highest.get(section["id"], 0)), *seen], default=0) + 1
+    highest[section["id"]] = n
+    return f"{section['checkpoint']}-p{n}"
+
+
 def add(state: dict[str, Any], book: Book, sid: Any, raw: dict[str, Any]) -> dict[str, Any]:
     """A question of the reader's own for a section, of any form. Without ``supporting_paragraphs`` its passage is
     the whole section."""
@@ -221,9 +239,7 @@ def add(state: dict[str, Any], book: Book, sid: Any, raw: dict[str, Any]) -> dic
     made = _wording(raw, {b.ref for b in blocks}, _passage(raw.get("supporting_paragraphs"), inside, inside))
     if section["checkpoint"] is None:  # a section that had no questions gets its checkpoint now
         section["checkpoint"] = next_checkpoint(state)
-    taken = [int(x["id"].rsplit("-p", 1)[1]) for x in state["questions"] if x["section"] == section["id"]]
-    q = new_question(f"{section['checkpoint']}-p{max(taken, default=0) + 1}", section["id"], made, status="edited",
-                     added=now(), edited=now())
+    q = new_question(next_question_id(state, section), section["id"], made, status="edited", added=now(), edited=now())
     state["questions"].append(q)
     sort_questions(state)
     return q
@@ -263,9 +279,8 @@ def promote(state: dict[str, Any], book: Book, eid: Any, raw: Any = None) -> dic
                     _passage(raw.get("supporting_paragraphs"), inside, [r for r in c["supporting_paragraphs"] if r in inside] or inside))
     if section["checkpoint"] is None:
         section["checkpoint"] = next_checkpoint(state)
-    taken = [int(x["id"].rsplit("-p", 1)[1]) for x in state["questions"] if x["section"] == section["id"]]
-    q = new_question(f"{section['checkpoint']}-p{max(taken, default=0) + 1}", section["id"], made, status="edited",
-                     added=now(), edited=now(), promoted_from=c["id"], ask="practice")
+    q = new_question(next_question_id(state, section), section["id"], made, status="edited", added=now(), edited=now(),
+                     promoted_from=c["id"], ask="practice")
     state["questions"].append(q)
     sort_questions(state)
     c["promoted"] = q["id"]

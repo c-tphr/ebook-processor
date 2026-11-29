@@ -167,13 +167,14 @@ def test_an_imported_book_can_be_read_and_its_state_is_kept(app):
     assert app("GET", f"/api/jobs/{jid}/book/search?q=fog")[1]["results"]
     state = app("GET", f"/api/jobs/{jid}/reading")[1]
     assert state["position"] is None and state["grades"] == {}
-    state.update(position={"chapter": 2, "word": 233, "mode": "page"}, x_progress=0.17,
-                 grades={"c0001-p1": {"first": "incorrect", "at": "2026-12-01T10:00:00"}})
+    state.update(position={"chapter": 2, "word": 233, "mode": "page"}, x_furthest={"chapter": 2, "word": 233},
+                 x_progress=0.99, grades={"c0001-p1": {"first": "incorrect", "at": "2026-12-01T10:00:00"}})
     assert app("PUT", f"/api/jobs/{jid}/reading", json_body=state)[0] == 200
     state["grades"] = {"c0001-p1": {"first": "correct", "at": "2026-12-02T10:00:00"}}  # a later Correct changes nothing
     assert app("PUT", f"/api/jobs/{jid}/reading", json_body=state)[1]["grades"]["c0001-p1"]["first"] == "incorrect"
     listed = app("GET", "/api/jobs")[1]["jobs"][0]
-    assert listed["reading"]["progress"] == 0.17 and listed["reading"]["answered"] == 1 and listed["reading"]["correct"] == 0
+    # how far is worked out from the furthest place, not taken from the page
+    assert listed["reading"]["progress"] == 0.1764 and listed["reading"]["answered"] == 1 and listed["reading"]["correct"] == 0
     detail = app("GET", f"/api/jobs/{jid}")[1]
     assert detail["results"] == {"c0001-p1": "missed"} and "report" not in detail
     assert app("GET", f"/api/jobs/{jid}/review")[0] == 409 and app("POST", f"/api/jobs/{jid}/rebuild", json_body={"removed": []})[0] == 409
@@ -248,7 +249,7 @@ def test_the_place_in_a_book_can_be_set_from_outside_the_reader(app):
     after = app("GET", f"/api/jobs/{jid}/reading")[1]
     assert after["x_furthest"] == {"chapter": 3, "word": 100}        # going back does not undo how far you got
     assert "active_checkpoint" not in after and after["grades"] == state["grades"]
-    assert 0 < after["x_progress"] < 0.2
+    assert after["x_progress"] == 0.3982                            # how far is from the furthest place, which stays
     app("PUT", f"/api/jobs/{jid}/reading/place", json_body={"chapter": 3, "word": 400})
     assert app("GET", f"/api/jobs/{jid}/reading")[1]["x_furthest"] == {"chapter": 3, "word": 400}
     for bad in ({"chapter": 77, "word": 0}, {"chapter": 2, "word": 99999}, {"chapter": 2}, {"chapter": "2", "word": 1}):
@@ -289,17 +290,20 @@ def test_answers_are_merged_so_that_a_page_cannot_take_away_what_another_saved()
     new["x_stats"] = {"seconds": {"page": 60, "scroll": 5, "rsvp": 0}, "words": {"page": 300, "scroll": 0, "rsvp": 0},
                       "last_read": "2026-12-01T09:00:00"}
     merged = reading.merge_state(old, new, known, [1, 2, 3])
-    assert [(a["id"], a["grade"]) for a in merged["x_attempts"]] == [("a", "correct"), ("b", "incorrect"), ("c", "correct")]
+    # "gone" is a question that left the book: its answer stays, as its history
+    assert [(a["id"], a["grade"]) for a in merged["x_attempts"]] == [("a", "correct"), ("gone", "correct"),
+                                                                       ("b", "incorrect"), ("c", "correct")]
     assert merged["x_stats"]["seconds"] == {"page": 1800, "scroll": 5, "rsvp": 0} and merged["x_stats"]["words"]["page"] == 9000
     assert merged["x_stats"]["last_read"] == "2026-12-01T10:30:00" and merged["x_furthest"] == {"chapter": 3, "word": 50}
     # a page that sends nothing new keeps everything; the reader overruling the app changes the answer that is held
     again = reading.new_state("ab" * 32)
     again["x_attempts"] = [attempt("b", 2, "correct", overruled=True)]
     merged = reading.merge_state(merged, again, known, [1, 2, 3])
-    assert [(a["id"], a["grade"]) for a in merged["x_attempts"]] == [("a", "correct"), ("b", "correct"), ("c", "correct")]
+    assert [(a["id"], a["grade"]) for a in merged["x_attempts"]] == [("a", "correct"), ("gone", "correct"),
+                                                                       ("b", "correct"), ("c", "correct")]
     stale = reading.new_state("ab" * 32)
     stale["x_attempts"] = [attempt("b", 2, "incorrect")]  # a page that still holds the answer as it was
-    assert reading.merge_state(merged, stale, known, [1, 2, 3])["x_attempts"][1]["overruled"] is True
+    assert reading.merge_state(merged, stale, known, [1, 2, 3])["x_attempts"][2]["overruled"] is True
 
 
 def test_a_second_page_of_a_book_does_not_remove_the_answers_of_the_first(app):

@@ -222,6 +222,23 @@ def _fits(book: Any, state: dict[str, Any]) -> bytes:
     return prepared
 
 
+def _count_numbers_given(out_dir: Path, state: dict[str, Any]) -> None:
+    """A run made before the highest question number of each section was kept: work it out once, from the ids of
+    its questions and of the reader's answers (a deleted question's answers name a number that is gone)."""
+    if "questions" in state.setdefault("next", {}):
+        return
+    from . import reading  # here: reading is not needed by a run
+
+    section_of = {s["checkpoint"]: s["id"] for s in state["sections"] if s.get("checkpoint")}
+    highest: dict[str, int] = {}
+    answered = [a.get("id") for a in (reading.load_state(out_dir) or {}).get("x_attempts", []) if isinstance(a, dict)]
+    for qid in [q["id"] for q in state["questions"]] + [i for i in answered if isinstance(i, str)]:
+        cp, _, n = qid.rpartition("-p")
+        if cp in section_of and n.isdigit():
+            highest[section_of[cp]] = max(highest.get(section_of[cp], 0), int(n))
+    state["next"]["questions"] = highest
+
+
 def change_run(out_dir: Path, change: Any, build: bool = True) -> Any:
     """Apply ``change(book, state)`` to a finished run and build its outputs again, so that every file and the
     reader hold the questions as they now are. Returns what ``change`` returns. Nothing is written when it raises,
@@ -229,6 +246,7 @@ def change_run(out_dir: Path, change: Any, build: bool = True) -> Any:
     book, original, state = _open_run(out_dir)
     if state["stage"] != "done":
         raise PipelineError(f"the run in {out_dir} is not finished")
+    _count_numbers_given(out_dir, state)
     before = json.dumps(state, sort_keys=True)
     result = change(book, state)
     # before anything is written: a change the e-reader's format cannot hold is refused, not half kept

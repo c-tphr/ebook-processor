@@ -18,6 +18,7 @@ from pathlib import Path
 from typing import Any
 
 from .. import notes, reading, running, sources, srs
+from .. import highlight_questions as hq
 from .. import steer as steering
 from ..outputs import load_report, stem_of
 from ..pipeline import load_state
@@ -293,9 +294,13 @@ class Library:
             cached = self.studied.get(job_id)
             if cached is not None and cached[0] == stamps():
                 return dict(cached[1])
+        own = {p["id"] for c in self.book(job_id).data["checkpoints"] for p in c["prompts"]}  # the book's questions
+        with self.lock:
             cards = self.cards(job_id)  # takes in new answers, which may write the cards' file: the stamps are read after it
             marked = notes.load(folder)
-            made = {"reading": reading.summary(reading.load_state(folder)), "practice": srs.counts(cards, today),
+            # answered counts the book's own questions: a question that left it keeps its grade, as history
+            made = {"reading": reading.summary(reading.load_state(folder), own | hq.ids(marked)),
+                    "practice": srs.counts(cards, today),
                     "notes": {"highlights": len(marked["highlights"]),
                               "notes": len(marked["notes"]) + sum(bool(h.get("note")) for h in marked["highlights"])}}
             self.studied[job_id] = (stamps(), made)

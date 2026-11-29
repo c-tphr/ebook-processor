@@ -35,7 +35,7 @@ import threading
 from pathlib import Path
 from typing import Any
 
-from . import __version__, cli_library, cli_questions, client, sources
+from . import __version__, cli_library, cli_questions, client, running, sources
 from .errors import UserError
 from . import steer as steering
 from .pipeline import STATE_FILE, load_state
@@ -680,6 +680,7 @@ def safe_output() -> None:
 
 def main(argv: list[str] | None = None) -> int:
     safe_output()
+    running.catch_hangups()
     argv = list(sys.argv[1:] if argv is None else argv)
     if argv and argv[0] not in COMMANDS and not argv[0].startswith("-"):
         argv.insert(0, "process")

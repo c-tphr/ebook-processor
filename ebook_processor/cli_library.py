@@ -16,7 +16,7 @@ import time
 from pathlib import Path
 from typing import Any
 
-from . import client, sources
+from . import client, running, sources
 from .client import Library, LibraryError
 from .prompts import CRITERIA_WORDS
 from .runner import PipelineError
@@ -162,6 +162,9 @@ class Follower:
                         self.summary(job)
                 if pending:
                     time.sleep(self.POLL)
+        except running.Ended:  # the terminal was closed: the runs stop as at the end of the app (held back)
+            note("\nThe terminal was closed. What was done is saved. 'ebook-processor continue' goes on with it.")
+            return EXIT_STOPPED
         except KeyboardInterrupt:
             for job_id in pending:
                 try:

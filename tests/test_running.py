@@ -9,6 +9,7 @@ import json
 import os
 import signal
 import socket
+import sys
 import threading
 import time
 from pathlib import Path
@@ -343,3 +344,83 @@ def test_the_mark_goes_with_a_clean_stop(quick, tmp_path, monkeypatch):
     assert update.stop(record)
     serving.join(20)
     assert not serving.is_alive() and not (data / running.OPEN_ON).exists()
+
+
+# --------------------------------------------------------------------------
+# A closed terminal; Stop while a name lookup hangs
+
+# A command whose model is a stand-in program that hangs: it writes its process id and waits two minutes.
+HANGING = """
+import pathlib, sys
+from tests.helpers import install_guard
+install_guard(data=pathlib.Path(sys.argv[2]))
+from ebook_processor import cli, llm, runner
+from ebook_processor.web import runs
+from tests.programs import make_program
+
+folder = pathlib.Path(sys.argv[1])
+program = make_program(folder, "hanging", "import os, pathlib, time\\n"
+                       f"pathlib.Path({str(folder / 'pid')!r}).write_text(str(os.getpid()))\\ntime.sleep(120)\\n")
+
+
+def tools(settings, progress=None, cancel=None, waiting=False):  # the tool's own backend; only the program differs
+    return llm.Backends(llm.ClaudeCodeBackend(executable=program, cancel=cancel), llm.CodexBackend(cancel=cancel))
+
+
+runner.BACKEND_FACTORY = None
+runner.default_backend = runs.default_backend = tools
+llm.Backends.check_available = lambda self, models=None: {}
+sys.exit(cli.main(sys.argv[3:]))
+"""
+
+
+@pytest.mark.skipif(os.name == "nt", reason="SIGTERM and SIGHUP are signals of POSIX")
+@pytest.mark.parametrize("signal_name", ["SIGTERM", "SIGHUP"])
+def test_a_closed_terminal_ends_the_model_call_and_holds_the_book(signal_name, tmp_path):
+    import subprocess
+
+    from tests.helpers import child_environment
+    from tests.paths import REPO
+    from tests.programs import gone
+
+    data = tmp_path / "data"
+    child = subprocess.Popen([sys.executable, "-c", HANGING, str(tmp_path), str(tmp_path / "default"), str(FIXTURE),
+                              *SHORT, "--data", str(data)], cwd=REPO, env=child_environment(),
+                             stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+    try:
+        until = time.monotonic() + 60
+        while not (tmp_path / "pid").exists():
+            assert child.poll() is None and time.monotonic() < until, child.communicate()
+            time.sleep(0.05)
+        tool = int((tmp_path / "pid").read_text())
+        os.kill(child.pid, getattr(signal, signal_name))
+        out, err = child.communicate(timeout=30)
+        assert gone(tool, within=5), "the model's tool went on after the terminal was closed"
+        assert child.returncode == 3 and "The terminal was closed" in err
+        entry = json.loads(next(data.glob("*/job.json")).read_text(encoding="utf-8"))
+        assert entry["status"] == "stopped" and entry["held"] is True
+    finally:
+        child.kill()
+        child.wait(10)
+
+
+def test_stop_is_seen_at_once_while_a_name_lookup_hangs(monkeypatch):
+    from ebook_processor import llm
+
+    hanging = threading.Event()
+
+    def lookup(*args, **kwargs):
+        hanging.set()
+        time.sleep(20)
+        raise OSError("no answer")
+    monkeypatch.setattr(socket, "getaddrinfo", lookup)
+    link = llm.Connection("https://service.invalid", "the service")
+    link.seen_up, link._last, link._down_since = True, (time.monotonic() - 60, True), None
+    cancel = threading.Event()
+    halt = llm._halter(cancel, link)
+    assert halt() is None                                       # a probe is due: it starts, and nothing waits for it
+    assert hanging.wait(5)
+    cancel.set()
+    started = time.monotonic()
+    assert halt() == "cancel" and time.monotonic() - started < 2
+    assert not link.lost() and time.monotonic() - started < 2   # the last answer, at once

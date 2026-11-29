@@ -368,3 +368,27 @@ class Presence:
                 (self.data / OPEN_ON).unlink()
         except (OSError, ValueError, AttributeError):
             pass
+
+
+# --------------------------------------------------------------------------
+# A closed terminal
+
+
+class Ended(KeyboardInterrupt):
+    """The terminal was closed, or the process was told to end (SIGHUP, SIGTERM). It takes the path of Ctrl-C,
+    but the runs under way are stopped as at the end of the app, so that "Continue all" takes them up again."""
+
+
+def catch_hangups() -> None:
+    """On POSIX, make SIGHUP and SIGTERM end this process the way Ctrl-C does (``Ended``): the model calls under
+    way are given up and their tools ended, and the runs save themselves. Without this the process died and the
+    model's tool went on in its own process group, for up to half an hour."""
+    import signal
+
+    if os.name == "nt" or threading.current_thread() is not threading.main_thread():
+        return
+
+    def end(number: int, frame: Any) -> None:
+        raise Ended()
+    for name in ("SIGHUP", "SIGTERM"):
+        signal.signal(getattr(signal, name), end)

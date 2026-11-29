@@ -155,24 +155,27 @@ class Connection:
     clock: Callable[[], float] = field(default=time.monotonic, repr=False)
     on_change: Callable[[bool], None] | None = field(default=None, repr=False)  # told when a wait begins and ends
     seen_up: bool = False
-    _lock: Any = field(default_factory=threading.Lock, repr=False)
+    _lock: Any = field(default_factory=threading.Lock, repr=False)  # for the answers below
+    _probing: Any = field(default_factory=threading.Lock, repr=False)  # one probe at a time
     _last: tuple[float, bool] | None = field(default=None, repr=False)  # when the last probe was made, and its answer
     _down_since: float | None = field(default=None, repr=False)
     _waiting: int = field(default=0, repr=False)
+    _behind: Any = field(default=None, repr=False)  # the thread of a probe that ``lost`` started
 
     def reachable(self, max_age: float = 0.0) -> bool:
         """Probe now, or take the last answer when it is no older than ``max_age`` seconds."""
-        with self._lock:  # one probe at a time; whoever waited for it takes its answer
-            now = self.clock()
-            if self._last is not None and now - self._last[0] <= max_age:
-                return self._last[1]
+        with self._probing:  # whoever waited for a probe takes its answer
+            with self._lock:
+                if self._last is not None and self.clock() - self._last[0] <= max_age:
+                    return self._last[1]
             up = bool(self.probe(self.url, self.timeout))
-            now = self.clock()
-            self._last = (now, up)
-            if up:
-                self.seen_up, self._down_since = True, None
-            elif self._down_since is None:
-                self._down_since = now
+            with self._lock:
+                now = self.clock()
+                self._last = (now, up)
+                if up:
+                    self.seen_up, self._down_since = True, None
+                elif self._down_since is None:
+                    self._down_since = now
             return up
 
     def down(self) -> bool:
@@ -180,10 +183,24 @@ class Connection:
         return not self.reachable(max_age=2.0) and self.seen_up
 
     def lost(self) -> bool:
-        """The service was reachable earlier and has been out of reach for ``down_after`` seconds."""
-        if self.reachable(max_age=self.interval) or not self.seen_up:
-            return False
-        return self._down_since is not None and self.clock() - self._down_since >= self.down_after
+        """The service was reachable earlier and has been out of reach for ``down_after`` seconds, by the last
+        answer. It never waits for a probe: a probe that is due is made in a thread of its own, and a Stop is seen
+        at once also while a name lookup hangs."""
+        with self._lock:
+            due = self._last is None or self.clock() - self._last[0] > self.interval
+            if due and (self._behind is None or not self._behind.is_alive()):
+                self._behind = threading.Thread(target=self.reachable, kwargs={"max_age": self.interval},
+                                                name="probe", daemon=True)
+                self._behind.start()
+            if self._last is None or self._last[1] or not self.seen_up:
+                return False
+            return self._down_since is not None and self.clock() - self._down_since >= self.down_after
+
+    def probed(self, seconds: float = 30.0) -> None:
+        """Wait for a probe that ``lost`` started to end."""
+        behind = self._behind
+        if behind is not None:
+            behind.join(seconds)
 
     def wait(self, cancel: threading.Event | None = None, pause: Callable[[float], None] | None = None) -> None:
         """Return when the service can be reached again. Raises ``BackendCancelled`` when the run is stopped."""

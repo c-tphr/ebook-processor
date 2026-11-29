@@ -781,6 +781,7 @@ def serve(data: Path, host: str, port: int, open_browser: bool, notes_folder: Pa
               "and 'Another Codex model', where a name can be typed.", flush=True)
     if open_browser:
         threading.Timer(0.5, lambda: webbrowser.open(url)).start()
+    running.catch_hangups()  # a closed terminal stops the app as Ctrl-C does
     try:
         server.serve_forever()
         print("Stopped on request.")

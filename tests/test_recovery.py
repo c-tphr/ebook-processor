@@ -63,6 +63,7 @@ def test_a_connection_is_lost_once_it_has_been_out_of_reach_for_a_while():
     assert link.down() and not link.lost()  # out of reach now, but a short gap ends no call
     clock.now += 30
     assert not link.lost()
+    link.probed()                     # lost() answers at once; the probe it started runs in a thread of its own
     clock.now += 20
     assert link.lost()  # 50 seconds: calls in flight are given up
 
@@ -76,7 +77,10 @@ def test_probes_are_shared_and_a_return_resets_the_count():
     assert not link.reachable()
     clock.now = 1190
     assert link.lost()
+    link.probed()
     clock.now = 1201  # past the ten seconds for which the last answer is taken
+    assert link.lost()                # the answer it has, at once; a probe starts behind it
+    link.probed()
     assert not link.lost() and not link.down()  # back: the time out of reach starts from nothing again
     clock.now = 1300
     link.probe = lambda url, timeout: False

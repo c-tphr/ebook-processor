@@ -29,6 +29,10 @@ Asked from 29 November 2026 on.
 | Q19. A higher-order question with no recall prompt | Ask the model for a cue during the run, and check it (option c) | The report had recommended keeping the question and saying so (a). One more model call for each such question |
 | Q20. Whose wishes a rewrite follows after a change of purpose | The newest words, and the README says so (option a) | |
 | Q21. After an edit, the other files at once or later | At once. Measure again after the edit reads the book only once (K121); the background only if an edit of the longest book still takes more than about three seconds | |
+| Q22. The library as it grows | Build three: a filter by title; the time of adding under a title that occurs more than once; a choice of order (added, last read, title) | A title that can be changed is not built now |
+| Q23. A notice when an EPUB was added before | Yes, by a fingerprint of the file's contents (option b) | After K45 and K123; the first pass over the stored books runs while the library keeps answering |
+| Q24. A batch left with one file | The form turns back into the form for a single book, keeping the chosen settings (option b) | |
+| Q25. Naming a book on the command line | Also by the end of its id or by its file's name, when that fits one book only (option b) | |
 
 ## The check-and-revise project (from Q6)
 

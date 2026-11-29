@@ -251,7 +251,7 @@ def test_a_citation_is_held_to_the_passages_the_question_may_use(tmp_path):
     assert seen == set(refs[: refs.index(check["after"]) + 1])                       # only what was read when it is asked
     later = refs[refs.index(check["after"]) + 1]
     _, _, wrong = read_check(verdict(check["id"], [later]), {check["id"]: (check, seen)}, {})
-    assert "is not a paragraph of the question's own section" in wrong[0]
+    assert f"comes after [{check['after']}], where the question is asked" in wrong[0]   # its own section: only later (D6, M11)
     usable, _, wrong = read_check(verdict(check["id"], [check["after"]]), {check["id"]: (check, seen)}, {})
     assert not wrong and usable[check["id"]]["citations"] == [check["after"]]
     question = {**question, "earlier_paragraphs": ["d00-p009"]}

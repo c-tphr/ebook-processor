@@ -288,6 +288,15 @@ Built on 2026-11-23 from `docs/COMPREHENSION-PLAN.md`. Considered and left for l
 | Continuing an older run without `--ephemeral-forms` | A run with ephemeral questions saved before the two roles had kinds of their own wrote them in the kinds of `--forms`, and is read so. Continuing it with other kinds than open needs `--ephemeral-forms` with the same list as `--forms`; otherwise it is refused with a message that names the difference. Making the default follow `--forms` was considered and not done: the owner chose open only as the default |
 | An ephemeral question left open when the window closes | A checkpoint's question comes back after the window is closed in the middle of it. An ephemeral question does not: it is asked again when you read past its place |
 
+### Stored files that cannot be read
+
+Decided on 2026-11-29, after the reviews of that day (`docs/proposals/CONSOLIDATED.md`, question Q1; the answers are in `docs/proposals/ANSWERS.md`).
+
+| Item | What it means |
+| --- | --- |
+| Salvage of a file with one bad entry | When a file of the reader's work (`notes.json`, `reading.json`, `srs.json`, the settings) cannot be used, the app is to keep a copy beside it and say so on the book's page. It still shows the book as empty. Salvage would go further: skip the one entry that is wrong and keep the others, so that 139 good highlights of 140 stay on the page. It has to be written for each kind of file. **The owner wants to return to this** |
+| An older version of the tool on a newer library | Not guarded (owner's decision): do not go back to an older version on a library that a newer one has written. When a file format first changes, a one-time conversion of the older files is written then |
+
 ## To verify
 
 Things that work in tests but have not been confirmed in real use, and facts that are still unknown.

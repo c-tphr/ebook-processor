@@ -1,6 +1,6 @@
 # The owner's answers to the questions of `CONSOLIDATED.md`
 
-The questions are in section 6 of `CONSOLIDATED.md`. This file records what the owner decided, in the order the questions were asked. An answer here overrides the report's recommendation. A question that is not here is not answered yet.
+The questions are in section 6 of `CONSOLIDATED.md`. This file records what the owner decided, in the order the questions were asked. An answer here overrides the report's recommendation. A question that is not here is not answered yet. All 34 questions were asked on 29 November 2026; Q6 was turned into a project of its own.
 
 Asked from 29 November 2026 on.
 
@@ -17,7 +17,7 @@ Asked from 29 November 2026 on.
 | Q7. Books not in English | A warning only, for now (option a') | The owner explicitly wants to return to support for Chinese, Japanese, Korean and other scripts that are not Latin: it is in `DEFERRED.md` |
 | Q8. Other programs and accounts on the computer | No key; a sentence in the README (option a) | |
 | Q9. Who may read the files the tool writes | Everything readable by the owner's account only, the notes included (option d) | Sharing an output with another account then needs a change of its permission by hand |
-| Q10. Web pictures in a local file | A tick on the form for each file: "Fetch the pictures from the web" (option c) | The report had recommended fetching at Process (b). Still to ask: whether the tick is on or off when the form opens |
+| Q10. Web pictures in a local file | A tick on the form for each file: "Fetch the pictures from the web" (option c) | The report had recommended fetching at Process (b). The tick is off when the form opens: nothing is fetched unless the owner asks. A book processed without it has descriptions where its web pictures would be |
 | Q11. The card you just forgot | At least one other card comes between, whenever any other card waits (option b) | The cut of the interval to one day after a quick second miss stays for now |
 | Q12. What "new cards per day" counts | Every new card shown for the first time that day, remembered or not (option b) | |
 | Q13. A first review skipped for weeks | Keep the credit for the whole wait (option a) | No change to the code |
@@ -34,12 +34,14 @@ Asked from 29 November 2026 on.
 | Q24. A batch left with one file | The form turns back into the form for a single book, keeping the chosen settings (option b) | |
 | Q25. Naming a book on the command line | Also by the end of its id or by its file's name, when that fits one book only (option b) | |
 | Q26. Your own section length on the Add form | Not now (option a) | |
-| Q27. One word for one thing | Settle the words on the pages and in what the commands print (option b). The brief question inside a section is called "Quick check" everywhere, and the glossary is changed to call it so | The report had recommended the pages only (c), and "Quick check" only while reading. A script that reads a word a command prints must change; `--json` keeps the stored words. Still to ask: whether the options `--ephemeral` and `--ephemeral-forms`, the setting's stored name and the ids (`s0001-e1`) keep their names, and how "Quick check" sits beside the glossary's existing "quick recall check" |
+| Q27. One word for one thing | Settle the words on the pages and in what the commands print (option b). The brief question inside a section is called "Quick check" everywhere, and the glossary is changed to call it so | The report had recommended the pages only (c), and "Quick check" only while reading. A script that reads a word a command prints must change; `--json` keeps the stored words. The rename goes all the way, with no old names kept: in the glossary "Quick check" replaces "Ephemeral question" and takes in "Quick recall check"; the options become `--quick-checks` and `--quick-check-forms` and the old option names stop working; the stored names of the settings change too, with a one-time conversion of existing libraries. This is the first such conversion (see Q1). Still open for the implementer to propose: the stored word in a book's state and the ids of the questions (`s0001-e1`) |
 | Q28. Narrow windows | The corrected top bar, with a "More" menu on narrow windows; no step for phones (option a) | |
 | Q29. Several brief questions at one turn of the page | Keep all, and say "1 of 3" in the question's head (option c) | |
 | Q30. How `beta` finds the version being worked on | A fixed branch named `beta` (option a) | |
 | Q31. Windows itself, or only WSL | Windows itself is supported (option a) | The README says so and gains install steps for Windows |
 | Q32. How to install | An install script that makes the environment and the link (option c) | The report had recommended the three commands for a virtual environment (a) now and a script later. The script must leave `update` working |
+| Q33. Keeping the computer awake during a run | Yes, while a run is processing, with a switch in Settings (option a) | |
+| Q34. A kept EPUBCheck report for the tests | Reports kept within one test run only (option b) | |
 
 ## The check-and-revise project (from Q6)
 

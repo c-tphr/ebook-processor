@@ -109,9 +109,12 @@ def test_the_library_replaces_only_the_rows_that_changed(page: Page, book: App):
     page.evaluate("(sel) => { document.querySelector(sel).dataset.same = '1'; document.querySelector(sel + ' a').focus(); }", mine)
     page.evaluate("() => libraryLook()")                          # nothing changed: the row stays, and so does the focus
     assert page.evaluate("(sel) => [document.querySelector(sel).dataset.same, document.querySelector(sel).contains(document.activeElement)]", mine) == ["1", True]
-    book.call("PUT", f"/jobs/{book.id}/reading", json_body={**book.reading(), "position": {"chapter": 2, "word": 40, "mode": "page"}, "x_progress": 0.5})
+    place = {"chapter": 3, "word": 300}                           # how far is worked out from the furthest place
+    book.call("PUT", f"/jobs/{book.id}/reading", json_body={**book.reading(), "position": {**place, "mode": "page"},
+                                                            "x_furthest": place})
+    saved = book.reading()
     page.evaluate("() => libraryLook()")                          # this book changed: its row is a new one
-    expect(page.locator(mine)).to_contain_text("50% read")
+    expect(page.locator(mine)).to_contain_text(f"{round(100 * saved['x_progress'])}% read")
     assert page.evaluate("(sel) => document.querySelector(sel).dataset.same", mine) is None
 
 

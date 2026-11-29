@@ -122,7 +122,7 @@ def test_the_routes_keep_highlights_and_notes_and_serve_the_notebook(app):
     assert book["counts"]["highlights"] == 1 and book["note"]["text"] == "On the book"
     status, text, headers = app("GET", f"/api/jobs/{jid}/notebook.md")
     assert status == 200 and text.startswith("# The Lighthouse Keeper's Almanac") and "> The supply boat" in text
-    assert headers["Content-Disposition"] == 'attachment; filename="fixture.notes.md"'
+    assert headers["Content-Disposition"] == "attachment; filename=\"fixture.notes.md\"; filename*=UTF-8''fixture.notes.md"
     assert app("DELETE", f"/api/jobs/{jid}/notes/item/{hid}")[1]["highlights"] == []
 
 

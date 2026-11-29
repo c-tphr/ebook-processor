@@ -99,7 +99,7 @@ def test_serve_takes_its_default_library_when_it_runs(monkeypatch, tmp_path):
 
     seen = []
     monkeypatch.setattr(client, "DEFAULT_DATA", tmp_path / "chosen")
-    monkeypatch.setattr(server, "serve", lambda data, *rest: seen.append(data))
+    monkeypatch.setattr(server, "serve", lambda data, *rest, **more: seen.append(data))
     assert cli.main(["serve", "--no-open"]) == 0
     assert seen == [(tmp_path / "chosen").resolve()]
 

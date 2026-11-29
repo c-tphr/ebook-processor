@@ -20,6 +20,7 @@ from typing import Any
 from .. import sources
 from .. import steer as steering
 from ..prep.limits import MAX_PROMPTS, chapter_names, limits_of
+from ..store import safe_stem
 from ..settings import Settings
 from ..errors import UserError
 from ..llm import BackendError, UsageLimitError
@@ -123,14 +124,19 @@ def _slug(name: str) -> str:
 
 
 def _plain_name(name: str) -> str:
-    """A file name that is safe to write, with the ending it came with."""
-    return re.sub(r"[^\w .,()'&+-]", "_", Path(name.replace("\\", "/")).name).strip(" .") or "original"
+    """A file name that is safe to write, with the ending it came with: short, and no device name of Windows."""
+    name = re.sub(r"[^\w .,()'&+-]", "_", Path(name.replace("\\", "/")).name).strip(" .") or "original"
+    path = Path(name)
+    ending = path.suffix if 0 < len(path.suffix) <= 10 else ""
+    return (safe_stem(name[:len(name) - len(ending)] if ending else name) or "original") + ending
 
 
 def _safe_name(name: str) -> str:
+    """The name an EPUB is kept under: as ``_plain_name``, ending in .epub."""
     name = Path(name.replace("\\", "/")).name
     name = re.sub(r"[^\w .,()'&+-]", "_", name).strip(" .") or "book.epub"
-    return name if name.lower().endswith(".epub") else name + ".epub"
+    stem = name[:-5] if name.lower().endswith(".epub") else name
+    return (safe_stem(stem) or "book") + ".epub"
 
 
 def _text(value: Any, limit: int = steering.TEXT_MAX) -> str:

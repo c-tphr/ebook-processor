@@ -45,7 +45,7 @@ from typing import Any, Iterator
 
 from .frontmatter import OPAQUE, Prop, clean_tags, compose, parse_props, prop, set_prop, split
 from .notetext import BLOCK_RE, FENCE_RE, LINK_RE, TAG_RE, entry_of, head_of, mask_code, unescape
-from .store import now, private, put_in_place
+from .store import RESERVED, now, private, put_in_place
 from .errors import UserError
 
 BOOKS, ARTICLES, INBOX, TRASH = "Books", "Articles", "Inbox", ".trash"
@@ -57,7 +57,6 @@ TITLE_MAX = 120
 TITLE_BYTES = 200  # a file's name can be 255 bytes on most systems; the rest is for the ending and a counter
 BODY_MAX = 400_000  # characters
 FORBIDDEN = '\\/:*?"<>|#^[]'  # not in a file name on Windows, or not in the target of a link
-RESERVED = {"con", "prn", "aux", "nul", *(f"com{i}" for i in range(1, 10)), *(f"lpt{i}" for i in range(1, 10))}
 PROTECTED = ("id", "created")  # properties only the app writes
 UNTITLED_RE = re.compile(r"^\d{4}-\d{2}-\d{2} \d{4}(?: |$)")  # the name the app gives a note that has no title yet
 ID_RE = re.compile(r"^[A-Za-z0-9_-]{1,80}$")

@@ -24,6 +24,18 @@ from typing import Any, Callable
 TEMPORARY = ".tmp-"  # the start of a temporary file's name, here and in exports.py
 
 
+# Names Windows keeps for its devices, whatever the ending: CON.epub cannot be made there
+RESERVED = {"con", "prn", "aux", "nul", *(f"com{i}" for i in range(1, 10)), *(f"lpt{i}" for i in range(1, 10))}
+STEM_MAX = 80  # characters of a file name made from a title or a name given; the ending comes on top
+
+
+def safe_stem(stem: str) -> str:
+    """A file name's stem that every system can make: at most ``STEM_MAX`` characters (cut at a character, not a
+    byte), and not one of Windows' device names (an underscore is added)."""
+    stem = stem[:STEM_MAX].rstrip(" .")
+    return stem + "_" if stem.split(".")[0].lower() in RESERVED else stem
+
+
 def now() -> str:
     """The time now, in UTC, as the app stores times."""
     return _dt.datetime.now(_dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")

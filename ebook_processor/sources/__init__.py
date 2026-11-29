@@ -20,7 +20,7 @@ from typing import Any, Callable
 import lxml.etree as ET
 
 from ..prep.epub import EpubError, load_book_bytes
-from ..store import now
+from ..store import now, safe_stem
 from . import clean as C
 from . import fetch, pack, split
 from .chars import declared_in_html, decode
@@ -82,7 +82,7 @@ def _stem(name: str) -> str:
 
 def _file_name(title: str) -> str:
     name = re.sub(r"[^\w .,()'&+-]", " ", title)
-    return (re.sub(r"\s+", " ", name).strip(" .")[:80].rstrip(" .") or "Untitled") + ".epub"
+    return (safe_stem(re.sub(r"\s+", " ", name).strip(" .")) or "Untitled") + ".epub"
 
 
 def tidy(url: str) -> str:

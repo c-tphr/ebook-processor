@@ -1,9 +1,12 @@
-"""Books of odd shapes: a chapter of pictures only, a document listed twice, a book with DRM."""
+"""Books of odd shapes: a chapter of pictures only, a document listed twice, a book with DRM, a long or reserved
+file name."""
 
 from __future__ import annotations
 
+import json
 import zipfile
 from pathlib import Path
+from urllib.parse import quote
 
 import pytest
 
@@ -12,6 +15,7 @@ from ebook_processor.prep.epub import DRM, EpubError, load_book
 from ebook_processor.runner import run_book
 from ebook_processor.settings import from_options
 from tests.helpers import state_of
+from tests.paths import FIXTURE
 from tests.prep.bookmaker import make_epub, xhtml
 from tests.scripted import Script
 
@@ -76,3 +80,18 @@ def test_a_book_with_drm_is_refused_before_any_call_and_font_obfuscation_alone_i
     rewritten(fonts, "META-INF/encryption.xml", ENCRYPTION.format(
         method='<enc:EncryptionMethod Algorithm="http://www.idpf.org/2008/embedding"/>', uri="OEBPS/c1.xhtml"))
     assert load_book(fonts).spine[0].words                                     # a hidden font is no DRM
+
+
+def test_a_long_or_reserved_file_name_is_made_short_and_safe(make_web_app):
+    from ebook_processor import sources
+    from ebook_processor.web.common import _plain_name, _safe_name
+    long = "The " + "very " * 60 + "long title.epub"                        # 300 characters: too long for Windows
+    assert len(_safe_name(long)) == 85 and _safe_name(long).endswith(".epub") and _safe_name("CON.epub") == "CON_.epub"
+    assert _plain_name("lpt1.docx") == "lpt1_.docx" and _plain_name("é" * 200 + ".md") == "é" * 80 + ".md"
+    assert sources._file_name("Aux") == "Aux_.epub" and len(sources._file_name("x" * 200)) == 85
+    assert _safe_name("Ordinary name.epub") == "Ordinary name.epub"          # names already in a library stay as they are
+    app = make_web_app()
+    job = app.wait(app.call("POST", "/api/jobs?name=" + quote(long) + "&settings=" + quote(json.dumps({"density": "short"})),
+                            body=FIXTURE.read_bytes()).data["id"])
+    assert job["status"] == "done" and job["file"] == _safe_name(long)
+    assert (app.data / job["id"] / (_safe_name(long)[:-5] + ".prepared.epub")).is_file()

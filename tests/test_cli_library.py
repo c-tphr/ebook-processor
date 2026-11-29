@@ -490,6 +490,54 @@ def test_a_title_that_fits_two_books_names_neither(form, tmp_path, capsys):
     assert "fits 2 books" in said and all(b["id"] in said for b in books(form)) and len(books(form)) == 2
 
 
+def test_a_book_is_found_by_the_name_of_its_file_or_the_end_of_its_id(form, tmp_path, capsys):
+    other = tmp_path / "almanac-copy.epub"
+    other.write_bytes(FIXTURE.read_bytes())
+    third = tmp_path / "fixture-two.epub"
+    third.write_bytes(FIXTURE.read_bytes())
+    assert run(FIXTURE, other, third, *SHORT, data=form) == 0
+    full = books(form)[0]["counts"]["questions"]
+
+    def fewer() -> set[str]:
+        """The files of the books that have lost a question."""
+        return {b["file"] for b in books(form) if b["counts"]["questions"] < full}
+    # every book has the same title: each is named here by its file or the end of its id
+    assert run("rebuild", "fixture", "--remove", "c0001-p1", data=form) == 0       # the file's name, without its ending
+    assert fewer() == {"fixture.epub"}
+    assert run("rebuild", "almanac-copy.epub", "--remove", "c0001-p1", data=form) == 0   # ... and with it
+    assert fewer() == {"fixture.epub", "almanac-copy.epub"}
+    assert next(b for b in books(form) if b["file"] == "fixture-two.epub")["id"].endswith("-two")
+    assert run("rebuild", "two", "--remove", "c0001-p1", data=form) == 0           # the end of an id
+    assert fewer() == {"fixture.epub", "almanac-copy.epub", "fixture-two.epub"}
+    # a part of a title that fits every book names none of them, and changes nothing
+    capsys.readouterr()
+    assert run("remove", "Almanac", "--yes", data=form) == 1
+    said = capsys.readouterr().err
+    assert "fits 3 books" in said and all(b["file"] in said for b in books(form)) and len(books(form)) == 3
+
+
+def test_two_books_made_from_files_of_one_name_are_listed(form, tmp_path, capsys):
+    for folder in ("a", "b"):
+        (tmp_path / folder).mkdir()
+        (tmp_path / folder / "lamp.epub").write_bytes(FIXTURE.read_bytes())
+    assert run(tmp_path / "a" / "lamp.epub", *SHORT, data=form) == 0
+    assert run(tmp_path / "b" / "lamp.epub", *SHORT, "--again", data=form) == 0
+    capsys.readouterr()
+    assert run("remove", "lamp", "--yes", data=form) == 1
+    said = capsys.readouterr().err
+    assert "fits 2 books" in said and len(books(form)) == 2
+
+
+def test_rebuild_names_a_library_book_also_where_a_folder_of_that_name_holds_no_run(form, tmp_path, monkeypatch, capsys):
+    assert run(FIXTURE, *SHORT, data=form) == 0
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / "fixture").mkdir()                                          # a folder of that name, with no run in it
+    capsys.readouterr()
+    assert run("rebuild", "fixture", "--remove", "c0001-p1", data=form) == 0
+    assert "1 questions left out" in capsys.readouterr().out
+    assert run("rebuild", tmp_path / "nothing", data=form) == 1 and "holds no run" in capsys.readouterr().err
+
+
 # --------------------------------------------------------------------------
 # The estimate
 

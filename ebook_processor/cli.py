@@ -38,7 +38,7 @@ from typing import Any
 from . import __version__, cli_library, cli_questions, client, sources
 from .errors import UserError
 from . import steer as steering
-from .pipeline import load_state
+from .pipeline import STATE_FILE, load_state
 from .prep.epub import EpubError, load_book
 from .prep.limits import MAX_PROMPTS
 from .llm import UsageLimitError
@@ -603,12 +603,16 @@ def cmd_estimate(args: argparse.Namespace) -> int:
 
 
 def cmd_rebuild(args: argparse.Namespace) -> int:
-    if not args.output.is_dir():  # not a folder: a book of the library, by its id or its title
-        if args.output.parent != Path("."):  # written as a path, and no folder is there
-            raise PipelineError(f"{args.output} holds no run: there is no such folder. A book of the library is named by "
-                                "its id or by a part of its title.")
-        return cli_library.rebuild_in_library(args)
-    out_dir = args.output.resolve()
+    folder = args.output.expanduser()
+    if not (work_dir(folder) / STATE_FILE).is_file():  # not a run's folder: a book of the library (``client.find_book``)
+        try:
+            return cli_library.rebuild_in_library(args)
+        except client.LibraryError as exc:
+            if exc.code != "no_book" or (not folder.is_dir() and args.output.parent == Path(".")):
+                raise
+            raise PipelineError(f"{args.output} holds no run, and no book of the library is called so. A book of the "
+                                "library is named by its id, a part of its title, or the name of its file.") from None
+    out_dir = folder.resolve()
     report = rebuild(out_dir, args.remove, args.restore, epubcheck=args.epubcheck, cards=args.cards,
                      preview=None if args.preview_questions is None else args.preview_questions == "on")
     print_summary(report, out_dir)

@@ -43,8 +43,8 @@ _DIRECT = urllib.request.build_opener(urllib.request.ProxyHandler({}))
 class LibraryError(UserError):
     """A request the library refused, or could not be asked; the message says why."""
 
-    def __init__(self, message: str, status: int = 0):
-        super().__init__(message)
+    def __init__(self, message: str, status: int = 0, code: str | None = None):
+        super().__init__(message, code=code)
         self.status = status
 
 
@@ -196,19 +196,29 @@ def open_library(data: Path | None = None, own: bool = False, say: Callable[[str
         time.sleep(0.5)
 
 
+def _folded(text: Any) -> str:
+    return " ".join(str(text or "").casefold().split())
+
+
 def find_book(library: Library, name: str) -> dict[str, Any]:
-    """The book a command names: by its id, or by a part of its title that fits one book only."""
+    """The book a command names. The rules are tried in this order, and the first that fits any book decides: the
+    book's whole id; its whole title; the name of the file it was made from, with or without its ending; the end
+    of its id; a part of its title. When a rule fits more than one book, none is taken: the books are listed."""
     jobs = library.call("GET", "/jobs")["jobs"]
-    exact = [j for j in jobs if j["id"] == name]
-    if exact:
-        return exact[0]
-    wanted = " ".join(name.casefold().split())
-    found = [j for j in jobs if wanted and wanted in " ".join(str(j.get("title") or "").casefold().split())]
-    whole = [j for j in found if " ".join(str(j.get("title") or "").casefold().split()) == wanted]
-    found = whole if len(whole) == 1 else found
-    if len(found) == 1:
-        return found[0]
-    if not found:
-        raise LibraryError(f"No book of the library is called {name!r}. 'ebook-processor library' lists the books with their ids.")
-    raise LibraryError(f"{name!r} fits {len(found)} books. Name one by its id:\n"
-                       + "\n".join(f"  {j['id']}  {j['title']}" for j in found))
+    wanted = _folded(name)
+    rules = (
+        lambda j: j["id"] == name,
+        lambda j: _folded(j.get("title")) == wanted,
+        lambda j: wanted in (_folded(j.get("file")), _folded(Path(str(j.get("file") or "")).stem)),
+        lambda j: j["id"].endswith(name.strip().casefold()),
+        lambda j: wanted in _folded(j.get("title")),
+    )
+    for fits in rules:
+        found = [j for j in jobs if wanted and fits(j)]
+        if len(found) == 1:
+            return found[0]
+        if found:
+            raise LibraryError(f"{name!r} fits {len(found)} books. Name one by its id:\n"
+                               + "\n".join(f"  {j['id']}  {j['title']}  ({j.get('file')})" for j in found))
+    raise LibraryError(f"No book of the library is called {name!r}. 'ebook-processor library' lists the books with "
+                       "their ids.", code="no_book")

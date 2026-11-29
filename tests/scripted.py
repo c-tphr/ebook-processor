@@ -75,6 +75,7 @@ class Script:
     fail: dict[str, int] = field(default_factory=dict)  # question id -> how many checks it fails
     withdraw: set[str] = field(default_factory=set)  # question ids the reviser withdraws
     reject_exclusions: bool = False
+    doubt: set[str] = field(default_factory=set)  # section ids whose break the checker doubts
     stop_early: bool = False  # when allowed to stop early, cover only about two thirds
     draft_hook: Callable[[dict[str, Any], str], dict[str, Any]] | None = None
     checks_seen: dict[str, int] = field(default_factory=dict)
@@ -250,7 +251,9 @@ class Script:
                     "suggested_fix": "" if ok else "Remove the detail.", "minor_note": ""})
             judge = JUDGE_RE.search(body)
             if judge and judge.group(2) == "yes":
-                out["sections"].append({"id": m.group(1), "natural_boundary": True, "evidence": "Ends at a heading."})
+                doubted = m.group(1) in self.doubt
+                out["sections"].append({"id": m.group(1), "natural_boundary": not doubted,
+                                        "evidence": "It cuts a line of thought in two." if doubted else "Ends at a heading."})
         return out
 
     def revise(self, prompt: str) -> dict[str, Any]:

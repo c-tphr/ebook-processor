@@ -71,6 +71,17 @@ def test_an_edited_question_is_the_readers_and_is_in_every_output(out):
         change_run(out, lambda book, state: editing.restore(state, "c0001-p1"))
 
 
+def test_put_back_after_two_edits_gives_the_runs_question(out):
+    wrote = question(out, "c0001-p1")
+    for wording in ("What came at noon?", "What came a little after noon?"):
+        change_run(out, lambda book, state, w=wording: editing.edit(state, book, "c0001-p1", {"question": w, "answer": "The boat."}))
+    assert question(out, "c0001-p1")["prompt"] == "What came a little after noon?"
+    change_run(out, lambda book, state: editing.restore(state, "c0001-p1"))
+    back = question(out, "c0001-p1")
+    assert (back["prompt"], back["answer"], back["criteria"]) == (wrote["prompt"], wrote["answer"], wrote["criteria"])
+    assert "original" not in back and back["status"] == wrote["status"]
+
+
 def test_the_answer_key_can_be_corrected_but_a_question_keeps_its_kind(out):
     choice = question(out, "c0002-p1")
     assert choice["form"] == "choice"
@@ -321,6 +332,9 @@ def test_a_question_started_over_counts_as_never_answered(app):
     assert app("GET", "/practice")[1]["counts"]["cards"] == 2
     app("DELETE", f"{at}/{added['id']}")
     assert app("GET", "/practice")[1]["counts"]["cards"] == 1
+    folder = app.data / app.id                                  # gone from the files, not only from the count
+    assert added["id"] not in json.loads((folder / "srs.json").read_text(encoding="utf-8"))["cards"]
+    assert added["id"] not in json.loads((folder / "reading.json").read_text(encoding="utf-8")).get("grades", {})
     ahead = app("POST", at, json_body={"section": "s0008", "question": "Why?", "answer": "Because."})[1]
     assert app("GET", "/practice")[1]["counts"]["cards"] == 1 and ahead["answered"] is False   # met at its checkpoint first
 

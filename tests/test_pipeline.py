@@ -396,3 +396,119 @@ def test_the_questions_file_fits_its_published_schema(tmp_path):
     errors = [f"{list(e.absolute_path)}: {e.message}" for e in Draft202012Validator(schema).iter_errors(doc)]
     assert not errors, errors
     assert {q["status"] for q in doc["left_out"]} == {"failed", "removed"}
+
+
+# --------------------------------------------------------------------------
+# What the report says when the e-reader book fails, and what a build leaves
+
+
+def test_a_book_that_fails_a_check_is_reported_as_failing(tmp_path, monkeypatch):
+    from ebook_processor import outputs
+
+    run(tmp_path)
+    real = outputs.validate_bytes
+
+    def failing(*args, **kwargs):
+        outcome = real(*args, **kwargs)
+        check = next(c for c in outcome.result["checks"] if c["name"] == "anchors")
+        check.update(status="fail", failures=[{"code": "missing-anchor", "where": "x", "message": "an anchor is missing"}])
+        return outcome
+    monkeypatch.setattr(outputs, "validate_bytes", failing)
+    report = rebuild(tmp_path / "out")
+    assert report["firmware_format_ok"] is False
+    text = (tmp_path / "out" / "fixture.report.md").read_text(encoding="utf-8")
+    assert "Its structure checks did not all pass" in text and "anchors" in text
+
+
+def test_a_book_the_firmware_cannot_hold_keeps_the_one_built_before(tmp_path, monkeypatch):
+    from ebook_processor import outputs
+    from ebook_processor.prep.build import BuildError
+
+    run(tmp_path)
+    out = tmp_path / "out"
+    before = (out / "fixture.prepared.epub").read_bytes()
+
+    def too_big(*args, **kwargs):
+        raise BuildError(["512 sections at most: the book has 600"])
+    monkeypatch.setattr(outputs, "build_bytes", too_big)
+    (out / "fixture.anki.apkg").unlink()
+    report = rebuild(out)
+    assert report["files"]["prepared"] == "fixture.prepared.epub" and (out / "fixture.prepared.epub").read_bytes() == before
+    assert any("The book built before this is kept" in n for n in report["notes"])
+    assert report["firmware_format_ok"] is False
+    assert (out / "fixture.checkpoints.epub").is_file() and (out / "fixture.anki.apkg").is_file()
+
+
+def test_a_build_without_a_pathway_removes_its_file(tmp_path):
+    from ebook_processor import pathway
+    from ebook_processor.store import write_json
+
+    run(tmp_path)
+    write_json(tmp_path / "out" / pathway.FILE, {"format": pathway.FORMAT, "version": pathway.VERSION, "ephemeral": []})
+    rebuild(tmp_path / "out")
+    assert not (tmp_path / "out" / pathway.FILE).exists()
+
+
+def test_section_breaks_the_checker_doubted_are_reported(tmp_path):
+    report, _, _ = run(tmp_path, Script(doubt={"s0002"}))
+    assert [b["id"] for b in report["doubted_breaks"]] == ["s0002"]
+    text = (tmp_path / "out" / "fixture.report.md").read_text(encoding="utf-8")
+    assert "## Section breaks the checker doubted" in text
+
+
+def test_a_run_of_part_of_a_book_is_not_continued_as_the_whole_book(tmp_path):
+    work = tmp_path / "out" / "work"
+    pipeline.process(FIXTURE, work, SHORT, Script().backend(), only={2})
+    with pytest.raises(PipelineError, match="holds a run of a part of"):
+        pipeline.process(FIXTURE, work, SHORT, Script().backend())
+
+
+def test_a_trial_of_another_book_is_not_taken_over(tmp_path):
+    from tests import messenger
+
+    trial_work = tmp_path / "trial" / "work"
+    pipeline.process(FIXTURE, trial_work, SHORT, Script().backend(), only={2})
+    other = tmp_path / "letter.epub"
+    other.write_bytes(messenger.book())
+    _, state = pipeline.process(other, tmp_path / "out" / "work", SHORT, messenger.script().backend(),
+                                carry=helpers.state_of(tmp_path / "trial"))
+    assert state["carried"] == []
+
+
+def test_a_change_the_e_reader_book_cannot_hold_is_refused_and_nothing_is_written(tmp_path, monkeypatch):
+    from ebook_processor import editing, runner
+
+    run(tmp_path)
+    state_file = tmp_path / "out" / "work" / "state.json"
+    before = state_file.read_bytes()
+    monkeypatch.setattr(runner, "try_build", lambda book, state: (["the string pool is full"], None))
+    with pytest.raises(PipelineError, match="This change cannot be kept, because the book for the e-reader could not be made"):
+        runner.change_run(tmp_path / "out", lambda book, state: editing.edit(state, book, "c0001-p1", {"question": "Why?"}))
+    assert state_file.read_bytes() == before
+
+
+def test_a_book_holds_at_most_1024_questions(tmp_path, monkeypatch):
+    import copy
+
+    from ebook_processor import editing, runner
+
+    run(tmp_path)
+    folder = tmp_path / "out"
+    state = helpers.state_of(folder)
+    kept = [q for q in state["questions"] if q["status"] in pipeline.KEPT]
+    sections = [s for s in state["sections"] if s["checkpoint"]]
+    for n in range(1024 - len(kept)):                    # 1,024 kept questions in all
+        section = sections[n % len(sections)]
+        q = copy.deepcopy(next(k for k in kept if k["section"] == section["id"]))
+        q.update(id=f"{section['checkpoint']}-p{100 + n}")
+        state["questions"].append(q)
+    (folder / "work" / "state.json").write_text(json.dumps(state), encoding="utf-8")
+    # The made-up book has 8 sections: the book's limit is reached only past the limit of one section, which is
+    # lifted here so that the book's own limit is the one met. Nothing is built.
+    monkeypatch.setattr(runner, "MAX_PROMPTS_PER_CHECKPOINT", 1024)
+    monkeypatch.setattr(runner, "try_build", lambda book, state: ([], b""))
+    sections = [s["id"] for s in sections]
+    before = (folder / "work" / "state.json").read_bytes()
+    with pytest.raises(PipelineError, match="A book can have 1,024 questions"):
+        runner.change_run(folder, lambda book, state: editing.add(state, book, sections[-1], {"question": "Why?", "answer": "So."}))
+    assert (folder / "work" / "state.json").read_bytes() == before

@@ -31,6 +31,8 @@ from .prep.validate import NOT_RUN, PASS, validate_bytes
 from .steer import Steer
 from .visible import build_visible
 
+BUILDING = "building"  # in work/: there while the files are written
+
 
 def stem_of(source_file: str) -> str:
     return source_file[:-5] if source_file.lower().endswith(".epub") else source_file
@@ -121,6 +123,9 @@ def build_outputs(book: Book, original: bytes, state: dict[str, Any], out_dir: P
     if issues:  # cannot happen after a completed run; a hand-edited state can do it
         raise PipelineError("The saved run no longer fits its book: its files were changed by hand.\n"
                             + "\n".join(f"  {i}" for i in issues[:20]))
+    # The files are written one by one. A build cut off between two of them leaves some new and some old: this
+    # mark says so, and the app builds them again at the next download or change (see Library.load).
+    write_bytes(work / BUILDING, b"")
 
     # 1. the firmware format
     checks: list[dict[str, Any]] = []
@@ -188,6 +193,7 @@ def build_outputs(book: Book, original: bytes, state: dict[str, Any], out_dir: P
     report = make_report(state, doc, files, checks, prepared_ok, notes)
     write_json(out_dir / f"{stem}.report.json", report)
     write_text(out_dir / f"{stem}.report.md", report_markdown(report))
+    (work / BUILDING).unlink(missing_ok=True)
     return report
 
 

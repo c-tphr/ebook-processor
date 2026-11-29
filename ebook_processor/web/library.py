@@ -26,7 +26,7 @@ from ..errors import UserError
 from ..prep.epub import EpubError, load_book_bytes
 from ..runner import PipelineError, review_data, trial_dir, work_dir
 from ..settings import Settings, SettingsError
-from ..store import UNREADABLE, keep_aside, now, private_tree, write_bytes, write_json
+from ..store import UNREADABLE, copy_file, keep_aside, now, private_tree, write_bytes, write_json
 from .common import JOB_ID_RE, LONG_SETTINGS, SETTINGS_FILE, WAITING, ApiError, _safe_name, _slug, estimate
 
 # The locks, as in every part of ``Jobs``: a book's lock (``self.booked(id)``) is taken first, the library's lock
@@ -127,7 +127,11 @@ class Library:
         """An entry of the library as its file holds it; None for a file that is no entry."""
         try:
             job = json.loads(path.read_text(encoding="utf-8"))
-        except (OSError, ValueError):
+        except OSError:
+            return None
+        except ValueError:
+            if say:
+                print(f"Skipped {path}: it is not JSON.", flush=True)
             return None
         if not isinstance(job, dict) or not all(isinstance(job.get(k), str) for k in ("id", "status", "created", "file")):
             if say:
@@ -196,7 +200,7 @@ class Library:
             # symlinks=True: a link made after the check above is copied as a link, never followed
             shutil.copytree(path, folder, ignore=shutil.ignore_patterns("input"), symlinks=True)
             (folder / "input").mkdir()
-            shutil.copyfile(source, folder / "input" / name)
+            copy_file(source, folder / "input" / name)
             private_tree(folder)  # the copies keep the modes of the folder they came from
             job = {"id": job_id, "file": name, "title": book.title or stem_of(name), "created": now(), "type": "book",
                    "origin": None, "status": "done", "message": "Added from a folder", "stage": "done", "done": None, "total": None,

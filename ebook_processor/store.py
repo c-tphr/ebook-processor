@@ -13,11 +13,15 @@ import datetime as _dt
 import hashlib
 import json
 import os
+import shutil
 import sys
 import tempfile
 import time
 from pathlib import Path
 from typing import Any, Callable
+
+
+TEMPORARY = ".tmp-"  # the start of a temporary file's name, here and in exports.py
 
 
 def now() -> str:
@@ -65,7 +69,7 @@ def write_bytes(path: Path, data: bytes, sync: bool = False) -> None:
     place, so that a power cut cannot leave an empty file under the name. The file is private (``mkstemp`` makes
     it ``0600``), and so is a folder made for it."""
     path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
-    fd, tmp = tempfile.mkstemp(prefix=".tmp-", suffix=path.suffix, dir=path.parent)
+    fd, tmp = tempfile.mkstemp(prefix=TEMPORARY, suffix=path.suffix, dir=path.parent)
     try:
         with os.fdopen(fd, "wb") as f:
             f.write(data)
@@ -77,6 +81,35 @@ def write_bytes(path: Path, data: bytes, sync: bool = False) -> None:
         if os.path.exists(tmp):
             os.unlink(tmp)
         raise
+
+
+def copy_file(source: Path, path: Path) -> None:
+    """Copy a file through a temporary file, so that a stop in the middle never leaves a short copy under the
+    name. The copy is private."""
+    path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+    fd, tmp = tempfile.mkstemp(prefix=TEMPORARY, suffix=path.suffix, dir=path.parent)
+    try:
+        with os.fdopen(fd, "wb") as out, open(source, "rb") as given:
+            shutil.copyfileobj(given, out)
+        put_in_place(tmp, path)
+    except BaseException:
+        if os.path.exists(tmp):
+            os.unlink(tmp)
+        raise
+
+
+def remove_old_temporary(folder: Path, days: float = 1.0) -> int:
+    """Remove the temporary files under ``folder`` older than ``days``: what a write cut off by a stop left. A
+    younger one may belong to a write under way. Gives how many were removed."""
+    until, gone = time.time() - days * 86400, 0
+    for path in folder.rglob(TEMPORARY + "*"):
+        try:
+            if path.is_file() and not path.is_symlink() and path.stat().st_mtime < until:
+                path.unlink()
+                gone += 1
+        except OSError:
+            pass  # gone meanwhile, or not ours to remove
+    return gone
 
 
 def write_text(path: Path, text: str, newline: str = "\n") -> None:

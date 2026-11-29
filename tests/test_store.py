@@ -166,3 +166,33 @@ def test_settings_that_cannot_be_read_are_copied_aside_and_said(make_web_app, ca
     assert shown["unreadable"] == [{"what": "settings", "copy": copy.name}]
     assert app.call("PUT", "/api/settings", json={"theme": "dark"}).status == 200
     assert copy.read_text(encoding="utf-8") == '{"theme": "da'                  # still there after the next save
+
+
+def test_a_copy_cut_off_in_the_middle_leaves_no_short_file(tmp_path, monkeypatch):
+    """The copy of a book's source EPUB was made with shutil.copyfile, and only when it was not there: a stop in the
+    middle left a short file for good, and every later edit was refused."""
+    source = tmp_path / "book.epub"
+    source.write_bytes(b"x" * 100_000)
+    target = tmp_path / "work" / "source.epub"
+
+    def cut(given, out, *more):
+        out.write(given.read(1000))
+        raise KeyboardInterrupt
+    monkeypatch.setattr(store.shutil, "copyfileobj", cut)
+    with pytest.raises(KeyboardInterrupt):
+        store.copy_file(source, target)
+    assert list(target.parent.iterdir()) == []
+    monkeypatch.undo()
+    store.copy_file(source, target)
+    assert target.read_bytes() == source.read_bytes() and [p.name for p in target.parent.iterdir()] == ["source.epub"]
+
+
+def test_temporary_files_older_than_a_day_are_removed(tmp_path):
+    old, young, other = tmp_path / "a" / ".tmp-1234.json", tmp_path / ".tmp-5678.json", tmp_path / "a" / "notes.json"
+    for path in (old, young, other):
+        path.parent.mkdir(exist_ok=True)
+        path.write_text("{}", encoding="utf-8")
+    day_and_more = os.path.getmtime(old) - 90_000
+    os.utime(old, (day_and_more, day_and_more))
+    assert store.remove_old_temporary(tmp_path) == 1
+    assert not old.exists() and young.exists() and other.exists()   # a young one may belong to a write under way

@@ -23,7 +23,6 @@ import copy
 import json
 import re
 import secrets
-import shutil
 import threading
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from dataclasses import dataclass
@@ -44,7 +43,7 @@ from .prep.limits import MAX_LABEL_CHARS
 from .prep.validate import exclusion_category
 from .settings import INSTRUCTIONS_VERSION, Settings
 from .steer import Steer
-from .store import now, private, write_json  # noqa: F401  kept here too: older code and tests take them from this module
+from .store import copy_file, now, write_json  # noqa: F401  kept here too: older code and tests take them from this module
 from .errors import UserError
 
 STATE_FORMAT = "ebook-processor-state"
@@ -688,9 +687,8 @@ class Run:
                 count_call(self.state["usage"], "reading", completion)
             self.take_over()
         copy = self.work / SOURCE_COPY  # rebuilding the outputs later needs the book, wherever the original goes
-        if not copy.is_file():
-            shutil.copyfile(self.epub, copy)
-            private(copy)
+        if not copy.is_file():  # in one step: a short copy would refuse every later edit
+            copy_file(self.epub, copy)
         if self.settings.content == "figures":
             folder = self.work / "images"
             self.images = export_images(self.book, folder)

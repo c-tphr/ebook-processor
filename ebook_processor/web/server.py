@@ -38,7 +38,8 @@ from .. import highlight_questions as hq  # noqa: F401  kept for the tests, whic
 from .. import srs  # noqa: F401  kept for the tests, which reach the module as server.srs
 from .. import steer as steering
 from ..llm import BackendError, ClaudeCodeBackend, CodexBackend, available_models
-from ..outputs import stem_of
+from ..outputs import BUILDING, stem_of
+from ..store import remove_old_temporary
 from ..prompts import CRITERIA_WORDS
 from ..prep.epub import EpubError, load_book_bytes
 from ..runner import default_backend  # noqa: F401  kept for the tests, which look for it here
@@ -146,7 +147,12 @@ class Jobs(Library, Runs, Study, Questions, NotesFolder):
             elif job["status"] in ACTIVE:  # the server stopped while this ran
                 # held back, so that the books of a batch that was under way go on with one press
                 job.update(status="stopped", message="The app was closed during this run. Press Continue.", held=True)
+            elif job["status"] == "done" and (path.parent / "work" / BUILDING).is_file():
+                # a build of its files was cut off: some may be new and some old, so the next download builds again
+                job["exports_stale"] = int(job.get("exports_stale") or 0) + 1
+                self._store(job)
             self.jobs[job["id"]] = job
+        remove_old_temporary(self.data)  # what writes cut off by a stop left behind
         self.trim_answers_once()  # a library made before only three typed answers of a question were kept
         self.private_once()  # a library made before everything the tool writes was private
 

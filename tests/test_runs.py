@@ -1,4 +1,5 @@
-"""A run in the app, over HTTP: the Stop button and Continue after it. No test calls a model."""
+"""A run in the app, over HTTP: the Stop button and Continue after it, and what a start finds of a run cut off.
+No test calls a model."""
 
 from __future__ import annotations
 
@@ -136,3 +137,41 @@ def test_a_run_that_is_going_is_not_started_a_second_time(make_web_app):
     assert model.calls == calls                            # the start refused before any thread was made
     model.let_go()
     assert app.wait(job_id)["status"] == "done"
+
+
+def test_a_build_cut_off_in_the_middle_is_built_again_at_the_next_download(make_web_app, monkeypatch):
+    from ebook_processor import outputs
+    app = make_web_app()
+    job = app.process_fixture(density="short")
+    folder, stem = app.data / job["id"], outputs.stem_of(job["file"])
+    assert not (folder / "work" / outputs.BUILDING).exists()
+    monkeypatch.setattr(outputs, "report_markdown", lambda report: (_ for _ in ()).throw(RuntimeError("cut off")))
+    assert app.call("POST", f"/api/jobs/{job['id']}/rebuild", json={}).status == 500   # the files are half new
+    assert (folder / "work" / outputs.BUILDING).exists()
+    app.close()
+    monkeypatch.undo()
+    again = make_web_app()
+    assert again.jobs.get(job["id"])["exports_stale"]
+    report = folder / f"{stem}.report.md"
+    before = report.stat().st_mtime_ns
+    assert again.call("GET", f"/api/jobs/{job['id']}/files/{stem}.cards.tsv").status == 200
+    assert report.stat().st_mtime_ns != before and not (folder / "work" / outputs.BUILDING).exists()
+    assert not again.jobs.get(job["id"]).get("exports_stale")
+
+
+def test_a_start_removes_old_temporary_files_and_names_an_entry_that_is_not_json(make_web_app, capsys):
+    import os
+    first = make_web_app(model=None)
+    book = first.import_fixture()
+    first.close()
+    old, young = first.data / book / ".tmp-abcd.json", first.data / ".tmp-efgh.json"
+    for path in (old, young):
+        path.write_text("{", encoding="utf-8")
+    then = os.path.getmtime(old) - 2 * 86400
+    os.utime(old, (then, then))
+    (first.data / "20260101-000000-broken").mkdir()
+    (first.data / "20260101-000000-broken" / "job.json").write_text('{"id": ', encoding="utf-8")
+    capsys.readouterr()
+    make_web_app(model=None)
+    assert not old.exists() and young.exists()
+    assert f"Skipped {first.data / '20260101-000000-broken' / 'job.json'}: it is not JSON." in capsys.readouterr().out

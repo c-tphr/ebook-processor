@@ -30,6 +30,9 @@ One file per book, ``srs.json`` beside ``reading.json``:
      "cards": {"c0007-p1": {"state": "learned", "interval": 3.24, "due": "2026-12-04", "last": "2026-12-01",
                             "again": false, "reviews": [{"at": "...", "remembered": true, "kind": "review",
                                                          "interval": 3.24, "due": "2026-12-04"}]}}}
+
+A card written by the first version of this file has no ``last``. Its next review then counts no days waited, so
+an overdue card gets no credit for its wait that one time; after it, ``last`` is there.
 """
 
 from __future__ import annotations

@@ -12,7 +12,7 @@ The owner decided these on 29 November 2026 (the answer to Q1 in `docs/proposals
 4. A file of the reader's work that cannot be used is copied aside before anything is written over it, and the book's page says so (part C, package C1 of `docs/implementation/`).
 5. No change may leave an existing library unreadable, or lose a reader's place, answers, grades, cards, highlights or notes.
 
-Every file below is written whole: to a temporary file in the same folder, which is then moved into place (`store.write_bytes`). A file that is cut short is therefore the old file or the new one, never half of each.
+Every file below is written whole: to a temporary file in the same folder, which is then moved into place (`store.write_bytes`). A file that is cut short is therefore the old file or the new one, never half of each. A temporary file (`.tmp-...`) that a stop left behind is removed at the next start of the app once it is a day old.
 
 ## Per library
 
@@ -43,6 +43,7 @@ Each book of the library has a folder named by its id (`20261118-101500-almanac`
 | `notes.json` | Highlights, notes on them and on the book, and questions made from highlights. A question keeps its paragraphs (`passage`, as in the questions file), so that Practice shows it without opening the book; an older question gets them the first time it is shown | The app (`notes.py`, `highlight_questions.py`, `Study.passage`) | 1 |
 | `process.json` | What was set aside in the Process view | The app (`process.py`) | 1 |
 | `pathway.json` | The questions inside the sections (the graduated pathway), for the reader | Every build of the book (`outputs.py`) | `format: "ebook-processor-pathway"`, `version: 1` |
+| `work/building` | An empty mark, there while a build writes the outputs one by one. At a start the app gives an entry that still has it `exports_stale`, so that the next download or change builds the files again | The build (`outputs.py`) | None |
 | `outline.json` | The book's chapters and words, kept so that the library need not open the book | The app (`reading.py`) | `OUTLINE_FORMAT` 1. Built again when it does not fit the book |
 | `<stem>.prepared.epub`, `<stem>.checkpoints.epub`, `<stem>.questions.json`, `<stem>.anki.apkg`, `<stem>.cards.tsv`, `<stem>.report.json`, `<stem>.report.md` | The outputs: the e-reader book, the book with visible checkpoints, the questions as data, the Anki deck, the cards as text, the report | Every build of the book (`outputs.py`) | The questions file: `format: "ebook-processor-questions"`, `version: 1`. All of them are built again from `work/state.json` |
 

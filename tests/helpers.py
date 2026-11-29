@@ -83,7 +83,8 @@ class Terminal:
 # A command as a process of its own, as it is in life. Its stand-in for the model says that it was called by making
 # the file "called" beside the gate, and waits until the gate is there.
 COMMAND = """
-import pathlib, sys, time
+import faulthandler, pathlib, sys, time
+faulthandler.dump_traceback_later(40, file=sys.stderr)  # for a command that hangs: where each thread stands
 from ebook_processor import cli, client
 from ebook_processor.llm import ScriptedBackend
 from tests.scripted import Script
@@ -95,6 +96,7 @@ def factory(settings):
     script = Script()
 
     def reply(role, system, prompt, schema):
+        faulthandler.cancel_dump_traceback_later()
         (gate.parent / "called").touch()
         while not gate.exists():
             time.sleep(0.05)
@@ -116,12 +118,16 @@ def command(tmp_path: Path, *argv) -> tuple[subprocess.Popen, Path]:
     return process, gate
 
 
-def called(gate: Path, process: subprocess.Popen, seconds: float = 30.0) -> None:
-    """Wait until the command's model was asked for the first time."""
+def called(gate: Path, process: subprocess.Popen, seconds: float = 90.0) -> None:
+    """Wait until the command's model was asked for the first time. When it never is, the failure shows what the
+    command printed and where each of its threads stood (the command writes that after 40 seconds)."""
     until = time.monotonic() + seconds
     while not (gate.parent / "called").exists():
         assert process.poll() is None, process.communicate()
-        assert time.monotonic() < until, "the command did not get as far as its model"
+        if time.monotonic() > until:
+            process.kill()
+            out, err = process.communicate(timeout=20)
+            raise AssertionError(f"the command did not get as far as its model.\nIt printed:\n{out}\n{err}")
         time.sleep(0.05)
 
 

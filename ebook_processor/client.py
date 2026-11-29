@@ -34,6 +34,11 @@ SETTINGS_FILE = "reader-settings.json"  # what the app's settings window keeps (
 BACKEND_FACTORY: Any = None  # the tests put a stand-in for the model here; None: Claude Code and Codex
 
 
+# The library is on this computer: a request to it never goes through a proxy, whatever the system or the
+# environment says about proxies for the web.
+_DIRECT = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+
+
 class LibraryError(Exception):
     """A request the library refused, or could not be asked; the message says why."""
 
@@ -112,7 +117,7 @@ class Library:
             body = b""
         request = urllib.request.Request(self.url + "/api" + path, data=body, method=method, headers=headers)
         try:
-            with urllib.request.urlopen(request, timeout=timeout) as response:
+            with _DIRECT.open(request, timeout=timeout) as response:
                 raw = response.read()
         except urllib.error.HTTPError as exc:
             try:

@@ -41,6 +41,7 @@ from . import steer as steering
 from .pipeline import STATE_FILE, load_state
 from .prep.epub import EpubError, load_book
 from .prep.limits import MAX_PROMPTS, book_limits
+from .sources.language import book_warnings
 from .llm import UsageLimitError
 from .runner import ready_backend
 from .runner import Cancelled, PipelineError, default_out_dir, rebuild, run_book, trial_dir, try_chapter, work_dir
@@ -540,7 +541,10 @@ def process_into_folder(args: argparse.Namespace) -> int:
     try:
         steer, spent = confirmed_steer(args, epub, out_dir, settings, cancel)
         if not trial:
-            print(estimate_line(load_book(epub), settings, steer is not None), file=sys.stderr)
+            book = load_book(epub)
+            print(estimate_line(book, settings, steer is not None), file=sys.stderr)
+            for said in book_warnings(book):
+                print(said, file=sys.stderr)
             report = run_book(epub, out_dir, settings, progress=Printer(), cancel=cancel, steer=steer, spent=spent,
                               without_ereader=bool(getattr(args, "without_ereader", False)))
         else:
@@ -593,6 +597,8 @@ def cmd_estimate(args: argparse.Namespace) -> int:
         print(f"{book.title or named}: {estimate_line(book, settings, steered)}")
         for entry in book_limits(book, settings):  # what the e-reader's checkpoint file cannot or may not hold
             print("  " + entry["sentence"])
+        for said in book_warnings(book):  # a book not in English
+            print("  " + said)
     if len(books) > 1:
         words = [c["words"] for book, _ in books for c in steering.chapter_list(book)]
         e = steering.estimate(words, settings, steered)

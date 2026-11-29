@@ -21,6 +21,7 @@ from .. import sources
 from .. import steer as steering
 from ..prep.limits import MAX_PROMPTS, chapter_names, limits_of
 from ..store import safe_stem
+from ..sources.language import book_warnings
 from ..settings import Settings
 from ..errors import UserError
 from ..llm import BackendError, UsageLimitError
@@ -155,7 +156,7 @@ def suggested_chapter(chapters: list[dict[str, Any]]) -> int | None:
 def _looked(book: Any, title: str) -> dict[str, Any]:
     chapters = steering.chapter_list(book)
     return {"title": title, "words": sum(c["words"] for c in chapters), "chapters": chapters,
-            "suggested": suggested_chapter(chapters), "names": chapter_names(book)}
+            "suggested": suggested_chapter(chapters), "names": chapter_names(book), "warnings": book_warnings(book)}
 
 
 def _is_epub(name: str, data: bytes) -> bool:

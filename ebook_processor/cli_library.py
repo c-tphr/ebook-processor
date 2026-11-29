@@ -21,6 +21,8 @@ from .client import Library, LibraryError
 from .prompts import CRITERIA_WORDS
 from .runner import PipelineError
 from .settings import DENSITIES, Settings, SettingsError, from_options
+from .prep.epub import EpubError, load_book
+from .sources.language import book_warnings
 
 EXIT_OK, EXIT_INPUT, EXIT_STOPPED = 0, 1, 3
 SETTLED = ("done", "stopped", "failed")
@@ -383,6 +385,12 @@ def add_one(library: Library, name: str, options: dict[str, Any], plan: dict[str
     path = Path(name).expanduser().resolve()
     if not path.is_file():
         raise PipelineError(f"{path} does not exist")
+    if path.suffix.lower() == ".epub":  # a book not in English is said before it is added (it is not refused)
+        try:
+            for said in book_warnings(load_book(path)):
+                note(f"{path.name}: {said}")
+        except EpubError:
+            pass  # the app says why it cannot be read
     again = [j for j in library.call("GET", "/jobs")["jobs"]
              if j["file"] == path.name and j["status"] != "done" and not getattr(args, "again", False)]
     if again and not sources.is_source(path.name):

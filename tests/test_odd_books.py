@@ -4,8 +4,6 @@ file name."""
 from __future__ import annotations
 
 import json
-import zipfile
-from pathlib import Path
 from urllib.parse import quote
 
 import pytest
@@ -16,7 +14,7 @@ from ebook_processor.runner import run_book
 from ebook_processor.settings import from_options
 from tests.helpers import state_of
 from tests.paths import FIXTURE
-from tests.prep.bookmaker import make_epub, xhtml
+from tests.prep.bookmaker import make_epub, rewritten, xhtml
 from tests.scripted import Script
 
 SHORT = from_options(density="short")
@@ -25,18 +23,6 @@ TEXT = "The keeper climbs the tower at dusk and trims the wick of the great lamp
 
 def chapter(n: int) -> str:
     return xhtml(f"<h1>Chapter {n}</h1>" + "".join(f"<p>{TEXT * 6}</p>" for _ in range(6)))
-
-
-def rewritten(path: Path, name: str, change) -> Path:
-    """The EPUB at ``path`` with one member changed by ``change(text)``, or added when ``change`` is a string."""
-    with zipfile.ZipFile(path) as given:
-        members = {i.filename: given.read(i) for i in given.infolist()}
-    members[name] = change.encode("utf-8") if isinstance(change, str) else change(members[name].decode("utf-8")).encode("utf-8")
-    with zipfile.ZipFile(path, "w") as out:
-        out.writestr(zipfile.ZipInfo("mimetype"), members.pop("mimetype"), compress_type=zipfile.ZIP_STORED)
-        for member, data in members.items():
-            out.writestr(member, data)
-    return path
 
 
 def test_a_chapter_of_pictures_only_is_left_out_of_every_section_and_the_run_finishes(tmp_path):

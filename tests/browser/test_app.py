@@ -238,3 +238,13 @@ def test_the_tick_of_a_batch_sends_its_books_on_without_the_e_reader_edition(pag
     from urllib.parse import parse_qs, urlsplit
     plans = [json.loads(parse_qs(urlsplit(url).query)["plan"][0]) for url in sent]
     assert plans == [{"batch": True, "without_ereader": True}] * 2
+
+
+def test_the_form_says_when_a_book_is_not_in_english(page: Page, book: App, tmp_path):
+    from tests.prep.bookmaker import make_epub, rewritten, xhtml
+    text = "Der Wärter steigt in der Dämmerung auf den Turm und schneidet den Docht der großen Lampe. " * 12
+    epub = make_epub(tmp_path / "Der Turm.epub", [("c1.xhtml", xhtml(f"<h1>Erstes Kapitel</h1><p>{text}</p>"))])
+    rewritten(epub, "OEBPS/content.opf", lambda opf: opf.replace("<dc:language>en</dc:language>", "<dc:language>de</dc:language>"))
+    page.goto(book.url + "/#/add")
+    page.locator("#app form input[type=file]").set_input_files(str(epub))
+    expect(page.locator("#app form .msg", has_text="This book is in German.")).to_be_visible()

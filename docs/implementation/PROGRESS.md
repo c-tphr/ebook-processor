@@ -5,8 +5,8 @@ One row per work package, in the order of the plan's parts. The state is one of:
 | Package | What | State | Commits | CI | Notes |
 | --- | --- | --- | --- | --- | --- |
 | A1 | `add FOLDER` no longer follows links | done | aa112e5 |  | Also refuses a linked folder; the check runs after the finished-run check, so a folder with no run still gets that message first. |
-| A2 | No test can reach a real model, the web or the real library | done |  |  | The guard also refuses a download of EPUBCheck in-process and in children unless EBOOK_PROCESSOR_TESTS_MAY_DOWNLOAD is set (run_prep children never get it); prep validate skips EPUBCheck when the original cannot be read. COMMAND gets its default library as its second argument. |
-| A3 | The tests stop waiting where nothing happens | not started | | | |
+| A2 | No test can reach a real model, the web or the real library | done | 234cc14 |  | The guard also refuses a download of EPUBCheck in-process and in children unless EBOOK_PROCESSOR_TESTS_MAY_DOWNLOAD is set (run_prep children never get it); prep validate skips EPUBCheck when the original cannot be read. COMMAND gets its default library as its second argument. |
+| A3 | The tests stop waiting where nothing happens | done |  |  | Suite 399 s and 404 s before, 337 s and 328 s after (about 17% less, not a third: the 0.4 s follower pause sits in processes the tests start, which keep the product's pauses). One test keeps the real pauses (mark real_pauses). |
 | A4 | The weak tests are corrected and the missing ones written | not started | | | |
 | A5 | EPUBCheck runs once per file in a test run | not started | | | |
 | A6 | The pages' scripts are linted in CI | not started | | | |

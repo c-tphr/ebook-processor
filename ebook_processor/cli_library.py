@@ -105,6 +105,9 @@ class Follower:
     """Prints what happens to the books a command started, asks the reader what the app would ask, and ends when
     every one of them has ended or waits for another day."""
 
+    POLL = 0.4    # seconds between two looks at the books
+    SETTLE = 0.2  # seconds between two looks at runs told to stop
+
     def __init__(self, library: Library, ids: list[str], args: argparse.Namespace, onward: bool = False, ask: bool = True):
         """``onward``: a chapter that was tried is followed by the whole book when nobody is asked. ``ask``: the
         reader is asked at a terminal; without it, as with ``--yes`` or in a script, a reading is used as it is."""
@@ -146,7 +149,7 @@ class Follower:
                         pending.remove(job_id)
                         self.summary(job)
                 if pending:
-                    time.sleep(0.4)
+                    time.sleep(self.POLL)
         except KeyboardInterrupt:
             for job_id in pending:
                 try:
@@ -173,7 +176,7 @@ class Follower:
                         pending.remove(job_id)
                 except LibraryError:
                     return
-            time.sleep(0.2)
+            time.sleep(self.SETTLE)
 
     def status(self) -> int:
         states = {j["status"] for j in self.ended.values()}

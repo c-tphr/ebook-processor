@@ -67,6 +67,17 @@ def own_home(monkeypatch, tmp_path_factory):
     monkeypatch.setattr(client, "BACKEND_FACTORY", lambda settings: Script().backend())
 
 
+@pytest.fixture(autouse=True)
+def short_follower_pauses(monkeypatch, request):
+    """A command that follows its runs looks at them every 0.4 seconds in life; in the tests every 0.02 seconds,
+    which proves the same and waits less. A test marked ``real_pauses`` keeps the product's own pauses."""
+    if request.node.get_closest_marker("real_pauses") is None:
+        from ebook_processor.cli_library import Follower
+
+        monkeypatch.setattr(Follower, "POLL", 0.02)
+        monkeypatch.setattr(Follower, "SETTLE", 0.02)
+
+
 @pytest.fixture
 def make_web_app(tmp_path):
     """Start an app for this test: ``make_web_app(model=..., today=...)`` gives a ``WebApp`` (``tests/webapp.py``

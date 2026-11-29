@@ -88,7 +88,9 @@ class WebApp:
         self.jobs: web.Jobs = server.RequestHandlerClass.jobs
         self.notes_folder = data.parent / web.NOTES_FOLDER
         self._closed = False
-        threading.Thread(target=server.serve_forever, daemon=True, name=f"test-app-{self.port}").start()
+        # A short poll: shutdown() waits for it, and the tests close an app many times
+        threading.Thread(target=server.serve_forever, kwargs={"poll_interval": 0.02}, daemon=True,
+                         name=f"test-app-{self.port}").start()
 
     def close(self) -> None:
         if not self._closed:

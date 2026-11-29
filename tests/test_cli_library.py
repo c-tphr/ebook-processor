@@ -67,6 +67,7 @@ def state(data: Path, job_id: str) -> dict:
 # One book
 
 
+@pytest.mark.real_pauses
 def test_a_book_from_a_terminal_is_a_book_of_the_library(form, make_web_app, capsys):
     assert run(FIXTURE, *SHORT, data=form) == 0
     said = capsys.readouterr()

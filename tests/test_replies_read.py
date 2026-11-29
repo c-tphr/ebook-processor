@@ -64,3 +64,21 @@ def test_the_reviewers_reason_for_drafting_an_exclusion_again_is_in_every_try(tm
     script.draft_hook = hook
     run_book(FIXTURE, tmp_path / "out", SHORT, backend=script.backend())
     assert len(seen) >= 2 and all(seen)                                          # the second try still names it
+
+
+def test_a_misspelt_reference_and_a_citation_after_the_question_s_place_are_named_as_what_they_are():
+    from ebook_processor import pipeline
+    inside = {"d02-p001", "d02-p002", "d02-p003"}
+    q = {"prompt": "Why does the lamp burn?", "answer": "Oil.", "supporting_paragraphs": ["d02‑p002", "D02-P003"]}
+    said = pipeline.question_problems(q, inside)
+    assert any("'d02‑p002', 'D02-P003' are not written as a paragraph reference" in p for p in said)
+    assert not any("not inside the question's section" in p for p in said)     # they are inside: only misspelt
+    criteria = ("supported_by_section",)
+    ephemeral = {"id": "s0001-e1", "kind": "ephemeral", "after": "d01-p004"}
+    reply = {"prompts": [{"id": "s0001-e1", "supported_by_section": True, "citations": ["d01-p005"]}]}
+    _, _, problems = pipeline.read_check(reply, {"s0001-e1": (ephemeral, {"d01-p001", "d01-p004"})}, {}, criteria)
+    assert problems == ["s0001-e1: citation d01-p005 comes after [d01-p004], where the question is asked; cite only "
+                        "paragraphs up to that one"]
+    reply = {"prompts": [{"id": "c0001-p1", "supported_by_section": True, "citations": ["d01-p00​1"]}]}
+    _, _, problems = pipeline.read_check(reply, {"c0001-p1": ({"id": "c0001-p1"}, {"d01-p001"})}, {}, criteria)
+    assert "is not written as a paragraph reference" in problems[0]

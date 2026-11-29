@@ -39,6 +39,7 @@ from .prep.build import _preflight
 from .prep.draft import check_draft
 from .prep.epub import Block, Book, EpubError, SpineDoc, load_book
 from .prep.extract import extract
+from .prep.refs import REF_RE
 from .prep.limits import MAX_LABEL_CHARS, book_limits, stops
 from .prep.limits import WITHOUT as WITHOUT_EREADER
 from .prep.validate import exclusion_category
@@ -181,11 +182,26 @@ def question_problems(q: dict[str, Any], inside: set[str], allowed: tuple[str, .
     refs = q["supporting_paragraphs"]
     if not refs:
         out.append("supporting_paragraphs is empty; cite the paragraphs the answer rests on")
-    outside = [r for r in refs if r not in inside]
+    misspelt = [r for r in refs if r not in inside and not REF_RE.match(r)]
+    outside = [r for r in refs if r not in inside and r not in misspelt]
+    if misspelt:
+        out.append(_misspelt(misspelt))
     if outside:
         out.append(f"supporting paragraph{'s' if len(outside) > 1 else ''} {', '.join(outside)} "
                    f"{'are' if len(outside) > 1 else 'is'} not inside the question's section")
     return out
+
+
+def _after(ref: str, place: str | None) -> bool:
+    """Whether ``ref`` is a later paragraph of the same document than ``place``."""
+    a, b = REF_RE.match(ref), REF_RE.match(place or "")
+    return bool(a and b and a["doc"] == b["doc"] and a["series"] == b["series"] and int(a["number"]) > int(b["number"]))
+
+
+def _misspelt(refs: list[str]) -> str:
+    """The message for references that are not written as one: a look-alike dash, capitals, a hidden character."""
+    return (f"{', '.join(repr(r) for r in refs)} {'are' if len(refs) > 1 else 'is'} not written as a paragraph "
+            "reference (like d02-p002: a lower-case d and p, a plain hyphen, digits); copy it from the text")
 
 
 def normal_question(raw: Any) -> dict[str, Any]:
@@ -1150,9 +1166,18 @@ def read_check(reply: Any, wanted: dict[str, tuple[dict[str, Any], set[str]]], j
         if not all(isinstance(entry.get(c), bool) for c in criteria):
             problems.append(f"{qid}: each of the {'five' if len(criteria) == 5 else len(criteria)} criteria must be true or false")
             continue
-        inside = wanted[qid][1]
+        q, inside = wanted[qid][0], wanted[qid][1]
         citations = [c.strip() for c in entry.get("citations") or [] if isinstance(c, str)]
+        misspelt = [c for c in citations if c not in inside and not REF_RE.match(c)]
+        if misspelt:
+            problems.append(f"{qid}: citation {_misspelt(misspelt)}")
+            continue
         outside = [c for c in citations if c not in inside]
+        later = [c for c in outside if _after(c, q.get("after"))] if pathway.is_ephemeral(q) else []
+        if later:
+            problems.append(f"{qid}: citation {', '.join(later)} comes after [{q['after']}], where the question is "
+                            "asked; cite only paragraphs up to that one")
+            continue
         if outside:
             problems.append(f"{qid}: citation {', '.join(outside)} is not a paragraph of the question's own section; "
                             "cite only paragraphs of that section (name others in the evidence)")

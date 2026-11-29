@@ -189,6 +189,26 @@ def test_one_chapter_is_tried_and_then_taken_over_by_the_run_of_the_book(tmp_pat
     assert review_data(out)["sections"][4]["questions"][0]["answer"] == revised["answer"]
 
 
+def test_a_long_confirmed_reading_still_continues_and_its_tried_chapter_is_taken_over(tmp_path):
+    """A reading grown by the reader's answers was cut when it was read back, so the stored run seemed made for
+    other wishes: a stopped run was refused, and a tried chapter was drafted and paid for again."""
+    answers = [(f"Question {n}?", f"Answer {n}: " + "the lamp, the fog and the keeper. " * 18) for n in range(3)]
+    long = steer.confirm(WANT, READ, answers)
+    assert len(long.reading["focus"]) > steer.FOCUS_MAX
+    assert Steer.from_json(long.as_json()) == long and Steer.from_json(long.as_json()).key() == long.key()
+    out = tmp_path / "out"
+    first = Script()
+    try_chapter(FIXTURE, out, SHORT, 3, backend=first.backend(), steer=long)
+    whole = Script()
+    backend = whole.backend()
+    run_book(FIXTURE, out, SHORT, backend=backend, steer=long)
+    assert not any("=== d03 " in c["prompt"] for c in backend.calls if c["role"] == "draft")   # taken over, not paid again
+    assert state_of(out)["carried"] == ["d03"]
+    again = Script().backend()
+    run_book(FIXTURE, out, SHORT, backend=again, steer=long)   # the run, continued: nothing is asked again
+    assert again.calls == []
+
+
 def test_a_trial_made_another_way_is_not_taken_over_and_another_chapter_replaces_it(tmp_path):
     out = tmp_path / "out"
     try_chapter(FIXTURE, out, SHORT, 3, backend=Script().backend(), steer=WANT)

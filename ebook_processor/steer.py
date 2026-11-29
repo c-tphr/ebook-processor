@@ -26,6 +26,7 @@ from .errors import UserError
 
 TEXT_MAX = 2000  # each of the reader's own texts
 FOCUS_MAX = 1500  # the reading: what will be favoured
+CONFIRMED_FOCUS_MAX = FOCUS_MAX + 900  # a confirmed reading also holds the reader's answers, in their words
 MANNER_MAX = 1000  # the reading: how the questions will be written
 WHY_MAX = 200  # why a chapter bears on the reader's purpose
 NOTE_MAX = 600  # what cannot be followed; what the book does not serve
@@ -80,17 +81,19 @@ class Steer:
             return cls()
         reading = data.get("reading")
         return cls(clean(data.get("purpose")), clean(data.get("about")), clean(data.get("style")),
-                   clean_reading(reading) if isinstance(reading, dict) else None)
+                   clean_reading(reading, CONFIRMED_FOCUS_MAX) if isinstance(reading, dict) else None)
 
     def raw_key(self) -> str:
         """Names the reader's own three texts: a reading belongs to the texts it was made from."""
         return hashlib.sha256(json.dumps([self.purpose, self.about, self.style]).encode("utf-8")).hexdigest()[:16]
 
     def key(self) -> str:
-        """Names what the question writers are told. A run can be continued only while this is unchanged."""
+        """Names what the question writers are told. A run can be continued only while this is unchanged. It is
+        worked out from the steer as a run stores it, so that a steer and the same steer read back agree."""
         if self.empty:
             return ""
-        told = [self.focus(), self.manner(), sorted(self.chapters().items())]
+        stored = Steer.from_json(self.as_json())
+        told = [stored.focus(), stored.manner(), sorted(stored.chapters().items())]
         return hashlib.sha256(json.dumps(told).encode("utf-8")).hexdigest()[:16]
 
     def without_reading(self) -> Steer:
@@ -116,15 +119,15 @@ class Steer:
         return {c["doc"]: c["why"] for c in (self.reading or {}).get("chapters", [])}
 
 
-def clean_reading(raw: dict[str, Any]) -> dict[str, Any]:
-    """A reading as it is kept and given to the writers."""
+def clean_reading(raw: dict[str, Any], focus_max: int = FOCUS_MAX) -> dict[str, Any]:
+    """A reading as it is kept and given to the writers. A confirmed one may be longer (``CONFIRMED_FOCUS_MAX``)."""
     chapters, seen = [], set()
     for c in raw.get("chapters") if isinstance(raw.get("chapters"), list) else []:
         doc = str(c.get("doc", "")).strip() if isinstance(c, dict) else ""
         if doc and doc not in seen and len(chapters) < CHAPTERS_MAX:
             seen.add(doc)
             chapters.append({"doc": doc, "why": _clip(c.get("why"), WHY_MAX)})
-    return {"focus": _clip(raw.get("focus"), FOCUS_MAX), "style": _clip(raw.get("style"), MANNER_MAX), "chapters": chapters}
+    return {"focus": _clip(raw.get("focus"), focus_max), "style": _clip(raw.get("style"), MANNER_MAX), "chapters": chapters}
 
 
 # --------------------------------------------------------------------------
@@ -339,7 +342,7 @@ def confirm(steer: Steer, reading: dict[str, Any], answers: list[tuple[str, str]
     told = [(q, a.strip()) for q, a in answers or [] if a.strip()]
     if told:
         added = "\n".join(f"Asked \"{q}\", the reader said: {a}" for q, a in told)
-        kept["focus"] = _clip((kept["focus"] + "\n" + added).strip(), FOCUS_MAX + 900)
+        kept["focus"] = _clip((kept["focus"] + "\n" + added).strip(), CONFIRMED_FOCUS_MAX)
     if not kept["focus"] and not kept["style"]:
         raise SteerError("the reading is empty; write what the questions should favour, or go on without a steer")
     return Steer(steer.purpose, steer.about, steer.style, kept)

@@ -25,6 +25,10 @@ Asked from 29 November 2026 on.
 | Q15. Taking back an answer in Practice | An "Undo" button on the next card, for the last answer. And a setting, off by default, that shows a notice after every answer (what the answer did, with Undo) | The owner's own combination of options (b) and (c). Medium work; it waits until the Practice code is gathered in one place (K126) |
 | Q16. Grading words and keys | Keep the words of each place; both places take both pairs of keys: x or 1 for not recalled, c or 2 for recalled (option b) | The report had recommended keeping both (a). To be built with a guard: in the reader the key 2 also switches the view, and a moment after a checkpoint closes a second quick press must not change the view |
 | Q17. Rereading beside the card in Practice | Leave the link to the full reader (option a) | |
+| Q18. Rewording a highlight's question where you meet it; changing a question's kind | (i) Yes: "Edit question" at a checkpoint and in Practice also works for a question from a highlight, keeping the grade and the card. (ii) No change of kind | After the three question forms are made one (K108) |
+| Q19. A higher-order question with no recall prompt | Ask the model for a cue during the run, and check it (option c) | The report had recommended keeping the question and saying so (a). One more model call for each such question |
+| Q20. Whose wishes a rewrite follows after a change of purpose | The newest words, and the README says so (option a) | |
+| Q21. After an edit, the other files at once or later | At once. Measure again after the edit reads the book only once (K121); the background only if an edit of the longest book still takes more than about three seconds | |
 
 ## The check-and-revise project (from Q6)
 

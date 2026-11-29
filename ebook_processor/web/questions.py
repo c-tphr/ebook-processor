@@ -119,7 +119,7 @@ class Questions:
             if section is not None and hq.passed(reading.load_state(self.folder(job_id)), manifest, section):
                 cards = self.cards(job_id)
                 cards["cards"].setdefault(made["id"], srs.new_card())
-                write_json(self.folder(job_id) / srs.FILE, cards)
+                write_json(self.folder(job_id) / srs.FILE, cards, sync=True)
         return self.book_question(job_id, made["id"])
 
     def _forget_answers(self, job_id: str, qid: str, deleted: bool = False) -> None:
@@ -129,7 +129,7 @@ class Questions:
         folder = self.folder(job_id)
         cards = self.cards(job_id)  # first, so that answers already given are not taken in again as new ones
         if cards["cards"].pop(qid, None) is not None:
-            write_json(folder / srs.FILE, cards)
+            write_json(folder / srs.FILE, cards, sync=True)
         state = reading.load_state(folder)
         if state is not None:
             restarted = state.setdefault("x_restarted", {})
@@ -164,7 +164,7 @@ class Questions:
                         shown.get("promoted_from") or hq.passed(reading.load_state(self.folder(job_id)), manifest, section)):
                     cards = self.cards(job_id)
                     cards["cards"][qid] = srs.new_card()
-                    write_json(self.folder(job_id) / srs.FILE, cards)
+                    write_json(self.folder(job_id) / srs.FILE, cards, sync=True)
         return self.book_question(job_id, qid)
 
     def check_question(self, job_id: str, qid: str) -> dict[str, Any]:
@@ -199,7 +199,7 @@ class Questions:
             with self.lock:
                 cards = self.cards(job_id)
                 cards["cards"].setdefault(made["id"], srs.new_card())
-                write_json(self.folder(job_id) / srs.FILE, cards)
+                write_json(self.folder(job_id) / srs.FILE, cards, sync=True)
         return self.book_question(job_id, made["id"])
 
     # ---- questions from highlights (see highlight_questions.py)
@@ -311,7 +311,7 @@ class Questions:
                     return
                 q = hq.add(store, manifest, now_h, made["question"], made["answer"], "model", made["model"], made["form"],
                            passage=hq.passage_of(parsed, now_h))  # from the highlight as it is now, which may have grown
-                write_json(folder / notes.FILE, store)
+                write_json(folder / notes.FILE, store, sync=True)
                 asked = copy.deepcopy(q)
             if auto:  # accepted without the reader seeing it: checked first, and held back when it fails
                 verdict = hq.check(backend, book, manifest, asked, settings, steer)
@@ -324,7 +324,7 @@ class Questions:
                             self._accept(job_id, store, q["id"])
                         else:
                             q.update(status="held", problem=verdict["problem"])
-                        write_json(folder / notes.FILE, store)
+                        write_json(folder / notes.FILE, store, sync=True)
         except BackendCancelled:
             pass
         except UsageLimitError as exc:  # no point in going on: the rest of a batch is given up
@@ -356,7 +356,7 @@ class Questions:
             cards = self.cards(job_id)
             if q["id"] not in cards["cards"]:
                 cards["cards"][q["id"]] = srs.new_card()
-                write_json(self.folder(job_id) / srs.FILE, cards)
+                write_json(self.folder(job_id) / srs.FILE, cards, sync=True)
         self._exports_stale(job_id)
         return q
 
@@ -376,7 +376,7 @@ class Questions:
                 change(store)
             except hq.QuestionError as exc:
                 raise ApiError(HTTPStatus.BAD_REQUEST, str(exc)) from exc
-            write_json(self.folder(job_id) / notes.FILE, store)
+            write_json(self.folder(job_id) / notes.FILE, store, sync=True)
         return self.questions_state(job_id)
 
     def write_question(self, job_id: str, hid: Any, question: Any, answer: Any, form: Any = None) -> dict[str, Any]:
@@ -411,7 +411,7 @@ class Questions:
             return
         cards = self.cards(job_id)
         if any(cards["cards"].pop(qid, None) is not None for qid in accepted):
-            write_json(self.folder(job_id) / srs.FILE, cards)
+            write_json(self.folder(job_id) / srs.FILE, cards, sync=True)
         self._exports_stale(job_id)
 
     def remove_marked(self, job_id: str, item: str, keep_questions: bool) -> dict[str, Any]:

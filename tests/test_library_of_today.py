@@ -7,7 +7,10 @@ from __future__ import annotations
 
 import datetime as dt
 import json
+import os
 import shutil
+import stat
+import sys
 
 import pytest
 
@@ -89,7 +92,7 @@ def test_the_notes_folder_and_its_question_are_there(app):
 
 
 def test_the_settings_come_back_as_stored(app, library):
-    stored = json.loads((library / "books" / "reader-settings.json").read_text(encoding="utf-8"))
+    stored = json.loads((LIBRARY / "books" / "reader-settings.json").read_text(encoding="utf-8"))   # as kept, before the start
     shown = app.call("GET", "/api/settings").data
     assert {k: shown.get(k) for k in stored} == stored
     assert {k for k in stored if k.startswith("add_")} == {
@@ -129,3 +132,26 @@ def test_the_answers_are_trimmed_once_and_every_result_stays(library, make_web_a
     stamp = (almanac / "reading.json").stat().st_mtime_ns
     make_web_app(data=library / "books", today=LATER, model=None)               # a second start changes nothing
     assert (almanac / "reading.json").stat().st_mtime_ns == stamp
+
+
+def test_a_question_from_a_highlight_keeps_its_paragraphs_from_its_first_showing(app, library):
+    almanac = entries(app)["The Lighthouse Keeper's Almanac"]
+    path = library / "books" / almanac["id"] / "notes.json"
+    before = json.loads(path.read_text(encoding="utf-8"))
+    assert [q.get("passage") for q in before["questions"]] == [None]               # made before questions kept them
+    qid = before["questions"][0]["id"]
+    shown = app.jobs.passage(almanac["id"], qid)
+    after = json.loads(path.read_text(encoding="utf-8"))
+    kept = after["questions"][0].pop("passage")
+    assert after == before and kept and [" ".join(r["t"] for r in p) for p in shown] == [e["text"] for e in kept]
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="a file on Windows keeps the rights of its folder")
+def test_every_file_of_the_library_is_made_the_owners_only_at_the_first_start(library, make_web_app):
+    books = library / "books"
+    for path in books.rglob("*"):
+        os.chmod(path, 0o755 if path.is_dir() else 0o644)
+    settings = json.loads((books / "reader-settings.json").read_text(encoding="utf-8"))
+    make_web_app(data=books, today=LATER, model=None)
+    assert {str(p) for p in books.rglob("*") if p.is_file() and stat.S_IMODE(p.stat().st_mode) != 0o600} == set()
+    assert json.loads((books / "reader-settings.json").read_text(encoding="utf-8")) == {**settings, "private": 1}

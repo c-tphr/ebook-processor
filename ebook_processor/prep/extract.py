@@ -16,6 +16,7 @@ import re
 from pathlib import Path
 from typing import Any
 
+from ..store import private
 from .epub import Block, Book, EpubError, SpineDoc, load_book
 
 SOURCE_FORMAT = "rsvp-prep-source"
@@ -162,12 +163,15 @@ def extract(epub: str | Path, workdir: str | Path) -> dict[str, Any]:
     book = load_book(epub)
     texts = {text_file_name(sd): render_text(sd, len(book.spine)) for sd in book.spine if sd.is_xhtml}
     text_dir = workdir / "text"
-    text_dir.mkdir(parents=True, exist_ok=True)
+    workdir.mkdir(parents=True, exist_ok=True, mode=0o700)
+    text_dir.mkdir(exist_ok=True, mode=0o700)
     for old in text_dir.glob("*.txt"):
         old.unlink()
-    for name, text in texts.items():
-        (workdir / name).write_text(text, encoding="utf-8", newline="\n")
+    written = dict(texts)
     source = source_document(book)
-    (workdir / "source.json").write_text(_json(source), encoding="utf-8", newline="\n")
-    (workdir / "structure.json").write_text(_json(structure_document(book)), encoding="utf-8", newline="\n")
+    written["source.json"] = _json(source)
+    written["structure.json"] = _json(structure_document(book))
+    for name, text in written.items():
+        (workdir / name).write_text(text, encoding="utf-8", newline="\n")
+        private(workdir / name)
     return source

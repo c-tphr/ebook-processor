@@ -12,6 +12,7 @@ from pathlib import Path
 
 from .prep.epub import Block, Book, SpineDoc, squash
 from .prep.extract import display_text
+from .store import write_bytes
 
 MAX_NONPROSE_CHARS = 6000  # of one table, listing or formula shown to Claude
 IMAGE_TYPES = {"image/png": ".png", "image/jpeg": ".jpg", "image/gif": ".gif", "image/webp": ".webp"}
@@ -66,7 +67,7 @@ def image_sources(book: Book, sd: SpineDoc, block: Block) -> list[tuple[str, str
 
 def export_images(book: Book, folder: Path) -> dict[str, list[str]]:
     """Write every figure's images to ``folder``; return block reference -> file names."""
-    folder.mkdir(parents=True, exist_ok=True)
+    folder.mkdir(parents=True, exist_ok=True, mode=0o700)
     out: dict[str, list[str]] = {}
     for sd in book.spine:
         for block in sd.blocks:
@@ -74,7 +75,7 @@ def export_images(book: Book, folder: Path) -> dict[str, list[str]]:
                 continue
             for n, (path, ext) in enumerate(image_sources(book, sd, block), start=1):
                 name = f"{block.ref}{'' if n == 1 else f'-{n}'}{ext}"
-                (folder / name).write_bytes(book.archive.read(path))
+                write_bytes(folder / name, book.archive.read(path))
                 out.setdefault(block.ref, []).append(name)
     return out
 

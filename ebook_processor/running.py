@@ -222,7 +222,7 @@ def lock_holder(data: Path) -> dict[str, Any] | None:
 
 def take_lock(data: Path, port: int) -> bool:
     """Leave the mark, unless another command has left one in the same moment."""
-    data.mkdir(parents=True, exist_ok=True)
+    data.mkdir(parents=True, exist_ok=True, mode=0o700)
     text = json.dumps({"pid": os.getpid(), "port": port, "started": time.strftime("%Y-%m-%dT%H:%M:%S")})
     mine = data / f".{LOCK}.{os.getpid()}.tmp"
     try:
@@ -333,7 +333,7 @@ class Presence:
 
     def write(self) -> None:
         self.beat += 1
-        self.data.mkdir(parents=True, exist_ok=True)
+        self.data.mkdir(parents=True, exist_ok=True, mode=0o700)
         write_private(self.data / OPEN_ON, json.dumps({**self.me, "what": self.what, "beat": self.beat,
                                                        "written": time.strftime("%Y-%m-%dT%H:%M:%S")}) + "\n")
 

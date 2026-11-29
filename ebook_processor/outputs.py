@@ -108,14 +108,14 @@ def build_outputs(book: Book, original: bytes, state: dict[str, Any], out_dir: P
                   epubcheck: bool = False, prepared: bytes | None = None) -> dict[str, Any]:
     """Write every output file and return the report. ``prepared`` is the book for the e-reader when the caller
     has made it from this very state already (``try_build``)."""
-    out_dir.mkdir(parents=True, exist_ok=True)
+    out_dir.mkdir(parents=True, exist_ok=True, mode=0o700)
     work = out_dir / "work"
     stem = stem_of(state["source"]["file"])
     files: dict[str, str | None] = {}
     notes: list[str] = []
 
     draft_raw = draft_bytes(state)
-    work.mkdir(parents=True, exist_ok=True)
+    work.mkdir(parents=True, exist_ok=True, mode=0o700)
     write_bytes(work / "draft.json", draft_raw)
     draft, issues, plan = check_draft(draft_raw, book)
     if issues:  # cannot happen after a completed run; a hand-edited state can do it

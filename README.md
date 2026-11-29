@@ -598,6 +598,7 @@ Codex is a coding agent and cannot be run with no tools at all, so a call to it 
 - **Very long books in the firmware format.** The firmware's data file holds at most 512 sections and 1,024 questions. A very long book at a short section length, or with a high limit of questions per checkpoint, can exceed that; the estimate on the Add a book page warns when it may. The book with visible checkpoints and the deck are still written, and the report says so; a longer section length fixes it.
 - **Page breaks.** The visible checkpoints use standard CSS page breaks written into the chapter files. The original's own styles, fonts and images are untouched. The book's title gets the suffix " (checkpoints)" so that the two editions can be told apart in a library (`--title-suffix ''` switches that off).
 - **DRM.** A book with DRM cannot be read. Use a DRM-free EPUB.
+- **Your files are yours only.** Everything the tool writes, in the library, in an output folder and the notes it writes in your notes folder, can be read only by your own account (on macOS and Linux; on Windows a file has the rights of its folder). A library made before this is changed so at the first start of the app. A note that is already in the notes folder is changed when the app next writes it; the app does not change files that other programs write there. To share an output with another account, change its permission after each rebuild, since a rebuild writes the file again.
 
 ## For developers
 

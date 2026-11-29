@@ -432,7 +432,7 @@ class NotesFolder:
             with self.lock:
                 state = process.load(folder)
                 if process.tidy(state, {r["id"] for r in rows}):
-                    write_json(folder / process.FILE, state)
+                    write_json(folder / process.FILE, state, sync=True)
             with vault.lock:
                 note = vault.book(bookfile.book_id(job_id))
                 cited = vault.citing(note) if note is not None else {}
@@ -489,7 +489,7 @@ class NotesFolder:
         with self.lock:
             state = process.load(self.folder(job_id))
             process.set_aside(state, [i for i in ids if i in known], aside)
-            write_json(self.folder(job_id) / process.FILE, state)
+            write_json(self.folder(job_id) / process.FILE, state, sync=True)
         return {"ok": True}
 
     def process_add(self, r: dict[str, Any]) -> dict[str, Any]:
@@ -572,7 +572,7 @@ class NotesFolder:
             store = assist.load(self.data)
             if change is not None:
                 change(store)
-                write_json(self.data / assist.FOLDER / assist.FILE, store)
+                write_json(self.data / assist.FOLDER / assist.FILE, store, sync=True)
         return store
 
     def note_questions(self, note_id: str) -> dict[str, Any]:
@@ -591,7 +591,7 @@ class NotesFolder:
             cards = srs.load(self.data / assist.FOLDER)
             if qid not in cards["cards"]:
                 cards["cards"][qid] = srs.new_card()
-                write_json(self.data / assist.FOLDER / srs.FILE, cards)
+                write_json(self.data / assist.FOLDER / srs.FILE, cards, sync=True)
 
     def note_question_propose(self, note_id: str, r: dict[str, Any]) -> dict[str, Any]:
         """Ask the model for a question about a note, and check it. One that fails its check is held, with why."""
@@ -667,7 +667,7 @@ class NotesFolder:
         with self.lock:
             cards = srs.load(self.data / assist.FOLDER)
             if cards["cards"].pop(qid, None) is not None:
-                write_json(self.data / assist.FOLDER / srs.FILE, cards)
+                write_json(self.data / assist.FOLDER / srs.FILE, cards, sync=True)
         try:
             return self.note_questions(found["note"])
         except ApiError:

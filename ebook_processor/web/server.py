@@ -63,6 +63,13 @@ RUN_SETTINGS = ("density", "max_questions", "kind", "content", "rounds", "model"
                 "epubcheck", "preview", "forms", "ephemeral", "ephemeral_forms", "section_words", "part_words",
                 "title_suffix")
 ONLY_THE_COMMAND_LINE = ("section_words", "part_words", "title_suffix")
+MARKS = ("private",)  # what the app notes in the settings file for itself (see Library.private_once): not a setting
+
+
+def shown_settings(stored: dict[str, Any]) -> dict[str, Any]:
+    """The stored settings as the pages get them: without the app's own marks."""
+    return {k: v for k, v in stored.items() if k not in MARKS}
+
 
 PAGES = {"index.html": "text/html; charset=utf-8", "reader.html": "text/html; charset=utf-8",
          "base.js": "text/javascript; charset=utf-8",
@@ -92,7 +99,7 @@ class Jobs(Library, Runs, Study, Questions, NotesFolder):
 
     def __init__(self, data: Path, backend_factory: Any = None):
         self.data = data
-        self.data.mkdir(parents=True, exist_ok=True)
+        self.data.mkdir(parents=True, exist_ok=True, mode=0o700)
         self.notes_default = Path(os.path.abspath(self.data)).parent / NOTES_FOLDER
         self._vault: Vault | None = None
         self.filed: dict[str, tuple[int, int]] = {}  # book id -> what its file in the notes folder was made from
@@ -141,6 +148,7 @@ class Jobs(Library, Runs, Study, Questions, NotesFolder):
                 job.update(status="stopped", message="The app was closed during this run. Press Continue.", held=True)
             self.jobs[job["id"]] = job
         self.trim_answers_once()  # a library made before only three typed answers of a question were kept
+        self.private_once()  # a library made before everything the tool writes was private
 
     # The day, as every part asks for it. It stays on this class: the tests give ``Jobs`` another day here.
     today = staticmethod(_dt.date.today)
@@ -673,9 +681,12 @@ class Handler(BaseHTTPRequestHandler):
             case ("GET", ["settings"]):
                 stored = jobs.ui_settings()
                 kept = jobs.kept_aside(jobs.data)  # the settings file, when it could not be used
-                return self.send_json({**stored, **({"unreadable": kept} if kept else {})})
+                return self.send_json({**shown_settings(stored), **({"unreadable": kept} if kept else {})})
             case ("PUT", ["settings"]):
-                return self.send_json(jobs.ui_settings(self.json_body()))
+                change = self.json_body()
+                if isinstance(change, dict):
+                    change = {k: v for k, v in change.items() if k not in MARKS}
+                return self.send_json(shown_settings(jobs.ui_settings(change)))
             case ("POST", ["shutdown"]):  # asked for by 'ebook-processor update', which holds the token
                 token = self.shutdown_token
                 if not token or self.headers.get("X-Shutdown-Token") != token:

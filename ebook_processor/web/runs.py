@@ -23,7 +23,7 @@ from ..prep.epub import EpubError, load_book_bytes
 from ..runner import Cancelled, PipelineError, default_backend, models_for, rebuild, run_book, trial_dir, try_chapter, work_dir
 from ..settings import Settings
 from ..steer import Steer, SteerError
-from ..store import now
+from ..store import now, write_bytes
 from ..errors import UserError
 from .common import DISK_FULL, EVENTS_KEPT, WAITING, ApiError, _is_epub, disk_full, fault, _looked, _plain_name, _safe_name, _split_how, _text, _whole
 
@@ -348,11 +348,10 @@ class Runs:
         with self.lock:
             job_id = self._new_id(stem_of(name))
             folder = self.folder(job_id)
-            (folder / "input").mkdir(parents=True)
-            (folder / "input" / name).write_bytes(data)
+            folder.mkdir(parents=True, mode=0o700)
+            write_bytes(folder / "input" / name, data)
             if made is not None and original is not None:
-                (folder / "input" / "original").mkdir()
-                (folder / "input" / "original" / _plain_name(original["name"])).write_bytes(original["data"])
+                write_bytes(folder / "input" / "original" / _plain_name(original["name"]), original["data"])
             kind = plan.get("type") if plan.get("type") in sources.TYPES else made.type if made is not None else "book"
             job = {"id": job_id, "file": name, "title": book.title or stem_of(name), "created": now(), "type": kind,
                    "origin": made.origin if made is not None else None,

@@ -23,6 +23,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+from ..store import private
 from . import checkpoints as cp
 from .draft import ANCHOR_PLACEMENT, Issue, PlannedSection, check_draft
 from .epub import OPF_NS, Book, EpubError, all_text, load_book, load_book_bytes
@@ -291,9 +292,7 @@ def build_file(epub: str | Path, draft: str | Path, out: str | Path) -> BuildRes
     try:
         with os.fdopen(fd, "wb") as f:
             f.write(result.data)
-        umask = os.umask(0)
-        os.umask(umask)
-        os.chmod(tmp, 0o666 & ~umask)
+        private(tmp)  # mkstemp made it 0600 already; the tool's files are the owner's only
         os.replace(tmp, out)
     except BaseException:
         if os.path.exists(tmp):

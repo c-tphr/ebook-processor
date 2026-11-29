@@ -45,7 +45,7 @@ from typing import Any, Iterator
 
 from .frontmatter import OPAQUE, Prop, clean_tags, compose, parse_props, prop, set_prop, split
 from .notetext import BLOCK_RE, FENCE_RE, LINK_RE, TAG_RE, entry_of, head_of, mask_code, unescape
-from .store import now
+from .store import now, private, put_in_place
 from .errors import UserError
 
 BOOKS, ARTICLES, INBOX, TRASH = "Books", "Articles", "Inbox", ".trash"
@@ -463,12 +463,17 @@ class Vault:
         yield from walk(str(self.root), "")
 
     def _write(self, path: Path, text: str) -> None:
-        """Through a temporary file beside it, so that a stop in the middle never leaves half a note."""
+        """Through a temporary file beside it, so that a stop in the middle never leaves half a note. The note is
+        on the disk before it takes its place, and readable by the owner's account only."""
         path.parent.mkdir(parents=True, exist_ok=True)
         tmp = path.parent / f".{secrets.token_hex(6)}.tmp"
         try:
-            tmp.write_bytes(text.encode("utf-8"))
-            os.replace(tmp, path)
+            with os.fdopen(os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_BINARY", 0), 0o600), "wb") as f:
+                f.write(text.encode("utf-8"))
+                f.flush()
+                os.fsync(f.fileno())
+            private(tmp)  # whatever the umask
+            put_in_place(str(tmp), path)
         except OSError as exc:
             tmp.unlink(missing_ok=True)
             raise VaultError(f"{path.name} could not be written ({exc.strerror or exc}). Is it open in another program?") from exc

@@ -26,7 +26,7 @@ from ..errors import UserError
 from ..prep.epub import EpubError, load_book_bytes
 from ..runner import PipelineError, review_data, trial_dir, work_dir
 from ..settings import Settings, SettingsError
-from ..store import UNREADABLE, keep_aside, now, write_json
+from ..store import UNREADABLE, keep_aside, now, private_tree, write_bytes, write_json
 from .common import JOB_ID_RE, LONG_SETTINGS, SETTINGS_FILE, WAITING, ApiError, _safe_name, _slug, estimate
 
 # The locks, as in every part of ``Jobs``: a book's lock (``self.booked(id)``) is taken first, the library's lock
@@ -197,6 +197,7 @@ class Library:
             shutil.copytree(path, folder, ignore=shutil.ignore_patterns("input"), symlinks=True)
             (folder / "input").mkdir()
             shutil.copyfile(source, folder / "input" / name)
+            private_tree(folder)  # the copies keep the modes of the folder they came from
             job = {"id": job_id, "file": name, "title": book.title or stem_of(name), "created": now(), "type": "book",
                    "origin": None, "status": "done", "message": "Added from a folder", "stage": "done", "done": None, "total": None,
                    "words": sum(len(sd.words) for sd in book.spine), "settings": state["settings"], "events": [],
@@ -216,9 +217,9 @@ class Library:
         with self.lock:
             job_id = self._new_id(stem)
             folder = self.folder(job_id)
-            folder.mkdir(parents=True)
+            folder.mkdir(parents=True, mode=0o700)
             path = folder / f"{stem}.prepared.epub"
-            path.write_bytes(data)
+            write_bytes(path, data)
             try:
                 book = reading.open_reading_book(path)
             except reading.ReadingError as exc:
@@ -432,6 +433,17 @@ class Library:
         return full
 
     # ---- what the settings window keeps
+
+    def private_once(self) -> None:
+        """What the tool writes is readable by the owner's account only. The files of a library made before that
+        rule are made so once, at the first start after it: every file of the library, each book's folder and the
+        settings file among them. The settings file is then marked (``private``). Nothing on Windows, where a file
+        keeps the rights of its folder. The notes folder is not changed: other programs write there too; a note is
+        made private when the app next writes it."""
+        if os.name == "nt" or self.ui_settings().get("private") == 1:
+            return
+        private_tree(self.data, but=self.notes_folder())  # should the notes folder be inside the library
+        self.ui_settings({"private": 1})  # written through a temporary file: the settings file is private too
 
     def ui_settings(self, change: Any = None) -> dict[str, Any]:
         """The stored settings, after merging ``change`` into them. A value of ``None`` removes its key."""

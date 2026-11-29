@@ -25,6 +25,9 @@ were. Paths in the docstrings below are those of the other repository: its ``too
   runs EPUBCheck. Nothing is written to disk.
 - ``validate.py``, ``validate_bytes``: EPUBCheck is not run when the original cannot be read. The result fails
   anyway, and a missing original no longer starts Java (or a download of EPUBCheck).
+- ``build.py``, ``build_file``, and ``extract.py``, ``extract``: the files they write are readable by the owner's
+  account only (``store.private``), as is everything the tool writes. ``build_file`` set the mode from the umask
+  before.
 """
 
 from .checkpoints import (

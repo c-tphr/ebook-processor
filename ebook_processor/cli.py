@@ -45,6 +45,7 @@ from .llm import UsageLimitError
 from .runner import ready_backend
 from .runner import Cancelled, PipelineError, default_out_dir, rebuild, run_book, trial_dir, try_chapter, work_dir
 from .web.common import suggested_chapter
+from .store import write_bytes, write_text
 from .settings import CONTENT_MODES, DENSITIES, EFFORTS, EPHEMERAL, KINDS, MAX_QUESTIONS, Settings, SettingsError
 
 EXIT_OK, EXIT_INPUT, EXIT_USAGE, EXIT_STOPPED = 0, 1, 2, 3
@@ -466,11 +467,10 @@ def fetched(url: str, args: argparse.Namespace, out_dir: Path | None) -> tuple[s
                 out_dir = (Path.cwd() / f"{Path(made.name).stem}-processed").resolve()
                 again = _kept_page(out_dir / "source" / "page.json", url)
                 page = again or page
-        (out_dir / "source").mkdir(parents=True, exist_ok=True)
         if not (out_dir / "source" / "page.json").is_file() or _kept_page(out_dir / "source" / "page.json", url) is None:
-            (out_dir / "source" / page.name).write_bytes(page.data)
-            (out_dir / "source" / "page.json").write_text(json.dumps({"asked": url, "url": page.url, "name": page.name, "charset": page.charset,
-                                                                      "fetched": page.fetched}, indent=1), encoding="utf-8")
+            write_bytes(out_dir / "source" / page.name, page.data)
+            write_text(out_dir / "source" / "page.json", json.dumps({"asked": url, "url": page.url, "name": page.name, "charset": page.charset,
+                                                                     "fetched": page.fetched}, indent=1))
         return _say(sources.convert(page.name, page.data, url=page.url, fetched=page.fetched, charset=page.charset, **how)), out_dir
     except (sources.SourceError, OSError) as exc:
         raise PipelineError(str(exc)) from exc
@@ -529,10 +529,10 @@ def process_into_folder(args: argparse.Namespace) -> int:
         if sources.is_source(epub.name):
             made = converted(epub, args)  # the same file gives the same EPUB, so a run that was stopped goes on
     if made is not None:
-        out_dir.mkdir(parents=True, exist_ok=True)
+        out_dir.mkdir(parents=True, exist_ok=True, mode=0o700)
         epub = out_dir / made.name
         if not epub.is_file() or epub.read_bytes() != made.epub:
-            epub.write_bytes(made.epub)
+            write_bytes(epub, made.epub)
         print(f"{given} is read as {made.title} ({made.words:,} words"
               + (f", {made.found['count']} chapters" if made.found else "") + f"). The EPUB made from it is {epub}", file=sys.stderr)
     try:

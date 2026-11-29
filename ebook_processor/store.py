@@ -3,7 +3,8 @@ stored JSON file.
 
 Every file the app writes for itself goes through here. A write goes to a temporary file beside the target and is
 then put in its place in one step, so a reader of the file, or a stop in the middle, sees the old file or the new
-one, never a part of one.
+one, never a part of one. What the tool writes is readable by the owner's account only: a file is made ``0600``
+and a new folder ``0700`` (on POSIX; on Windows a file keeps the rights of its folder).
 """
 
 from __future__ import annotations
@@ -37,10 +38,33 @@ def put_in_place(tmp: str, path: Path) -> None:
             time.sleep(pause)
 
 
+def private(path: str | Path) -> None:
+    """Make a file readable and writable by the owner's account only. Nothing on Windows."""
+    if os.name != "nt":
+        os.chmod(path, 0o600)
+
+
+def private_tree(folder: Path, but: Path | None = None) -> None:
+    """Make every file under ``folder`` private, and every folder under it ``0700``, except what is under ``but``.
+    Links are left as they are."""
+    if os.name == "nt":
+        return
+    for top, dirs, files in os.walk(folder):
+        if but is not None and Path(top).resolve() == but.resolve():
+            dirs[:] = []
+            continue
+        os.chmod(top, 0o700)
+        for name in files:
+            if not os.path.islink(os.path.join(top, name)):
+                os.chmod(os.path.join(top, name), 0o600)
+        dirs[:] = [d for d in dirs if not os.path.islink(os.path.join(top, d))]
+
+
 def write_bytes(path: Path, data: bytes, sync: bool = False) -> None:
     """Write a file through a temporary file. With ``sync`` the bytes are on the disk before the file takes its
-    place, so that a power cut cannot leave an empty file under the name."""
-    path.parent.mkdir(parents=True, exist_ok=True)
+    place, so that a power cut cannot leave an empty file under the name. The file is private (``mkstemp`` makes
+    it ``0600``), and so is a folder made for it."""
+    path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
     fd, tmp = tempfile.mkstemp(prefix=".tmp-", suffix=path.suffix, dir=path.parent)
     try:
         with os.fdopen(fd, "wb") as f:

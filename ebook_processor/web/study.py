@@ -91,7 +91,7 @@ class Study:
                     for card in cards["cards"].values():
                         reading.trim_reviews(card)
                     cards["trimmed"] = 1
-                    write_json(folder / srs.FILE, cards)
+                    write_json(folder / srs.FILE, cards, sync=True)
 
     # ---- highlights and notes
 
@@ -106,7 +106,7 @@ class Study:
                     change(store, book)
                 except notes.NotesError as exc:
                     raise ApiError(HTTPStatus.BAD_REQUEST, str(exc)) from exc
-                write_json(folder / notes.FILE, store)
+                write_json(folder / notes.FILE, store, sync=True)
         if change is not None:
             self.file_book(job_id, quiet=True)
         return store
@@ -177,7 +177,7 @@ class Study:
         with self.lock:
             store = srs.load(folder)
             if srs.take_in(store, reading.load_state(folder), self.srs_settings(), self.today()):
-                write_json(folder / srs.FILE, store)
+                write_json(folder / srs.FILE, store, sync=True)
         return store
 
     def practice(self, only: str | None = None, first: tuple[str, str] | None = None) -> dict[str, Any]:
@@ -268,7 +268,7 @@ class Study:
             before = copy.deepcopy(card)
             at = f"{srs.day(today)}T{_dt.datetime.now().strftime('%H:%M:%S')}"
             srs.answer(card, remembered, today, self.srs_settings(), at, "review", text)
-            write_json(folder / srs.FILE, store)
+            write_json(folder / srs.FILE, store, sync=True)
             self.last_answer = {"job": job_id, "pid": pid, "card": before, "day": srs.day(today)}
             again = card["again"] or card["state"] == "new" or card["due"] == srs.day(today)
             return {"remembered": remembered, "interval": None if again else round(card["interval"], 1),
@@ -290,7 +290,7 @@ class Study:
             folder = self.data / assist.FOLDER if last["job"] == assist.DECK else self.folder(last["job"])
             store = srs.load(folder)
             store["cards"][last["pid"]] = last["card"]
-            write_json(folder / srs.FILE, store)
+            write_json(folder / srs.FILE, store, sync=True)
         return last["job"], last["pid"]
 
     def passage(self, job_id: str, pid: str, kept: dict[str, Any] | None = None) -> list[list[dict[str, Any]]]:
@@ -346,7 +346,7 @@ class Study:
             q = next((q for q in hq.questions(store) if q["id"] == pid), None)
             if q is not None and hq.kept_passage(q) is None:
                 q["passage"] = refs
-                write_json(folder / notes.FILE, store)
+                write_json(folder / notes.FILE, store, sync=True)
 
     def _questions_doc(self, job_id: str) -> Any:
         """The book's ``questions.json`` as it is on disk; None when it is not there or cannot be read."""

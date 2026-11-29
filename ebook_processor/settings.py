@@ -9,7 +9,7 @@ from typing import Any
 from .forms import FORMS, FormError, clean_forms
 from .errors import UserError
 
-INSTRUCTIONS_VERSION = "2.3"
+INSTRUCTIONS_VERSION = "2.4"  # raised once for D8 and D9: what the model is sent changed
 INSTRUCTIONS = Path(__file__).resolve().parent / "instructions"
 _read: dict[str, str] = {}
 

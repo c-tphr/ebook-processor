@@ -36,6 +36,7 @@ from .llm import Backend, Completion
 from .store import load_json, now
 from .prep.checkpoints import ANSWER_MAX_CHARS, PROMPT_MAX_CHARS
 from .settings import Settings, instruction
+from .steer import fenced
 from .notetext import mask_code
 from .vault import Note, Vault, key
 from .errors import UserError
@@ -305,9 +306,9 @@ def propose(backend: Backend, vault: Vault, note: Note, asked: list[str], settin
     text = plain_note(vault, note)
     if len(_flat(text)) < 20:
         raise AssistError("The note is too short to ask about. Write the idea out first.")
-    parts = ["THE NOTE", f"Title: {_name(note)}", "", text[:8000]]
+    parts = ["THE NOTE", f"Title: {_name(note)}", "", fenced(text[:8000])]
     if instruction:
-        parts += ["", "THE READER ASKS OF THIS QUESTION", instruction]
+        parts += ["", "THE READER ASKS OF THIS QUESTION", fenced(instruction)]
     if asked:
         parts += ["", "ALREADY ASKED"] + [f"- {a}" for a in asked]
     parts += ["", "Write one question about the idea of this note, with its reference answer. Reply with the JSON object only."]

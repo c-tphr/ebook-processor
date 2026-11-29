@@ -40,7 +40,7 @@ from .prep.epub import Block, Book, SpineDoc
 from .prep.checkpoints import ANSWER_MAX_CHARS, PROMPT_MAX_CHARS, plain_text_problem
 from .reading import ReadingBook
 from .settings import INSTRUCTIONS_VERSION, Settings, instruction
-from .steer import Steer, highlight_rules
+from .steer import Steer, fenced, highlight_rules
 from .errors import UserError
 
 PROPOSE_SCHEMA = {"type": "object", "additionalProperties": False, "required": ["question", "answer"],
@@ -290,9 +290,9 @@ def propose_message(book: ReadingBook, place: dict[str, Any], highlight: dict[st
              render_blocks(sd, place["blocks"], settings.content if settings.content != "figures" else "text"), "",
              f"HIGHLIGHT (in {', '.join(b.ref for b in place['marked'])})", highlight["text"]]
     if highlight.get("note"):
-        parts += ["", "THE READER'S NOTE", highlight["note"]]
+        parts += ["", "THE READER'S NOTE", fenced(highlight["note"])]
     if instruction:
-        parts += ["", "THE READER ASKS OF THIS QUESTION", instruction]
+        parts += ["", "THE READER ASKS OF THIS QUESTION", fenced(instruction)]
     if asked:
         parts += ["", "ALREADY ASKED"] + [f"- {a}" for a in asked]
     parts += ["", "Write one question about the highlight, with its reference answer. Reply with the JSON object only."]

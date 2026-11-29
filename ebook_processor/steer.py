@@ -134,7 +134,8 @@ def clean_reading(raw: dict[str, Any], focus_max: int = FOCUS_MAX) -> dict[str, 
 # What the question writers are told
 
 
-def _fenced(text: str) -> str:
+def fenced(text: str) -> str:
+    """The reader's own words, fenced off from the task: the model is told what stands between the marks is data."""
     return "~~~\n" + text.replace("~~~", "~ ~ ~") + "\n~~~"
 
 
@@ -148,9 +149,9 @@ def drafter_rules(steer: Steer | None, forms: tuple[str, ...] = ("open",)) -> st
              + (". What follows is a statement of those wishes that the reader has read and confirmed."
                 if confirmed else ", in their own words.")]
     if steer.focus():
-        parts += ["", "**What matters to this reader**", "", _fenced(steer.focus())]
+        parts += ["", "**What matters to this reader**", "", fenced(steer.focus())]
     if steer.manner():
-        parts += ["", "**How this reader likes questions**", "", _fenced(steer.manner())]
+        parts += ["", "**How this reader likes questions**", "", fenced(steer.manner())]
     parts += ["", "Use it like this:", ""]
     if steer.focus():
         parts += [
@@ -191,7 +192,7 @@ def checker_rules(steer: Steer | None) -> str:
     """Added to the checking instructions: the manner the reader asked for is no flaw."""
     if steer is None or not steer.manner():
         return ""
-    return ("\n## The reader's wishes\n\nThe reader asked for questions written like this:\n\n" + _fenced(steer.manner())
+    return ("\n## The reader's wishes\n\nThe reader asked for questions written like this:\n\n" + fenced(steer.manner())
             + "\n\nA question in that manner is as the reader wants it: do not give it a `minor_note` for it (for "
               "example for asking a date when the reader wants dates). The criteria are unchanged, and you do "
               "not judge whether a question follows the reader's wishes.\n")
@@ -203,12 +204,12 @@ def highlight_rules(steer: Steer | None) -> str:
         return ""
     parts = ["", "## The reader", "", "The reader has said what they want from this book."]
     if steer.focus():
-        parts += ["", "**What matters to this reader**", "", _fenced(steer.focus()), "",
+        parts += ["", "**What matters to this reader**", "", fenced(steer.focus()), "",
                   "When the highlight holds more than one idea, ask about the one that bears on this. The answer still "
                   "comes from the book alone: never mention the reader, their work or their purpose, and never ask how "
                   "something applies to them."]
     if steer.manner():
-        parts += ["", "**How this reader likes questions**", "", _fenced(steer.manner()), "",
+        parts += ["", "**How this reader likes questions**", "", fenced(steer.manner()), "",
                   "Where these wishes differ from the taste of the rules below (the kind of question, how short or "
                   "full an answer is, whether a name, date or figure is worth asking), the reader's wishes win. They "
                   "never change where the answer comes from, that the question stands alone and is recall, or the "
@@ -297,7 +298,7 @@ def reading_message(book: Book, steer: Steer, previous: dict[str, Any] | None = 
     for label, text in (("Why I read this book and what I want to keep from it", steer.purpose),
                         ("What matters to me and what I work on", steer.about),
                         ("How I like questions", steer.style)):
-        parts += ["", f"{label}:", _fenced(text) if text else "(nothing given)"]
+        parts += ["", f"{label}:", fenced(text) if text else "(nothing given)"]
     if previous is not None:
         parts += ["", "YOUR EARLIER READING (the reader has seen it, and may have changed its wording)",
                   json.dumps({k: previous.get(k) for k in ("focus", "style", "chapters")}, ensure_ascii=False, indent=1)]
@@ -305,7 +306,7 @@ def reading_message(book: Book, steer: Steer, previous: dict[str, Any] | None = 
     if told:
         parts += ["", "THE READER'S ANSWERS TO YOUR QUESTIONS"] + [f"- {q}\n  {a.strip()}" for q, a in told]
     if feedback.strip():
-        parts += ["", "WHAT THE READER SAYS ABOUT YOUR EARLIER READING", _fenced(feedback.strip())]
+        parts += ["", "WHAT THE READER SAYS ABOUT YOUR EARLIER READING", fenced(feedback.strip())]
     if previous is not None:
         parts += ["", "Write the reading again, complete, with what the reader has now said worked in. Keep what "
                       "they did not object to."]

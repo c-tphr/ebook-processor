@@ -130,9 +130,9 @@ class Script:
 
     def note_question(self, prompt: str) -> dict[str, Any]:
         title = prompt.split("\nTitle: ", 1)[1].split("\n", 1)[0]
-        text = prompt.split("\n\n", 2)[1]
+        text = prompt.split("\n\n", 2)[1].replace("~~~\n", "").replace("\n~~~", "")  # the note, fenced
         again = prompt.count("\n- ") if "\nALREADY ASKED\n" in prompt else 0
-        wish = " FAIL" if "THE READER ASKS OF THIS QUESTION\nfail" in prompt else ""
+        wish = " FAIL" if "THE READER ASKS OF THIS QUESTION\n~~~\nfail" in prompt else ""
         return {"question": f"What is claimed under \"{title}\"?" + (f" ({again + 1})" if again else "") + wish, "answer": self._sentence(text)}
 
     def question(self, prompt: str) -> dict[str, Any]:
@@ -141,7 +141,8 @@ class Script:
         again = prompt.count("\n- ") if "\nALREADY ASKED\n" in prompt else 0
         note = " (steered by the note)" if "\nTHE READER'S NOTE\n" in prompt else ""
         if "\nTHE READER ASKS OF THIS QUESTION\n" in prompt:
-            note += f" (as asked: {prompt.split(chr(10) + 'THE READER ASKS OF THIS QUESTION' + chr(10), 1)[1].splitlines()[0]})"
+            asked = prompt.split(chr(10) + 'THE READER ASKS OF THIS QUESTION' + chr(10), 1)[1].splitlines()
+            note += f" (as asked: {asked[1] if asked[0] == '~~~' else asked[0]})"  # the reader's words are fenced
         self.questions += 1
         allowed = self.schema.get("properties", {}).get("form", {}).get("enum", [])
         if allowed:  # the forms in turn, the one after open first; a wish that names a form gets it

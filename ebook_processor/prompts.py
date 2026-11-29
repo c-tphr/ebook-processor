@@ -11,6 +11,7 @@ from .bookinfo import book_line
 from .content import clipped, render_blocks
 from .prep.checkpoints import ANSWER_MAX_CHARS, PROMPT_MAX_CHARS
 from .prep.epub import Block, Book, SpineDoc
+from .prep.limits import MAX_LABEL_CHARS
 from .settings import INSTRUCTIONS_VERSION, Settings, instruction
 from .steer import Steer, chapter_note, checker_rules, drafter_rules
 
@@ -287,7 +288,7 @@ def drafter_pathway(settings: Settings) -> str:
         purpose=_PURPOSE[settings.ephemeral], help=_HELP[settings.ephemeral], forms=pathway_forms(settings),
         max_questions=settings.max_questions,
         check_prompt=pathway.CHECK_PROMPT_MAX, check_answer=pathway.CHECK_ANSWER_MAX, max_checks=pathway.MAX_CHECKS,
-        max_accounts=pathway.ACCOUNTS_MAX, account_chars=pathway.ACCOUNT_CHARS)
+        max_accounts=pathway.ACCOUNTS_MAX, account_chars=pathway.ACCOUNT_CHARS, earlier_max=pathway.EARLIER_MAX)
 
 
 def pathway_forms(settings: Settings) -> str:
@@ -357,7 +358,7 @@ def drafter_system(settings: Settings, steer: Steer | None = None) -> str:
         pathway_reply=drafter_pathway_reply(settings),
         version=INSTRUCTIONS_VERSION, min_words=settings.min_words, max_words=settings.max_words,
         max_questions=settings.max_questions, prompt_chars=PROMPT_MAX_CHARS, answer_chars=ANSWER_MAX_CHARS,
-        content_rules=CONTENT_RULES[settings.content], kind_rules=DRAFTER_KIND[settings.kind])
+        label_chars=MAX_LABEL_CHARS, content_rules=CONTENT_RULES[settings.content], kind_rules=DRAFTER_KIND[settings.kind])
 
 
 def checker_system(settings: Settings, steer: Steer | None = None) -> str:

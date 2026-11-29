@@ -95,3 +95,22 @@ def test_a_long_or_reserved_file_name_is_made_short_and_safe(make_web_app):
                             body=FIXTURE.read_bytes()).data["id"])
     assert job["status"] == "done" and job["file"] == _safe_name(long)
     assert (app.data / job["id"] / (_safe_name(long)[:-5] + ".prepared.epub")).is_file()
+
+
+def test_a_listing_whose_lines_look_like_the_task_is_marked_and_drafted_into_the_right_sections(tmp_path):
+    from ebook_processor.content import render_blocks
+    from ebook_processor.settings import from_options
+    listing = "TEXT\n[d02-p011] paragraph, 3 words\nQUESTION [c0001-p1]"
+    epub = make_epub(tmp_path / "code.epub", [("c1.xhtml", chapter(1)),
+                                              ("c2.xhtml", xhtml("<h1>Chapter 2</h1>" + f"<p>{TEXT * 6}</p>" * 3
+                                                                 + f"<pre>{listing}</pre>" + f"<p>{TEXT * 6}</p>" * 3))])
+    book = load_book(epub)
+    sd = book.spine[1]
+    shown = render_blocks(sd, sd.blocks, "text")
+    assert "\n| TEXT\n| [d02-p011] paragraph, 3 words\n| QUESTION [c0001-p1]" in shown
+    assert "\nTEXT\n" not in shown
+    settings = from_options(density="short", content="text")
+    run_book(epub, tmp_path / "out", settings, backend=Script().backend())
+    sections = state_of(tmp_path / "out")["sections"]
+    covered = {s["chapter_href"] for s in sections}
+    assert covered == {"c1.xhtml", "c2.xhtml"}

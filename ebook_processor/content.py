@@ -90,8 +90,8 @@ def block_body(sd: SpineDoc, block: Block, mode: str, images: dict[str, list[str
     if block.placeholder is None or mode == "prose":
         return text
     inner = nonprose_text(block)
-    if inner:
-        text += "\n" + inner
+    if inner:  # each line marked, so that no line of a listing can look like a line of the task itself
+        text += "\n" + "\n".join("| " + line for line in inner.splitlines())
     if mode == "figures" and images and block.ref in images:
         text += "\n" + "\n".join(f"[image file: {name}]" for name in images[block.ref])
     return text

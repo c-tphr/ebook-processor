@@ -123,8 +123,9 @@ def test_a_question_is_made_from_a_note_and_checked_against_it(folder, tmp_path)
     seen = backend(lambda prompt: {"question": "Why does a fixed rule help?", "answer": "It removes the daily decision."})
     assist.propose(seen, folder, note, ["An earlier question?"], SETTINGS, "Ask why.")
     prompt = seen.calls[0]["prompt"]
-    assert prompt.startswith("THE NOTE\nTitle: A duty is kept by rule\n\nThe keeper lights the lamp whatever the weather. A rule removes the daily decision, as deciding once does.\n\nSource: The Almanac")
-    assert "^b1" not in prompt and "[[" not in prompt and "THE READER ASKS OF THIS QUESTION\nAsk why." in prompt and "ALREADY ASKED\n- An earlier question?" in prompt
+    assert prompt.startswith("THE NOTE\nTitle: A duty is kept by rule\n\n~~~\nThe keeper lights the lamp whatever the weather. A rule removes "
+                             "the daily decision, as deciding once does.\n\nSource: The Almanac")   # the note's text fenced (D8)
+    assert "^b1" not in prompt and "[[" not in prompt and "THE READER ASKS OF THIS QUESTION\n~~~\nAsk why.\n~~~" in prompt and "ALREADY ASKED\n- An earlier question?" in prompt
     assert "must **stand alone**" in seen.calls[0]["system"] and "$" not in seen.calls[0]["system"]
     with pytest.raises(BackendError):
         assist.propose(backend({"question": "", "answer": ""}), folder, note, [], SETTINGS)

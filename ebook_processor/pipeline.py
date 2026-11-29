@@ -1068,18 +1068,30 @@ class Run:
         for e in pending:
             sd, first, last = self.index.span(e)
             ranges.append((sd, sd.blocks[first : last + 1], e["reason"]))
-        reply = self.call("exclusions", prompts.EXCLUSION_SYSTEM, prompts.exclusion_message(self.book, ranges),
-                          prompts.EXCLUSION_SCHEMA).data
-        entries = reply.get("exclusions") if isinstance(reply, dict) else None
+        message = prompts.exclusion_message(self.book, ranges)
+        judged = 0
+        for attempt in range(2):  # a reply that judges none of them is asked for once more
+            if attempt:
+                self.asked_again("exclusions", {"batch": ", ".join(e["first_paragraph"] for e in pending)},
+                                 "the reply judged none of the excluded ranges", message)
+            reply = self.call("exclusions", prompts.EXCLUSION_SYSTEM, message, prompts.EXCLUSION_SCHEMA).data
+            entries = reply.get("exclusions") if isinstance(reply, dict) else None
+            with self.lock:
+                for entry in entries if isinstance(entries, list) else []:
+                    if not isinstance(entry, dict) or not isinstance(entry.get("index"), int):
+                        continue
+                    if 0 <= entry["index"] < len(pending) and isinstance(entry.get("acceptable"), bool):
+                        pending[entry["index"]].update(acceptable=entry["acceptable"],
+                                                       note=clean_text(entry.get("evidence")))
+                        judged += 1
+            if judged:
+                break
         with self.lock:
-            for entry in entries if isinstance(entries, list) else []:
-                if not isinstance(entry, dict) or not isinstance(entry.get("index"), int):
-                    continue
-                if 0 <= entry["index"] < len(pending) and isinstance(entry.get("acceptable"), bool):
-                    pending[entry["index"]].update(acceptable=entry["acceptable"],
-                                                   note=clean_text(entry.get("evidence")))
             for e in pending:
                 e["reviewed"] = True
+        if not judged:
+            self.warn(f"The review of the excluded text could not be read, so {len(pending)} excluded "
+                      f"range{'s were' if len(pending) != 1 else ' was'} kept without a review.")
         self.save()
 
     def redraft_rejected_exclusions(self) -> None:

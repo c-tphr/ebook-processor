@@ -23,3 +23,29 @@ def test_a_revision_that_cannot_be_used_keeps_the_real_number_of_checks_and_says
     report = (tmp_path / "out" / "fixture.report.md").read_text(encoding="utf-8")
     assert "It failed the check (1 check), and its revision could not be used: " in report
     assert "still failed the check after the last revision" not in report
+
+
+def test_a_review_of_exclusions_that_cannot_be_read_is_asked_once_more_and_then_said(tmp_path):
+    calls = []
+
+    def unreadable(role, reply):
+        if role == "exclusions":
+            calls.append(role)
+            return {"exclusions": "not a list"}
+        return reply
+    run_book(FIXTURE, tmp_path / "out", SHORT, backend=through(Script(), unreadable))
+    state = state_of(tmp_path / "out")
+    assert state["excluded"] and calls == ["exclusions", "exclusions"]
+    assert any("The review of the excluded text could not be read" in w for w in state["warnings"])
+    assert [e["role"] for e in state["usage"]["again"]] == ["exclusions"]
+    once = {"left": 1}
+
+    def broken_once(role, reply):
+        if role == "exclusions" and once["left"]:
+            once["left"] -= 1
+            return {"exclusions": []}
+        return reply
+    run_book(FIXTURE, tmp_path / "again", SHORT, backend=through(Script(), broken_once))
+    state = state_of(tmp_path / "again")
+    assert all(e["acceptable"] is not None for e in state["excluded"])
+    assert not any("could not be read" in w for w in state["warnings"])

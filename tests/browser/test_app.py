@@ -234,7 +234,10 @@ def test_the_tick_of_a_batch_sends_its_books_on_without_the_e_reader_edition(pag
     tick.locator("input").check()
     page.route("**/api/jobs?*", added)
     page.get_by_role("button", name="Process 2 books").click()
-    page.wait_for_url("**/#/")
+    for _ in range(100):                                                  # the two books are sent one after the other
+        if len(sent) == 2:
+            break
+        page.wait_for_timeout(100)
     from urllib.parse import parse_qs, urlsplit
     plans = [json.loads(parse_qs(urlsplit(url).query)["plan"][0]) for url in sent]
     assert plans == [{"batch": True, "without_ereader": True}] * 2

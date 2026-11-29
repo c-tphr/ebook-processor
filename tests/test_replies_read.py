@@ -49,3 +49,18 @@ def test_a_review_of_exclusions_that_cannot_be_read_is_asked_once_more_and_then_
     state = state_of(tmp_path / "again")
     assert all(e["acceptable"] is not None for e in state["excluded"])
     assert not any("could not be read" in w for w in state["warnings"])
+
+
+def test_the_reviewers_reason_for_drafting_an_exclusion_again_is_in_every_try(tmp_path):
+    script = Script(reject_exclusions=True)
+    seen = []
+
+    def hook(reply, prompt):
+        if "A reviewer judged that wrong" in prompt or "(excluded before)" in prompt or "An earlier draft excluded" in prompt:
+            seen.append("A reviewer judged that wrong" in prompt)
+            if len(seen) == 1:
+                return {**reply, "ranges": []}                                   # the first try is unusable
+        return reply
+    script.draft_hook = hook
+    run_book(FIXTURE, tmp_path / "out", SHORT, backend=script.backend())
+    assert len(seen) >= 2 and all(seen)                                          # the second try still names it

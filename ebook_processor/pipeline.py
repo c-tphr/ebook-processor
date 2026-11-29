@@ -823,7 +823,7 @@ class Run:
         structural: list[str] = []
         flaws: list[tuple[int, Any, str]] = []
         shown = {b.ref for _, blocks in context or [] for b in blocks}
-        why = ""
+        why, given = "", feedback  # what the caller says (a reviewer's reason) stays in every try
         for attempt in range(DRAFT_ATTEMPTS):
             message = prompts.draft_message(self.book, groups, self.settings, self.images, continues, previous,
                                             feedback, self.steer, context)
@@ -835,7 +835,7 @@ class Run:
             if not structural and all(k is None for _, k, _ in flaws):
                 return ranges
             why = (structural + [m for _, _, m in flaws])[0]
-            feedback = "\n".join(f"- {p}" for p in structural + [m for _, _, m in flaws])
+            feedback = (given + "\n\n" if given else "") + "\n".join(f"- {p}" for p in structural + [m for _, _, m in flaws])
             feedback += "\n\nYour earlier reply:\n" + json.dumps(reply, ensure_ascii=False)[:60000]
         if structural:
             self.warn(f"Part {key}: the model returned no usable division after {DRAFT_ATTEMPTS} attempts "

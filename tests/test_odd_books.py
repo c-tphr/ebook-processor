@@ -1,0 +1,78 @@
+"""Books of odd shapes: a chapter of pictures only, a document listed twice, a book with DRM."""
+
+from __future__ import annotations
+
+import zipfile
+from pathlib import Path
+
+import pytest
+
+from ebook_processor.errors import UserError
+from ebook_processor.prep.epub import DRM, EpubError, load_book
+from ebook_processor.runner import run_book
+from ebook_processor.settings import from_options
+from tests.helpers import state_of
+from tests.prep.bookmaker import make_epub, xhtml
+from tests.scripted import Script
+
+SHORT = from_options(density="short")
+TEXT = "The keeper climbs the tower at dusk and trims the wick of the great lamp so that ships can see the coast. "
+
+
+def chapter(n: int) -> str:
+    return xhtml(f"<h1>Chapter {n}</h1>" + "".join(f"<p>{TEXT * 6}</p>" for _ in range(6)))
+
+
+def rewritten(path: Path, name: str, change) -> Path:
+    """The EPUB at ``path`` with one member changed by ``change(text)``, or added when ``change`` is a string."""
+    with zipfile.ZipFile(path) as given:
+        members = {i.filename: given.read(i) for i in given.infolist()}
+    members[name] = change.encode("utf-8") if isinstance(change, str) else change(members[name].decode("utf-8")).encode("utf-8")
+    with zipfile.ZipFile(path, "w") as out:
+        out.writestr(zipfile.ZipInfo("mimetype"), members.pop("mimetype"), compress_type=zipfile.ZIP_STORED)
+        for member, data in members.items():
+            out.writestr(member, data)
+    return path
+
+
+def test_a_chapter_of_pictures_only_is_left_out_of_every_section_and_the_run_finishes(tmp_path):
+    epub = make_epub(tmp_path / "plates.epub", [("c1.xhtml", chapter(1)),
+                                                ("c2.xhtml", xhtml('<div><img src="images/pic.png" alt="a picture"/></div>'
+                                                                   '<div><img src="images/pic.png" alt="another"/></div>')),
+                                                ("c3.xhtml", chapter(3))], with_image=True)
+    report = run_book(epub, tmp_path / "out", SHORT, backend=Script().backend())
+    assert report["counts"]["questions"] > 0
+    assert all(s["chapter_href"] != "c2.xhtml" for s in state_of(tmp_path / "out")["sections"])
+
+
+def test_a_document_listed_twice_is_read_once_and_the_report_says_so(tmp_path):
+    epub = make_epub(tmp_path / "twice.epub", [("c1.xhtml", chapter(1)), ("c2.xhtml", chapter(2))])
+    rewritten(epub, "OEBPS/content.opf", lambda opf: opf.replace('<itemref idref="ch2"/>', '<itemref idref="ch2"/><itemref idref="ch1"/>'))
+    book = load_book(epub)
+    said = "The book lists c1.xhtml twice in its reading order; the second time is left out."
+    assert [sd.href for sd in book.spine] == ["c1.xhtml", "c2.xhtml"] and book.warnings == [said]
+    report = run_book(epub, tmp_path / "out", SHORT, backend=Script().backend())
+    assert said in report["notes"]
+
+
+ENCRYPTION = ('<?xml version="1.0"?><encryption xmlns="urn:oasis:names:tc:opendocument:xmlns:container" '
+              'xmlns:enc="http://www.w3.org/2001/04/xmlenc#"><enc:EncryptedData>{method}<enc:CipherData>'
+              '<enc:CipherReference URI="{uri}"/></enc:CipherData></enc:EncryptedData></encryption>')
+
+
+def test_a_book_with_drm_is_refused_before_any_call_and_font_obfuscation_alone_is_not(tmp_path):
+    epub = make_epub(tmp_path / "locked.epub", [("c1.xhtml", chapter(1))])
+    rewritten(epub, "OEBPS/c1.xhtml", lambda text: "\x00\x01not readable")
+    rewritten(epub, "META-INF/encryption.xml", ENCRYPTION.format(method="", uri="OEBPS/c1.xhtml"))
+    backend = Script().backend()
+    with pytest.raises(UserError, match="protected against copying"):
+        run_book(epub, tmp_path / "out", SHORT, backend=backend)
+    assert backend.calls == [] and str(DRM) == "This book is protected against copying (DRM). The tool cannot read it."
+    rights = make_epub(tmp_path / "rights.epub", [("c1.xhtml", chapter(1))])
+    rewritten(rights, "META-INF/rights.xml", "<rights/>")
+    with pytest.raises(EpubError, match="protected against copying"):
+        load_book(rights)
+    fonts = make_epub(tmp_path / "fonts.epub", [("c1.xhtml", chapter(1))])
+    rewritten(fonts, "META-INF/encryption.xml", ENCRYPTION.format(
+        method='<enc:EncryptionMethod Algorithm="http://www.idpf.org/2008/embedding"/>', uri="OEBPS/c1.xhtml"))
+    assert load_book(fonts).spine[0].words                                     # a hidden font is no DRM

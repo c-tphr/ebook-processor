@@ -114,7 +114,7 @@ def build_outputs(book: Book, original: bytes, state: dict[str, Any], out_dir: P
     work = out_dir / "work"
     stem = stem_of(state["source"]["file"])
     files: dict[str, str | None] = {}
-    notes: list[str] = []
+    notes: list[str] = list(book.warnings)  # what was changed while the book was read (a document listed twice)
 
     draft_raw = draft_bytes(state)
     work.mkdir(parents=True, exist_ok=True, mode=0o700)

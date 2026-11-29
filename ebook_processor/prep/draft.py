@@ -239,7 +239,7 @@ def check_cross_references(data: dict[str, Any], book: Book) -> tuple[list[Issue
         runs: list[list[str]] = []
         last_index = None
         for i, b in enumerate(sd.blocks):
-            if (sd.index, i) in owner:
+            if (sd.index, i) in owner or not b.words:  # a block without words has nothing to cover
                 continue
             if last_index is not None and i == last_index + 1:
                 runs[-1].append(b.ref)

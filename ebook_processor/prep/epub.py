@@ -67,6 +67,10 @@ from ..errors import UserError
 CONTAINER_PATH = "META-INF/container.xml"
 CONTAINER_NS = "urn:oasis:names:tc:opendocument:xmlns:container"
 OPF_NS = "http://www.idpf.org/2007/opf"
+ENC_NS = "http://www.w3.org/2001/04/xmlenc#"
+# The two ways of hiding a font that use encryption.xml without protecting the text: not DRM
+FONT_OBFUSCATION = ("http://www.idpf.org/2008/embedding", "http://ns.adobe.com/pdf/enc#RC")
+DRM = "This book is protected against copying (DRM). The tool cannot read it."
 DC_NS = "http://purl.org/dc/elements/1.1/"
 NCX_NS = "http://www.daisy.org/z3986/2005/ncx/"
 SVG_NS = "http://www.w3.org/2000/svg"
@@ -225,6 +229,7 @@ class Book:
     manifest: list[ManifestItem]
     spine: list[SpineDoc]
     toc: list[TocEntry]
+    warnings: list[str] = field(default_factory=list)  # what was changed while reading, for the report
 
     def doc_by_href(self, href: str) -> SpineDoc | None:
         for d in self.spine:
@@ -634,7 +639,17 @@ def _load_book_bytes(data: bytes, source_name: str) -> Book:
         manifest.append(mi)
         by_id[mi.id] = mi
 
-    itemrefs = [r for r in spine_el.elements() if r.ns == OPF_NS and r.local == "itemref"]
+    itemrefs, warnings, seen = [], [], set()
+    for r in spine_el.elements():
+        if r.ns != OPF_NS or r.local != "itemref":
+            continue
+        idref = r.get("idref") or ""
+        if idref in seen and idref in by_id:  # every later step finds a document by its file: one entry for each
+            warnings.append(f"The book lists {by_id[idref].href} twice in its reading order; the second time is left out.")
+            continue
+        seen.add(idref)
+        itemrefs.append(r)
+    _refuse_drm(archive, {by_id[r.get("idref") or ""].zip_path for r in itemrefs if (r.get("idref") or "") in by_id})
     spine: list[SpineDoc] = []
     for index, ref_el in enumerate(itemrefs, start=1):
         idref = ref_el.get("idref") or ""
@@ -673,7 +688,23 @@ def _load_book_bytes(data: bytes, source_name: str) -> Book:
         toc.append(TocEntry(label, _rel_to_opf(opf_dir, zip_path, fragment) if zip_path else "", depth, source, ref))
 
     return Book(source_name, hashlib.sha256(data).hexdigest(), archive, opf_path, opf_dir, opf, title, language,
-                manifest, spine, toc)
+                manifest, spine, toc, warnings)
+
+
+def _refuse_drm(archive: Archive, documents: set[str]) -> None:
+    """Refuse a book whose text is protected against copying: a rights file of Adobe's DRM or of Readium LCP, or
+    an ``encryption.xml`` that names a document of the spine with a method other than a font's obfuscation."""
+    if "META-INF/rights.xml" in archive.by_name or "META-INF/license.lcpl" in archive.by_name:
+        raise EpubError(DRM)
+    if "META-INF/encryption.xml" not in archive.by_name:
+        return
+    for data in _parse_member(archive, "META-INF/encryption.xml").root.find_all(ENC_NS, "EncryptedData"):
+        method = data.first(ENC_NS, "EncryptionMethod")
+        if method is not None and method.get("Algorithm") in FONT_OBFUSCATION:
+            continue
+        for ref in data.find_all(ENC_NS, "CipherReference"):
+            if posixpath.normpath(ref.get("URI") or "") in documents:
+                raise EpubError(DRM)
 
 
 def iter_blocks(book: Book) -> Iterator[tuple[SpineDoc, Block]]:

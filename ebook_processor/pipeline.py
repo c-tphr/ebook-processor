@@ -135,6 +135,8 @@ def plan_units(book: Book, settings: Settings, only: set[int] | None = None,
     for sd in book.spine:
         if not sd.is_xhtml or not sd.blocks or (only is not None and sd.index not in only):
             continue
+        if not words_of(sd.blocks):  # pictures only: nothing to ask about, and no section can hold it alone
+            continue
         if skip and sd.prefix in skip:
             if batch:  # the documents on either side are not drafted as neighbours
                 units.append(Unit(batch, False))
@@ -269,7 +271,8 @@ def check_part(data: Any, groups: list[tuple[SpineDoc, list[Block]]], may_stop_e
             entry.update(kind="excluded", reason=reason)
         else:
             if span[-1].end - span[0].start == 0:
-                structural.append(f"{name} has no words; join it to a neighbouring section")
+                structural.append(f"{name} has no words; make it part of the section before or after it in the same "
+                                  "document. Paragraphs without words may also be left out of every range")
             for block, side in ((span[0], "start"), (span[-1], "end")):
                 if block.placement == "none":
                     structural.append(f"{name}: a section cannot {side} at {block.ref} (a <{block.element.local}> "

@@ -25,6 +25,10 @@ were. Paths in the docstrings below are those of the other repository: its ``too
   runs EPUBCheck. Nothing is written to disk.
 - ``validate.py``, ``validate_bytes``: EPUBCheck is not run when the original cannot be read. The result fails
   anyway, and a missing original no longer starts Java (or a download of EPUBCheck).
+- ``epub.py``, ``load_book_bytes``: a book protected against copying (a rights file, or ``encryption.xml`` naming a
+  document of the spine with a method other than a font's obfuscation) is refused with ``DRM``. A document listed
+  twice in the spine is read once; ``Book.warnings`` (new) says so.
+- ``draft.py``, ``check_draft``: a block without words may lie outside every section.
 - ``limits.py``, ``book_limits``, ``stops`` and ``WITHOUT`` (new): the limits a book will exceed, known before
   any model call, each with a sentence for the reader. It asks the tool's ``steer.estimate`` for the sections.
 - ``build.py``, ``build_file``, and ``extract.py``, ``extract``: the files they write are readable by the owner's

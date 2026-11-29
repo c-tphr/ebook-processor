@@ -117,3 +117,22 @@ def test_a_run_continued_after_the_instructions_changed_names_both_versions(tmp_
     assert len(seen) == 2 and seen["9.9"] > 0                                    # both versions, each with its calls
     report = (tmp_path / "out" / "fixture.report.md").read_text(encoding="utf-8")
     assert "the run was continued after the instructions changed" in report
+
+
+def test_questions_the_drafter_never_corrected_are_kept_apart_and_listed_with_their_fault(tmp_path):
+    from ebook_processor.settings import from_options
+
+    def no_gap(reply, prompt):
+        for r in reply["ranges"]:
+            for q in r["prompts"]:
+                if q.get("form") == "cloze":
+                    q["prompt"] = "A statement without a gap."
+        return reply
+    report = run_book(FIXTURE, tmp_path / "out", from_options(density="short", forms="cloze"),
+                      backend=Script(draft_hook=no_gap).backend())
+    state = state_of(tmp_path / "out")
+    assert state["dropped"] and all(d["prompt"] == "A statement without a gap." and d["fault"] and d["section"] for d in state["dropped"])
+    assert not any(q["prompt"] == "A statement without a gap." for q in state["questions"])   # never taken up by a check
+    assert len(report["dropped"]) == len(state["dropped"])
+    text = (tmp_path / "out" / "fixture.report.md").read_text(encoding="utf-8")
+    assert "| A statement without a gap. | The drafter did not correct it in 3 tries: " in text

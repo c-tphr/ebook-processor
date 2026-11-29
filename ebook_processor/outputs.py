@@ -20,7 +20,7 @@ from . import __version__, exports, pathway, reading
 from . import forms as qforms
 from . import highlight_questions as hq
 from . import notes as notes_mod
-from .pipeline import KEPT, PipelineError, draft_bytes, kept
+from .pipeline import DRAFT_ATTEMPTS, KEPT, PipelineError, draft_bytes, kept
 from .store import now, write_bytes, write_json, write_text
 from .prompts import CRITERIA_WORDS
 from .prep import epubcheck as epubcheck_mod
@@ -250,6 +250,9 @@ def make_report(state: dict[str, Any], doc: dict[str, Any], files: dict[str, str
         "structure_checks": [{"name": c["name"], "title": c["title"], "status": c["status"],
                               "failures": c["failures"]} for c in checks],
         "left_out": doc["left_out"],
+        # questions the drafter did not correct in three tries: never questions of the run (D6, M17)
+        "dropped": [{"section_label": next((s["label"] for s in state["sections"] if s["id"] == d["section"]), ""),
+                     "question": d["prompt"], "fault": d["fault"]} for d in state.get("dropped", [])],
         "minor_notes": [{"id": q["id"], "section": q["section"], "question": q["prompt"], "note": q["minor_note"]}
                         for q in kept_questions if q["minor_note"]],
         "unchecked": [{"id": q["id"], "section": q["section"], "question": q["prompt"], "why": q["problem"]}
@@ -337,7 +340,7 @@ def report_markdown(r: dict[str, Any]) -> str:
     ]
     lines += _table(("File", "What it is"), rows)
 
-    if r["left_out"]:
+    if r["left_out"] or r.get("dropped"):
         lines += ["## Questions left out", ""]
         rows = []
         for q in r["left_out"]:
@@ -347,6 +350,8 @@ def report_markdown(r: dict[str, Any]) -> str:
             if q["problem"] and q["status"] != "removed":
                 why += " Checker: " + q["problem"]
             rows.append((q["id"], q["section_label"], q["question"], why))
+        for d in r.get("dropped") or []:
+            rows.append(("", d["section_label"], d["question"], f"The drafter did not correct it in {DRAFT_ATTEMPTS} tries: {d['fault']}"))
         lines += _table(("Id", "Section", "Question", "Why"), rows)
     if r["unchecked"] and r["settings"]["rounds"] > 0:
         lines += ["## Kept without a check", ""]

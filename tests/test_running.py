@@ -389,7 +389,7 @@ def test_a_closed_terminal_ends_the_model_call_and_holds_the_book(signal_name, t
                              stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
     try:
         until = time.monotonic() + 60
-        while not (tmp_path / "pid").exists():
+        while not ((tmp_path / "pid").exists() and (tmp_path / "pid").read_text().strip()):  # made, and written
             assert child.poll() is None and time.monotonic() < until, child.communicate()
             time.sleep(0.05)
         tool = int((tmp_path / "pid").read_text())

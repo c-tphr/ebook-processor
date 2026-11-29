@@ -85,6 +85,8 @@ The work stopped after step 13 of the order of work (`00-START-HERE.md`, section
 
 The whole suite (with the browser tests, Chromium) passed at 00bc612: 1,418 passed, 2 skipped (two tests for Windows only). `python3 -m ruff check .` and the pages' ESLint pass.
 
+The last CI run with every package in it is run 146 (46313384171, at e31daef): success in all ten jobs (ubuntu-latest with Python 3.10 and 3.13, macos-latest and windows-latest with Python 3.13, Chromium on ubuntu-latest and windows-latest, Firefox on ubuntu-latest and windows-latest, WebKit on macos-latest, and the linter and editor build). Run 145 before it failed in one job, Firefox on ubuntu-latest, on the new browser test of the batch's tick, which then waited for the library page; it now waits for its two requests.
+
 The two points of the first report are settled in D2's follow-up (f02a561): the "certain" count was checked against the pipeline (the stand-in gives each file of the body a section of its own, now a test), but the drafter may leave out short front and back matter, so a short chapter file counts only towards a likely limit; and the two browser checks are written.
 
 ## Departures from the plan

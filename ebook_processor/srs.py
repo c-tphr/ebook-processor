@@ -317,3 +317,49 @@ def queue(store: dict[str, Any], today: _dt.date, order: dict[str, int], new_lef
         groups["new"] = groups["new"][:max(0, new_left)]
         groups["later"] = groups["later"][:max(0, new_left - len(groups["new"]))]
     return groups["due"] + groups["again"] + groups["new"] + groups["first"] + groups["later"]
+
+
+# --------------------------------------------------------------------------
+# The line of Practice: what each deck gives, and the line across decks
+
+
+def deck_line(store: dict[str, Any], today: _dt.date, order: dict[str, int], known: set[str]) -> dict[str, Any]:
+    """What one deck gives Practice today, as plain data: its counts (``counts``), how many new cards it showed
+    today (``new_done``) and its cards by kind, each as ``(due, key, pid)``: ``key`` orders cards within a kind
+    (a shuffle for due cards and same-day first reviews, the time of the last answer for the others).
+    ``order`` is the place of each question in the book; ``known`` the questions the deck's book still has."""
+    kinds: dict[str, list[tuple[str, str, str]]] = {"due": [], "new": [], "again": [], "first": [], "later": []}
+    for pid in queue(store, today, order, None):
+        card = store["cards"][pid]
+        kind = kind_of(card, today)
+        key = shuffle_key(pid, today) if kind in ("due", "first") else card["reviews"][-1]["at"] if card["reviews"] else ""
+        kinds[kind].append((card["due"] or "", key, pid))
+    return {"counts": counts(store, today, known), "new_done": new_today(store, today), "kinds": kinds}
+
+
+def join_lines(lines: list[tuple[str, dict[str, Any]]], today: _dt.date, new_per_day: int | None) -> dict[str, Any]:
+    """The line of Practice across decks: ``lines`` holds ``(deck, deck_line(...))`` in the order of the
+    library. Due cards come first, the most overdue first; then the re-reviews, forgotten longest ago first; then
+    new cards, as many as the day's limit leaves; then same-day first reviews; then the new cards that wait for
+    their first review. Gives the counts across decks and the line as ``(deck, pid)``."""
+    total = {"due": 0, "again": 0, "new": 0, "cards": 0, "next_due": None, "next_count": 0}
+    kinds: dict[str, list[tuple[str, str, str, str]]] = {"due": [], "new": [], "again": [], "first": [], "later": []}
+    new_done = 0
+    for deck, line in lines:
+        c = line["counts"]
+        new_done += line["new_done"]
+        for key in ("due", "again", "new", "cards"):
+            total[key] += c[key]
+        if c["next_due"] and (total["next_due"] is None or c["next_due"] <= total["next_due"]):
+            total["next_count"] = c["next_count"] + (total["next_count"] if c["next_due"] == total["next_due"] else 0)
+            total["next_due"] = c["next_due"]
+        for kind, cards in line["kinds"].items():
+            kinds[kind] += [(due, key, deck, pid) for due, key, pid in cards]
+    room = None if new_per_day is None else max(0, new_per_day - new_done)
+    fresh = kinds["new"] if room is None else kinds["new"][:room]
+    later = sorted(kinds["later"], key=lambda t: t[1])
+    later = later if room is None else later[:max(0, room - len(fresh))]
+    total["new"] = len(fresh) + len(later)
+    line = sorted(kinds["due"]) + sorted(kinds["again"], key=lambda t: t[1]) + fresh \
+        + sorted(kinds["first"], key=lambda t: t[1]) + later
+    return {"counts": total, "line": [(deck, pid) for _, _, deck, pid in line]}

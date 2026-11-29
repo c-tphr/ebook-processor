@@ -151,9 +151,7 @@ class Study:
         if only is not None and only not in ids:
             self.get(only)
             raise ApiError(HTTPStatus.CONFLICT, "this book cannot be practised yet")
-        total = {"due": 0, "again": 0, "new": 0, "cards": 0, "next_due": None, "next_count": 0}
-        stores, lists = {}, {"due": [], "new": [], "again": [], "first": [], "later": []}
-        new_done = 0
+        stores = {}
         decks: list[tuple[str, dict[str, Any], Any, dict[str, Any]]] = []
         for job_id in ids:
             store = self.cards(job_id)
@@ -173,31 +171,15 @@ class Study:
                 vault.refresh()
                 with vault.lock:
                     decks.append((assist.DECK, store, None, assist.practice_prompts(vault, assist.load(self.data))))
+        lines = []
         for job_id, store, manifest, prompts in decks:
-            order = {pid: n for n, pid in enumerate(prompts)}
             stores[job_id] = (store, manifest, prompts)
-            new_done += srs.new_today(store, today)
-            c = srs.counts(store, today, set(prompts))
-            for key in ("due", "again", "new", "cards"):
-                total[key] += c[key]
-            if c["next_due"] and (total["next_due"] is None or c["next_due"] <= total["next_due"]):
-                total["next_count"] = c["next_count"] + (total["next_count"] if c["next_due"] == total["next_due"] else 0)
-                total["next_due"] = c["next_due"]
-            for pid in srs.queue(store, today, order, None):
-                card = store["cards"][pid]
-                kind = srs.kind_of(card, today)
-                key = srs.shuffle_key(pid, today) if kind in ("due", "first") else card["reviews"][-1]["at"] if card["reviews"] else ""
-                lists[kind].append((card["due"] or "", key, job_id, pid))
-        limit = settings["new_per_day"]
-        room = None if limit is None else max(0, limit - new_done)
-        fresh = lists["new"] if room is None else lists["new"][:room]
-        later = sorted(lists["later"], key=lambda t: t[1])
-        later = later if room is None else later[:max(0, room - len(fresh))]
-        total["new"] = len(fresh) + len(later)
-        line = sorted(lists["due"]) + sorted(lists["again"], key=lambda t: t[1]) + fresh + sorted(lists["first"], key=lambda t: t[1]) + later
+            lines.append((job_id, srs.deck_line(store, today, {pid: n for n, pid in enumerate(prompts)}, set(prompts))))
+        joined = srs.join_lines(lines, today, settings["new_per_day"])
+        total, line = joined["counts"], joined["line"]
         card = None
         if line:
-            _, _, job_id, pid = line[0]
+            job_id, pid = line[0]
             store, manifest, prompts = stores[job_id]
             section, prompt = prompts[pid]
             state = store["cards"][pid]

@@ -7,6 +7,7 @@ This is one of the parts the class ``Jobs`` of ``server.py`` is put together fro
 
 from __future__ import annotations
 
+import copy
 import datetime as _dt
 import json
 from http import HTTPStatus
@@ -15,6 +16,7 @@ from typing import Any
 from .. import assist, notes, pathway, reading, srs
 from .. import forms as qforms
 from .. import highlight_questions as hq
+from ..errors import UserError
 from ..outputs import stem_of
 from ..store import write_json
 from .common import ApiError
@@ -177,8 +179,9 @@ class Study:
                 write_json(folder / srs.FILE, store)
         return store
 
-    def practice(self, only: str | None = None) -> dict[str, Any]:
-        """What to practise now, across every book or in one: the counts and the next card."""
+    def practice(self, only: str | None = None, first: tuple[str, str] | None = None) -> dict[str, Any]:
+        """What to practise now, across every book or in one: the counts and the next card. ``first``: a card to
+        show next when it is in the line (the one an Undo put back)."""
         today, settings = self.today(), self.srs_settings()
         with self.lock:
             ids = [j["id"] for j in sorted(self.jobs.values(), key=lambda j: j["created"])
@@ -217,6 +220,9 @@ class Study:
             elsewhere = sum(srs.new_today(srs.load(folder), today) for folder in others if (folder / srs.FILE).is_file())
         joined = srs.join_lines(lines, today, settings["new_per_day"], elsewhere)
         total, line = joined["counts"], joined["line"]
+        if first in line:
+            line.remove(first)
+            line.insert(0, first)
         card = None
         if line:
             job_id, pid = line[0]
@@ -241,9 +247,12 @@ class Study:
                 chapter = next((c["title"] for c in manifest["chapters"] if c["index"] == section["chapter"]), "")
                 card = shown(manifest["title"], chapter, section["label"], f"{section['chapter']}:{section['start']}",
                              editable=not prompt.get("hq") and self.editable(job_id), passage=self.passage(job_id, pid))
-        return {"counts": total, "left": len(line), "card": card, "settings": settings, "today": srs.day(today)}
+        return {"counts": total, "left": len(line), "card": card, "settings": settings, "today": srs.day(today),
+                "undo": self.can_undo()}
 
-    def practice_answer(self, job_id: str, pid: str, remembered: bool, text: str) -> None:
+    def practice_answer(self, job_id: str, pid: str, remembered: bool, text: str) -> dict[str, Any]:
+        """Answer a card. Gives what the answer did: ``{"remembered", "interval", "due", "again"}``. The card as it
+        was before is kept in memory until the next answer, so that it can be taken back (``practice_undo``)."""
         if not isinstance(job_id, str) or not isinstance(pid, str) or not isinstance(remembered, bool):
             raise ApiError(HTTPStatus.BAD_REQUEST, "an answer needs job, id and remembered")
         folder = self.data / assist.FOLDER if job_id == assist.DECK else self.folder(self.get(job_id)["id"])
@@ -253,9 +262,33 @@ class Study:
             if card is None:
                 raise ApiError(HTTPStatus.NOT_FOUND, "no such card")
             today = self.today()  # the stamp carries the same local day the schedule is counted in
+            before = copy.deepcopy(card)
             at = f"{srs.day(today)}T{_dt.datetime.now().strftime('%H:%M:%S')}"
             srs.answer(card, remembered, today, self.srs_settings(), at, "review", text)
             write_json(folder / srs.FILE, store)
+            self.last_answer = {"job": job_id, "pid": pid, "card": before, "day": srs.day(today)}
+            again = card["again"] or card["state"] == "new" or card["due"] == srs.day(today)
+            return {"remembered": remembered, "interval": None if again else round(card["interval"], 1),
+                    "due": None if again else card["due"], "again": again}
+
+    def can_undo(self) -> bool:
+        """Whether there is an answer to take back: the last one, of today, since the app started."""
+        last = getattr(self, "last_answer", None)
+        return last is not None and last["day"] == srs.day(self.today())
+
+    def practice_undo(self) -> tuple[str, str]:
+        """Put the card of the last answer back as it was before it. Once only, and only on the day it was given:
+        the schedule's day would no longer fit."""
+        with self.lock:
+            if not self.can_undo():
+                self.last_answer = None
+                raise UserError("There is nothing to take back.", status=409)
+            last, self.last_answer = self.last_answer, None
+            folder = self.data / assist.FOLDER if last["job"] == assist.DECK else self.folder(last["job"])
+            store = srs.load(folder)
+            store["cards"][last["pid"]] = last["card"]
+            write_json(folder / srs.FILE, store)
+        return last["job"], last["pid"]
 
     def passage(self, job_id: str, pid: str) -> list[list[dict[str, Any]]]:
         """The paragraphs that support a question's answer, when the book was processed here. Each paragraph is

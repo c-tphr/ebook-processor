@@ -111,6 +111,7 @@ class Jobs(Library, Runs, Study, Questions, NotesFolder):
         self.on_hold: dict[str, str] = {}  # runs that wait for their turn and will not take it: id -> why (see runs.py)
         self.jobs: dict[str, dict[str, Any]] = {}
         self.cancels: dict[str, threading.Event] = {}
+        self.last_answer: dict[str, Any] | None = None  # the card before the last Practice answer (see Study)
         self.cut_off: set[str] = set()  # runs stopped because the app or the command ended (``stop_all``)
         self.other_computer: dict[str, Any] | None = None  # set when the library is seen open on another computer
         self.stopping = threading.Event()  # set when the app ends: every model call still running gives up
@@ -569,8 +570,12 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send_json(jobs.practice((query.get("job") or [None])[0]))
             case ("POST", ["practice", "answer"]):
                 request = self.json_body()
-                jobs.practice_answer(request.get("job"), request.get("id"), request.get("remembered"), str(request.get("text") or ""))
-                return self.send_json(jobs.practice(request["only"] if isinstance(request.get("only"), str) else None))
+                did = jobs.practice_answer(request.get("job"), request.get("id"), request.get("remembered"), str(request.get("text") or ""))
+                return self.send_json({**jobs.practice(request["only"] if isinstance(request.get("only"), str) else None), "did": did})
+            case ("POST", ["practice", "undo"]):  # the last answer taken back
+                request = self.json_body()
+                back = jobs.practice_undo()
+                return self.send_json(jobs.practice(request["only"] if isinstance(request.get("only"), str) else None, back))
             case ("GET", ["practice", "settings"]):
                 return self.send_json(jobs.srs_settings())
             case ("PUT", ["practice", "settings"]):

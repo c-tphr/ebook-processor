@@ -497,3 +497,68 @@ def test_cards_remembered_in_re_review_on_one_day_get_varied_due_dates():
         srs.answer(card, True, D, settings, "2026-12-01T10:00:00", "review", rng=rng)
         dues.add(card["due"])
     assert len(dues) > 1
+
+
+# --------------------------------------------------------------------------
+# Undo for the last answer
+
+
+def test_an_answer_is_taken_back_and_the_card_is_as_it_was(app):
+    call, clock = app
+    jid, _ = two_books(call)
+    met_at_its_checkpoint(call, jid, "c0001-p1", D)
+    practise_all(call, only=jid)
+    clock["today"] = D + dt.timedelta(days=60)
+    cards = call.app.data / jid / "srs.json"
+    before = json.loads(cards.read_text(encoding="utf-8"))["cards"]["c0001-p1"]
+    now = call("GET", f"/api/practice?job={jid}")[1]
+    assert now["undo"] is False and now["card"]["id"] == "c0001-p1"
+    after = call("POST", "/api/practice/answer", json_body={"job": jid, "id": "c0001-p1", "remembered": False, "only": jid})[1]
+    assert after["did"] == {"remembered": False, "interval": None, "due": None, "again": True} and after["undo"] is True
+    status, back = call("POST", "/api/practice/undo", json_body={"only": jid})
+    assert status == 200 and back["card"]["id"] == "c0001-p1" and back["undo"] is False
+    assert json.loads(cards.read_text(encoding="utf-8"))["cards"]["c0001-p1"] == before         # byte for byte as it was
+    status, said = call("POST", "/api/practice/undo", json_body={"only": jid})
+    assert status == 409 and said["error"] == "There is nothing to take back."
+
+
+def test_undoing_a_new_card_gives_back_its_place_under_the_days_limit(app):
+    call, _ = app
+    jid, _ = two_books(call)
+    assert call("PUT", "/api/practice/settings", json_body={"new_per_day": 1})[0] == 200
+    many_new(call, jid, 2)
+    first = call("GET", f"/api/practice?job={jid}")[1]["card"]["id"]
+    after = call("POST", "/api/practice/answer", json_body={"job": jid, "id": first, "remembered": True, "only": jid})[1]
+    assert after["counts"]["new"] == 0                                                         # the day's one new card
+    back = call("POST", "/api/practice/undo", json_body={"only": jid})[1]
+    assert back["counts"]["new"] == 1 and back["card"]["id"] == first
+
+
+def test_an_answer_of_another_day_is_not_taken_back(app):
+    call, clock = app
+    jid, _ = two_books(call)
+    many_new(call, jid, 1)
+    card = call("GET", f"/api/practice?job={jid}")[1]["card"]
+    call("POST", "/api/practice/answer", json_body={"job": jid, "id": card["id"], "remembered": True, "only": jid})
+    clock["today"] = D + dt.timedelta(days=1)
+    assert call("GET", "/api/practice")[1]["undo"] is False
+    assert call("POST", "/api/practice/undo", json_body={})[0] == 409
+
+
+def test_a_card_of_a_note_is_taken_back_too(make_web_app, tmp_path):
+    import shutil
+
+    from tests.paths import LIBRARY
+
+    shutil.copytree(LIBRARY, tmp_path / "library")
+    app = make_web_app(data=tmp_path / "library" / "books", model=None, today=D)
+    deck = tmp_path / "library" / "books" / "notes-practice" / "srs.json"
+    before = deck.read_bytes()
+    now = app.call("GET", "/api/practice").data
+    while now["card"] and now["card"]["job"] != "notes":
+        now = app.call("POST", "/api/practice/answer", json={"job": now["card"]["job"], "id": now["card"]["id"], "remembered": True}).data
+    assert now["card"] and now["card"]["job"] == "notes"
+    app.call("POST", "/api/practice/answer", json={"job": "notes", "id": now["card"]["id"], "remembered": False})
+    assert deck.read_bytes() != before
+    assert app.call("POST", "/api/practice/undo", json={}).status == 200
+    assert json.loads(deck.read_bytes())["cards"] == json.loads(before)["cards"]

@@ -57,6 +57,7 @@ DEFAULTS: dict[str, Any] = {
     "new_per_day": None,  # None: no limit
     "fuzz": True,  # vary due dates slightly
     "same_day_first_review": True,  # a newly learned card is due the day it is learned
+    "notice": False,  # the page says what each answer did, with Undo
 }
 LIMITS = {"remember_multiplier": (1.1, 5.0), "forget_multiplier": (0.0, 1.0), "first_interval": (1.0, 30.0),
           "max_interval": (7.0, HARD_CAP), "new_per_day": (0, 500)}
@@ -79,7 +80,7 @@ def clean_settings(raw: Any) -> dict[str, Any]:
                 out[key] = value
         elif isinstance(value, (int, float)) and not isinstance(value, bool) and low <= value <= high:
             out[key] = float(value)
-    for key in ("fuzz", "same_day_first_review"):
+    for key in ("fuzz", "same_day_first_review", "notice"):
         if isinstance(raw.get(key), bool):
             out[key] = raw[key]
     return out
@@ -301,7 +302,7 @@ def check_settings(raw: Any, stored: dict[str, Any]) -> dict[str, Any]:
                                 + (", or nothing for no limit." if key in OPTIONAL else "."), status=400)
             else:
                 out[key] = value if whole else float(value)
-        elif key in ("fuzz", "same_day_first_review"):
+        elif key in ("fuzz", "same_day_first_review", "notice"):
             if not isinstance(value, bool):
                 raise UserError(f"{key.replace('_', ' ').capitalize()}: yes or no.", status=400)
             out[key] = value

@@ -444,7 +444,8 @@ const DRAW = {
         number("max_interval", "Longest interval, days", "Empty for no longest interval.", "1"),
         number("new_per_day", "New cards per day", "Questions you missed or skipped at a checkpoint. Empty for no limit.", "1"),
         toggle("same_day_first_review", "First review the same day", "A card is due again on the day it is learned. Off: the day after."),
-        toggle("fuzz", "Vary due dates slightly", "Keeps cards learned together from always coming back together."))];
+        toggle("fuzz", "Vary due dates slightly", "Keeps cards learned together from always coming back together."),
+        toggle("notice", "Show what each answer did", "After each answer a notice says when the card comes back, with Undo."))];
   },
 };
 

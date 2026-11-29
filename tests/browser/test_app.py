@@ -129,3 +129,21 @@ def test_a_file_of_the_readers_work_that_could_not_be_read_is_said_on_the_books_
     page.reload()                                                         # the settings are read when a page opens
     page.evaluate("() => AppSettings.open('general')")
     expect(page.locator(".stg-kept")).to_contain_text("The settings file could not be read. A copy of it is kept as reader-settings.unreadable-")
+
+
+def test_a_wrong_press_in_practice_is_taken_back_with_u(page: Page, book: App):
+    state = book.reading()
+    state.update(position={"chapter": 3, "word": 0, "mode": "page"}, x_furthest={"chapter": 3, "word": 0},
+                 x_attempts=[{"id": qid, "at": "2026-11-20T10:00:00", "grade": "skipped", "text": "", "where": "read"}
+                             for qid in ("c0001-p1", "c0002-p1")])
+    book.call("PUT", f"/jobs/{book.id}/reading", json_body=state)
+    page.goto(f"{book.url}/#/practice")
+    page.get_by_role("button", name="Reveal answer").click()
+    before = page.locator(".pr h1").inner_text()
+    page.keyboard.press("1")                                              # Forgot, by mistake
+    expect(page.locator(".pr h1")).not_to_have_text(before)               # another card comes between
+    page.locator(".pr h1").click()                                        # out of the answer box, where u is a letter
+    page.keyboard.press("u")
+    expect(page.locator(".pr h1")).to_have_text(before)                   # the card again, as it was
+    expect(page.locator("#pr-undo")).to_have_count(0)
+    assert book.call("GET", "/practice")["undo"] is False

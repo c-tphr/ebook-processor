@@ -1384,6 +1384,22 @@ async function showPractice(only) {
     try { data = await api("/practice/answer", { method: "POST", json: { job: data.card.job, id: data.card.id, remembered, text, only } }); }
     catch (e) { busy = false; return alert(e.message); }
     busy = false; revealed = false; text = ""; given = null; order = null; draw();
+    if (data.settings && data.settings.notice && data.did) told(data.did);
+  }
+  // Undo: the last answer is taken back, and its card is shown again as it was
+  async function undo() {
+    if (busy) return; busy = true;
+    try { data = await api("/practice/undo", { method: "POST", json: { only } }); }
+    catch (e) { busy = false; return alert(e.message); }
+    busy = false; revealed = false; text = ""; given = null; order = null; draw();
+  }
+  let noticeTimer = null;
+  function told(did) {               // what the answer did, for five seconds, with Undo
+    const said = did.remembered ? (did.again ? "Remembered: it comes back today." : `Remembered: next in ${Math.round(did.interval)} day${Math.round(did.interval) === 1 ? "" : "s"}.`)
+      : did.again ? "Forgot: it comes back today." : `Forgot: next in ${Math.round(did.interval)} days.`;
+    const note = h("div", { class: "toast pr-notice", role: "status" }, said, " ", h("button", { class: "text", type: "button", onclick: () => { note.remove(); undo(); } }, "Undo"));
+    document.body.append(note);
+    clearTimeout(noticeTimer); noticeTimer = setTimeout(() => note.remove(), 5000);
   }
   // The card's question can be changed where its flaw is noticed. The card stays on show as it was; one that was
   // started over or deleted is gone from today's line.
@@ -1404,13 +1420,15 @@ async function showPractice(only) {
       return put(box, h("div", { class: "done" },
         h("div", { class: "head" }, h("span", { class: "m" }, "Practice"), h("span", { class: "m" }, `${fmt(n.cards)} card${n.cards === 1 ? "" : "s"}`)),
         h("b", {}, n.cards ? "Nothing is due." : "No cards yet."),
+        data.undo ? h("button", { class: "text", id: "pr-undo", type: "button", onclick: undo }, "Undo last answer") : null,
         h("p", { class: "lede" }, n.cards
           ? (n.next_due ? `Next: ${n.next_count} card${n.next_count === 1 ? "" : "s"} ${when(n.next_due)}.` : "Every card is waiting to be met again in a book.")
           : "A question becomes a card when you meet it at its checkpoint in the reader. Read a section, answer its questions, and they come back here on a schedule.")));
     }
     const area = h("textarea", { placeholder: "Type what you recall, if you like.", "aria-label": "Your recall", oninput: () => { text = area.value; } });
     area.value = text;
-    const head = h("div", { class: "head" }, h("span", { class: "m" }, [c.book, c.chapter, c.section !== c.chapter ? c.section : null].filter(Boolean).join(" / ")), h("span", { class: "m" }, tally));
+    const head = h("div", { class: "head" }, h("span", { class: "m" }, [c.book, c.chapter, c.section !== c.chapter ? c.section : null].filter(Boolean).join(" / ")),
+      h("span", { class: "m" }, tally, data.undo ? h("button", { class: "text", id: "pr-undo", type: "button", style: "margin-left:12px", onclick: undo }, "Undo last answer", h("kbd", {}, "u")) : null));
     const standing = h("span", { class: "m mute" }, c.state === "new" ? "New card" : c.again ? "Forgotten earlier today" : c.first ? "Learned today" : `Interval ${c.interval} days`);
     const passage = c.passage.length ? h("details", {}, h("summary", { class: "m", style: "margin-top:16px;cursor:pointer" }, c.note ? "From your note" : "From the book"), h("div", { class: "passage" }, c.passage.map((runs) => h("p", {}, runs.flatMap((r, n) => [n ? " " : null, r.h ? h("mark", {}, r.t) : r.t]))))) : null;
     asking = null;
@@ -1452,6 +1470,7 @@ async function showPractice(only) {
   practiceKeys = (e) => {
     if (!data || !data.card) return;
     const typing = /^(TEXTAREA|INPUT|SELECT)$/.test(e.target.tagName);
+    if (data.undo && e.key === "u" && !typing && !e.ctrlKey && !e.metaKey && !e.altKey) { e.preventDefault(); return undo(); }
     if (QForms.form(data.card) !== "open") {
       if (typing || e.ctrlKey || e.metaKey || e.altKey) return;
       if (!given) { if (asking && asking.key(e)) e.preventDefault(); return; }

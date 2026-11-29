@@ -103,3 +103,36 @@ def test_a_run_that_was_stopped_before_its_turn_came_is_continued_too(make_web_a
         assert app.wait(second)["status"] == "done"
     finally:
         model.let_go()
+
+
+def test_a_running_book_cannot_be_deleted_until_it_has_stopped(make_web_app):
+    model = Waiting()
+    model.hold.set()
+    app = make_web_app(model=model.backend)
+    job_id = app.add_fixture(density="short")
+    assert model.entered.wait(20)
+    refused = app.call("DELETE", f"/api/jobs/{job_id}")
+    assert refused.status == 409 and "stop the run" in refused.data["error"] and (app.data / job_id).is_dir()
+    assert app.call("POST", f"/api/jobs/{job_id}/cancel").status == 200
+    model.let_go()
+    assert app.wait(job_id)["status"] == "stopped"
+    assert app.call("DELETE", f"/api/jobs/{job_id}").status == 200 and not (app.data / job_id).exists()
+
+
+def test_a_run_that_is_going_is_not_started_a_second_time(make_web_app):
+    model = Waiting()
+    model.hold.set()
+    app = make_web_app(model=model.backend)
+    job_id = app.add_fixture(density="short")
+    assert model.entered.wait(20)
+    calls = model.calls
+    assert app.call("POST", f"/api/jobs/{job_id}/continue").status == 409
+    # the route refuses by the run's status; the start itself refuses too, whoever asks for it
+    import pytest
+
+    from ebook_processor.web.common import ApiError
+    with pytest.raises(ApiError, match="already going"):
+        app.jobs.start(job_id)
+    assert model.calls == calls                            # the start refused before any thread was made
+    model.let_go()
+    assert app.wait(job_id)["status"] == "done"

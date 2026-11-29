@@ -44,12 +44,18 @@ def test_the_turn_goes_round_in_the_order_it_was_asked_for():
 
 
 def test_the_books_of_a_batch_run_unattended_and_in_the_order_they_were_added(make_web_app):
-    app = make_web_app()
+    started: list[int] = []                                    # each run asks for its model when its turn comes
+
+    def model(settings):
+        started.append(settings.max_questions)
+        return Script().backend()
+    app = make_web_app(model=model)
     # the reader has interests and a style in the settings, and asks to confirm how they are read: a single book waits
     app.call("PUT", "/api/settings", json={"steer_about": "I keep a lighthouse.", "steer_style": "Short answers."})
     single = add(app, "single.epub", plan={}, density="short").data
     assert app.wait(single["id"])["status"] == "asking"
-    ids = [add(app, f"book-{n}.epub", density="short").data["id"] for n in (1, 2, 3)]
+    started.clear()
+    ids = [add(app, f"book-{n}.epub", density="short", max_questions=n + 1).data["id"] for n in (1, 2, 3)]
     jobs = [app.wait(i) for i in ids]
     assert [j["status"] for j in jobs] == ["done"] * 3         # none of them waited for the reader
     assert all(j["reading_state"] == "none" and j["steer"] == {"purpose": "", "interests": True, "steered": True} for j in jobs)
@@ -57,9 +63,7 @@ def test_the_books_of_a_batch_run_unattended_and_in_the_order_they_were_added(ma
     # the reader's words still steer each book, as they wrote them
     state = json.loads((app.data / ids[0] / "work" / "state.json").read_text(encoding="utf-8"))
     assert state["steer"]["about"] == "I keep a lighthouse." and state["steer"].get("reading") is None
-    events = [app.jobs.jobs[i]["events"] for i in ids]
-    first_of = [e[0]["time"] for e in events]
-    assert first_of == sorted(first_of)                        # each began after the one before it
+    assert started == [2, 3, 4]                                # each began after the one before it, in the order added
 
 
 def test_a_batch_takes_epub_files_only_and_what_it_says_of_the_purpose_is_dropped(make_web_app):
@@ -111,6 +115,10 @@ def test_a_tool_that_is_not_ready_holds_the_books_that_use_it_and_no_others(make
     assert jobs[same]["status"] == "stopped" and "an earlier book could not be processed (Claude Code is not signed in)" in jobs[same]["message"]
     assert jobs[other]["status"] == "failed" and "Waiting" not in jobs[other]["message"]   # it took its own turn, with its own tool
     assert model.calls == 2
+    # the tool is ready again: Continue all starts every book it held back, the ones that failed too
+    model.back = True
+    assert app.call("POST", "/api/jobs/continue", json={}).data["continued"] == [first, same, other]
+    assert [app.wait(i)["status"] for i in (first, same, other)] == ["done"] * 3
 
 
 def test_a_fault_of_one_book_stops_that_book_only(make_web_app):

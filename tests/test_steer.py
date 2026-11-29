@@ -426,3 +426,12 @@ def test_a_running_book_keeps_its_wishes(app):
     assert app("PUT", f"/jobs/{job_id}/steer", json_body={"purpose": "x" * 2001})[0] == 400
     app.jobs.jobs[job_id]["status"] = "stopped"
     assert app("PUT", f"/jobs/{job_id}/steer", json_body={"purpose": "Later."})[0] == 409
+
+
+def test_whole_book_cancels_a_trial_that_was_still_wanted(app):
+    job_id = add(app, {"purpose": "How the lamp is kept burning.", "trial": 3})
+    assert app.wait(job_id)["trial"] == {"doc": 3, "state": "wanted"}       # it waits for the reader's word on the reading
+    assert app("POST", f"/jobs/{job_id}/reading", json_body={"action": "confirm", "next": "whole"})[0] == 200
+    job = app.wait(job_id)
+    assert job["status"] == "done" and job["trial"] is None
+    assert not (app.data / job_id / "trial").exists() and job["counts"]["sections"] > 1   # the whole book, not a chapter

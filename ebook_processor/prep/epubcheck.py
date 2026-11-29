@@ -158,6 +158,8 @@ def run_epubcheck(epub: str | Path, download: bool = True) -> Report:
             [java, "-jar", str(jar), str(epub), "--json", str(out)],
             capture_output=True,
             text=True,
+            encoding="utf-8",
+            errors="replace",
             timeout=600,
         )
         if not out.is_file():

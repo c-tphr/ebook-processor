@@ -161,3 +161,24 @@ def test_the_command_line_takes_an_address(tmp_path: Path, the_web, capsys, monk
     assert cli.main([the_web + "/essay", "-o", str(out_dir)]) == 0 and (out_dir / "On Keeping Lamps.epub").read_bytes() == made
     assert cli.main([the_web + "/essay", "-o", str(tmp_path / "whole"), "--whole-page"]) == 0
     assert (tmp_path / "whole" / "On Keeping Lamps.epub").stat().st_size != len(made)
+
+
+# --------------------------------------------------------------------------
+# A console that cannot write every character
+
+
+def test_a_console_in_another_encoding_shows_what_it_cannot_write_as_an_escape(tmp_path, monkeypatch):
+    import io
+
+    data = tmp_path / "data"
+    assert cli.main([str(FIXTURE), "--density", "short", "--data", str(data)]) == 0
+    entry = next(data.glob("*/job.json"))
+    job = json.loads(entry.read_text(encoding="utf-8"))
+    job["title"] = "Kőszeg → Győr"                                          # a title cp1252 cannot write
+    entry.write_text(json.dumps(job), encoding="utf-8")
+    raw = io.BytesIO()
+    console = io.TextIOWrapper(raw, encoding="cp1252", newline="")
+    monkeypatch.setattr("sys.stdout", console)
+    assert cli.main(["library", "--data", str(data)]) == 0
+    console.flush()
+    assert "K\\u0151szeg \\u2192 Gy\\u0151r" in raw.getvalue().decode("cp1252")

@@ -197,7 +197,8 @@ def repo_root() -> Path:
 
 def git(repo: Path, *args: str) -> str:
     try:
-        proc = subprocess.run(["git", "-C", str(repo), *args], capture_output=True, text=True, timeout=300)
+        proc = subprocess.run(["git", "-C", str(repo), *args], capture_output=True, text=True, encoding="utf-8",
+                              errors="replace", timeout=300)
     except FileNotFoundError as exc:
         raise UpdateError("git was not found; install git to update") from exc
     except subprocess.TimeoutExpired as exc:
@@ -244,7 +245,7 @@ def pull(repo: Path, branch: str = BRANCH) -> tuple[str, str]:
 
 def install(repo: Path) -> None:
     proc = subprocess.run([sys.executable, "-m", "pip", "install", "--quiet", "-e", str(repo)], capture_output=True,
-                          text=True)
+                          text=True, encoding="utf-8", errors="replace")
     if proc.returncode != 0:
         raise UpdateError("the new version was fetched, but installing it failed:\n"
                           + (proc.stderr or proc.stdout).strip()[-1500:]

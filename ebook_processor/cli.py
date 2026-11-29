@@ -666,7 +666,20 @@ def cmd_update(args: argparse.Namespace) -> int:
         return EXIT_INPUT
 
 
+def safe_output() -> None:
+    """A console or a pipe that cannot write every character (a Windows console in cp1252, say) shows a character
+    it cannot write as an escape, such as ``\\u0151``, and the command goes on."""
+    for stream in (sys.stdout, sys.stderr):
+        encoding = (getattr(stream, "encoding", None) or "").replace("-", "").lower()
+        if hasattr(stream, "reconfigure") and encoding != "utf8":
+            try:
+                stream.reconfigure(errors="backslashreplace")
+            except (ValueError, OSError):
+                pass  # a stream that cannot be changed now is left as it is
+
+
 def main(argv: list[str] | None = None) -> int:
+    safe_output()
     argv = list(sys.argv[1:] if argv is None else argv)
     if argv and argv[0] not in COMMANDS and not argv[0].startswith("-"):
         argv.insert(0, "process")

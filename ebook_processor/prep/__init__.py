@@ -18,6 +18,8 @@ were. Paths in the docstrings below are those of the other repository: its ``too
   book may be 16 MB. A small file could otherwise unpack to gigabytes and hold the app for minutes.
 - ``epub.py``, ``EpubError``: its first base is the tool's ``errors.UserError``, so that every surface of the tool
   words it as a sentence for the user. It is still a ``ValueError``.
+- ``epubcheck.py``, ``run_epubcheck``: Java's output is read as UTF-8, with a character it cannot decode replaced,
+  not in the system's own encoding (on Windows a byte of another encoding stopped the check).
 - ``validate.py``, ``validate_bytes``: EPUBCheck is not run when the original cannot be read. The result fails
   anyway, and a missing original no longer starts Java (or a download of EPUBCheck).
 """

@@ -146,6 +146,37 @@ def test_the_other_keys_of_the_reader(reader: Reader):
     assert reader.page.locator("#d-title").text_content() == "Search"
 
 
+def test_a_checkpoint_takes_the_keys_of_practice_as_well(reader: Reader):
+    reader.open("2:0", "page")
+    first = reader.sections(2)[0]
+    reader.read_to_checkpoint()
+    box = reader.page.locator(".cp")
+    box.get_by_role("button", name="Reveal answer").click()
+    expect(box.locator("button.primary").nth(0)).to_have_text("Correctc or 2")
+    expect(box.locator("button.primary").nth(1)).to_have_text("Incorrectx or 1")
+    reader.key("2")                                          # as Remembered in Practice
+    assert "Question 2 of 2" in box.locator(".head").text_content()
+    box.get_by_role("button", name="Reveal answer").click()
+    reader.key("1")                                          # as Forgot in Practice
+    box.get_by_role("button", name="Continue").click()
+    assert reader.state()["grades"] == {first["prompts"][0]: "correct", first["prompts"][1]: "incorrect"}
+
+
+def test_a_quick_second_press_after_a_checkpoint_does_not_change_the_view(reader: Reader):
+    reader.open("2:0", "page")
+    reader.read_to_checkpoint()
+    reader.answer("Correct")
+    reader.page.locator(".cp").get_by_role("button", name="Reveal answer").click()
+    reader.page.keyboard.press("2")                          # grades the last question and closes the checkpoint
+    reader.page.keyboard.press("2")                          # pressed once more by mistake
+    state = reader.state()
+    assert state["checkpoint"] is None and state["mode"] == "page"
+    reader.page.wait_for_timeout(700)
+    reader.dismiss_offer()
+    reader.key("2")                                          # a moment later the key changes the view again
+    assert reader.state()["mode"] == "scroll"
+
+
 def test_rsvp_shows_a_picture_where_the_words_stand_and_says_what_to_do_below(reader: Reader, page: Page):
     figure = page.request.get(f"{reader.app.url}/api/jobs/{reader.app.id}/book/chapter/2").json()
     at = next(a for kind, a, b in figure["markers"] if kind == "IMAGE")

@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import json
+
 from playwright.sync_api import Page, expect
 
 from tests.browser.helpers import App, Reader
@@ -147,3 +149,26 @@ def test_a_wrong_press_in_practice_is_taken_back_with_u(page: Page, book: App):
     expect(page.locator(".pr h1")).to_have_text(before)                   # the card again, as it was
     expect(page.locator("#pr-undo")).to_have_count(0)
     assert book.call("GET", "/practice")["undo"] is False
+
+
+def test_practice_takes_the_keys_of_a_checkpoint_as_well(page: Page, book: App):
+    state = book.reading()
+    state.update(position={"chapter": 3, "word": 0, "mode": "page"}, x_furthest={"chapter": 3, "word": 0},
+                 x_attempts=[{"id": qid, "at": "2026-11-20T10:00:00", "grade": "skipped", "text": "", "where": "read"}
+                             for qid in ("c0001-p1", "c0002-p1")])
+    book.call("PUT", f"/jobs/{book.id}/reading", json_body=state)
+    page.goto(f"{book.url}/#/practice")
+    page.get_by_role("button", name="Reveal answer").click()
+    expect(page.get_by_role("button", name="Remembered")).to_contain_text("2 or c")
+    expect(page.get_by_role("button", name="Forgot")).to_contain_text("1 or x")
+    first = page.locator(".pr h1").inner_text()
+    page.locator(".pr h1").click()                                        # out of the answer box, where c is a letter
+    page.keyboard.press("c")                                              # as Correct at a checkpoint
+    expect(page.locator(".pr h1")).not_to_have_text(first)
+    page.get_by_role("button", name="Reveal answer").click()
+    page.locator(".pr h1").click()
+    page.keyboard.press("x")                                              # as Incorrect at a checkpoint
+    page.wait_for_timeout(300)
+    cards = json.loads((book.folder / "srs.json").read_text(encoding="utf-8"))["cards"]
+    said = sorted(card["reviews"][-1]["remembered"] for card in cards.values() if card["reviews"])
+    assert said == [False, True]

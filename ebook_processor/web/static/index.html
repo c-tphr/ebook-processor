@@ -1462,8 +1462,8 @@ async function showPractice(only) {
         c.passage.length ? h("details", {}, h("summary", { class: "m", style: "margin-top:16px;cursor:pointer" }, c.note ? "From your note" : "From the book"), h("div", { class: "passage" }, c.passage.map((runs) => h("p", {}, runs.flatMap((r, n) => [n ? " " : null, r.h ? h("mark", {}, r.t) : r.t]))))) : null,
         h("div", { class: "acts" },
           h("div", { class: "ans" },
-            h("button", { onclick: () => answer(false) }, "Forgot", h("kbd", {}, "1"), h("small", {}, c.preview.forgot)),
-            h("button", { class: "primary", onclick: () => answer(true) }, "Remembered", h("kbd", {}, "2"), h("small", {}, c.preview.remembered))),
+            h("button", { onclick: () => answer(false) }, "Forgot", h("kbd", {}, "1 or x"), h("small", {}, c.preview.forgot)),
+            h("button", { class: "primary", onclick: () => answer(true) }, "Remembered", h("kbd", {}, "2 or c"), h("small", {}, c.preview.remembered))),
           h("span", { class: "row" }, editCard(c), source(c)))]);
     (box.querySelector("textarea") || box.querySelector("button.primary"))?.focus();
   }
@@ -1478,7 +1478,7 @@ async function showPractice(only) {
       return;
     }
     if (!revealed && e.key === "Enter" && (e.ctrlKey || e.metaKey || !typing)) { e.preventDefault(); revealed = true; draw(); }
-    else if (revealed && !typing && (e.key === "1" || e.key === "2")) { e.preventDefault(); answer(e.key === "2"); }
+    else if (revealed && !typing && "12cx".includes(e.key) && e.key.length === 1) { e.preventDefault(); answer(e.key === "2" || e.key === "c"); }   // the keys of a checkpoint too
   };
   load();
 }

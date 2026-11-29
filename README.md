@@ -366,7 +366,7 @@ In a book prepared with ephemeral questions the reader also stops briefly inside
 At the end of each section the reader stops for its **checkpoint**, one question at a time:
 
 1. The question is shown with the answer hidden. Recall it. You may type your recall; it is kept with your grade.
-2. **Reveal answer** puts your words beside the reference answer. Mark yourself **Correct** or **Incorrect**.
+2. **Reveal answer** puts your words beside the reference answer. Mark yourself **Correct** (key **c** or **2**) or **Incorrect** (key **x** or **1**). For a moment after the checkpoint closes, **1**, **2** and **3** do not change the view, so that a second press does no harm.
 3. After Incorrect you can **reread the section** in any view and come back to the same question with the answer hidden, or continue.
 4. **Skip question** and **Skip checkpoint** grade nothing.
 
@@ -504,7 +504,7 @@ How this was planned, in five parts, and what was decided along the way is in `d
 
 A question becomes a **card** when you meet it at its checkpoint. From then on it comes back in **Practice**, in the library for every book together or on a book's page for that book alone, on a schedule that follows the default scheduler of [Mochi](https://mochi.cards/docs/reviewing):
 
-- There are two answers, **Remembered** and **Forgot**. Each button says when the card would come back.
+- There are two answers, **Remembered** (key **2** or **c**) and **Forgot** (key **1** or **x**). Each button says when the card would come back.
 - Remembered multiplies the card's interval. An overdue card is credited with the time it actually waited.
 - Forgot shortens the interval without resetting it and sends the card to the **re-review** queue, after the cards that are due. Remembered there, it keeps the shortened interval. Forgotten there again, it drops to one day.
 - A card **joins the schedule the first time you remember it**, at its checkpoint or in Practice, and is due for its first review the same day. Until then it is a **new** card: missed or skipped at its checkpoint, it stays new.

@@ -257,6 +257,7 @@ const chapters = new Map();           // chapter index -> { html, words, flags, 
 let mode = "page", pos = { chapter: 0, word: 0 };
 let handled = new Set();              // sections whose checkpoint is behind the reader on this pass
 let cp = null;                        // the open checkpoint: { section, index, revealed, missed, text, review }
+let cpClosed = 0;                     // when the last checkpoint closed: a quick second press of 1, 2 or 3 does not change the view
 let reread = null;                    // { section, back: mode to return to }
 let behind = new Set();               // ephemeral questions behind the reader on this pass, as `handled` is for checkpoints
 let qc = null;                        // the ephemeral question that is open: { check, section, revealed, given, order, resume, revisits, onward }
@@ -986,8 +987,8 @@ function drawCp() {
     QForms.several(p),
     first ? h("p", { class: "note" }, `Your first grade for this question stays as it is: ${first.first}.`) : null,
     h("div", { class: "acts" }, h("span", { class: "row" },
-      h("button", { class: "primary", onclick: () => advance("correct") }, "Correct", h("kbd", {}, "c")),
-      h("button", { class: "primary", onclick: () => advance("incorrect") }, "Incorrect", h("kbd", {}, "x"))), h("span", { class: "row" }, editLink(p), skips))];
+      h("button", { class: "primary", onclick: () => advance("correct") }, "Correct", h("kbd", {}, "c or 2")),
+      h("button", { class: "primary", onclick: () => advance("incorrect") }, "Incorrect", h("kbd", {}, "x or 1"))), h("span", { class: "row" }, editLink(p), skips))];
   stage.append(h("div", { class: "cp", role: "dialog", "aria-label": "Checkpoint" }, h("div", { class: "in" },
     h("div", { class: "head" }, h("span", { class: "m" }, cp.review ? "Review / " + s.label : `Checkpoint ${number} / ${s.label}`), h("span", { class: "m" }, `Question ${cp.index + 1} of ${total}` + (p.hq ? " / from your highlight" : "") + ((p.earlier || []).length ? " / draws on earlier reading" : ""))),
     graded ? h("span", { class: "m kind" }, QForms.label(p) + (QForms.form(p) === "truefalse" ? "?" : "")) : null,
@@ -1012,7 +1013,7 @@ function drawCp() {
   }
 }
 async function closeCp() {
-  const was = cp; cp = null;
+  const was = cp; cp = null; cpClosed = Date.now();
   stage.querySelector(".cp")?.remove();
   if (was && !was.review) {
     handled.add(was.section.id); delete S.active_checkpoint;
@@ -1026,7 +1027,7 @@ async function closeCp() {
   if (was && !was.review && !reread) offerNote(was.section);
 }
 async function startReread(section, m) {
-  const was = cp; cp = null; stage.querySelector(".cp")?.remove();
+  const was = cp; cp = null; cpClosed = Date.now(); stage.querySelector(".cp")?.remove();
   reread = { section, held: was };
   if (!was.review) { S.active_checkpoint = { id: section.checkpoint, prompt_index: was.index, resume: was.resume, ...(was.all ? { x_all: true } : {}), reread: { mode: m, chapter: section.chapter, word: section.start } }; }
   mode = m; pos = { chapter: section.chapter, word: section.start };
@@ -1528,7 +1529,7 @@ addEventListener("keydown", (e) => {
       return;
     }
     if (!cp.revealed && e.key === "Enter" && (e.ctrlKey || e.metaKey || !typing)) { e.preventDefault(); cp.revealed = true; return drawCp(); }
-    if (cp.revealed && !cp.missed && !typing) { const b = [...stage.querySelectorAll(".cp button.primary")]; if (e.key === "c" || e.key === "x") { e.preventDefault(); b[e.key === "c" ? 0 : 1]?.click(); } }
+    if (cp.revealed && !cp.missed && !typing) { const b = [...stage.querySelectorAll(".cp button.primary")]; const k = { c: 0, 2: 0, x: 1, 1: 1 }[e.key]; if (k !== undefined) { e.preventDefault(); b[k]?.click(); } }   // the keys of Practice too
     return;
   }
   if (typing || e.ctrlKey || e.metaKey || e.altKey || !view) return;
@@ -1543,6 +1544,7 @@ addEventListener("keydown", (e) => {
     else if (e.key === "n") editPlace();
     return;
   }
+  if ((e.key === "1" || e.key === "2" || e.key === "3") && Date.now() - cpClosed < 600) return;   // a second press meant for the checkpoint
   stage.querySelector(".offer")?.remove();
   if (e.key === "ArrowRight" || e.key === "PageDown") { e.preventDefault(); view.next(); }
   else if (e.key === "ArrowLeft" || e.key === "PageUp") { e.preventDefault(); view.prev(); }

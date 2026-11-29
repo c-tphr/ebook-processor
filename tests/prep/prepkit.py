@@ -17,6 +17,7 @@ import pytest
 from ebook_processor.prep import epubcheck
 from ebook_processor.prep.build import checkpoint_bytes
 from ebook_processor.prep.epubzip import Archive
+from tests.helpers import child_environment
 from tests.paths import BOOKS, CHECK, DRAFT, FIXTURE, NEGATIVE, PREPARED, REPO  # noqa: F401  the prep tests take them from here
 
 ORIGINAL = FIXTURE
@@ -117,9 +118,21 @@ def span(anchor: str) -> str:
     return f'<span id="{anchor}"></span>'
 
 
+# ``python -m ebook_processor.prep``, with the tests' guards in place (``tests/helpers.py``: ``install_guard``).
+PREP = """
+import sys
+from tests.helpers import install_guard
+install_guard()
+from ebook_processor.prep.__main__ import main
+sys.exit(main(sys.argv[1:]))
+"""
+
+
 def run_prep(*args: Any, env: dict[str, str] | None = None) -> subprocess.CompletedProcess:
-    return subprocess.run([sys.executable, "-m", "ebook_processor.prep", *map(str, args)], capture_output=True, text=True,
-                          cwd=REPO, env=env)
+    """The engine's command line as a process of its own. It never downloads EPUBCheck: a test that needs it
+    calls ``needs_epubcheck`` first, which fetches it once where that is allowed."""
+    return subprocess.run([sys.executable, "-c", PREP, *map(str, args)], capture_output=True, text=True,
+                          cwd=REPO, env=child_environment(env))
 
 
 def failing(result: dict[str, Any]) -> dict[str, set[str]]:

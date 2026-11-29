@@ -849,6 +849,8 @@ def validate_bytes(original_bytes: bytes | None, original_name: str, prepared_by
     epubcheck_version = None
     if prepared_bytes is None or prepared is None:
         checks["epubcheck"].not_run("the prepared file does not open")
+    elif original is None:
+        checks["epubcheck"].not_run("the original cannot be read")  # the result fails anyway
     else:
         epubcheck_version = _check_epubcheck(prepared_bytes, prepared_name, runner, checks["epubcheck"])
 

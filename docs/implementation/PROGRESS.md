@@ -4,8 +4,8 @@ One row per work package, in the order of the plan's parts. The state is one of:
 
 | Package | What | State | Commits | CI | Notes |
 | --- | --- | --- | --- | --- | --- |
-| A1 | `add FOLDER` no longer follows links | done |  |  | Also refuses a linked folder; the check runs after the finished-run check, so a folder with no run still gets that message first. |
-| A2 | No test can reach a real model, the web or the real library | not started | | | |
+| A1 | `add FOLDER` no longer follows links | done | aa112e5 |  | Also refuses a linked folder; the check runs after the finished-run check, so a folder with no run still gets that message first. |
+| A2 | No test can reach a real model, the web or the real library | done |  |  | The guard also refuses a download of EPUBCheck in-process and in children unless EBOOK_PROCESSOR_TESTS_MAY_DOWNLOAD is set (run_prep children never get it); prep validate skips EPUBCheck when the original cannot be read. COMMAND gets its default library as its second argument. |
 | A3 | The tests stop waiting where nothing happens | not started | | | |
 | A4 | The weak tests are corrected and the missing ones written | not started | | | |
 | A5 | EPUBCheck runs once per file in a test run | not started | | | |

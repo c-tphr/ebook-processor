@@ -1,0 +1,104 @@
+"""The guards of the tests themselves: no test, and no process a test starts, asks a real model, downloads, or
+uses the library of the person who runs the tests."""
+
+from __future__ import annotations
+
+import os
+import subprocess
+import sys
+
+import pytest
+
+from tests.helpers import child_environment, command, guarded, install_guard
+from tests.paths import REPO
+from tests.programs import make_program
+
+
+@pytest.fixture
+def fake_tool(tmp_path):
+    """A program that stands for a real tool: the guard is told that it is one. It is never started."""
+    path = make_program(tmp_path / "bin", "claude", "raise SystemExit('the guard let a real tool start')")
+    return path
+
+
+def guard_of(path: str):
+    """The guard, with ``path`` as its only real tool, over a Popen that records what would have started."""
+    started: list = []
+
+    class Recorder:
+        def __init__(self, args, *more, **how):
+            started.append(args)
+
+    return guarded(Recorder, {os.path.realpath(path)}), started
+
+
+def test_the_guard_refuses_a_real_tool_by_its_path_a_link_and_a_shell_string(fake_tool, tmp_path):
+    Guarded, started = guard_of(fake_tool)
+    with pytest.raises(AssertionError, match="no test asks a real model"):
+        Guarded([fake_tool, "--version"])
+    try:
+        os.symlink(fake_tool, tmp_path / "other-name")
+    except OSError:
+        pass  # this system cannot make a link; the other forms are still checked
+    else:
+        with pytest.raises(AssertionError, match="no test asks a real model"):
+            Guarded([str(tmp_path / "other-name"), "-p", "hi"])
+    with pytest.raises(AssertionError, match="no test asks a real model"):
+        Guarded(f'"{fake_tool}" -p hi', shell=True)
+    assert started == []
+    Guarded([sys.executable, "--version"])                                  # any other program starts
+    assert started == [[sys.executable, "--version"]]
+
+
+def test_a_command_started_by_a_test_cannot_start_a_real_tool(tmp_path, monkeypatch, fake_tool):
+    """The child takes the real tools from what it finds on its PATH: here the fake one."""
+    probe = ("import subprocess, sys\nfrom tests.helpers import install_guard\ninstall_guard()\n"
+             "subprocess.run(['claude', '--version'])\n")
+    env = child_environment({**os.environ, "PATH": os.path.dirname(fake_tool) + os.pathsep + os.environ["PATH"]})
+    result = subprocess.run([sys.executable, "-c", probe], cwd=REPO, env=env, capture_output=True, text=True, timeout=60)
+    assert result.returncode != 0 and "no test asks a real model" in result.stderr
+    assert "the guard let a real tool start" not in result.stderr
+
+
+def test_a_command_started_by_a_test_uses_a_library_of_the_test(tmp_path):
+    process, gate = command(tmp_path, "defaults", "about-me=I keep a lighthouse.")
+    out, err = process.communicate(timeout=60)
+    assert process.returncode == 0, err
+    from ebook_processor import client
+
+    assert client.saved_settings(tmp_path / "default-library")["steer_about"] == "I keep a lighthouse."
+
+
+def test_a_child_has_no_leave_to_download(monkeypatch):
+    monkeypatch.setenv("EBOOK_PROCESSOR_TESTS_MAY_DOWNLOAD", "1")
+    assert "EBOOK_PROCESSOR_TESTS_MAY_DOWNLOAD" not in child_environment()
+
+
+def test_a_download_of_epubcheck_is_refused_unless_allowed(monkeypatch, tmp_path):
+    from ebook_processor.prep import epubcheck
+
+    monkeypatch.delenv("EBOOK_PROCESSOR_TESTS_MAY_DOWNLOAD", raising=False)
+    install_guard(monkeypatch.setattr)
+    with pytest.raises(epubcheck.EpubcheckUnavailable, match="the tests do not download"):
+        epubcheck._download(epubcheck.EPUBCHECK_URL, tmp_path / "x.zip")
+    assert not (tmp_path / "x.zip").exists()
+
+
+def test_importing_the_main_module_runs_nothing(capsys):
+    import importlib
+
+    import ebook_processor.__main__ as main
+
+    importlib.reload(main)
+    assert capsys.readouterr() == ("", "")
+
+
+def test_serve_takes_its_default_library_when_it_runs(monkeypatch, tmp_path):
+    from ebook_processor import cli, client
+    from ebook_processor.web import server
+
+    seen = []
+    monkeypatch.setattr(client, "DEFAULT_DATA", tmp_path / "chosen")
+    monkeypatch.setattr(server, "serve", lambda data, *rest: seen.append(data))
+    assert cli.main(["serve", "--no-open"]) == 0
+    assert seen == [(tmp_path / "chosen").resolve()]

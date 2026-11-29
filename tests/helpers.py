@@ -3,11 +3,15 @@
 from __future__ import annotations
 
 import json
+import os
+import shlex
+import shutil
 import subprocess
 import sys
 import threading
 import time
 from pathlib import Path
+from typing import Any, Callable
 
 from ebook_processor.llm import ScriptedBackend
 from ebook_processor.runner import run_book
@@ -16,6 +20,76 @@ from tests.paths import FIXTURE, REPO
 from tests.scripted import Script
 
 SHORT = from_options(density="short")
+
+# --------------------------------------------------------------------------
+# The guards: no test, and no process a test starts, asks a real model, downloads, or uses the real library
+
+MAY_DOWNLOAD = "EBOOK_PROCESSOR_TESTS_MAY_DOWNLOAD"  # set on GitHub: the tests may fetch EPUBCheck there, once
+
+
+def real_tools() -> set[str]:
+    """The real paths of Claude Code and Codex on this computer, and on Windows the ``codex.exe`` that the
+    product starts in place of the ``codex.cmd`` script (``llm.native_codex``)."""
+    from ebook_processor.llm import native_codex
+
+    found = {shutil.which(name) for name in ("claude", "codex")} - {None}
+    native = native_codex(shutil.which("codex") or "")
+    return {os.path.realpath(path) for path in found | ({native} if native else set())}
+
+
+def _first_word(args: Any, shell: bool) -> str:
+    if isinstance(args, (str, bytes, os.PathLike)):
+        text = os.fsdecode(args)
+        if not shell:
+            return text
+        try:
+            words = shlex.split(text, posix=os.name != "nt")
+        except ValueError:
+            words = text.split()
+        return words[0].strip('"') if words else ""
+    first = next(iter(args), "")
+    return os.fsdecode(first) if first else ""
+
+
+def guarded(real: type, tools: set[str]) -> type:
+    """A ``subprocess.Popen`` that refuses to start any program of ``tools`` (real paths), by whatever path, link
+    or shell string it is named."""
+
+    class Guarded(real):  # type: ignore[misc, valid-type]
+        def __init__(self, args: Any, *more: Any, **how: Any):
+            first = _first_word(args, bool(how.get("shell")))
+            found = shutil.which(first) if first else None
+            if found is not None and os.path.realpath(found) in tools:
+                raise AssertionError(f"a test tried to start {found}: no test asks a real model. Give the run a stand-in "
+                                     "(tests/scripted.py), or runner.default_backend one (tests/helpers.py: scripted_tools).")
+            super().__init__(args, *more, **how)
+
+    return Guarded
+
+
+def install_guard(setattr: Callable[[Any, str, Any], None] = setattr, data: Path | None = None) -> None:
+    """Put the guards in place in this process: a test's (``tests/conftest.py`` gives ``monkeypatch.setattr``, so
+    that they are taken away after the test) or a process a test started (``COMMAND``, ``prep_command``).
+
+    Starting Claude Code or Codex fails at once. EPUBCheck is downloaded only where ``MAY_DOWNLOAD`` says so.
+    ``data`` is the library a command uses when none is named."""
+    from ebook_processor import client
+    from ebook_processor.prep import epubcheck
+
+    setattr(subprocess, "Popen", guarded(subprocess.Popen, real_tools()))
+    if os.environ.get(MAY_DOWNLOAD) != "1":
+        def refuse(url: str, target: Path) -> None:
+            raise epubcheck.EpubcheckUnavailable(f"the tests do not download {url}: set {MAY_DOWNLOAD}=1 to allow it")
+        setattr(epubcheck, "_download", refuse)
+    if data is not None:
+        setattr(client, "DEFAULT_DATA", data)
+
+
+def child_environment(base: dict[str, str] | None = None) -> dict[str, str]:
+    """The environment for a process a test starts (``base``, or this process's): a download is never allowed
+    there."""
+    return {name: value for name, value in (os.environ if base is None else base).items() if name != MAY_DOWNLOAD}
+
 
 
 def run(tmp_path: Path, script: Script | None = None, settings: Settings = SHORT, epub: Path = FIXTURE, **kwargs):
@@ -85,6 +159,8 @@ class Terminal:
 COMMAND = """
 import faulthandler, pathlib, sys, time
 faulthandler.dump_traceback_later(40, file=sys.stderr)  # for a command that hangs: where each thread stands
+from tests.helpers import install_guard
+install_guard(data=pathlib.Path(sys.argv[2]))
 from ebook_processor import cli, client
 from ebook_processor.llm import ScriptedBackend
 from tests.scripted import Script
@@ -105,15 +181,17 @@ def factory(settings):
 
 
 client.BACKEND_FACTORY = factory
-sys.exit(cli.main(sys.argv[2:]))
+sys.exit(cli.main(sys.argv[3:]))
 """
 
 
 def command(tmp_path: Path, *argv) -> tuple[subprocess.Popen, Path]:
-    """Start a command in a process of its own; gives the process and the gate its model waits for."""
+    """Start a command in a process of its own; gives the process and the gate its model waits for. Its library,
+    when the command names none, is ``tmp_path / "default-library"``."""
     gate = tmp_path / "gate" / "open"
     gate.parent.mkdir(exist_ok=True)
-    process = subprocess.Popen([sys.executable, "-c", COMMAND, str(gate), *[str(a) for a in argv]], cwd=REPO,
+    process = subprocess.Popen([sys.executable, "-c", COMMAND, str(gate), str(tmp_path / "default-library"),
+                                *[str(a) for a in argv]], cwd=REPO, env=child_environment(),
                                stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
     return process, gate
 

@@ -266,7 +266,7 @@ def make_parser() -> argparse.ArgumentParser:
     p.add_argument("--port", type=int, default=8765, help="port to listen on (default: 8765)")
     p.add_argument("--host", default="127.0.0.1", help="address to listen on (default: 127.0.0.1, this computer only). Any other address opens "
                         "the app, which has no password, to everyone who can reach that address")
-    p.add_argument("--data", type=Path, default=Path.home() / "ebook-processor-runs",
+    p.add_argument("--data", type=Path, default=None,
                    help="folder that holds the runs (default: ~/ebook-processor-runs)")
     p.add_argument("--notes", type=Path, default=None, metavar="FOLDER",
                    help="the notes folder to use from now on (default: the one set in Settings, or "
@@ -611,7 +611,7 @@ def cmd_rebuild(args: argparse.Namespace) -> int:
 
 def cmd_serve(args: argparse.Namespace) -> int:
     from .web.server import serve
-    serve(args.data.expanduser().resolve(), args.host, args.port, not args.no_open,
+    serve((args.data or client.DEFAULT_DATA).expanduser().resolve(), args.host, args.port, not args.no_open,
           args.notes.expanduser().resolve() if args.notes else None)
     return EXIT_OK
 

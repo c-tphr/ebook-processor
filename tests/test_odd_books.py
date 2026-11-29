@@ -135,3 +135,13 @@ def test_a_tag_keeps_the_letters_of_every_script():
     assert slug("The Lighthouse Keeper's Almanac") == "the-lighthouse-keeper-s-almanac"
     assert slug("Война и мир") == "война-и-мир" and slug("灯台守の記録") == "灯台守の記録" and slug("Café: 1911") == "café-1911"
     assert slug("!!!") == "book"
+
+
+def test_the_readers_search_marks_the_right_words_after_a_dotted_capital_i(tmp_path):
+    """io-F13: "İ" folds to two characters, so every place after it was one off."""
+    from ebook_processor.reading import ReadingBook
+    text = "İstanbul has a lighthouse. The keeper trims the wick at dusk and logs the hour. " * 30
+    epub = make_epub(tmp_path / "i.epub", [("c1.xhtml", xhtml(f"<h1>İzmir</h1><p>{text}</p>"))])
+    book = ReadingBook(load_book(epub), {}, "i.epub")
+    hit = book.search("TRIMS the wick")[0]
+    assert hit["match"] == "trims the wick" and hit["before"].endswith("The keeper ")

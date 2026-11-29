@@ -89,6 +89,17 @@ CI after the second report: runs 149, 150 and 151 each failed in one job, each o
 
 The two points of the first report are settled in D2's follow-up (f02a561). The point on D9 of the second report is settled by a test (f0de361): the stage after the check loop writes the cue a revision dropped, and a stop between the loop and the stage leaves the stage to be taken up. The point on E17 (what converts old stored names once) belongs to E17, which is not started.
 
+## Tests that failed once in CI
+
+Each failed in one job of one run, in a test the package of that run did not touch, and passed in the runs before and after.
+
+| Run | Job | Test |
+| --- | --- | --- |
+| 149 (46315268429) | ubuntu-latest, Python 3.13 | `tests/test_running.py::test_two_commands_started_in_the_same_instant_take_turns` (one of the two commands ended with status 1) |
+| 150 (46317137293) | webkit on macos-latest | `tests/browser/test_app.py::test_a_book_is_added_through_the_form_and_ends_up_with_its_files` (timed out waiting for the run's page) |
+
+Run 151 failed in Firefox on Windows on a test written in D2's follow-up; that test was mended (261a87e).
+
 ## Departures from the plan
 
 - A10 and A11 are one commit. C4 is one commit and a fix commit. K6 (pytest-xdist) was not tried. In A4, the routes and messages of the follow-up's section 4 (vault/cite and the list of item 16) are not written.

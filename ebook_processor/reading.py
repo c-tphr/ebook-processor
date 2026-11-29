@@ -109,7 +109,7 @@ class ReadingBook:
         raise ReadingError(f"no image at {path}")
 
     def search(self, query: str, limit: int = 60) -> list[dict[str, Any]]:
-        needle = " ".join(query.lower().split())
+        needle = " ".join(query.casefold().split())
         out: list[dict[str, Any]] = []
         if len(needle) < 2:
             return out
@@ -118,12 +118,15 @@ class ReadingBook:
                 if block.placeholder is not None:
                     continue
                 text = " ".join(block.words)
-                at = text.lower().find(needle)
-                if at < 0:
+                folded, where = _folded(text)
+                found = folded.find(needle)
+                if found < 0:
                     continue
-                lo, hi = max(0, at - 60), min(len(text), at + len(needle) + 80)
+                # one folding on both sides, and the place mapped back: "İ" folds to two characters
+                at, end = where[found], where[found + len(needle) - 1] + 1
+                lo, hi = max(0, at - 60), min(len(text), end + 80)
                 out.append({"chapter": sd.index, "word": block.start, "before": ("…" if lo else "") + text[lo:at],
-                            "match": text[at : at + len(needle)], "after": text[at + len(needle) : hi] + ("…" if hi < len(text) else "")})
+                            "match": text[at:end], "after": text[end:hi] + ("…" if hi < len(text) else "")})
                 if len(out) >= limit:
                     return out
         return out
@@ -133,6 +136,16 @@ class ReadingBook:
             if sd.index == index and sd.doc is not None:
                 return sd
         raise ReadingError(f"no chapter {index}")
+
+
+def _folded(text: str) -> tuple[str, list[int]]:
+    """``text`` case-folded, and for each character of the result the place of the character it came from."""
+    parts, where = [], []
+    for i, ch in enumerate(text):
+        f = ch.casefold()
+        parts.append(f)
+        where += [i] * len(f)
+    return "".join(parts), where
 
 
 def open_reading_book(path: Path) -> ReadingBook:

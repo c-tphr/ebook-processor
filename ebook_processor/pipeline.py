@@ -33,7 +33,7 @@ from . import __version__, prompts
 from . import forms as qforms
 from . import pathway
 from .content import export_images
-from .llm import Backend, BackendCancelled, Completion
+from .llm import Backend, BackendCancelled, BackendError, Completion
 from .prep import checkpoints as cp
 from .prep.build import _preflight
 from .prep.draft import check_draft
@@ -428,7 +428,7 @@ def new_state(book: Book, settings: Settings, steer: Steer | None = None,
         "next": {"section": 1, "checkpoint": 1},
         "exclusions_reviewed": False,
         "warnings": [],
-        "usage": {**_totals(), "by_role": {}, "models": {}},
+        "usage": {**_totals(), "by_role": {}, "models": {}, "again": [], "longest_seconds": 0.0, "failed": _failed()},
     }
 
 
@@ -448,8 +448,27 @@ def load_state(work: Path) -> dict[str, Any] | None:
     return state
 
 
+def _failed() -> dict[str, Any]:
+    """The tries of calls that failed and were made again, or given up: what they cost as far as the tool said."""
+    return {"calls": 0, "cost_usd": 0.0, "input_tokens": 0, "output_tokens": 0}
+
+
+def count_failed(usage: dict[str, Any], tries: list[Completion]) -> None:
+    """Add failed tries of a call to a run's ``failed`` (a run of an older version has none yet)."""
+    if not tries:
+        return
+    failed = usage.setdefault("failed", _failed())
+    for t in tries:
+        failed["calls"] += 1
+        failed["cost_usd"] = round(failed["cost_usd"] + t.cost_usd, 6)
+        failed["input_tokens"] += t.input_tokens
+        failed["output_tokens"] += t.output_tokens
+
+
 def count_call(usage: dict[str, Any], role: str, completion: Completion) -> None:
-    """Add one call to a run's totals."""
+    """Add one call to a run's totals, its failed tries to ``failed``, and keep the longest call's time."""
+    count_failed(usage, completion.failed)
+    usage["longest_seconds"] = round(max(usage.get("longest_seconds", 0.0), completion.seconds), 1)
     per = usage["by_role"].setdefault(role, _totals())
     for target in (usage, per):
         target["calls"] += 1
@@ -472,6 +491,12 @@ def add_usage(usage: dict[str, Any], other: dict[str, Any]) -> None:
         target["seconds"] = round(target.get("seconds", 0.0) + source.get("seconds", 0.0), 1)
 
     add(usage, other)
+    usage["longest_seconds"] = max(usage.get("longest_seconds", 0.0), other.get("longest_seconds", 0.0))  # not a sum
+    usage.setdefault("again", []).extend(other.get("again", []))
+    failed = usage.setdefault("failed", _failed())
+    for key in ("calls", "input_tokens", "output_tokens"):
+        failed[key] += other.get("failed", {}).get(key, 0)
+    failed["cost_usd"] = round(failed["cost_usd"] + other.get("failed", {}).get("cost_usd", 0.0), 6)
     for role, per in other.get("by_role", {}).items():
         add(usage["by_role"].setdefault(role, _totals()), per)
     if other.get("unpriced_calls"):
@@ -596,9 +621,20 @@ class Run:
                                                model=model or self.settings.model, read_dir=self.read_dir)
         except BackendCancelled:  # stopped while the call was running or waiting for the network
             raise Cancelled() from None
+        except BackendError as exc:  # given up: what its tries cost is still the run's
+            with self.lock:
+                count_failed(self.state["usage"], getattr(exc, "failed", []))
+            raise
         with self.lock:
             count_call(self.state["usage"], role, completion)
         return completion
+
+    def asked_again(self, role: str, where: dict[str, Any], why: str, message: str) -> None:
+        """Record that a part or a batch is sent again because its reply could not be used: ``where`` is
+        ``{"part": key}`` or ``{"batch": ids}``, ``why`` the first problem, ``chars`` the size of what is sent."""
+        with self.lock:
+            self.state["usage"].setdefault("again", []).append(
+                {"role": role, **where, "why": " ".join(why.split())[:300], "chars": len(message)})
 
     def every(self) -> list[dict[str, Any]]:
         """Every question of the run: the practice questions, then the ephemeral ones."""
@@ -787,14 +823,18 @@ class Run:
         structural: list[str] = []
         flaws: list[tuple[int, Any, str]] = []
         shown = {b.ref for _, blocks in context or [] for b in blocks}
-        for _ in range(DRAFT_ATTEMPTS):
+        why = ""
+        for attempt in range(DRAFT_ATTEMPTS):
             message = prompts.draft_message(self.book, groups, self.settings, self.images, continues, previous,
                                             feedback, self.steer, context)
+            if attempt:
+                self.asked_again("draft", {"part": key}, why, message)
             reply = self.call("draft", system, message, prompts.draft_schema(self.settings)).data
             ranges, structural, flaws = check_part(reply, groups, continues is not None, self.settings, shown)
             # a problem that is no reason to leave a question out is no reason to draft the part again either
             if not structural and all(k is None for _, k, _ in flaws):
                 return ranges
+            why = (structural + [m for _, _, m in flaws])[0]
             feedback = "\n".join(f"- {p}" for p in structural + [m for _, _, m in flaws])
             feedback += "\n\nYour earlier reply:\n" + json.dumps(reply, ensure_ascii=False)[:60000]
         if structural:
@@ -950,12 +990,16 @@ class Run:
         feedback = None
         usable: dict[str, dict[str, Any]] = {}
         sections: dict[str, dict[str, Any]] = {}
-        for _ in range(2):
-            reply = self.call("check", system, prompts.check_message(self.book, items, self.settings, self.images,
-                                                                     feedback, self.practice()), prompts.check_schema(self.settings)).data
+        why = ""
+        for attempt in range(2):
+            message = prompts.check_message(self.book, items, self.settings, self.images, feedback, self.practice())
+            if attempt:
+                self.asked_again("check", {"batch": ", ".join(wanted)}, why, message)
+            reply = self.call("check", system, message, prompts.check_schema(self.settings)).data
             usable, sections, problems = read_check(reply, wanted, judge, prompts.criteria(self.settings))
             if not problems:
                 break
+            why = problems[0]
             feedback = "\n".join(f"- {p}" for p in problems)
         with self.lock:
             for qid, (q, _) in wanted.items():
@@ -985,12 +1029,16 @@ class Run:
         wanted = {q["id"]: (q, self.inside(item, q, citing=False)) for item in items for q in item["failed"]}
         feedback = None
         good: dict[str, dict[str, Any]] = {}
-        for _ in range(2):
-            reply = self.call("revise", system, prompts.revise_message(self.book, items, self.settings, self.images,
-                                                                       feedback, self.practice()), prompts.revise_schema(self.settings)).data
+        why = ""
+        for attempt in range(2):
+            message = prompts.revise_message(self.book, items, self.settings, self.images, feedback, self.practice())
+            if attempt:
+                self.asked_again("revise", {"batch": ", ".join(wanted)}, why, message)
+            reply = self.call("revise", system, message, prompts.revise_schema(self.settings)).data
             good, problems = read_revisions(reply, wanted, self.settings.forms, self.settings.pathway, self.settings.ephemeral_forms)
             if not problems:
                 break
+            why = problems[0]
             feedback = "\n".join(f"- {p}" for p in problems)
         with self.lock:
             for qid, (q, _) in wanted.items():

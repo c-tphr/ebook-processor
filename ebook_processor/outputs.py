@@ -396,6 +396,7 @@ def report_markdown(r: dict[str, Any]) -> str:
         ("Models", models),
         ("Calls to the models", f"{u['calls']} ({u['input_tokens']:,} tokens in, {u['output_tokens']:,} out; "
                                 f"{_price(u)}{u['seconds'] / 60:.0f} minutes of model time)"),
+        *_retry_rows(u),
         ("Tool", f"ebook-processor {r['tool_version']}, run {r['run_id']}, {r['generated']}"),
     ])
     if r.get("steer"):
@@ -406,6 +407,27 @@ def report_markdown(r: dict[str, Any]) -> str:
         if r["steer"]["chapters"]:
             lines += ["**Parts of the book it bears on most**", ""] + [f"- {c['doc']}: {c['why']}" for c in r["steer"]["chapters"]] + [""]
     return "\n".join(lines).rstrip() + "\n"
+
+
+def _retry_rows(u: dict[str, Any]) -> list[tuple[str, str]]:
+    """The rows of the report on what was asked again, the longest call and the tries that failed. A run of an
+    older version has none of them."""
+    rows = []
+    if "again" in u:
+        by_role: dict[str, int] = {}
+        for entry in u["again"]:
+            by_role[entry["role"]] = by_role.get(entry["role"], 0) + 1
+        whys = "; ".join(f"{e['role']} {e.get('part') or e.get('batch')}: {e['why']}" for e in u["again"][:5])
+        rows.append(("Asked again after a reply that could not be used",
+                     "never" if not u["again"] else
+                     f"{len(u['again'])} times ({', '.join(f'{n} {role}' for role, n in sorted(by_role.items()))}). {whys}"))
+    if "longest_seconds" in u:
+        rows.append(("The longest call", f"{u['longest_seconds']:.0f} seconds"))
+    if "failed" in u:
+        f = u["failed"]
+        rows.append(("Tries that failed and were made again", "none" if not f["calls"] else
+                     f"{f['calls']} ({f['input_tokens']:,} tokens in, {f['output_tokens']:,} out; about ${f['cost_usd']:.2f} at API list prices)"))
+    return rows
 
 
 def load_report(out_dir: Path, source_file: str) -> dict[str, Any] | None:

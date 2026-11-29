@@ -12,7 +12,7 @@ import threading
 from http import HTTPStatus
 from typing import Any
 
-from .. import editing, notes, reading, srs
+from .. import editing, notes, reading, srs, usage
 from .. import highlight_questions as hq
 from .. import steer as steering
 from ..llm import BackendCancelled, UsageLimitError
@@ -76,7 +76,7 @@ class Questions:
         """The run's settings, a backend for a call the reader asked for, and what the reader wanted from the book."""
         job = self.get(job_id)
         settings = Settings.from_json(job["settings"])
-        return settings, self._backend(settings, roles), self._run_steer(job)
+        return settings, usage.Counted(self._backend(settings, roles), self.data), self._run_steer(job)  # outside a run
 
     def book_question(self, job_id: str, qid: str) -> dict[str, Any]:
         """A question as the editor shows it, with whether the reader has answered or practised it."""
@@ -299,7 +299,7 @@ class Questions:
                 manifest = hq.with_questions(book.manifest(), store)
             if highlight is None:
                 return
-            backend = self._backend(settings, ["draft", "check"] if auto else ["draft"], cancel)
+            backend = usage.Counted(self._backend(settings, ["draft", "check"] if auto else ["draft"], cancel), self.data)
             made = hq.propose(backend, book, manifest, store, highlight, settings, steer, instruction)
             parsed = book.book  # read for the model's task: held here, so that the passage below needs no reading
             with self.lock:

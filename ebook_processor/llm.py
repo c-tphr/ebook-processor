@@ -66,6 +66,7 @@ class Completion:
     output_tokens: int = 0
     seconds: float = 0.0
     priced: bool = True  # False when the tool reports no price for the call (Codex), so ``cost_usd`` says nothing
+    failed: list["Completion"] = field(default_factory=list)  # the tries before this one that failed, with what they cost
 
 
 class Backend(Protocol):
@@ -333,16 +334,22 @@ def _with_retries(tool: str, role: str, retries: int, backoff: tuple[float, ...]
         if cancel is not None and cancel.is_set():
             raise BackendCancelled("the run was stopped")
 
-    attempt = 0
+    attempt, failed = 0, []  # failed: what the tries that failed cost, as far as the tool said (``exc.spent``)
     while True:
         if cancel is not None and cancel.is_set():
             raise BackendCancelled("the run was stopped")
         try:
-            return once()
+            done = once()
+            if failed and isinstance(done, Completion):
+                done.failed = failed + done.failed
+            return done
         except (UsageLimitError, BackendUnavailable, BackendCancelled):
             raise
         except BackendError as exc:
+            if getattr(exc, "spent", None) is not None:
+                failed.append(exc.spent)
             if not getattr(exc, "transient", False):
+                exc.failed = failed  # type: ignore[attr-defined]
                 raise
             last, most = str(exc), getattr(exc, "most", retries)
         if link is not None and link.down():
@@ -350,7 +357,9 @@ def _with_retries(tool: str, role: str, retries: int, backoff: tuple[float, ...]
             continue
         attempt += 1
         if attempt > min(retries, most):
-            raise BackendError(f"{tool} did not answer the {role} request after {attempt} attempts: {last}")
+            gave_up = BackendError(f"{tool} did not answer the {role} request after {attempt} attempts: {last}")
+            gave_up.failed = failed  # type: ignore[attr-defined]
+            raise gave_up
         pause(backoff[min(attempt - 1, len(backoff) - 1)])
 
 
@@ -509,18 +518,10 @@ class ClaudeCodeBackend:
             text = (proc.stderr or proc.stdout or "").strip()[-600:]
             raise self._classify(text or f"Claude Code exited with status {proc.returncode} and no output", None,
                                  self.version)
-        if result.get("is_error") or proc.returncode != 0:
-            raise self._classify(str(result.get("result") or result.get("subtype") or proc.stderr.strip()[-600:]),
-                                 result.get("api_error_status"), self.version)
-        data = result.get("structured_output")
-        if not isinstance(data, dict):
-            data = extract_json(str(result.get("result") or ""))
-        if data is None:
-            raise _transient("the reply held no JSON object")
         usage = result.get("usage") or {}
         models = result.get("modelUsage") or {}
-        return Completion(
-            data=data,
+        made = Completion(
+            data={},
             model=max(models, key=lambda m: models[m].get("outputTokens", 0)) if models else None,
             cost_usd=float(result.get("total_cost_usd") or 0.0),
             input_tokens=int(usage.get("input_tokens", 0)) + int(usage.get("cache_creation_input_tokens", 0))
@@ -528,6 +529,20 @@ class ClaudeCodeBackend:
             output_tokens=int(usage.get("output_tokens", 0)),
             seconds=seconds,
         )
+        if result.get("is_error") or proc.returncode != 0:
+            exc = self._classify(str(result.get("result") or result.get("subtype") or proc.stderr.strip()[-600:]),
+                                 result.get("api_error_status"), self.version)
+            exc.spent = made  # type: ignore[attr-defined]  # a failed try is paid for too
+            raise exc
+        data = result.get("structured_output")
+        if not isinstance(data, dict):
+            data = extract_json(str(result.get("result") or ""))
+        if data is None:
+            exc = _transient("the reply held no JSON object")
+            exc.spent = made  # type: ignore[attr-defined]
+            raise exc
+        made.data = data
+        return made
 
     @staticmethod
     def _classify(message: str, status: Any, version: str | None = None) -> BackendError:

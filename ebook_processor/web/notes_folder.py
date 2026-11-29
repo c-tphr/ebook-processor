@@ -13,7 +13,7 @@ from http import HTTPStatus
 from pathlib import Path
 from typing import Any
 
-from .. import assist, bookfile, notes, process, reading, srs
+from .. import assist, bookfile, notes, process, reading, srs, usage
 from .. import highlight_questions as hq
 from .. import steer as steering
 from ..llm import BackendError
@@ -516,7 +516,7 @@ class NotesFolder:
         """The settings and a backend for a call the reader asked for: the models of the Add a book tab."""
         settings = self.question_settings()
         try:
-            return settings, self._backend(settings, roles)
+            return settings, usage.Counted(self._backend(settings, roles), self.data)  # counted in usage.json
         except BackendError as exc:
             raise ApiError(HTTPStatus.BAD_GATEWAY, f"The model could not be asked: {exc}") from exc
 

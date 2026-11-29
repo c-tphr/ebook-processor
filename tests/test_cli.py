@@ -13,7 +13,7 @@ import pytest
 from ebook_processor import cli, runner
 from ebook_processor.runner import try_chapter
 from ebook_processor.steer import Steer
-from tests.helpers import run
+from tests.helpers import Terminal, run
 from tests.paths import FIXTURE
 from tests.scripted import Script
 from tests.sources.makers import CLUTTER, MARKDOWN, PAGES, TEXT_BOOK, body
@@ -53,6 +53,28 @@ def test_the_command_line_estimates_and_lists_the_chapters(capsys):
     assert cli.main(["estimate", str(FIXTURE), "--density", "short", "--max-questions", "8"]) == 0
     out = capsys.readouterr().out
     assert "about 3 to 4 sections" in out and "(at most 8 at a checkpoint)" in out and "    3      608 words  The Fog Season" in out
+
+
+def test_the_end_of_the_input_at_a_reading_starts_nothing(tmp_path, monkeypatch, capsys):
+    script = Script()
+    roles: list[str] = []
+
+    class Backend:
+        def check_available(self, models=None):
+            return None
+
+        def complete(self, **kw):
+            roles.append(kw["role"])
+            return script.backend().complete(**kw)
+    monkeypatch.setattr(cli, "ready_backend", lambda *a, **k: Backend())
+    args = [str(FIXTURE), "-o", str(tmp_path / "out"), "--density", "short", "--purpose", "How the lamp is kept."]
+    for typed in ((Terminal.END,), ("", Terminal.END), ("", "f", Terminal.END)):   # at each of the three prompts
+        Terminal(monkeypatch, *typed)
+        roles.clear()
+        assert cli.main(args) == 3
+        said = capsys.readouterr().err
+        assert "The model asks" in said and "nothing was started" in said and roles == ["reading"]
+    assert not (tmp_path / "out" / "work" / "state.json").exists()
 
 
 def test_the_command_line_shows_the_reading_and_tries_a_chapter(tmp_path, monkeypatch, capsys):

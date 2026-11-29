@@ -429,6 +429,15 @@ def test_at_a_terminal_the_models_choice_of_paragraphs_is_confirmed_first(make_k
     assert "To name the paragraphs yourself, give --passage REF ..." in said.err and "c0002-p2" not in kit.ids()
     assert kit.q(*add) == 0 and kit.question("c0002-p2")["supporting_paragraphs"] == ["d02-p006"]
     assert kit.q(*add, "--yes") == 0 and answers == [] and "c0002-p3" in kit.ids()                     # not asked
+    # the end of the input is not "Enter": nothing is added
+    monkeypatch.setattr("builtins.input", ended)
+    capsys.readouterr()
+    assert kit.q(*add) == 0 and "c0002-p4" not in kit.ids()
+    assert "Nothing was added." in capsys.readouterr().out
+
+
+def ended(*args):
+    raise EOFError
 
 
 @pytest.mark.parametrize("where", WHERE)
@@ -622,9 +631,15 @@ def test_a_question_of_another_kind_than_the_practice_kinds_is_kept_as_the_setti
             "Enter: keep its kind   r: have the model rewrite it in a practice kind >") in said.err
     assert qforms.form_of(kit.question("c0001-p3")) == "open"
     assert kit.q("keep", gate, "--as-written") == 0 and kit.question("c0001-p4")["form"] == "choice" and answers == []
+    # the end of the input keeps nothing: it is not "Enter"
+    assert kit.q("delete", "c0001-p4") == 0
+    monkeypatch.setattr("builtins.input", ended)
+    capsys.readouterr()
+    with pytest.raises(editing.EditError, match="the input ended"):          # cli.main says it and exits with 1
+        kit.q("keep", gate, "--as-written")
+    assert "c0001-p4" not in kit.ids()
     # --in-practice-kind asks for the rewrite whatever the setting says, also together with a wish
     monkeypatch.setattr(cli_questions, "at_terminal", lambda: False)
-    assert kit.q("delete", "c0001-p4") == 0
     kit.saved(promote_kind="keep")
     assert kit.q("keep", gate, "--in-practice-kind", "--wish", "the lie at the gate") == 0
     made = kit.question("c0001-p4")

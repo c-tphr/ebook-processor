@@ -230,8 +230,9 @@ def test_at_a_terminal_the_reader_confirms_changes_or_passes_the_reading(form, m
     # the stand-in's reading asks the reader one question: the first line typed is the answer to it (none here)
     terminal = Terminal(monkeypatch, "", "")                                # Enter: use the reading
     assert run(FIXTURE, *SHORT, *purpose, data=form) == 0
-    assert "The model asks" in terminal.asked[0] and "use this reading" in terminal.asked[1]
-    assert "How your wishes were read" in capsys.readouterr().err
+    said = capsys.readouterr().err                                           # the prompts go to the standard error
+    assert len(terminal.asked) == 2 and "The model asks" in said and "use this reading" in said
+    assert "How your wishes were read" in said
     first = books(form)[0]
     assert state(form, first["id"])["steer"].get("reading")
     terminal = Terminal(monkeypatch, "", "n")                               # go on without a reading
@@ -257,6 +258,40 @@ def test_at_a_terminal_the_reader_confirms_changes_or_passes_the_reading(form, m
     assert next(b for b in books(form) if b["id"] == waiting[0]["id"])["status"] == "done"
 
 
+@pytest.mark.parametrize("with_app", [False, True], ids=["alone", "app"])
+def test_the_end_of_the_input_leaves_the_book_for_later(with_app, tmp_path, monkeypatch, make_web_app, capsys):
+    roles: list[str] = []
+
+    def model(settings):
+        script = Script()
+        return ScriptedBackend(lambda role, *rest: roles.append(role) or script.reply(role, *rest))
+    data = library_with(model, with_app, tmp_path, monkeypatch, make_web_app)
+    purpose = ("--purpose", "I want to keep a lamp myself.")
+    for typed in ((Terminal.END,), ("", Terminal.END), ("", "f", Terminal.END)):   # at each of the three prompts
+        Terminal(monkeypatch, *typed)
+        roles.clear()
+        assert run(FIXTURE, *SHORT, *purpose, "--again", data=data) == 3
+        said = capsys.readouterr().err
+        assert "The model asks" in said and "It waits in the library" in said
+        assert roles == ["reading"]                                         # nothing was asked after the reading
+    assert [b["status"] for b in books(data)] == ["asking"] * 3
+    # a chapter tried, then the end of the input: the book waits, and nothing more is asked of the model
+    Terminal(monkeypatch, Terminal.END)
+    roles.clear()
+    assert run(FIXTURE, *SHORT, "--try-chapter", "2", "--again", data=data) == 0
+    asked = len(roles)
+    said = capsys.readouterr().err
+    assert "try chapter N" in said and "It waits in the library" in said
+    tried = next(b for b in books(data) if b["status"] == "tried")
+    Terminal(monkeypatch, "w", Terminal.END)
+    assert run("continue", tried["id"], data=data) == 0 and len(roles) == asked
+    assert "What do you want from this book" in capsys.readouterr().err
+    # removing a book: the end of the input is not "y"
+    Terminal(monkeypatch, Terminal.END)
+    assert run("remove", tried["id"], data=data) == 0 and "Nothing was removed." in capsys.readouterr().out
+    assert any(b["id"] == tried["id"] for b in books(data))
+
+
 # --------------------------------------------------------------------------
 # A chapter tried first
 
@@ -278,9 +313,10 @@ def test_at_a_terminal_the_reader_says_what_follows_a_tried_chapter(form, monkey
     # another chapter, then other wishes (their reading is confirmed), then leave it
     terminal = Terminal(monkeypatch, "t 99", "t 3", "w", "More about the weather.", "", "", "q")
     assert run(FIXTURE, *SHORT, "--try-chapter", "2", data=form) == 0
-    out = capsys.readouterr().out
+    said = capsys.readouterr()
+    out = said.out
     assert not terminal.typed and "The chapters: " in out                   # chapter 99 does not exist: they were listed
-    assert any("try chapter N" in a for a in terminal.asked) and any("What do you want from this book" in a for a in terminal.asked)
+    assert "try chapter N" in said.err and "What do you want from this book" in said.err
     book = books(form)[0]
     assert book["status"] == "tried" and "Section at d03" in out            # chapter 3 is the one that was tried last
     with client.open_library(form) as library:

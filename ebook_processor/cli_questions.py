@@ -36,6 +36,7 @@ from typing import Any, Callable, Iterator
 from urllib.parse import quote
 
 from . import client, editing, runner
+from .cli_library import ask
 from . import forms as qforms
 from .llm import BackendError
 from .pipeline import STATE_FILE
@@ -258,15 +259,6 @@ def note(text: str) -> None:
 
 def print_json(value: Any) -> None:
     print(json.dumps(value, ensure_ascii=False, indent=1))
-
-
-def ask(prompt: str) -> str:
-    """One line from the person at the terminal. The prompt goes to the standard error output."""
-    print(prompt, end=" ", file=sys.stderr, flush=True)
-    try:
-        return input().strip()
-    except EOFError:
-        return ""
 
 
 def _n(count: int, word: str) -> str:
@@ -875,7 +867,8 @@ def _add(args: argparse.Namespace, book: Any, raw: dict[str, Any], listed: dict[
     note("The model chose these paragraphs for the answer to rest on:\n" + _paragraph_list([p for p in listed["paragraphs"] if p["ref"] in chosen]))
     if at_terminal() and not args.yes:
         book.release()
-        if ask("Enter: add the question with these paragraphs   n: do not add it >").lower().startswith("n"):
+        answer = ask("Enter: add the question with these paragraphs   n: do not add it >")
+        if answer is None or answer.lower().startswith("n"):  # the end of the input adds nothing
             note("To name the paragraphs yourself, give --passage REF ...")
             return None
     return book.add({**raw, "passage": "pick", "supporting_paragraphs": chosen})
@@ -987,7 +980,10 @@ def _practice_kind(args: argparse.Namespace, book: Any, shown: dict[str, Any]) -
     book.release()
     note(f"Asked while reading, {shown['id']} is {KIND_WORDS[own]}. This book's practice questions are of these kinds: "
          + ", ".join(qforms.NAMES[f] for f in practice) + ".")
-    return ask("Enter: keep its kind   r: have the model rewrite it in a practice kind >").lower().startswith("r")
+    answer = ask("Enter: keep its kind   r: have the model rewrite it in a practice kind >")
+    if answer is None:
+        raise editing.EditError(f"Nothing was kept: the input ended before {shown['id']} could be kept.")
+    return answer.lower().startswith("r")
 
 
 def cmd_keep(args: argparse.Namespace) -> int:

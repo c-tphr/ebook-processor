@@ -38,6 +38,18 @@ def note(text: str) -> None:
     print(text, file=sys.stderr, flush=True)
 
 
+def ask(prompt: str) -> str | None:
+    """One line from the person at the terminal, without the spaces around it. The prompt goes to the standard
+    error, so that it is seen when the output goes to a file. None at the end of the input (Ctrl-D, or a script
+    that ran out of answers): the caller leaves the work for later, as if the person had answered "q"."""
+    print(prompt, end=" " if prompt and not prompt.endswith((" ", "\n")) else "", file=sys.stderr, flush=True)
+    try:
+        return input().strip()
+    except EOFError:
+        print(file=sys.stderr)
+        return None
+
+
 def data_of(args: argparse.Namespace) -> Path:
     return (getattr(args, "data", None) or client.DEFAULT_DATA).expanduser().resolve()
 
@@ -213,18 +225,22 @@ class Follower:
         if not self.asked:
             send({"action": "confirm"})
             return True
-        answers = [input(f"  The model asks: {question}\n  (Enter to pass) > ") for question in shown.get("questions") or []]
+        answers: list[str] = []
+        for question in shown.get("questions") or []:
+            answer = ask(f"  The model asks: {question}\n  (Enter to pass) > ")
+            if answer is None:
+                return self.later(job)
+            answers.append(answer)
         while True:
-            choice = input("Enter: use this reading   f: say what to change   n: go on without it   q: leave it for later > ").strip().lower()
-            if choice == "q":
-                note(f"It waits in the library. 'ebook-processor continue {job['id']}' takes it up again.")
-                self.ended[job["id"]] = {**job, "status": "stopped"}
-                return False
+            choice = ask("Enter: use this reading   f: say what to change   n: go on without it   q: leave it for later > ")
+            feedback = ask("What should change? > ") if (choice or "").lower() == "f" else ""
+            if choice is None or feedback is None or choice.lower() == "q":
+                return self.later(job)
+            choice = choice.lower()
             if choice == "n":
                 send({"action": "without"})
             elif choice == "f":
-                feedback = input("What should change? > ")
-                if not feedback.strip() and not any(a.strip() for a in answers):
+                if not feedback and not any(a.strip() for a in answers):
                     print("Nothing was said to change.")
                     continue
                 send({"action": "again", "answers": answers, "feedback": feedback})  # read again: the new reading is shown next
@@ -233,6 +249,12 @@ class Follower:
             else:
                 continue
             return True
+
+    def later(self, job: dict[str, Any]) -> bool:
+        """The reader leaves the book for later ("q", or the end of the input): it waits in the library."""
+        note(f"It waits in the library. 'ebook-processor continue {job['id']}' takes it up again.")
+        self.ended[job["id"]] = {**job, "status": "stopped"}
+        return False
 
     # ---- the chapter that was tried
 
@@ -249,8 +271,11 @@ class Follower:
             return False
         chapters = {c["index"]: c for c in job.get("chapters") or []}
         while True:
-            choice = input("\nEnter: process the whole book   t N: try chapter N   w: change what you want and try again   "
-                           "q: leave it for later > ").strip()
+            choice = ask("\nEnter: process the whole book   t N: try chapter N   w: change what you want and try again   "
+                         "q: leave it for later > ")
+            wish = ask("What do you want from this book? > ") if choice is not None and choice.lower() == "w" else ""
+            if choice is None or wish is None:
+                choice = "q"
             if not choice:
                 go({"next": "whole"})
                 return True
@@ -259,7 +284,6 @@ class Follower:
                 self.ended[job["id"]] = {**job, "status": "done"}
                 return False
             if choice.lower() == "w":
-                wish = input("What do you want from this book? > ")
                 self.library.call("PUT", f"/jobs/{job['id']}/steer", {"purpose": wish, "next": "trial", "doc": (job.get("trial") or {}).get("doc")})
                 return True
             head, _, number = choice.partition(" ")
@@ -453,7 +477,7 @@ def cmd_remove(args: argparse.Namespace) -> int:
         if not args.yes:
             if not sys.stdin.isatty():
                 raise PipelineError(f"Removing {job['title']} deletes its questions, your place in it and its cards. Give --yes to do it.")
-            if input(f"Remove {job['title']} ({job['id']}) with its questions, your place in it and its cards? y/N > ").strip().lower() != "y":
+            if (ask(f"Remove {job['title']} ({job['id']}) with its questions, your place in it and its cards? y/N > ") or "").lower() != "y":
                 print("Nothing was removed.")
                 return EXIT_OK
         library.call("DELETE", f"/jobs/{job['id']}")

@@ -138,7 +138,11 @@ def scripted_tools(monkeypatch) -> None:
 
 
 class Terminal:
-    """A terminal with a person at it: what they type, in order, and what they were asked."""
+    """A terminal with a person at it: what they type, in order, and what they were asked. ``Terminal.END`` among
+    the lines typed is the end of the input there (Ctrl-D, or a script that ran out of answers). The prompts
+    themselves go to the standard error: a test reads them there."""
+
+    END = "\x04"  # Ctrl-D
 
     def __init__(self, monkeypatch, *typed: str):
         self.typed, self.asked = list(typed), []
@@ -151,7 +155,10 @@ class Terminal:
     def answer(self, prompt: str = "") -> str:
         self.asked.append(prompt)
         assert self.typed, f"nothing left to type for: {prompt}"
-        return self.typed.pop(0)
+        typed = self.typed.pop(0)
+        if typed == self.END:
+            raise EOFError
+        return typed
 
 
 # A command as a process of its own, as it is in life. Its stand-in for the model says that it was called by making

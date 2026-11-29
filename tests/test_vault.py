@@ -623,3 +623,30 @@ def test_search_makes_a_snippet_for_the_notes_it_shows_only(tmp_path, monkeypatc
     monkeypatch.setattr(V, "_snippet", lambda *a: (made.append(1), real(*a))[1])
     found = vault.search("lamp", limit=10)
     assert len(found["notes"]) == 10 and found["more"] and all("lamp" in n["snippet"] for n in found["notes"]) and len(made) == 10
+
+
+@pytest.mark.parametrize("copy_name", ["Prices carry information 1", "A copy of Prices carry information",
+                                       "prices carry information (copy)"])
+def test_a_copy_of_a_note_made_by_hand_does_not_take_the_originals_id(vault, copy_name):
+    import shutil
+
+    nid = vault.create("Prices carry information", "The original.")["id"]
+    original = vault.root / "Prices carry information.md"
+    shutil.copy(original, vault.root / f"{copy_name}.md")      # whatever the order of the names on this system
+    vault.refresh(force=True)
+    assert vault.by_id[nid].path == "Prices carry information.md"
+    assert vault.by_name[V.key(copy_name)][0].provisional
+
+
+def test_of_two_files_with_one_id_that_the_app_has_not_seen_the_older_keeps_it(tmp_path):
+    import shutil
+
+    first = Vault(tmp_path / "notes")
+    first.ensure()
+    nid = first.create("Zebra", "The original.")["id"]
+    old = (vault_file := first.root / "Zebra.md").stat().st_mtime - 60
+    os.utime(vault_file, (old, old))
+    shutil.copy(vault_file, first.root / "Aardvark.md")         # newer, and first by name
+    fresh = Vault(tmp_path / "notes")                           # an app started afresh knows neither
+    fresh.refresh(force=True)
+    assert fresh.by_id[nid].path == "Zebra.md"

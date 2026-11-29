@@ -391,3 +391,24 @@ def test_the_model_finds_connections_answers_from_the_notes_and_writes_a_notes_q
     assert helped("GET", "/api/practice")[1]["card"] is None
     assert helped("PUT", f"/api/assist/questions/{q['id']}", json_body={"accept": True})[0] == 404
     assert helped("DELETE", f"/api/assist/questions/{q['id']}")[1]["questions"] == [] and helped("DELETE", "/api/assist/questions/nq00000000")[0] == 400
+
+
+def test_a_question_on_a_note_from_another_program_keeps_its_card_when_the_note_is_saved(make_web_app):
+    import os
+    import time as clock
+
+    app = make_web_app(model=None)
+    app.notes_folder.mkdir(parents=True, exist_ok=True)
+    (app.notes_folder / "Dropped.md").write_text("A note written in Obsidian.\n", encoding="utf-8")
+    old = clock.time() - 5
+    os.utime(app.notes_folder / "Dropped.md", (old, old))
+    app.jobs.vault().refresh(force=True)
+    nid = next(n.id for n in app.jobs.vault().notes.values() if n.title == "Dropped")
+    made = app.call("POST", "/api/assist/questions", json={"note": nid, "question": "What is in it?", "answer": "A note."}).data
+    kept_id = made["questions"][0]["note"]
+    assert app.call("GET", "/api/practice").data["counts"]["cards"] == 1
+    note = app.call("GET", f"/api/vault/notes/{kept_id}").data                  # the note has its own id now
+    assert note["id"] == kept_id and "id:" in (app.notes_folder / "Dropped.md").read_text(encoding="utf-8")
+    assert app.call("PUT", f"/api/vault/notes/{kept_id}", json={"body": "Edited in the app.", "token": note["token"]}).status == 200
+    assert app.call("GET", "/api/practice").data["counts"]["cards"] == 1           # the card still finds its note
+    assert [q["note"] for q in app.call("GET", f"/api/assist/questions?note={kept_id}").data["questions"]] == [kept_id]

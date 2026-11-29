@@ -598,9 +598,11 @@ class NotesFolder:
         settings, backend = self._helper(["draft", "check"])
         vault = self.vault()
         instruction = _text(r.get("instruction"), steering.INSTRUCTION_MAX)
+        found = {"note": note_id}
 
         def work() -> None:
-            note = vault.get(note_id)
+            note = vault.with_own_id(note_id)  # a note made in another program gets its id first
+            found["note"] = note.id
             asked = [q["question"] for q in self._note_questions()["questions"] if q["note"] == note.id]
             wording = assist.propose(backend, vault, note, asked, settings, instruction)
             model = wording.pop("model")
@@ -611,7 +613,7 @@ class NotesFolder:
                 q.update(checked=verdict, problem=verdict["problem"])
             self._note_questions(keep)
         self._helped(work)
-        return self.note_questions(note_id)
+        return self.note_questions(found["note"])
 
     def note_question_write(self, note_id: str, r: dict[str, Any]) -> dict[str, Any]:
         """A question the reader wrote themselves: accepted as it is, and a card from now on."""
@@ -619,12 +621,13 @@ class NotesFolder:
         made: dict[str, Any] = {}
 
         def work() -> None:
-            note = vault.get(note_id)
+            note = vault.with_own_id(note_id)
+            made["note"] = note.id
             wording = hq.formed(r.get("question"), r.get("answer"), r.get("form"))
             self._note_questions(lambda store: made.update(assist.add(store, note, wording, "you", None, "accepted")))
         self._helped(work)
         self._card_for(made["id"])
-        return self.note_questions(note_id)
+        return self.note_questions(made["note"])
 
     def note_question_change(self, qid: str, r: dict[str, Any]) -> dict[str, Any]:
         """Accept a question, reword it, or have it checked again against the note as it now is."""

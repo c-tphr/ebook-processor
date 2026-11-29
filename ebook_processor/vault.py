@@ -515,17 +515,41 @@ class Vault:
             self._looked = time.monotonic()
 
     def _settle(self) -> None:
-        """Give every note its id, and rebuild what is looked up by id and by name."""
+        """Give every note its id, and rebuild what is looked up by id and by name.
+
+        When two files hold one id (a copy made by hand, "Name 1.md"), the id stays with the file that had it
+        before: the one known under it until now, or else the older file. The other is a note without an id."""
+        before = {note.id: note.path for note in getattr(self, "by_id", {}).values()}
         self.by_id, self.by_name, self._back, self._df, self._join = {}, {}, None, None, None
+        owner: dict[str, str] = {}
+
+        def own(path: str) -> str | None:
+            said = prop(self.notes[path].props, "id")
+            return said if isinstance(said, str) and ID_RE.match(said) else None
+        for path in self.notes:  # first the file each id was known by
+            if own(path) is not None and before.get(own(path)) == path:
+                owner[own(path)] = path
+        for path in sorted(self.notes, key=lambda p: (self.notes[p].stamp[0], p)):  # then the older file
+            if own(path) is not None:
+                owner.setdefault(own(path), path)
         for path in sorted(self.notes):
             note = self.notes[path]
-            own = prop(note.props, "id")
-            if isinstance(own, str) and ID_RE.match(own) and own not in self.by_id:
-                note.id, note.provisional = own, False
-            else:  # none, or one that another file already has (a copy made by hand)
+            if own(path) is not None and owner[own(path)] == path:
+                note.id, note.provisional = own(path), False
+            else:  # none, or one that another file holds
                 note.id, note.provisional = "x" + hashlib.sha1(key(path).encode("utf-8")).hexdigest()[:10], True
             self.by_id[note.id] = note
             self.by_name.setdefault(key(note.title), []).append(note)
+
+    def with_own_id(self, note_id: str) -> Note:
+        """The note, written once with an id of its own when it has none yet (a note made in another program),
+        so that what is made for it (a question, a card) keeps finding it."""
+        note = self.get(note_id)
+        if note.provisional:
+            with self.lock:
+                saved = self.save(note.id, force=True)
+            note = self.get(saved["id"])
+        return note
 
     def _reread(self, *relative: str) -> None:
         """After the app wrote or moved files itself."""

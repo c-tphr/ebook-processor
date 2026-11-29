@@ -34,7 +34,7 @@ One row per work package, in the order of the plan's parts. The state is one of:
 | B13 | The computer stays awake during a run | not started | | | |
 | C1 | A stored file that cannot be used is copied aside, and the book's page says so | done |  |  | keep_aside copies through store.write_bytes (temporary file, then a move). reading.load_state now also keeps aside a reading.json of another version. A10's flag for an entry whose files cannot be read was renamed cannot_be_read, so that unreadable (the list of copies, in the detail and in the listing) has one meaning. The settings answer carries unreadable only when a copy exists. The library command prints a line under such a book. |
 | C2 | One bad card or grade leaves Practice and the notebook working | done |  |  | srs.load mends a card (members of new_card, reviews that are dicts) and drops an entry that is not a card; reading.load_state drops grades and answers of a shape the app cannot use. Either keeps the file aside first. |
-| C3 | A note keeps its id; a copy does not take it | not started | | | |
+| C3 | A note keeps its id; a copy does not take it | done |  |  | Vault.with_own_id writes a note once with its real id before a question is made for it (note_question_propose and note_question_write answer with the note's new id). _settle keeps an id with the file known under it, else the older file; names that sort either way are tested. |
 | C4 | Deleted questions, removed questions, start-overs and old tabs | not started | | | |
 | C5 | Typed text is kept for three answers; every result is kept | not started | | | |
 | C6 | The practice line moves into `srs.py` | not started | | | |

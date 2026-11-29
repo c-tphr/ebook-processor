@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import json
 import os
+import sys
 import threading
 import time
 import urllib.error
@@ -26,7 +27,7 @@ import urllib.request
 from pathlib import Path
 from typing import Any, Callable
 
-from . import update
+from . import running, update
 from .errors import UserError
 from .running import LOCK, lock_holder  # noqa: F401  their old names here: the tests and other modules use them
 from .running import take_lock as _take_lock
@@ -55,8 +56,8 @@ class Library:
     """A library a command can ask. ``how`` says which way it is reached: ``app`` (the running app), ``terminal``
     (another command's server) or ``own`` (this command's own server, which ``close`` ends)."""
 
-    def __init__(self, url: str, data: Path, how: str, server: Any = None):
-        self.url, self.data, self.how, self._server = url.rstrip("/"), data, how, server
+    def __init__(self, url: str, data: Path, how: str, server: Any = None, presence: Any = None):
+        self.url, self.data, self.how, self._server, self._presence = url.rstrip("/"), data, how, server, presence
 
     def __enter__(self) -> "Library":
         return self
@@ -105,6 +106,8 @@ class Library:
             server.shutdown()
             server.server_close()
         finally:
+            if self._presence is not None:
+                self._presence.stop()
             holder = lock_holder(self.data)
             if holder is not None and holder.get("pid") == os.getpid():
                 (self.data / LOCK).unlink(missing_ok=True)
@@ -126,6 +129,10 @@ def _same(a: Any, b: Path) -> bool:
         return False
 
 
+def _note(text: str) -> None:
+    print(text, file=sys.stderr, flush=True)
+
+
 def open_library(data: Path | None = None, own: bool = False, say: Callable[[str], None] | None = None) -> Library:
     """Reach the library in the folder ``data``. ``own``: the command will run books, so it needs the app, or
     the library to itself: it waits while another command works in it. ``say`` is told when it waits."""
@@ -142,9 +149,18 @@ def open_library(data: Path | None = None, own: bool = False, say: Callable[[str
             from .web.server import make_server  # the app's own server, without a browser and on a port of its own
             server = make_server(data, "127.0.0.1", 0, claude={"ok": True, "version": ""}, models=[])
             if _take_lock(data, server.server_address[1]):
+                jobs = server.RequestHandlerClass.jobs
+                presence = running.Presence(data, "command", say or _note, jobs.seen_elsewhere)
+                try:
+                    presence.claim()  # the library may be open on another computer
+                except running.OpenElsewhere:
+                    server.server_close()
+                    (data / LOCK).unlink(missing_ok=True)
+                    raise
+                presence.start()
                 # a short poll: the command ends as soon as its work does, not half a second later
                 threading.Thread(target=server.serve_forever, kwargs={"poll_interval": 0.05}, name="library", daemon=True).start()
-                return Library(f"http://127.0.0.1:{server.server_address[1]}", data, "own", server)
+                return Library(f"http://127.0.0.1:{server.server_address[1]}", data, "own", server, presence)
             server.server_close()  # another command took the library in the same moment
             continue
         if not told and say is not None and holder.get("pid") is not None:

@@ -402,6 +402,12 @@ class Runs:
                     self.on_hold[other] = (f"Waiting: {why}. Nothing was asked of the model for this book. Press Continue "
                                            "when it can go on, here or for every waiting book in the library.")
 
+    def seen_elsewhere(self, other: dict[str, Any]) -> None:
+        """The library is open on another computer too (``running.Presence``): no new run starts here. A run
+        under way is not cut off."""
+        with self.lock:
+            self.other_computer = other
+
     def continue_held(self) -> list[str]:
         """Start again every run that was held back, in the order the books were added. Returns their ids."""
         with self.lock:
@@ -479,6 +485,9 @@ class Runs:
                     raise Cancelled()
                 with self.lock:
                     held = self.on_hold.pop(job_id, None)
+                    if held is None and self.other_computer is not None:  # two computers would process it at once
+                        held = (f"Waiting: this library is also open on the computer '{self.other_computer['name']}'. "
+                                "Nothing was asked of the model for this book. Close one of the two, then press Continue.")
                 if held is not None:  # an earlier book found that the model cannot be used: this one does not try
                     ended = {"status": "stopped", "message": held, "held": True}
                     return

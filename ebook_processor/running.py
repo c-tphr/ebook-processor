@@ -9,20 +9,29 @@ in a library by itself, and the one rule for when such a file may be removed.
 - **When either is gone** (``gone``): only on proof. The process does not exist, a connection to its port is
   refused, or what answers there is not this tool's app for this library. No answer in time is no proof.
 
+- **The computer that has the library open** (``Presence``): ``open-on.json`` in the library's folder names the
+  computer whose app or command works in it, with a counter that goes up every few seconds. Another computer that
+  sees the folder (a synced folder, a network drive) refuses to start while the counter moves.
+
 ``client.py`` and ``update.py`` use these and keep their old names for them. This module imports nothing of the
-tool."""
+tool but its base class of errors."""
 
 from __future__ import annotations
 
+import glob
 import json
 import os
+import platform
 import secrets
 import socket
+import threading
 import time
 import urllib.error
 import urllib.request
 from pathlib import Path
-from typing import Any
+from typing import Any, Callable
+
+from .errors import UserError
 
 
 # --------------------------------------------------------------------------
@@ -237,3 +246,125 @@ def _write_new(path: Path, text: str, replace: bool = False) -> None:
     handle = os.open(path, os.O_CREAT | os.O_WRONLY | (os.O_TRUNC if replace else os.O_EXCL), 0o600)
     with os.fdopen(handle, "w", encoding="utf-8") as out:
         out.write(text)
+
+
+# --------------------------------------------------------------------------
+# The computer that has the library open
+
+OPEN_ON = "open-on.json"
+RENEW = 15.0  # seconds between two renewals of the mark
+WATCH = 60.0  # seconds a mark of another computer is watched before it is taken for one left by a crash
+
+
+class OpenElsewhere(UserError):
+    """The library is open on another computer."""
+
+
+def computer() -> dict[str, str]:
+    """This computer: a random id made once and kept in the tool's own folder, which tells apart two computers of
+    one name, and its name for people. ``EBOOK_PROCESSOR_COMPUTER`` (``id:name``) sets both, for the tests."""
+    given = os.environ.get("EBOOK_PROCESSOR_COMPUTER")
+    if given and ":" in given:
+        cid, name = given.split(":", 1)
+        return {"id": cid, "name": name}
+    path = home() / "computer-id"
+    try:
+        cid = path.read_text(encoding="utf-8").strip()
+    except OSError:
+        cid = ""
+    if not cid:
+        cid = secrets.token_hex(8)
+        try:
+            path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+            write_private(path, cid + "\n")
+        except OSError:
+            pass  # not kept: this run still tells itself apart
+    return {"id": cid, "name": platform.node() or "this computer"}
+
+
+class Presence:
+    """The mark of this computer in a library, renewed while the app or the command works in it.
+
+    ``claim`` at the start: a mark of another computer whose counter moves stops the start; one that does not move
+    in ``WATCH`` seconds was left by a crash or a closed laptop, and is taken over. ``start`` renews the mark from
+    a thread; a mark of another computer that appears and moves meanwhile is told to ``on_other`` (both computers
+    were started close together, before the sync program brought the marks). ``stop`` removes the mark. Only
+    whether a counter moves is compared: the clocks of two computers never are."""
+
+    def __init__(self, data: Path, what: str, say: Callable[[str], None] = print,
+                 on_other: Callable[[dict[str, Any]], None] | None = None):
+        self.data, self.what, self.say, self.on_other = data, what, say, on_other
+        self.me = computer()
+        self.beat = 0
+        self.other: dict[str, Any] | None = None
+        self._seen: dict[str, Any] = {}
+        self._stop = threading.Event()
+        self._thread: threading.Thread | None = None
+
+    def marks(self) -> dict[str, dict[str, Any]]:
+        """The marks of other computers in the library's folder, by file: a sync program may leave copies named
+        "open-on (conflicted copy).json" and the like."""
+        found = {}
+        for name in glob.glob(glob.escape(str(self.data)) + os.sep + "open-on*.json"):
+            try:
+                mark = json.loads(Path(name).read_text(encoding="utf-8"))
+            except (OSError, ValueError):
+                continue  # being written, or not a mark
+            if isinstance(mark, dict) and mark.get("id") and mark.get("id") != self.me["id"]:
+                found[name] = mark
+        return found
+
+    def claim(self) -> None:
+        others = self.marks()
+        if others:
+            name = next(iter(others.values())).get("name") or "another computer"
+            self.say(f"Looking whether the library is still open on the computer '{name}' ...")
+            until = time.monotonic() + WATCH
+            while time.monotonic() < until:
+                time.sleep(min(1.0, WATCH / 20))
+                now = self.marks()
+                if any(path in now and now[path].get("beat") != mark.get("beat") for path, mark in others.items()):
+                    raise OpenElsewhere(f"This library is open on the computer '{name}'. Close the app there first.")
+            for path in others:
+                Path(path).unlink(missing_ok=True)
+            self.say(f"The library was left open on the computer '{name}', with no sign of work there since: "
+                     "it is taken over.")
+        self.write()
+
+    def write(self) -> None:
+        self.beat += 1
+        self.data.mkdir(parents=True, exist_ok=True)
+        write_private(self.data / OPEN_ON, json.dumps({**self.me, "what": self.what, "beat": self.beat,
+                                                       "written": time.strftime("%Y-%m-%dT%H:%M:%S")}) + "\n")
+
+    def renew(self) -> None:
+        """One renewal: look at the folder first, then write this computer's mark again."""
+        now = self.marks()
+        moved = [m for path, m in now.items() if path in self._seen and self._seen[path].get("beat") != m.get("beat")]
+        self._seen = now
+        if moved and self.other is None:
+            self.other = {"name": moved[0].get("name") or "another computer"}
+            if self.on_other is not None:
+                self.on_other(self.other)
+        self.write()
+
+    def start(self) -> None:
+        def loop() -> None:
+            while not self._stop.wait(RENEW):
+                try:
+                    self.renew()
+                except OSError:
+                    pass  # the folder is away for a moment (a network drive): the next renewal tries again
+        self._thread = threading.Thread(target=loop, name="open-on", daemon=True)
+        self._thread.start()
+
+    def stop(self) -> None:
+        self._stop.set()
+        if self._thread is not None:
+            self._thread.join(5)
+        try:
+            mark = json.loads((self.data / OPEN_ON).read_text(encoding="utf-8"))
+            if mark.get("id") == self.me["id"]:
+                (self.data / OPEN_ON).unlink()
+        except (OSError, ValueError, AttributeError):
+            pass

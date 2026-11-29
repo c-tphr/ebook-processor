@@ -33,7 +33,7 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import parse_qs, unquote, urlparse
 
-from .. import __version__, notes, reading, runner
+from .. import __version__, notes, reading, runner, running
 from .. import highlight_questions as hq  # noqa: F401  kept for the tests, which reach the module as server.hq
 from .. import srs  # noqa: F401  kept for the tests, which reach the module as server.srs
 from .. import steer as steering
@@ -112,6 +112,7 @@ class Jobs(Library, Runs, Study, Questions, NotesFolder):
         self.jobs: dict[str, dict[str, Any]] = {}
         self.cancels: dict[str, threading.Event] = {}
         self.cut_off: set[str] = set()  # runs stopped because the app or the command ended (``stop_all``)
+        self.other_computer: dict[str, Any] | None = None  # set when the library is seen open on another computer
         self.stopping = threading.Event()  # set when the app ends: every model call still running gives up
         self.looked: dict[tuple[str, ...], float] = {}  # when the tools for these models were last found ready
         # A book's outline is kept for every book (it is small); the text of the last few books that were read.
@@ -340,7 +341,8 @@ class Handler(BaseHTTPRequestHandler):
             # ---- the library and its runs: the list, and what the Add form sends
 
             case ("GET", ["jobs"]):
-                return self.send_json({"jobs": jobs.listing(), "notes_practice": jobs.notes_practice()})
+                return self.send_json({"jobs": jobs.listing(), "notes_practice": jobs.notes_practice(),
+                                       "other_computer": jobs.other_computer})
             case ("POST", ["jobs"]):
                 name = (query.get("name") or ["book.epub"])[0]
                 try:
@@ -661,7 +663,7 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send_json({"version": __version__, "claude": self.claude, "codex": self.codex, "data": str(jobs.data),
                                        "densities": DENSITIES, "criteria": CRITERIA_WORDS, "defaults": defaults.as_json(), "max_questions": MAX_QUESTIONS,
                                        "limits": {"text": steering.TEXT_MAX, "instruction": steering.INSTRUCTION_MAX},
-                                       "models": self.models})
+                                       "models": self.models, "other_computer": jobs.other_computer})
             case ("GET", ["settings"]):
                 return self.send_json(jobs.ui_settings())
             case ("PUT", ["settings"]):
@@ -749,13 +751,18 @@ def serve(data: Path, host: str, port: int, open_browser: bool, notes_folder: Pa
         if update.same_folder(record.get("data"), data):
             raise PipelineError(f"The app is already running for this library, at http://localhost:{record['port']}/. "
                                 "Open that address, or stop that app first.")
+    presence = running.Presence(data, "app", lambda text: print(text, flush=True))
+    presence.claim()  # the library may be open on another computer: then this app does not start
     try:
         server = make_server(data, host, port)
     except OSError as exc:
+        presence.stop()
         raise PipelineError(f"the app cannot listen on port {port} ({exc.strerror or exc}). Is it already running? "
                             "Give --port to use another port.") from exc
     port = server.server_address[1]
     library: Jobs = server.RequestHandlerClass.jobs
+    presence.on_other = library.seen_elsewhere
+    presence.start()
     if notes_folder is not None:
         try:
             library.ui_settings({"notes_folder": str(notes_folder)})
@@ -782,4 +789,5 @@ def serve(data: Path, host: str, port: int, open_browser: bool, notes_folder: Pa
     finally:
         library.stop_all()
         server.server_close()
+        presence.stop()
         update.remove_record(port, os.getpid())

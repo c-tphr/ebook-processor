@@ -200,3 +200,146 @@ def test_two_servers_cannot_share_one_port(tmp_path, make_web_app):
     first = make_web_app(tmp_path / "data")
     with pytest.raises(OSError):
         server.AppServer(("127.0.0.1", first.port), server.Handler)
+
+
+# --------------------------------------------------------------------------
+# One library from two computers
+
+
+@pytest.fixture
+def quick(monkeypatch):
+    """The mark is renewed every 0.05 s and watched for 0.3 s, in place of 15 and 60."""
+    monkeypatch.setattr(running, "RENEW", 0.05)
+    monkeypatch.setattr(running, "WATCH", 0.3)
+    monkeypatch.setenv("EBOOK_PROCESSOR_COMPUTER", "c-here:Here")
+
+
+def foreign(data: Path, name: str = "open-on.json", beat: int = 1) -> Path:
+    data.mkdir(parents=True, exist_ok=True)
+    path = data / name
+    path.write_text(json.dumps({"id": "c-there", "name": "Kitchen", "what": "app", "beat": beat}), encoding="utf-8")
+    return path
+
+
+def beating(path: Path) -> threading.Event:
+    """The other computer renews its mark until the event is set."""
+    stop = threading.Event()
+
+    def go() -> None:
+        beat = 1
+        while not stop.wait(0.03):
+            beat += 1
+            path.write_text(json.dumps({"id": "c-there", "name": "Kitchen", "what": "app", "beat": beat}), encoding="utf-8")
+    threading.Thread(target=go, daemon=True).start()
+    return stop
+
+
+def started(*args, **kwargs):
+    raise Started()
+
+
+def test_a_library_open_on_another_computer_is_refused_by_the_app_and_a_command(quick, tmp_path, monkeypatch, capsys):
+    from ebook_processor.web import server
+
+    data = tmp_path / "data"
+    stop = beating(foreign(data))
+    try:
+        monkeypatch.setattr(server, "make_server", started)
+        with pytest.raises(running.OpenElsewhere, match="This library is open on the computer 'Kitchen'. Close the app there first."):
+            server.serve(data, "127.0.0.1", 0, False)
+        assert "Looking whether the library is still open on the computer 'Kitchen' ..." in capsys.readouterr().out
+        monkeypatch.undo()
+        quick_again(monkeypatch)
+        assert run("library", data=data) == 1
+        assert "This library is open on the computer 'Kitchen'" in capsys.readouterr().err
+        assert not (data / client.LOCK).exists()
+    finally:
+        stop.set()
+
+
+def quick_again(monkeypatch) -> None:
+    monkeypatch.setattr(running, "RENEW", 0.05)
+    monkeypatch.setattr(running, "WATCH", 0.3)
+    monkeypatch.setenv("EBOOK_PROCESSOR_COMPUTER", "c-here:Here")
+
+
+@pytest.mark.parametrize("name", ["open-on.json", "open-on (Kitchen's conflicted copy 2026-11-29).json"])
+def test_a_mark_that_does_not_move_is_taken_over(name, quick, tmp_path, capsys):
+    data = tmp_path / "data"
+    left = foreign(data, name)
+    assert run("library", data=data) == 0
+    said = capsys.readouterr().err
+    assert "left open on the computer 'Kitchen'" in said and "taken over" in said and not left.exists()
+
+
+def test_a_mark_in_a_conflicted_copy_is_read_as_a_mark(quick, tmp_path):
+    data = tmp_path / "data"
+    stop = beating(foreign(data, "open-on (conflicted copy).json"))
+    try:
+        with pytest.raises(running.OpenElsewhere):
+            running.Presence(data, "app", lambda text: None).claim()
+    finally:
+        stop.set()
+
+
+def test_this_computers_own_mark_from_a_crash_does_not_block(quick, tmp_path, capsys):
+    data = tmp_path / "data"
+    data.mkdir()
+    (data / running.OPEN_ON).write_text(json.dumps({"id": "c-here", "name": "Here", "what": "app", "beat": 7}), encoding="utf-8")
+    assert run("library", data=data) == 0 and "Looking whether" not in capsys.readouterr().err
+
+
+def test_a_mark_that_appears_while_the_app_runs_holds_back_the_waiting_books(quick, tmp_path, make_web_app):
+    gate = threading.Event()
+
+    def model(settings):
+        from ebook_processor.llm import ScriptedBackend
+        from tests.scripted import Script
+
+        script = Script()
+        return ScriptedBackend(lambda *a: gate.wait(20) and script.reply(*a))
+    data = tmp_path / "data"
+    app = make_web_app(data, model=model)
+    presence = running.Presence(data, "app", lambda text: None, app.jobs.seen_elsewhere)
+    presence.claim()
+    presence.start()
+    try:
+        first = app.add_fixture(density="short")
+        waiting = app.add_fixture(density="short", plan={"batch": True})
+        stop = beating(foreign(data, "open-on (conflicted copy).json"))
+        until = time.monotonic() + 10
+        while app.call("GET", "/api/info").data["other_computer"] is None:
+            assert time.monotonic() < until
+            time.sleep(0.05)
+        stop.set()
+        assert app.call("GET", "/api/info").data["other_computer"] == {"name": "Kitchen"}
+        assert app.call("GET", "/api/jobs").data["other_computer"] == {"name": "Kitchen"}
+        gate.set()
+        assert app.wait(first)["status"] == "done"                 # a run under way is not cut off
+        held = app.wait(waiting)
+        assert held["status"] == "stopped" and held["held"] and "also open on the computer 'Kitchen'" in held["message"]
+    finally:
+        gate.set()
+        presence.stop()
+    assert not (data / running.OPEN_ON).exists()
+
+
+def test_the_mark_goes_with_a_clean_stop(quick, tmp_path, monkeypatch):
+    from ebook_processor.web import server
+
+    monkeypatch.setenv("EBOOK_PROCESSOR_HOME", str(tmp_path / "home"))
+    monkeypatch.setattr(server, "claude_status", lambda: {"ok": True, "version": "test"})
+    monkeypatch.setattr(server, "codex_status", lambda: {"ok": False, "installed": False, "error": "not looked for"})
+    monkeypatch.setattr(server, "available_models", lambda *a: [])
+    data = tmp_path / "data"
+    serving = threading.Thread(target=server.serve, args=(data, "127.0.0.1", 0, False), daemon=True)
+    serving.start()
+    until = time.monotonic() + 20
+    while not update.servers():
+        assert time.monotonic() < until
+        time.sleep(0.05)
+    assert json.loads((data / running.OPEN_ON).read_text(encoding="utf-8"))["id"] == "c-here"
+    record = update.servers()[0]
+    assert update.stop(record)
+    serving.join(20)
+    assert not serving.is_alive() and not (data / running.OPEN_ON).exists()

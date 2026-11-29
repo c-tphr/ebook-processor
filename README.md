@@ -217,6 +217,14 @@ Drop several EPUB files on the Add form, or choose several, and they are a **bat
 
 Runs take their turn in the order they were started, whether they came as a batch or one by one.
 
+### One library on two computers
+
+A library may lie in a folder that two computers see: a folder that a sync program keeps the same on both, or a network drive. Only one computer may work in it at a time. While the app, or a command that works in the library by itself, runs on one computer, it leaves a small file in the library's folder (`open-on.json`) that names that computer, and renews it every 15 seconds.
+
+- **The other computer refuses to start.** It says "This library is open on the computer 'NAME'. Close the app there first." Before it says so, it watches the file for up to a minute: "Looking whether the library is still open on the computer 'NAME' ...".
+- **A file left by a crash or a closed laptop.** When the file is not renewed within that minute, the library is taken over, and the tool says so in one line.
+- **What is not protected.** A sync program can bring the file seconds or minutes late. Two computers started within that time both start. Each finds the other at its next renewal: from then on it starts no new run, the waiting books are held back, and the library page says "This library is also open on the computer 'NAME'. Close one of the two." A run that is under way goes on. Let the sync program finish copying before you start the app on the second computer. Files that both computers changed are merged or doubled by the sync program, not by this tool.
+
 ### Articles and documents
 
 The app also takes what is not a book and not an EPUB:

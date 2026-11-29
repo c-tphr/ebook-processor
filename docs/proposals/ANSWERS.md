@@ -36,6 +36,10 @@ Asked from 29 November 2026 on.
 | Q26. Your own section length on the Add form | Not now (option a) | |
 | Q27. One word for one thing | Settle the words on the pages and in what the commands print (option b). The brief question inside a section is called "Quick check" everywhere, and the glossary is changed to call it so | The report had recommended the pages only (c), and "Quick check" only while reading. A script that reads a word a command prints must change; `--json` keeps the stored words. Still to ask: whether the options `--ephemeral` and `--ephemeral-forms`, the setting's stored name and the ids (`s0001-e1`) keep their names, and how "Quick check" sits beside the glossary's existing "quick recall check" |
 | Q28. Narrow windows | The corrected top bar, with a "More" menu on narrow windows; no step for phones (option a) | |
+| Q29. Several brief questions at one turn of the page | Keep all, and say "1 of 3" in the question's head (option c) | |
+| Q30. How `beta` finds the version being worked on | A fixed branch named `beta` (option a) | |
+| Q31. Windows itself, or only WSL | Windows itself is supported (option a) | The README says so and gains install steps for Windows |
+| Q32. How to install | An install script that makes the environment and the link (option c) | The report had recommended the three commands for a virtual environment (a) now and a script later. The script must leave `update` working |
 
 ## The check-and-revise project (from Q6)
 

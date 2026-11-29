@@ -630,6 +630,9 @@ def test_while_a_command_works_alone_others_use_its_server_or_wait_and_the_app_l
         shown = app.call("GET", "/api/jobs").data["jobs"]
         assert len(shown) == 1 and shown[0]["elsewhere"] is True and shown[0]["status"] == "running"
         job_id = shown[0]["id"]
+        # its progress shows: the command waits at its first model call, in the step of drafting
+        seen = app.call("GET", f"/api/jobs/{job_id}").data
+        assert seen["stage"] == "draft" and seen["message"].startswith("drafting")
         for method, path in (("POST", "continue"), ("POST", "cancel"), ("DELETE", "")):
             refused = app.call(method, f"/api/jobs/{job_id}" + ("/" + path if path else ""))
             assert refused.status == 409 and "command in a terminal" in refused.data["error"]

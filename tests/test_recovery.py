@@ -285,7 +285,7 @@ def test_a_run_says_when_it_waits_for_the_network_and_when_it_goes_on(tmp_path):
     assert "No connection to Claude Code. Waiting for the network" in events[0]["message"] and "is back" in events[1]["message"]
     # the app shows the message and leaves the step and its progress as they were
     jobs = Jobs(tmp_path / "data")
-    job = {"events": [], "stage": "check", "message": "Checking", "done": 3, "total": 8}
+    job = {"id": "20261129-120000-book", "events": [], "stage": "check", "message": "Checking", "done": 3, "total": 8}
     jobs._event(job, events[0])
     assert (job["stage"], job["done"], job["total"]) == ("check", 3, 8) and job["message"].startswith("No connection to Claude Code")
 

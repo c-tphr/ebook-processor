@@ -452,6 +452,7 @@ class Runs:
             elif event["stage"] != "warning":
                 job.update(stage=event["stage"], message=event["message"], done=event.get("done"),
                            total=event.get("total"))
+            self._store(job)  # an app that shows a command's book reads its progress from the file
 
     def _read(self, job: dict[str, Any], epub: Path, settings: Settings, backend: Any, cancel: threading.Event) -> None:
         """Have the model state how it reads what the reader wants, and wait for the reader."""

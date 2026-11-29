@@ -809,7 +809,8 @@ const fromOf = (o) => (!o ? "" : o.site || (o.url ? new URL(o.url).hostname : SO
 const keyed = (r) => { const el = r.make(); el.dataset.key = r.key; el.dataset.sig = r.sig; return el; };   // a row of the library that knows what it shows
 function runRow(j, labelled) {
   const r = j.reading, c = j.counts;
-  const state = j.status !== "done" ? j.message || ""
+  const share = j.status === "running" && j.total ? ` (${Math.round(100 * (j.done || 0) / j.total)}%)` : "";
+  const state = j.status !== "done" ? (j.message || "") + share
     : r ? `${Math.round(100 * r.progress)}% read` + (r.answered ? ` / ${r.correct} of ${r.answered} recalled on the first try` : "")
     : c ? `${fmt(c.questions)} questions at ${fmt(c.checkpoints)} checkpoints` : "";
   // An article says what it is and where it came from; books say so once the library holds both.

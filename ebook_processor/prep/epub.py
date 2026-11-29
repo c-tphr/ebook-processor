@@ -504,17 +504,42 @@ def _resolve(base_dir: str, href: str, where: str) -> str:
 MAX_DOCUMENT_BYTES = 16 * 1024 * 1024
 
 
-def _parse_member(archive: Archive, name: str) -> Document:
+def _parse_member(archive: Archive, name: str, warnings: list[str] | None = None) -> Document:
     entry = archive.by_name.get(name)
     if entry is not None and entry.size > MAX_DOCUMENT_BYTES:
         raise EpubError(f"{name} unpacks to {entry.size // (1024 * 1024)} MB of text; a document of a book may be "
                         f"{MAX_DOCUMENT_BYTES // (1024 * 1024)} MB")
     try:
-        return parse(archive.read(name), name)
+        data = archive.read(name)
+        if warnings is not None:  # a chapter of the book: EPUB allows UTF-8 only (and UTF-16)
+            data = _in_utf8(data, name, warnings)
+        return parse(data, name)
     except KeyError:
         raise EpubError(f"{name} is missing from the archive") from None
     except (XmlError, ZipFormatError) as exc:
         raise EpubError(str(exc)) from exc
+
+
+_DECLARED = re.compile(rb"^(\xef\xbb\xbf)?(<\?xml[^>]*?encoding\s*=\s*[\"'])([A-Za-z0-9._-]+)([\"'])")
+
+
+def _in_utf8(data: bytes, name: str, warnings: list[str]) -> bytes:
+    """A chapter read as UTF-8, as EPUB requires. One that declares another encoding but is valid UTF-8 is read
+    as UTF-8, with a warning; one that is not UTF-8 at all is refused with a sentence."""
+    if data.startswith((b"\xff\xfe", b"\xfe\xff")):
+        return data  # UTF-16: the parser says what it says
+    m = _DECLARED.match(data)
+    declared = m.group(3).decode("ascii").lower() if m else "utf-8"
+    try:
+        data.decode("utf-8")
+    except UnicodeDecodeError:
+        raise EpubError(f"{name} is not in UTF-8, as EPUB requires"
+                        + (f" (it says {m.group(3).decode('ascii')})" if m and declared not in ("utf-8", "utf8") else "")
+                        + ". Convert the book with Calibre, or save the chapter as UTF-8.") from None
+    if declared not in ("utf-8", "utf8"):
+        warnings.append(f"{name} says it is in {m.group(3).decode('ascii')}, but its text is UTF-8: it was read as UTF-8.")
+        data = data[:m.start(3)] + b"UTF-8" + data[m.end(3):]
+    return data
 
 
 def _text_of_first(root: Element, ns: str, local: str) -> str | None:
@@ -660,7 +685,7 @@ def _load_book_bytes(data: bytes, source_name: str) -> Book:
                               refs.document_prefix(index, len(itemrefs))))
     for sd in spine:
         if sd.is_xhtml:
-            sd.doc = _parse_member(archive, sd.zip_path)
+            sd.doc = _parse_member(archive, sd.zip_path, warnings)
             segment_document(sd, len(spine))
 
     toc_raw: list[tuple[str, str, int]] = []

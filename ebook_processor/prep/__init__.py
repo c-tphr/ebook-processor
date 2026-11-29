@@ -29,6 +29,9 @@ were. Paths in the docstrings below are those of the other repository: its ``too
   document of the spine with a method other than a font's obfuscation) is refused with ``DRM``. A document listed
   twice in the spine is read once; ``Book.warnings`` (new) says so.
 - ``draft.py``, ``check_draft``: a block without words may lie outside every section.
+- ``epub.py``, ``_parse_member``: a chapter of the spine is read as UTF-8, as EPUB requires. One that declares
+  another encoding over UTF-8 bytes is read as UTF-8 with a warning (``Book.warnings``); one that is not UTF-8 is
+  refused with a sentence.
 - ``limits.py``, ``book_limits``, ``stops`` and ``WITHOUT`` (new): the limits a book will exceed, known before
   any model call, each with a sentence for the reader. It asks the tool's ``steer.estimate`` for the sections.
 - ``build.py``, ``build_file``, and ``extract.py``, ``extract``: the files they write are readable by the owner's

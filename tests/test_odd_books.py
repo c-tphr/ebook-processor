@@ -145,3 +145,24 @@ def test_the_readers_search_marks_the_right_words_after_a_dotted_capital_i(tmp_p
     book = ReadingBook(load_book(epub), {}, "i.epub")
     hit = book.search("TRIMS the wick")[0]
     assert hit["match"] == "trims the wick" and hit["before"].endswith("The keeper ")
+
+
+def test_a_chapter_that_declares_another_encoding_is_read_as_utf8_or_refused_plainly(tmp_path):
+    """io-F8: a Latin-1 declaration over UTF-8 bytes gave "CafÃ©" in every card; Latin-1 bytes gave broken XML."""
+    text = xhtml("<h1>Chapter 1</h1>" + "<p>Café naïve résumé. " + TEXT * 6 + "</p>" * 1).replace('encoding="UTF-8"', 'encoding="ISO-8859-1"')
+    told = make_epub(tmp_path / "told.epub", [("c1.xhtml", text), ("c2.xhtml", chapter(2))])
+    book = load_book(told)
+    assert "Café" in " ".join(book.spine[0].words) and any("ISO-8859-1" in w and "read as UTF-8" in w for w in book.warnings)
+    report = run_book(told, tmp_path / "out", SHORT, backend=Script().backend())
+    assert any("read as UTF-8" in n for n in report["notes"])
+    latin = make_epub(tmp_path / "latin.epub", [("c1.xhtml", chapter(1))])
+    import zipfile
+    with zipfile.ZipFile(latin) as z:
+        members = {i.filename: z.read(i) for i in z.infolist()}
+    members["OEBPS/c1.xhtml"] = xhtml("<h1>Chapter 1</h1><p>Café naïve résumé. " + TEXT + "</p>").encode("latin-1")
+    with zipfile.ZipFile(latin, "w") as out:
+        out.writestr(zipfile.ZipInfo("mimetype"), members.pop("mimetype"), compress_type=zipfile.ZIP_STORED)
+        for name, data in members.items():
+            out.writestr(name, data)
+    with pytest.raises(EpubError, match="OEBPS/c1.xhtml is not in UTF-8, as EPUB requires"):
+        load_book(latin)

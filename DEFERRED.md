@@ -249,9 +249,25 @@ Built on 2026-11-29. Considered and left for later:
 | Other files than EPUB in a batch | A Markdown, text, HTML or Word file is added by itself, where the form shows how it was read (owner's decision). A batch of web addresses is not offered either |
 | A text of what you want, for the whole batch | A batch has no purpose text and confirms no reading (owner's decision): only what Settings says about the reader steers its books |
 | The batch as a thing of its own | The books of a batch are books of the library like any other (owner's decision). There is no page for a batch, no count of how far it is, and no button that stops all of it. The entry of a book does not say which batch it came with |
-| A batch from the command line | `ebook-processor process` takes one book. A loop in the shell does the same as a batch there |
+| A batch from the command line | Built since: `ebook-processor A.epub B.epub` (see "The command line does what the app does") |
 | Waiting for the usage limit by itself | When the limit is reached the waiting books are held back until **Continue all** is pressed. The app does not start them again by itself when the limit resets: it is not told when that is |
 | A batch larger than 50 files | The form takes 50 at one time. More can be added as a second batch while the first runs |
+
+### The command line does what the app does (`docs/CLI-PLAN.md`)
+
+Built on 2026-11-29. Considered and left for later:
+
+| Item | What it means |
+| --- | --- |
+| Reading, Practice, highlights, questions on highlights, the notes folder | In the app only (owner's decision: parity is for processing books and working on their questions) |
+| A session that walks through a book's questions | Considered; the owner chose options and the editor. `questions` prints the page and each `question` command changes one question |
+| `--part-words` and `--title-suffix` in Settings | They stay options of a command. The Add form does not offer them, and `defaults` does not keep them |
+| Downloading a book's files | A command prints the folder the files are in. There is no command that copies them elsewhere |
+| A stand-alone folder that follows the library | A run made with `-o` is not in the library and does not use the app's queue. `add FOLDER` copies it in; after that the folder and the library's book are two things |
+| Following a detached run | `--detach` returns at once. `library` shows how far the book is, and `continue BOOK` follows it only once it has stopped or waits for you |
+| Several commands processing at one time without the app | The second waits for the first. To have books queue up while you work, start the app: every command then hands its books to the app's queue |
+| An estimate through the app | `estimate` reads the file itself and calls no route, so it also works for a file the library has never seen |
+| Windows: Ctrl-C while a command follows the app | Ctrl-C stops the book and the command. Not tried on Windows, where a console sends the signal to every process of the window |
 
 ### The graduated pathway (ephemeral questions)
 
@@ -277,6 +293,8 @@ Things that work in tests but have not been confirmed in real use, and facts tha
 
 | Item | What is missing |
 | --- | --- |
+| The command line with a real model and a real editor | **Not tried on purpose.** Every command was tested with the stand-in model, in both forms (through a running app and alone), and the editor with a stand-in program. One thing happened by accident while the tests were written: three tests ran a book into a folder (`-o`) without their stand-in, on a machine where Claude Code is installed, so about 28 runs of the 1,380-word test book asked the real model (three calls each). Each finished, and `add FOLDER`, `rebuild` and `question restart` then worked on what the model wrote. The tests now fail at once when one tries to start Claude Code or Codex (`tests/conftest.py`). Processing into the library, the reading of your wishes, a trial chapter, `question check`, `rewrite` and `keep` have not met a real model. By hand, once: process a book from a terminal, list its questions, change one in your editor, have one checked and one rewritten, then open the book in the app |
+| A command and the app on one library, in real use | The mark that keeps a command's books apart from the app (`terminal.json`) was tested with real processes on Linux here and by the GitHub jobs on Windows and macOS: the app started during a command's run, the command killed, a mark left behind. Not seen: a library folder on a network drive or inside OneDrive or iCloud, where the mark may arrive late |
 | The graduated pathway with a real model | **Not tried.** The session that built it had no model to call. The instructions for ephemeral and higher-order questions (`instructions/pathway_drafter.md`, `pathway_checker.md`) were tested only for what the script holds a reply to, with a stand-in model that writes the plan's worked example. Whether a real model places checks at good pauses, judges recall against reasoning as the plan asks, and writes evidence that lets a different answer be judged fairly needs a run of a chapter you know well: try one with `ebook-processor beta` and read its questions on the book's page before reading the book |
 | Ephemeral questions in Firefox and Safari | The page view finds the page a question's paragraph ends on from the paragraph's last box on the page. Tested in Chromium here, and by the GitHub jobs in Firefox and WebKit once pushed |
 | Real web sites | **Not tried at all.** The session that built this could not reach the web, so fetching and article finding were tested against a small site run by the tests themselves (a page with a menu, an advert, a related box, comments and a footer; a redirect; refusals; a PDF; a script-only page; a paywalled page). Try five or six of your own addresses with `ebook-processor beta` before trusting it |

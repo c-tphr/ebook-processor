@@ -9,7 +9,7 @@ It runs on your own computer, from the command line or as a local web app, and u
 
 ## What you get
 
-For `Book.epub`, in a folder `Book-processed` beside it:
+For `Book.epub`, in the book's folder in your library (the command prints where it is), or in the folder you name with `-o`:
 
 | File | What it is |
 | --- | --- |
@@ -96,11 +96,23 @@ python3 -m pip install -e path/to/ebook-processor
 ebook-processor path/to/Book.epub
 ```
 
-An article at a web address, or a Markdown, text, HTML or Word file, is taken in the same way (`ebook-processor https://example.org/an-essay`, `ebook-processor Essay.md`); see "Articles and documents" below. That processes the book with the default options and prints where the files are. Progress is shown while it runs. Useful options:
+That processes the book into your library, the one the web app shows, and prints where its files are. Progress is shown while it runs. An article at a web address, or a Markdown, text, HTML or Word file, is taken in the same way (`ebook-processor https://example.org/an-essay`, `ebook-processor Essay.md`); see "Articles and documents" below.
+
+Whatever the app can do to prepare a book and to work on its questions, a command can do too, with the same result (`docs/CLI-PLAN.md`). Reading, Practice, highlights and the notes folder are in the app only.
+
+- **The library.** A book processed from a terminal is a book of the app's library at once: you can read it, practise it and change its questions there with no other step. `--data FOLDER` names another library than `~/ebook-processor-runs`. With `-o FOLDER` the run goes into a folder of its own instead, which the library does not know (`ebook-processor add FOLDER` brings it in later).
+- **With the app running, or without.** When the app is running for that library, the command hands the book to the app, which processes it in its one queue, and shows the progress. Ctrl-C stops that book. `--detach` returns at once and leaves the work to the app. When the app is not running, the command does the work itself. An app that is started meanwhile shows that book as "In a terminal" and leaves it alone until the command has finished; a second command that wants to process books waits for the first.
+- **Your Settings are where a command starts.** What the Add form starts from (the length of sections, the kinds of question, the models and the rest), what Settings says about you and how you like questions, and whether the model's reading of your wishes is shown to you first: a command uses them all, and says so in one line. An option on the command wins. `--no-settings` starts from the tool's own defaults. `ebook-processor defaults` shows them, and `ebook-processor defaults density=short forms=open,choice` sets them, for the commands and for the Add form alike.
+
+Useful options:
 
 | Option | What it does | Default |
 | --- | --- | --- |
-| `-o FOLDER` | Where the results go | `Book-processed` beside the EPUB |
+| `-o FOLDER` | A folder of its own for the run, in place of the library (one file) | the library |
+| `--data FOLDER` | The library to use | `~/ebook-processor-runs` |
+| `--no-settings` | Do not start from your saved Settings | they are used |
+| `--detach` | Hand the book to the running app and return at once | the command follows the run |
+| `--title TEXT`, `--author TEXT`, `--type book\|article` | For what is no EPUB: its title and author in place of what was found in it, and what it is in the library | as found |
 | `--one-piece` | For what is no EPUB: do not cut it into chapters at its headings | |
 | `--whole-page` | For a web page: take the whole page, not only the article found in it | |
 | `--density short\|medium\|long` | Target section length: 300 to 1,000, 600 to 2,000 or 1,500 to 4,000 words. A checkpoint follows each section | `medium` |
@@ -116,8 +128,9 @@ An article at a web address, or a Markdown, text, HTML or Word file, is taken in
 | `--epubcheck` | Also run EPUBCheck on both books (needs Java; downloads EPUBCheck once) | off |
 | `--preview-questions` | In the book with visible checkpoints, begin each section with a page that lists its questions (see "Previewing the questions") | off |
 | `--purpose TEXT`, `--about-me TEXT`, `--question-style TEXT` | What you want from the book, what matters to you in general, and how you like questions (see "What you want from a book"). Each takes text, or `@FILE` to read it from a file | none |
-| `--yes`, `--no-reading` | With those three: use the model's reading of them without asking you, or skip the reading and give your words to the question writers as they are | you are asked |
-| `--try-chapter N` | Write and check the questions of one chapter only, and print them. A later run of the whole book with the same options takes the chapter over | whole book |
+| `--no-interests` | What Settings says about you does not apply to this book | it applies |
+| `--yes`, `--no-reading` | With what you want from the book: use the model's reading of it without asking you, or skip the reading and give your words to the question writers as they are | you are asked at a terminal, unless Settings says not to |
+| `--try-chapter N`, `--try-chapter suggested` | Write and check the questions of one chapter only, and print them with what the check said of each one it left out. `suggested` is the chapter the Add form would suggest | whole book |
 
 `ebook-processor process --help` lists them all.
 
@@ -127,17 +140,60 @@ An article at a web address, or a Markdown, text, HTML or Word file, is taken in
 ebook-processor estimate path/to/Book.epub --density short --max-questions 5
 ```
 
-It prints about how many sections and questions the options lead to, and the book's chapters with the numbers `--try-chapter` takes. No model is called.
+It prints about how many sections and questions the options lead to, and the book's chapters with the numbers `--try-chapter` takes and a mark at the one that is good to try. With `--purpose`, or with what Settings says about you, the estimate counts that you want something from the book. Several files give one estimate for all of them. No model is called.
 
-**If a run stops** (your plan's usage limit, a closed laptop, Ctrl-C), give the same command again. It continues where it stopped; nothing already done is repeated.
+**After a chapter was tried**, the command asks at a terminal what follows: the whole book (the chapter is taken over as it is), another chapter, the same chapter with other wishes, or nothing for now. In a script, or with `--yes`, it prints the questions and ends, and `ebook-processor continue BOOK` processes the whole book later.
 
-**To take questions out** after reading the report, without using Claude again:
+**Several books** in one command run one after another, in the order you gave them:
 
 ```bash
-ebook-processor rebuild path/to/Book-processed --remove c0004-p2 c0011-p1
+ebook-processor A.epub B.epub Essay.md --density short
 ```
 
-`--restore` puts them back. Every output file is written again.
+Any file a command takes can be among them, also a web address. Nobody is asked anything between the books, so `--purpose` applies to each of them and needs `--yes` or `--no-reading` with it, and a chapter cannot be tried. A file that cannot be taken is named and the others still run. When the model cannot be used at all (your plan's usage limit, or Claude Code or Codex not ready), the books that wait are held back without asking the model anything, as in the app.
+
+**The library from a terminal:**
+
+| Command | What it does |
+| --- | --- |
+| `ebook-processor library` | The books: id, state, title, number of questions. `--json` prints all the app knows of them |
+| `ebook-processor continue` | Go on with every book that was held back. With a book's name: go on with that one, whether it was stopped, waits for your word on a reading, or had a chapter tried |
+| `ebook-processor stop BOOK` | Stop a book that is being processed. What was done is saved |
+| `ebook-processor remove BOOK` | Remove a book with its questions, your place in it and its cards. It asks first; `--yes` does not |
+| `ebook-processor type BOOK book\|article` | Say what an entry is, where the guess made when it was added is wrong |
+| `ebook-processor add FOLDER` | Make a full book of the library from a finished run in a folder of its own (`-o`). Its questions can be changed like any book's |
+| `ebook-processor add Book.prepared.epub` | Add a prepared book as it is, to read and practise |
+| `ebook-processor defaults [NAME=VALUE ...]` | Show or set what a command and the Add form start from. `NAME=` takes a setting away |
+
+`BOOK` is the book's id as `library` prints it, or a part of its title that fits one book only. When it fits two, the command lists both and does nothing.
+
+**If a run stops** (your plan's usage limit, a closed laptop, Ctrl-C), `ebook-processor continue BOOK` goes on with it where it stopped; nothing already done is repeated. A run in a folder of its own (`-o`) is continued by giving the same command again.
+
+**A book's questions.** `ebook-processor questions BOOK` prints the book's page as text: every section with its questions and their ids, what the check found, and the ephemeral questions (`--section ID`, `--left-out` and `--ephemeral` show a part of it; `--json` gives it to a script). Each question can be worked on as on the book's page:
+
+| Command | What it does |
+| --- | --- |
+| `question show BOOK ID` | One question in full, with the paragraphs of its section |
+| `question edit BOOK ID` | Change its wording, its answer or the paragraphs it rests on: `--question`, `--answer`, `--passage REF ...`, and for the other kinds `--choice`, `--correct N`, `--true`, `--false`, `--accept` |
+| `question add BOOK SECTION` | A question of your own, of any kind (`--kind`). `--passage section`, the paragraphs themselves, `model` or `model-review` say what its answer rests on |
+| `question delete BOOK ID` | Delete a question you added or kept |
+| `question restore BOOK ID` | Put back what the run wrote for a question you changed |
+| `question restart BOOK ID` | Start a question over: your answers to it are forgotten, and it is asked again at its checkpoint or is a new card in Practice |
+| `question check BOOK ID` | Have the checking model judge it, and print its verdict |
+| `question rewrite BOOK ID --wish TEXT` | The model's rewrite to your wish. It is shown first; `--keep` keeps it at once |
+| `question keep BOOK EPHEMERAL-ID` | Keep an ephemeral question for Practice: `--as-written`, or `--wish TEXT` for a rewrite first. `--in-practice-kind` has it rewritten in one of the book's practice kinds |
+
+Each begins with `ebook-processor`. With options a change is made at once. Without them, `question edit`, `add` and `keep` open the question in your editor (the one named by `VISUAL` or `EDITOR`; Notepad on Windows when neither is set) as a short text with a line of help: save and close to apply it, and an empty file changes nothing. Here `BOOK` may also be the folder of a run made with `-o`.
+
+**To take questions out** after reading them, without using a model again:
+
+```bash
+ebook-processor rebuild BOOK --remove c0004-p2 c0011-p1
+```
+
+`--restore` puts them back, `--cards` chooses which questions become cards, and `--preview-questions on` or `off` switches the preview pages. Every output file is written again.
+
+**Exit status:** 0 done; 1 a problem with the input or the run; 2 a usage error; 3 stopped before the end and can be continued.
 
 ## Use it as a web app, and read in it
 
@@ -185,7 +241,7 @@ The form shows what it found before anything is run:
 
 **When a site does not give the page.** Some sites refuse programs, want a login, or build their text with JavaScript. The form then says which, and that the saved page is the way in. A page that says it is not free to read is taken with a warning that it may be only the opening. The app asks for a page the way a browser does, once, when you ask; it does not follow links or fetch anything on its own.
 
-Scripts, menus, forms and styling are taken out of every HTML source. A Word file's headings, lists, tables, quotations, footnotes and pictures are kept; formatting the app does not recognise becomes plain paragraphs, and the form says so. A Project Gutenberg text file loses its licence text. From the command line: `ebook-processor https://example.org/an-essay` or `ebook-processor Essay.docx`, with `--one-piece` and `--whole-page`; the EPUB made from it is written to the output folder beside the others, and for an address the fetched page is kept there too, so that running the command again carries on from the same page.
+Scripts, menus, forms and styling are taken out of every HTML source. A Word file's headings, lists, tables, quotations, footnotes and pictures are kept; formatting the app does not recognise becomes plain paragraphs, and the form says so. A Project Gutenberg text file loses its licence text. From the command line: `ebook-processor https://example.org/an-essay` or `ebook-processor Essay.docx`, with `--one-piece`, `--whole-page`, `--title`, `--author` and `--type`; the EPUB made from it is kept with the book's other files, and for an address the fetched page is kept there too, so that continuing the run carries on from the same page.
 
 ### Settings
 
@@ -327,7 +383,7 @@ A highlight can become a practice question. In the reader, select text and press
 Reading with the questions in mind can help. Two separate switches show a section's questions before the section:
 
 - **In the reader.** Settings, Reader tab, **Preview questions**. A section then begins with a box listing the questions of its checkpoint that you have not answered yet; a completed checkpoint has none. In RSVP, playback pauses at the section's start and shows them until you press play. The first time a question is shown this way is recorded, and an answer given after that is labelled "Previewed before reading" in the notebook and "previewed" in its Markdown export. It is graded and scheduled like any other.
-- **In the exported book.** The book with visible checkpoints can begin each section with a page that lists its questions, without the answers: `--preview-questions` when processing, **Question previews in the exported book** under Advanced in the app, or afterwards on the book's page and with `ebook-processor rebuild Book-processed --preview-questions on` (or `off`). The Picco firmware edition is not changed.
+- **In the exported book.** The book with visible checkpoints can begin each section with a page that lists its questions, without the answers: `--preview-questions` when processing, **Question previews in the exported book** under Advanced in the app, or afterwards on the book's page and with `ebook-processor rebuild BOOK --preview-questions on` (or `off`). The Picco firmware edition is not changed.
 
 ### Highlights, notes and the notebook
 
@@ -563,6 +619,9 @@ After every push GitHub runs both (`.github/workflows/tests.yml`): the test suit
 | `ebook_processor/prep/` | The EPUB engine, ported from `tools/prep` of eink-learner-aid: reading and numbering (`epub.py`, `words.py`), byte-exact rewriting (`epubzip.py`, `xmltree.py`), the draft's checks (`draft.py`), the firmware-format build (`build.py`) and its validator (`validate.py`). `python3 -m ebook_processor.prep` runs `extract`, `build` and `validate` on their own |
 | `ebook_processor/sources/` | What is no EPUB, turned into one at the door: any HTML made clean (`clean.py`), chapters cut at headings (`split.py`), the EPUB written (`pack.py`), a reader for each format (`from_markdown.py`, `from_text.py`, `from_html.py`, which also finds the article in a page with trafilatura, `from_docx.py` with mammoth, `saved.py` for `.mhtml`), one web request with limits (`fetch.py`), the encoding of a file worked out (`chars.py`). The rest of the app calls `fetch_page()` and `convert()`, and asks `is_source()` whether a file is one of these. Design: `docs/SOURCES-PLAN.md` |
 | `ebook_processor/cli.py` | The command line: every command and its options |
+| `ebook_processor/client.py` | How a command reaches the library: through the running app, or with the app's server started inside the command. The mark that keeps two writers apart |
+| `ebook_processor/cli_library.py` | The commands that work in the library: processing into it, following a run, `library`, `continue`, `stop`, `remove`, `add`, `defaults` |
+| `ebook_processor/cli_questions.py` | The commands for a book's questions: `questions` and `question ...`, with options or through an editor |
 | `ebook_processor/runner.py` | Where the command line and the web app meet: run a book, try a chapter, rebuild the files, change a finished run, make a backend and look for its tools |
 | `ebook_processor/settings.py` | The settings of a run: their limits, their defaults and what they are saved as |
 | `ebook_processor/steer.py`, `instructions/reading.md` | What you want from a book: your texts, the model's reading of them, and what the drafter and the checker are told |

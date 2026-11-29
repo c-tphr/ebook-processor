@@ -1,6 +1,6 @@
 # The command line does what the app does with a book
 
-A plan, written on November 29, 2026. Not built yet.
+A plan, written on November 29, 2026, and built the same day. Where the building differed from the plan, this text says what was built. What was left for later is in `DEFERRED.md`.
 
 ## The aim
 
@@ -54,6 +54,7 @@ ebook-processor library                       the books: id, title, state, count
 ebook-processor continue [BOOK ...]           one stopped book, or every book that was held back
 ebook-processor stop BOOK
 ebook-processor remove BOOK
+ebook-processor type BOOK [book|article]          what the entry is in the library
 ebook-processor add FOLDER | FILE.prepared.epub     a finished folder as a full book, or a prepared book as it is
 ebook-processor defaults [NAME=VALUE ...]     show or set what a command and the Add form start from
 
@@ -64,6 +65,7 @@ ebook-processor question edit    BOOK ID  [--question --answer --choice ... --co
 ebook-processor question add     BOOK SECTION [--kind open|choice|truefalse|cloze] [--passage section|REF ...|model|model-review]
 ebook-processor question delete  BOOK ID
 ebook-processor question restore BOOK ID
+ebook-processor question restart BOOK ID          it counts as never answered (added while building: the page has the button)
 ebook-processor question check   BOOK ID
 ebook-processor question rewrite BOOK ID --wish TEXT [--keep]
 ebook-processor question keep    BOOK EPHEMERAL-ID [--as-written | --wish TEXT] [--in-practice-kind]
@@ -77,15 +79,15 @@ ebook-processor rebuild BOOK [--remove ID ...] [--restore ID ...] [--cards ...] 
 **One way in, for the app and for the terminal.** The app's work on the library is the class `Jobs` (`ebook_processor/web/`). The command line does not get a second copy of that logic. A new module, `ebook_processor/client.py`, gives the commands one object, the library, with two forms:
 
 - **Through the running app.** `update.servers()` already finds a running app and the library it serves. When one serves the library the command wants, the command sends its requests to the app's own routes, the ones the pages use. The app then has one queue and one writer, as it has now.
-- **In the terminal.** With no app running, the command makes a `Jobs` object itself and calls the same methods the routes call.
+- **In the terminal.** With no app running, the command starts the app's own server inside its process, on a port of its own and without a browser, and sends its requests to that.
 
-Because both forms end in the same methods, a change to the app's behaviour is a change to the command line's.
+Because both forms end in the same routes, a change to the app's behaviour is a change to the command line's. The question commands also work on a stand-alone folder (`-o`), through the same functions the routes call (`editing`, `runner`).
 
-**Two writers never meet.** While a command works in the library by itself, it holds a lock file in the library's folder with its process id. An app that starts meanwhile leaves the entries of that command alone: it shows them as "being processed in a terminal", does not mark them stopped, and offers no Continue for them until the lock is gone. A second command waits its turn behind the first.
+**Two writers never meet.** While a command works in the library by itself, it leaves a mark in the library's folder (`terminal.json`: its process id and its port). An app that starts meanwhile leaves the books of that command alone: it shows them as "In a terminal", does not mark them stopped, and refuses to stop, continue or delete them until the command has finished with them. A second command that wants to process books waits its turn behind the first; one that only looks something up or changes a question uses the first one's server. A mark left by a command that was killed is removed by whoever comes next, and its book is held back like one the app was closed on.
 
 **Saved Settings.** `reader-settings.json` in the library's folder holds what the Add form starts from (`add_...`), what matters to the reader, how they like questions, whether a reading is confirmed, how an added question gets its passage, and what promotion does when kinds differ. A command reads these as its defaults. `--no-settings` skips them. `defaults` shows and sets them.
 
-**Parity that stays.** A test lists every route the pages use for a book and its questions and names the command for each. A new route without a command fails that test.
+**Parity that stays.** A test (`tests/test_cli_parity.py`) lists every route of the app. Each route that prepares a book or works on its questions names its command, and the test runs that command and sees the route asked. A new route that is in neither list fails the test.
 
 ## Stages
 

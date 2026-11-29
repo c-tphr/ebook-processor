@@ -239,3 +239,48 @@ def test_an_update_that_fails_after_the_app_was_stopped_starts_it_again(app, che
     assert update.update(say=said.append, installer=broken, launch=launched.append) == 1
     assert launched and launched[0][-5:-1] == ["--port", str(record["port"]), "--data", record["data"]]
     assert "did not go through" in "\n".join(said)
+
+
+@pytest.mark.parametrize("proxy", ["environment", "system"])
+def test_update_asks_the_app_with_no_proxy(proxy, tmp_path, monkeypatch, make_web_app):
+    import threading as th
+    import urllib.request
+
+    from ebook_processor.llm import ScriptedBackend
+    from tests.scripted import Script
+
+    gate = th.Event()
+
+    def model(settings):
+        script = Script()
+        return ScriptedBackend(lambda *a: gate.wait(20) and script.reply(*a))
+    monkeypatch.setenv("EBOOK_PROCESSOR_HOME", str(tmp_path / "home"))
+    it = make_web_app(model=model)
+    record = update.write_record("127.0.0.1", it.port, it.data)
+    job_id = it.add_fixture(density="short")
+    dead = "http://127.0.0.1:9"                                             # a proxy that answers nothing
+    try:
+        with monkeypatch.context() as patched:                              # the tests' own requests use no proxy
+            patched.setattr(urllib.request, "_opener", None)                # urlopen reads the proxies again
+            if proxy == "environment":
+                for name in ("http_proxy", "HTTP_PROXY", "all_proxy"):
+                    patched.setenv(name, dead)
+                patched.delenv("no_proxy", raising=False)
+                patched.delenv("NO_PROXY", raising=False)
+            else:                                                           # the proxy of the system's settings (macOS)
+                patched.setattr(urllib.request, "getproxies", lambda: {"http": dead})
+                patched.setattr(urllib.request, "proxy_bypass", lambda host: False)
+            assert update.busy(record) == ["The Lighthouse Keeper's Almanac"]
+    finally:
+        gate.set()
+    assert it.wait(job_id)["status"] == "done"
+
+
+def test_update_will_not_stop_an_app_that_does_not_answer(app, checkout, monkeypatch):
+    record, _ = app
+    clone, _ = checkout
+    monkeypatch.setattr(update, "repo_root", lambda: clone)
+    monkeypatch.setattr(update, "_call", lambda *a, **k: (_ for _ in ()).throw(TimeoutError("timed out")))
+    with pytest.raises(update.UpdateError, match="did not answer. Use --force to stop it anyway"):
+        update.update(say=lambda s: None, installer=lambda r: None, launch=lambda c: None)
+    assert update.listening("127.0.0.1", record["port"]) and (clone / "file.txt").read_text() == "one\n"

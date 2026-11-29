@@ -36,7 +36,6 @@ SETTINGS_FILE = "reader-settings.json"  # what the app's settings window keeps (
 
 # The library is on this computer: a request to it never goes through a proxy, whatever the system or the
 # environment says about proxies for the web.
-_DIRECT = urllib.request.build_opener(urllib.request.ProxyHandler({}))
 
 
 class LibraryError(UserError):
@@ -115,9 +114,8 @@ class Library:
             headers["Content-Type"] = "application/octet-stream"
         elif method != "GET":
             body = b""
-        request = urllib.request.Request(self.url + "/api" + path, data=body, method=method, headers=headers)
         try:
-            with _DIRECT.open(request, timeout=timeout) as response:
+            with update.local_request(self.url + "/api" + path, method, body, headers, timeout) as response:
                 raw = response.read()
         except urllib.error.HTTPError as exc:
             try:

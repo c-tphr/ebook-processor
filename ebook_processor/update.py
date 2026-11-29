@@ -131,20 +131,30 @@ def servers() -> list[dict[str, Any]]:
     return sorted(out, key=lambda r: r.get("started", ""))
 
 
+# A request to this computer never goes through a proxy: not through http_proxy, and not through the proxy of
+# the system's settings (macOS), which urlopen would use.
+_DIRECT = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+
+
+def local_request(url: str, method: str = "GET", data: bytes | None = None, headers: dict[str, str] | None = None,
+                  timeout: float = 10) -> Any:
+    """A request to a program on this computer, with no proxy. Gives the response, to be used with ``with``."""
+    return _DIRECT.open(urllib.request.Request(url, data=data, method=method, headers=headers or {}), timeout=timeout)
+
+
 def _call(record: dict[str, Any], method: str, path: str, headers: dict[str, str] | None = None) -> Any:
-    request = urllib.request.Request(f"http://{_reach(record['host'])}:{record['port']}{path}", method=method,
-                                     data=b"" if method == "POST" else None,
-                                     headers={"X-Ebook-Processor": "1", **(headers or {})})
-    with urllib.request.urlopen(request, timeout=10) as response:
+    with local_request(f"http://{_reach(record['host'])}:{record['port']}{path}", method,
+                       b"" if method == "POST" else None, {"X-Ebook-Processor": "1", **(headers or {})}) as response:
         return json.loads(response.read())
 
 
-def busy(record: dict[str, Any]) -> list[str]:
-    """Titles of the books the app is processing or about to."""
+def busy(record: dict[str, Any]) -> list[str] | None:
+    """Titles of the books the app is processing or about to. None when the app did not answer: that is no proof
+    that nothing is running."""
     try:
         jobs = _call(record, "GET", "/api/jobs").get("jobs", [])
     except (OSError, ValueError):
-        return []
+        return None
     return [j.get("title") or j.get("file") or "a book" for j in jobs if j.get("status") in ("queued", "running")]
 
 
@@ -274,6 +284,8 @@ def update(serve: bool = True, force: bool = False, say: Callable[[str], None] =
             "updates without stopping it; it must then be restarted by hand.)")
     for record in running:
         titles = busy(record)
+        if titles is None and not force:
+            raise UpdateError(f"The running app on port {record['port']} did not answer. Use --force to stop it anyway.")
         if titles and not force:
             raise UpdateError(
                 f"The app on port {record['port']} is processing {', '.join(titles)}. Wait for it to finish, or "

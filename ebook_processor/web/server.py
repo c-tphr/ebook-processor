@@ -44,6 +44,7 @@ from ..runner import default_backend  # noqa: F401  kept for the tests, which lo
 from ..runner import PipelineError, review_data
 from ..settings import DENSITIES, MAX_QUESTIONS, Settings, SettingsError, from_options
 from ..vault import Conflict, Vault
+from .common import JOB_ID_RE  # noqa: F401  (the tests take it from here)
 from .common import NOTES_FOLDER, WAITING, ApiError, Turn, _is_epub, _looked, _safe_name, _split_how, estimate, home_path
 from .library import Library, LibraryLock
 from .notes_folder import NotesFolder
@@ -237,7 +238,8 @@ class Handler(BaseHTTPRequestHandler):
         if not isinstance(raw, dict):
             raise ApiError(HTTPStatus.BAD_REQUEST, "settings must be an object")
         allowed = {"density", "section_words", "max_questions", "content", "kind", "rounds", "model", "checker_model",
-                   "effort", "jobs", "epubcheck", "preview", "forms", "ephemeral", "ephemeral_forms"}
+                   "effort", "jobs", "epubcheck", "preview", "forms", "ephemeral", "ephemeral_forms",
+                   "part_words", "title_suffix"}  # the last two: options the command line has and the form has not
         options = {k: (v if v != "" else None) for k, v in raw.items() if k in allowed}
         try:
             return from_options(**options)
@@ -377,6 +379,8 @@ class Handler(BaseHTTPRequestHandler):
                 jobs.cancel(job_id)
                 return self.send_json({"ok": True})
             case ("POST", ["jobs", job_id, "continue"]):
+                jobs.get(job_id)
+                jobs._ours(job_id)
                 if jobs.get(job_id)["status"] not in ("stopped", "failed"):
                     raise ApiError(HTTPStatus.CONFLICT, "this run cannot be continued")
                 jobs.start(job_id)

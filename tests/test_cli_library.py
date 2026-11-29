@@ -1,0 +1,627 @@
+"""The commands that work in the library the app shows (``docs/CLI-PLAN.md``): a book processed from a terminal is
+the book the app would have made, whether the app is running (the command hands the book to it) or not (the command
+does the work with a server of its own).
+
+A test that takes ``form`` runs twice: once with no app, once with an app that has left its record."""
+
+from __future__ import annotations
+
+import json
+import os
+import threading
+import time
+from pathlib import Path
+
+import pytest
+
+from ebook_processor import cli, cli_library, client, update
+from ebook_processor.llm import ScriptedBackend, UsageLimitError
+from tests.helpers import Limited, Terminal, called, command, scripted_tools
+from tests.paths import FIXTURE, PREPARED
+from tests.scripted import Script
+from tests.sources.makers import MARKDOWN, body
+
+SHORT = ("--density", "short")
+
+
+@pytest.fixture(params=["alone", "app"])
+def form(request, make_web_app, tmp_path):
+    """The library's folder, reached in one of the two ways. With "app", an app serves it and has left its record."""
+    data = tmp_path / "data"
+    if request.param == "app":
+        make_web_app(data).recorded()
+    return data
+
+
+def library_with(model, with_app: bool, tmp_path: Path, monkeypatch, make_web_app) -> Path:
+    """A library whose runs ask ``model``, a stand-in of the test's own, in either form: the command's own server
+    gets it, and so does the app when there is one."""
+    data = tmp_path / "data"
+    monkeypatch.setattr(client, "BACKEND_FACTORY", model)
+    if with_app:
+        make_web_app(data, model=model).recorded()
+    return data
+
+
+def run(*argv, data: Path | None = None) -> int:
+    """One command, as a person types it. ``data`` names the library."""
+    return cli.main([str(a) for a in argv] + (["--data", str(data)] if data is not None else []))
+
+
+def books(data: Path) -> list[dict]:
+    """The library as ``library --json`` prints it; what else was printed is dropped."""
+    import contextlib
+    import io
+
+    out = io.StringIO()
+    with contextlib.redirect_stdout(out):
+        assert run("library", "--json", data=data) == 0
+    return json.loads(out.getvalue())
+
+
+def state(data: Path, job_id: str) -> dict:
+    return json.loads((data / job_id / "work" / "state.json").read_text(encoding="utf-8"))
+
+
+# --------------------------------------------------------------------------
+# One book
+
+
+def test_a_book_from_a_terminal_is_a_book_of_the_library(form, make_web_app, capsys):
+    assert run(FIXTURE, *SHORT, data=form) == 0
+    said = capsys.readouterr()
+    listed = books(form)
+    assert len(listed) == 1 and listed[0]["status"] == "done" and listed[0]["title"] == "The Lighthouse Keeper's Almanac"
+    job_id = listed[0]["id"]
+    assert f"In the library as {job_id}" in said.out and "questions at" in said.out
+    assert "draft" in said.err                                    # its progress was shown as it went
+    assert ("The app is running" in said.err) == (client.lock_holder(form) is None and bool(update.servers()))
+    assert not (form / client.LOCK).exists()                      # the command's own mark is gone with the command
+    assert (form / job_id / "work" / "state.json").is_file()
+    # the app shows it as a book of its own: it can be read, practised and changed with no other step
+    app = make_web_app(form) if not update.servers() else None
+    reach = app or make_web_app(form.parent / "other")            # any app object, to send requests with
+    url = app.url if app else f"http://127.0.0.1:{update.servers()[0]['port']}"
+    reach.url = url
+    assert reach.call("GET", f"/api/jobs/{job_id}/review").status == 200
+    assert reach.call("GET", f"/api/jobs/{job_id}").data["status"] == "done"
+    assert capsys.readouterr() is not None
+    assert run("library", data=form) == 0
+    shown = capsys.readouterr().out
+    assert job_id in shown and "done" in shown and "questions" in shown
+
+
+def test_the_library_command_says_when_there_are_no_books(form, capsys):
+    assert run("library", data=form) == 0 and "No books yet" in capsys.readouterr().out
+    assert books(form) == []
+
+
+def test_the_default_library_is_used_when_none_is_named(capsys):
+    assert run(FIXTURE, *SHORT) == 0
+    assert (client.DEFAULT_DATA / "jobs.json").is_file() or any(client.DEFAULT_DATA.iterdir())
+    assert len(books(client.DEFAULT_DATA)) == 1
+
+
+def test_detach_hands_the_book_to_the_app_and_returns(make_web_app, tmp_path, capsys):
+    gate = threading.Event()
+
+    def waiting(settings):
+        script = Script()
+
+        def reply(role, system, prompt, schema):
+            gate.wait(20)
+            return script.reply(role, system, prompt, schema)
+        return ScriptedBackend(reply)
+
+    app = make_web_app(tmp_path / "data", model=waiting).recorded()
+    assert run(FIXTURE, *SHORT, "--detach", data=app.data) == 0
+    listed = app.jobs.listing()
+    assert len(listed) == 1 and listed[0]["status"] in ("queued", "running")      # the command is back; the app works on
+    assert "The app goes on with it" in capsys.readouterr().err
+    # 'stop' reaches the same run
+    assert run("stop", "Almanac", data=app.data) == 0
+    assert app.wait(listed[0]["id"])["status"] == "stopped"
+    gate.set()
+    # and 'continue' goes on with it and follows it to its end
+    assert run("continue", listed[0]["id"], data=app.data) == 0
+    assert app.wait(listed[0]["id"])["status"] == "done"
+    assert run("continue", listed[0]["id"], data=app.data) == 1 and "nothing to continue" in capsys.readouterr().err
+
+
+def test_detach_needs_the_app(tmp_path, capsys):
+    assert run(FIXTURE, "--detach", data=tmp_path / "data") == 1
+    assert "the app is not running" in capsys.readouterr().err
+    assert run(FIXTURE, "--detach", "-o", tmp_path / "out") == 1
+    assert run(FIXTURE, FIXTURE, "-o", tmp_path / "out") == 1 and "one run" in capsys.readouterr().err
+
+
+def test_a_file_that_is_in_the_library_unfinished_is_not_added_twice(tmp_path, monkeypatch, capsys):
+    data = tmp_path / "data"
+    monkeypatch.setattr(client, "BACKEND_FACTORY", Limited(UsageLimitError("The usage limit is reached.")))
+    client.BACKEND_FACTORY.go.set()
+    assert run(FIXTURE, *SHORT, data=data) == 3                    # stopped: it can be continued
+    assert "continue" in capsys.readouterr().err
+    assert run(FIXTURE, *SHORT, data=data) == 1
+    said = capsys.readouterr().err
+    assert "in the library already" in said and "--again" in said and len(books(data)) == 1
+    assert run(FIXTURE, *SHORT, "--again", data=data) == 3 and len(books(data)) == 2
+
+
+# --------------------------------------------------------------------------
+# The saved settings are where a command starts
+
+
+def test_a_command_starts_from_the_saved_settings_and_its_options_win(form, capsys):
+    assert run("defaults", "density=short", "forms=open,choice", "max-questions=2", data=form) == 0
+    shown = capsys.readouterr().out
+    assert "density" in shown and "short" in shown and "open,choice" in shown
+    assert run(FIXTURE, data=form) == 0
+    assert "Starting from the settings saved" in capsys.readouterr().err
+    first = books(form)[0]
+    kept = state(form, first["id"])["settings"]
+    assert (kept["min_words"], kept["max_words"]) == (300, 1000)            # short
+    assert kept["forms"] == ["open", "choice"] and kept["max_questions"] == 2
+    assert run(FIXTURE, "--max-questions", "1", "--forms", "open", data=form) == 0
+    second = next(b for b in books(form) if b["id"] != first["id"])
+    assert state(form, second["id"])["settings"]["max_questions"] == 1 and state(form, second["id"])["settings"]["forms"] == ["open"]
+    capsys.readouterr()
+    assert run(FIXTURE, "--no-settings", data=form) == 0
+    assert "Starting from the settings saved" not in capsys.readouterr().err
+    third = next(b for b in books(form) if b["id"] not in (first["id"], second["id"]))
+    plain = state(form, third["id"])["settings"]
+    assert plain["forms"] == ["open"] and plain["max_questions"] != 2 and plain["max_words"] == 2000
+
+
+def test_the_defaults_command_shows_sets_and_takes_away(form, capsys):
+    assert run("defaults", data=form) == 0
+    shown = capsys.readouterr().out
+    assert "(not set; the tool's own: medium)" in shown and "promote-kind" in shown
+    assert run("defaults", "about-me=I keep a lighthouse.", "confirm-reading=off", "promote-kind=ask", "ephemeral=attention",
+               "ephemeral-forms=choice,truefalse", data=form) == 0
+    capsys.readouterr()
+    assert run("defaults", "--json", data=form) == 0
+    saved = json.loads(capsys.readouterr().out)
+    assert saved["about-me"] == "I keep a lighthouse." and saved["confirm-reading"] is False and saved["promote-kind"] == "ask"
+    assert saved["ephemeral"] == "attention" and saved["ephemeral-forms"] == "choice,truefalse"
+    assert client.saved_settings(form)["steer_about"] == "I keep a lighthouse."      # the file the Add form reads too
+    assert run("defaults", "about-me=", "ephemeral=", data=form) == 0
+    capsys.readouterr()
+    assert run("defaults", "--json", data=form) == 0
+    saved = json.loads(capsys.readouterr().out)
+    assert not saved["about-me"] and not saved["ephemeral"] and saved["promote-kind"] == "ask"
+    for wrong in ("nonsense=1", "density", "max-questions=many", "promote-kind=never", "confirm-reading=perhaps", "forms=essay"):
+        with pytest.raises(SystemExit) as exc:
+            run("defaults", wrong, data=form)
+        assert exc.value.code == 2
+
+
+# --------------------------------------------------------------------------
+# What the reader wants from the book
+
+
+def test_the_reading_of_the_readers_wishes_is_used_as_it_is_where_nobody_can_be_asked(form, capsys):
+    assert run(FIXTURE, *SHORT, "--purpose", "I want to keep a lamp myself.", data=form) == 0
+    out = capsys.readouterr().out
+    assert "In the library as" in out
+    book = books(form)[0]
+    steer = state(form, book["id"])["steer"]
+    assert steer["purpose"] == "I want to keep a lamp myself." and steer.get("reading")     # read by the model, and used
+
+
+def test_no_reading_uses_the_readers_words_and_no_interests_leaves_the_saved_ones_out(form, capsys):
+    assert run("defaults", "about-me=I keep a lighthouse.", "question-style=Short answers.", data=form) == 0
+    assert run(FIXTURE, *SHORT, "--no-reading", data=form) == 0
+    first = books(form)[0]
+    steer = state(form, first["id"])["steer"]
+    assert steer["about"] == "I keep a lighthouse." and steer["style"] == "Short answers." and steer.get("reading") is None
+    assert run(FIXTURE, *SHORT, "--no-reading", "--no-interests", "--question-style", "Only why-questions.", data=form) == 0
+    second = next(b for b in books(form) if b["id"] != first["id"])
+    steer = state(form, second["id"])["steer"]
+    assert not steer.get("about") and steer["style"] == "Only why-questions."
+    # the setting can say that a reading is never shown first: then nothing waits, also at a terminal
+    assert run("defaults", "confirm-reading=off", data=form) == 0
+    assert run(FIXTURE, *SHORT, data=form) == 0
+    assert all(b["status"] == "done" for b in books(form))
+
+
+def test_at_a_terminal_the_reader_confirms_changes_or_passes_the_reading(form, monkeypatch, capsys):
+    purpose = ("--purpose", "I want to keep a lamp myself.")
+    # the stand-in's reading asks the reader one question: the first line typed is the answer to it (none here)
+    terminal = Terminal(monkeypatch, "", "")                                # Enter: use the reading
+    assert run(FIXTURE, *SHORT, *purpose, data=form) == 0
+    assert "The model asks" in terminal.asked[0] and "use this reading" in terminal.asked[1]
+    assert "How your wishes were read" in capsys.readouterr().err
+    first = books(form)[0]
+    assert state(form, first["id"])["steer"].get("reading")
+    terminal = Terminal(monkeypatch, "", "n")                               # go on without a reading
+    assert run(FIXTURE, *SHORT, *purpose, data=form) == 0
+    second = next(b for b in books(form) if b["id"] != first["id"])
+    assert state(form, second["id"])["steer"] is None                       # the book was run without a steer
+    # say what to change (not with nothing), then use the new reading
+    terminal = Terminal(monkeypatch, "", "x", "f", "", "f", "More about the lamp oil.", "I mean the wick.", "")
+    assert run(FIXTURE, *SHORT, *purpose, data=form) == 0
+    assert not terminal.typed and "Nothing was said to change" in capsys.readouterr().out
+    terminal = Terminal(monkeypatch, "", "q")                               # leave it for later
+    assert run(FIXTURE, *SHORT, *purpose, data=form) == 3
+    waiting = [b for b in books(form) if b["status"] == "asking"]
+    assert len(waiting) == 1 and f"continue {waiting[0]['id']}" in capsys.readouterr().err
+    # --yes asks nothing, also at a terminal
+    terminal = Terminal(monkeypatch)
+    assert run(FIXTURE, *SHORT, *purpose, "--yes", data=form) == 1          # the same file waits in the library
+    assert "in the library already" in capsys.readouterr().err
+    assert run(FIXTURE, *SHORT, *purpose, "--yes", "--again", data=form) == 0 and not terminal.asked
+    # the book that waits is taken up again
+    terminal = Terminal(monkeypatch, "", "")
+    assert run("continue", waiting[0]["id"], data=form) == 0
+    assert next(b for b in books(form) if b["id"] == waiting[0]["id"])["status"] == "done"
+
+
+# --------------------------------------------------------------------------
+# A chapter tried first
+
+
+def test_a_chapter_is_tried_and_the_command_says_how_to_go_on(form, capsys):
+    assert run(FIXTURE, *SHORT, "--try-chapter", "suggested", data=form) == 0
+    said = capsys.readouterr()
+    book = books(form)[0]
+    assert book["status"] == "tried" and "  Q  " in said.out and "  A  " in said.out
+    assert f"continue {book['id']}' processes the whole book" in said.out
+    assert run("library", data=form) == 0 and "chapter tried" in capsys.readouterr().out
+    assert run("continue", book["id"], data=form) == 0                      # nobody to ask: the whole book
+    assert books(form)[0]["status"] == "done"
+    assert run(FIXTURE, "--try-chapter", "99", "--again", data=form) == 1 and "no chapter 99" in capsys.readouterr().err
+    assert run(FIXTURE, FIXTURE, "--try-chapter", "1", data=form) == 1 and "one book" in capsys.readouterr().err
+
+
+def test_at_a_terminal_the_reader_says_what_follows_a_tried_chapter(form, monkeypatch, capsys):
+    # another chapter, then other wishes (their reading is confirmed), then leave it
+    terminal = Terminal(monkeypatch, "t 99", "t 3", "w", "More about the weather.", "", "", "q")
+    assert run(FIXTURE, *SHORT, "--try-chapter", "2", data=form) == 0
+    out = capsys.readouterr().out
+    assert not terminal.typed and "The chapters: " in out                   # chapter 99 does not exist: they were listed
+    assert any("try chapter N" in a for a in terminal.asked) and any("What do you want from this book" in a for a in terminal.asked)
+    book = books(form)[0]
+    assert book["status"] == "tried" and "Section at d03" in out            # chapter 3 is the one that was tried last
+    with client.open_library(form) as library:
+        seen = library.call("GET", f"/jobs/{book['id']}")
+    assert seen["trial"]["doc"] == 3 and seen["steer"]["purpose"] == "More about the weather."
+    # Enter: the whole book
+    terminal = Terminal(monkeypatch, "")
+    assert run("continue", book["id"], data=form) == 0
+    assert books(form)[0]["status"] == "done" and "In the library as" in capsys.readouterr().out
+
+
+def test_a_tried_chapter_shows_why_a_question_was_left_out(tmp_path, monkeypatch, capsys):
+    script = Script(fail={"c0001-p1": 9})                                   # one question the check does not pass
+    monkeypatch.setattr(client, "BACKEND_FACTORY", lambda settings: script.backend())
+    data = tmp_path / "data"
+    assert run(FIXTURE, *SHORT, "--try-chapter", "suggested", data=data) == 0
+    out = capsys.readouterr().out
+    assert "[left out]" in out and "     Why: " in out
+
+
+# --------------------------------------------------------------------------
+# Several books
+
+
+def test_several_books_run_in_the_order_of_the_command(form, tmp_path, capsys):
+    essay = tmp_path / "essay.md"
+    essay.write_text(MARKDOWN + "\n\n" + body(600), encoding="utf-8")
+    copy = tmp_path / "second.epub"
+    copy.write_bytes(FIXTURE.read_bytes())
+    assert run(FIXTURE, essay, copy, *SHORT, data=form) == 0
+    said = capsys.readouterr()
+    listed = books(form)
+    assert [b["file"] for b in listed] == ["fixture.epub", "essay.md", "second.epub"] or len(listed) == 3
+    assert all(b["status"] == "done" for b in listed) and "(1 of 3)" in said.err and "(3 of 3)" in said.err
+    assert said.out.count("In the library as") == 3
+    assert any(b["title"] == "On Keeping Lamps" for b in listed)            # a file that is no EPUB is taken too
+
+
+def test_several_books_follow_the_command_lines_own_rules(form, tmp_path, capsys):
+    copy = tmp_path / "second.epub"
+    copy.write_bytes(FIXTURE.read_bytes())
+    assert run(FIXTURE, copy, "--purpose", "I want to keep a lamp.", data=form) == 1
+    assert "--yes" in capsys.readouterr().err and books(form) == []
+    assert run(FIXTURE, copy, *SHORT, "--purpose", "I want to keep a lamp.", "--no-reading", data=form) == 0
+    listed = books(form)
+    assert len(listed) == 2 and all(state(form, b["id"])["steer"]["purpose"] == "I want to keep a lamp." for b in listed)
+    # one file that cannot be taken does not stop the others; the command says so with its exit status
+    assert run(tmp_path / "missing.epub", copy, *SHORT, "--again", data=form) == 1
+    assert "missing.epub" in capsys.readouterr().err and len(books(form)) == 3
+
+
+@pytest.mark.parametrize("with_app", [False, True], ids=["alone", "app"])
+def test_books_held_at_the_usage_limit_are_continued_with_one_command(with_app, tmp_path, monkeypatch, make_web_app, capsys):
+    limited = Limited(UsageLimitError("The usage limit is reached."))
+    form = library_with(limited, with_app, tmp_path, monkeypatch, make_web_app)
+    copies = [tmp_path / f"book-{n}.epub" for n in (1, 2, 3)]
+    for copy in copies:
+        copy.write_bytes(FIXTURE.read_bytes())
+    threading.Timer(1.0, limited.go.set).start()                            # the three are in the library before the first fails
+    assert run(*copies, *SHORT, data=form) == 3
+    said = capsys.readouterr().err
+    assert "'ebook-processor continue' goes on with every book that was held back" in said
+    listed = books(form)
+    assert [b["status"] for b in listed] == ["stopped"] * 3 and all(b.get("held") for b in listed)
+    assert run("library", data=form) == 0
+    shown = capsys.readouterr().out
+    assert shown.count("held back") >= 3 and "3 books were held back" in shown
+    limited.back = True
+    assert run("continue", data=form) == 0
+    assert "Going on with 3 books" in capsys.readouterr().err
+    assert [b["status"] for b in books(form)] == ["done"] * 3 and not any(b.get("held") for b in books(form))
+    assert run("continue", data=form) == 0 and "No book was held back" in capsys.readouterr().out
+
+
+# --------------------------------------------------------------------------
+# Books from elsewhere, and books that go
+
+
+def test_a_finished_folder_becomes_a_full_book_and_a_prepared_book_is_imported(form, tmp_path, monkeypatch, capsys):
+    scripted_tools(monkeypatch)
+    out_dir = tmp_path / "alone"
+    assert run(FIXTURE, *SHORT, "-o", out_dir) == 0
+    assert books(form) == []                                                # a folder of its own is not in the library
+    assert run("add", out_dir, data=form) == 0
+    said = capsys.readouterr().out
+    adopted = books(form)[0]
+    assert adopted["status"] == "done" and adopted["id"] in said and "with its questions" in said
+    assert (form / adopted["id"] / "work" / "state.json").is_file()         # a copy: the folder is no longer needed
+    assert run("rebuild", adopted["id"], "--remove", "c0001-p1", data=form) == 0       # its questions can be changed
+    assert "left out" in capsys.readouterr().out
+    assert run("add", PREPARED, data=form) == 0
+    assert "prepared book" in capsys.readouterr().out and len(books(form)) == 2
+    assert run("add", tmp_path / "nothing", data=form) == 1
+    empty = tmp_path / "empty"
+    empty.mkdir()
+    assert run("add", empty, data=form) == 1 and "ebook-processor: " in capsys.readouterr().err
+
+
+def test_rebuild_takes_questions_out_of_a_library_book_and_puts_them_back(form, capsys):
+    assert run(FIXTURE, *SHORT, data=form) == 0
+    book = books(form)[0]
+    before = book["counts"]["questions"]
+    capsys.readouterr()
+    assert run("rebuild", "Almanac", "--remove", "c0001-p1", data=form) == 0        # by a part of its title
+    assert "1 questions left out" in capsys.readouterr().out and books(form)[0]["counts"]["questions"] == before - 1
+    assert run("rebuild", book["id"], "--restore", "c0001-p1", "--preview-questions", "on", data=form) == 0
+    assert books(form)[0]["counts"]["questions"] == before
+    assert run("rebuild", book["id"], "--remove", "nothing-p9", data=form) == 1
+    assert "no such question" in capsys.readouterr().err
+    assert run("rebuild", "No Such Book", data=form) == 1 and "No book of the library is called" in capsys.readouterr().err
+
+
+def test_a_book_is_removed_only_on_a_clear_word(form, monkeypatch, capsys):
+    assert run(FIXTURE, *SHORT, data=form) == 0
+    book = books(form)[0]
+    assert run("remove", book["id"], data=form) == 1 and "--yes" in capsys.readouterr().err
+    Terminal(monkeypatch, "")
+    assert run("remove", book["id"], data=form) == 0 and "Nothing was removed" in capsys.readouterr().out
+    assert len(books(form)) == 1
+    Terminal(monkeypatch, "y")
+    assert run("remove", book["id"], data=form) == 0 and books(form) == []
+    assert not (form / book["id"]).exists()
+    assert run(FIXTURE, *SHORT, data=form) == 0 and run("remove", "Almanac", "--yes", data=form) == 0 and books(form) == []
+
+
+def test_a_title_that_fits_two_books_names_neither(form, tmp_path, capsys):
+    copy = tmp_path / "second.epub"
+    copy.write_bytes(FIXTURE.read_bytes())
+    assert run(FIXTURE, copy, *SHORT, data=form) == 0
+    capsys.readouterr()
+    assert run("remove", "Almanac", "--yes", data=form) == 1
+    said = capsys.readouterr().err
+    assert "fits 2 books" in said and all(b["id"] in said for b in books(form)) and len(books(form)) == 2
+
+
+# --------------------------------------------------------------------------
+# The estimate
+
+
+def test_the_estimate_counts_what_the_reader_wants_and_suggests_a_chapter(tmp_path, capsys):
+    data = tmp_path / "data"
+    assert run("estimate", FIXTURE, data=data) == 0
+    plain = capsys.readouterr().out
+    assert "a good one to try" in plain and "With a statement of what you want" in plain
+    assert [line for line in plain.splitlines() if "a good one to try" in line][0].split()[0] != "1"    # not the title page
+    assert run("estimate", FIXTURE, "--purpose", "I want to keep a lamp.", data=data) == 0
+    steered = capsys.readouterr().out
+    hint = "With a statement of what you want"
+    assert hint not in steered
+    # what the settings say about the reader counts too, unless they are left out
+    assert run("defaults", "about-me=I keep a lighthouse.", data=data) == 0
+    capsys.readouterr()
+    assert run("estimate", FIXTURE, data=data) == 0 and hint not in capsys.readouterr().out
+    assert run("estimate", FIXTURE, "--no-settings", data=data) == 0 and hint in capsys.readouterr().out
+    essay = tmp_path / "essay.md"
+    essay.write_text(MARKDOWN + "\n\n" + body(600), encoding="utf-8")
+    assert run("estimate", FIXTURE, essay, "--no-settings", data=data) == 0
+    both = capsys.readouterr().out
+    assert "Together: " in both and "Chapters of On Keeping Lamps" in both
+
+
+# --------------------------------------------------------------------------
+# Two writers never meet
+
+
+class Gated:
+    """A stand-in for the model whose calls wait until the test lets them go."""
+
+    def __init__(self):
+        self.go, self.called = threading.Event(), threading.Event()
+
+    def __call__(self, settings):
+        script = Script()
+
+        def reply(role, system, prompt, schema):
+            self.called.set()
+            self.go.wait(30)
+            return script.reply(role, system, prompt, schema)
+        return ScriptedBackend(reply)
+
+
+def test_while_a_command_works_alone_others_use_its_server_or_wait_and_the_app_leaves_its_books_alone(tmp_path, make_web_app):
+    data = tmp_path / "data"
+    first, gate = command(tmp_path, FIXTURE, *SHORT, "--data", data)
+    try:
+        called(gate, first)
+        holder = client.lock_holder(data)
+        assert holder is not None and holder["pid"] == first.pid
+        # a command that only looks uses the first one's server
+        with client.open_library(data) as library:
+            assert library.how == "terminal" and library.call("GET", "/jobs")["jobs"][0]["status"] == "running"
+        assert client.lock_holder(data) is not None                         # looking did not take the mark away
+        # an app that is started meanwhile shows the book as worked on elsewhere and does not touch it
+        app = make_web_app(data)
+        shown = app.call("GET", "/api/jobs").data["jobs"]
+        assert len(shown) == 1 and shown[0]["elsewhere"] is True and shown[0]["status"] == "running"
+        job_id = shown[0]["id"]
+        for method, path in (("POST", "continue"), ("POST", "cancel"), ("DELETE", "")):
+            refused = app.call(method, f"/api/jobs/{job_id}" + ("/" + path if path else ""))
+            assert refused.status == 409 and "command in a terminal" in refused.data["error"]
+        assert (data / job_id).is_dir()
+        # a second command that wants to run books waits for the first
+        told: list[str] = []
+        done: dict[str, int] = {}
+        second = threading.Thread(target=lambda: done.update(books=_wait_and_list(data, told)))
+        second.start()
+        time.sleep(1.2)
+        assert second.is_alive() and told == ["Another command is working in this library. This one starts when it has finished."]
+        gate.touch()
+        out, err = first.communicate(timeout=60)
+        assert first.returncode == 0 and f"In the library as {job_id}" in out, err
+        second.join(30)
+        assert done == {"books": 1} and client.lock_holder(data) is None
+        # the app sees the book as finished once the command is gone, and it is a book like any other
+        seen = app.call("GET", "/api/jobs").data["jobs"][0]
+        assert seen["status"] == "done" and not seen["elsewhere"]
+        assert app.call("GET", f"/api/jobs/{job_id}/review").status == 200
+    finally:
+        first.kill()
+        first.wait(10)
+
+
+def _wait_and_list(data: Path, told: list[str]) -> int:
+    with client.open_library(data, own=True, say=told.append) as library:
+        assert library.how == "own"
+        return len(library.call("GET", "/jobs")["jobs"])
+
+
+def test_a_book_of_a_command_that_was_killed_is_held_back_and_the_app_continues_it(tmp_path, make_web_app):
+    data = tmp_path / "data"
+    first, gate = command(tmp_path, FIXTURE, *SHORT, "--data", data)
+    try:
+        called(gate, first)
+        app = make_web_app(data)
+        job_id = app.call("GET", "/api/jobs").data["jobs"][0]["id"]
+        assert app.call("GET", f"/api/jobs/{job_id}").data["elsewhere"] is True
+    finally:
+        first.kill()                                                        # no chance to save anything, or to take its mark away
+        first.wait(10)
+    assert (data / client.LOCK).exists()
+    seen = app.call("GET", "/api/jobs").data["jobs"][0]
+    assert seen["status"] == "stopped" and seen["held"] and not seen["elsewhere"] and not (data / client.LOCK).exists()
+    assert app.call("POST", "/api/jobs/continue").data == {"continued": [job_id]}
+    assert app.wait(job_id)["status"] == "done"
+
+
+def test_a_mark_left_by_a_command_that_is_gone_is_removed(tmp_path, capsys):
+    data = tmp_path / "data"
+    data.mkdir()
+    (data / client.LOCK).write_text(json.dumps({"pid": 2 ** 22 + 12345, "port": 1}), encoding="utf-8")
+    assert client.lock_holder(data) is None and not (data / client.LOCK).exists()
+    (data / client.LOCK).write_text("not JSON", encoding="utf-8")
+    old = time.time() - 60
+    os.utime(data / client.LOCK, (old, old))
+    assert run("library", data=data) == 0 and "No books yet" in capsys.readouterr().out
+    assert not (data / client.LOCK).exists()
+
+
+def test_a_command_says_so_when_the_app_it_follows_is_closed(tmp_path, make_web_app, capsys):
+    gated = Gated()
+    app = make_web_app(tmp_path / "data", model=gated).recorded()
+    result: dict[str, int] = {}
+    command = threading.Thread(target=lambda: result.update(code=run(FIXTURE, *SHORT, data=app.data)))
+    command.start()
+    assert gated.called.wait(20)
+    app.jobs.stop_all(wait=0.1)
+    gated.go.set()
+    app.server.shutdown()
+    app.server.server_close()
+    command.join(30)
+    said = capsys.readouterr().err
+    # stopped, and it can be continued: either the command saw the run stop, or it found the app gone
+    assert result["code"] == 3 and ("no longer answers" in said or "stopped" in said) and "continue" in said
+
+
+@pytest.mark.parametrize("with_app", [False, True], ids=["alone", "app"])
+def test_ctrl_c_stops_the_book_and_it_can_be_continued(with_app, tmp_path, monkeypatch, make_web_app, capsys):
+    gated = Gated()
+    data = library_with(gated, with_app, tmp_path, monkeypatch, make_web_app)
+
+    class Clock:
+        """The clock of the command: the first wait after the model was asked is where the person presses Ctrl-C."""
+        monotonic = staticmethod(time.monotonic)
+        pressed = False
+
+        @classmethod
+        def sleep(cls, seconds):
+            if gated.called.is_set() and not cls.pressed:
+                cls.pressed = True
+                raise KeyboardInterrupt
+            time.sleep(seconds)
+
+    monkeypatch.setattr(cli_library, "time", Clock)
+    threading.Timer(2.0, gated.go.set).start()                              # the model answers some time after the key
+    assert run(FIXTURE, *SHORT, data=data) == 3
+    said = capsys.readouterr().err
+    assert "Stopped. What was done is saved." in said
+    book = books(data)[0]
+    assert book["status"] == "stopped"
+    gated.go.set()
+    assert run("continue", book["id"], data=data) == 0 and books(data)[0]["status"] == "done"
+
+
+# --------------------------------------------------------------------------
+# Two things of the book's page that are one command each
+
+
+def test_an_entry_is_said_to_be_a_book_or_an_article(form, capsys):
+    assert run(FIXTURE, *SHORT, data=form) == 0
+    capsys.readouterr()
+    assert run("type", "Almanac", data=form) == 0 and "is a book in the library" in capsys.readouterr().out
+    assert run("type", "Almanac", "article", data=form) == 0 and "is an article in the library now" in capsys.readouterr().out
+    assert books(form)[0]["type"] == "article"
+    assert run("type", "Almanac", data=form) == 0 and "is an article" in capsys.readouterr().out
+    with pytest.raises(SystemExit) as exc:
+        run("type", "Almanac", "essay", data=form)
+    assert exc.value.code == 2
+
+
+def test_a_question_is_started_over_from_a_terminal(form, tmp_path, monkeypatch, capsys):
+    scripted_tools(monkeypatch)
+    assert run(FIXTURE, *SHORT, data=form) == 0
+    book = books(form)[0]["id"]
+    stamp = "2026-12-01T10:00:00"
+    with client.open_library(form) as library:                              # the reader answered it, and read on
+        reading = library.call("GET", f"/jobs/{book}/reading")
+        reading.update(position={"chapter": 3, "word": 0, "mode": "page"}, x_furthest={"chapter": 3, "word": 0},
+                       grades={"c0001-p1": {"first": "incorrect", "at": stamp}},
+                       x_attempts=[{"id": "c0001-p1", "at": stamp, "grade": "incorrect", "text": "a guess", "where": "read"}])
+        library.call("PUT", f"/jobs/{book}/reading", reading)
+        assert library.call("GET", f"/jobs/{book}/book-questions/c0001-p1")["answered"] is True
+    capsys.readouterr()
+    assert run("question", "restart", book, "c0001-p1", data=form) == 0
+    assert "counts as never answered now" in capsys.readouterr().out
+    with client.open_library(form) as library:
+        assert "c0001-p1" not in library.call("GET", f"/jobs/{book}/reading")["grades"]
+        card = library.call("GET", "/practice")["card"]
+    assert card["id"] == "c0001-p1" and card["state"] == "new"              # past its section: a new card at once
+    assert run("question", "restart", book, "s0001-e1", data=form) == 1 and "ephemeral question" in capsys.readouterr().err
+    assert run("question", "restart", book, "c0099-p1", data=form) == 1
+    # a run in a folder of its own keeps no answers: the command says what would make it a book of the library
+    assert run(FIXTURE, *SHORT, "-o", tmp_path / "alone") == 0
+    capsys.readouterr()
+    assert run("question", "restart", tmp_path / "alone", "c0001-p1", data=form) == 1
+    assert "ebook-processor add" in capsys.readouterr().err

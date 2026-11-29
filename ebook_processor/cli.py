@@ -5,13 +5,25 @@
     ebook-processor estimate Book.epub        how many questions a run would write, and the book's chapters
     ebook-processor Essay.md                  a Markdown, text, HTML or Word file is taken in the same way
     ebook-processor https://example.org/essay     ... and so is the article at a web address
-    ebook-processor rebuild Book-processed --remove c0004-p2
+    ebook-processor A.epub B.epub C.epub      several books, one after another
+    ebook-processor Book.epub -o Folder       into a folder of its own, not the library
+    ebook-processor library                   the books of the library, with their ids
+    ebook-processor continue                  go on with every book that was held back (or name one)
+    ebook-processor questions BOOK            a book's questions, as the book's page shows them
+    ebook-processor question edit BOOK ID     change one (see 'ebook-processor question --help')
+    ebook-processor rebuild BOOK --remove c0004-p2
+    ebook-processor defaults                  what a command and the Add form start from
     ebook-processor serve                     the local web app
     ebook-processor update                    take the latest version and start the app again
     ebook-processor beta                      the same, with the development version
 
+A book is processed into the library the web app shows (``--data`` names it), through the app when it is running
+and by the command itself when it is not (``client.py``). BOOK is a book's id, a part of its title that fits one
+book only, or the folder of a run made with ``-o``.
+
 Exit status: 0 done, 1 a problem with the input or the run, 2 a usage error, 3 the run stopped before it was
-finished and can be continued with the same command (usage limit reached, or Ctrl-C).
+finished and can be continued (usage limit reached, or Ctrl-C): with ``ebook-processor continue`` in the library,
+with the same command for a folder.
 """
 
 from __future__ import annotations
@@ -23,24 +35,27 @@ import threading
 from pathlib import Path
 from typing import Any
 
-from . import __version__, sources
+from . import __version__, cli_library, cli_questions, client, sources
 from . import steer as steering
 from .pipeline import load_state
 from .prep.epub import EpubError, load_book
 from .prep.limits import MAX_PROMPTS
+from .editing import EditError
 from .llm import BackendError, UsageLimitError
 from .runner import ready_backend
 from .runner import Cancelled, PipelineError, default_out_dir, rebuild, run_book, trial_dir, try_chapter, work_dir
-from .settings import CONTENT_MODES, DENSITIES, EFFORTS, EPHEMERAL, KINDS, MAX_QUESTIONS, Settings, SettingsError, from_options
+from .web.common import suggested_chapter
+from .settings import CONTENT_MODES, DENSITIES, EFFORTS, EPHEMERAL, KINDS, MAX_QUESTIONS, Settings, SettingsError
 
 EXIT_OK, EXIT_INPUT, EXIT_USAGE, EXIT_STOPPED = 0, 1, 2, 3
-COMMANDS = ("process", "estimate", "rebuild", "serve", "models", "update", "beta")
+COMMANDS = ("process", "estimate", "rebuild", "serve", "models", "update", "beta", "library", "continue", "stop", "remove", "type", "add",
+            "defaults", "questions", "question")
 
 
 def add_run_options(p: argparse.ArgumentParser) -> None:
     d = Settings()
     g = p.add_argument_group("where checkpoints go")
-    g.add_argument("--density", choices=tuple(DENSITIES), default="medium",
+    g.add_argument("--density", choices=tuple(DENSITIES),
                    help="target section length: " + ", ".join(f"{k} {a}-{b} words" for k, (a, b) in DENSITIES.items())
                         + " (default: medium)")
     g.add_argument("--section-words", metavar="MIN-MAX", help="target section length in words, instead of --density")
@@ -97,18 +112,26 @@ def add_steer_options(p: argparse.ArgumentParser) -> None:
                    help="use the model's reading of these without asking you to confirm it")
     g.add_argument("--no-reading", action="store_true",
                    help="skip the reading: give your own words to the question writers as they are")
-    g.add_argument("--try-chapter", type=int, metavar="N",
-                   help="write the questions of one chapter only and print them (N as 'estimate' lists it); a later "
-                        "run of the whole book with the same options takes the chapter over")
+    g.add_argument("--no-interests", action="store_true",
+                   help="what the saved settings say about you does not apply to this book")
+    g.add_argument("--try-chapter", metavar="N",
+                   help="write the questions of one chapter only and print them (N as 'estimate' lists it, or the word "
+                        "'suggested'). At a terminal you are then asked what next; the chapter is taken over as it is "
+                        "when the whole book follows")
 
 
 def settings_from(args: argparse.Namespace) -> Settings:
-    return from_options(
-        density=args.density, section_words=args.section_words, max_questions=args.max_questions, forms=args.forms,
-        ephemeral=args.ephemeral, ephemeral_forms=args.ephemeral_forms,
-        content=args.content, kind=args.kind, rounds=args.rounds, model=args.model,
-        checker_model=args.checker_model, effort=args.effort, jobs=args.jobs, part_words=args.part_words,
-        epubcheck=args.epubcheck, title_suffix=args.title_suffix, preview=args.preview_questions)
+    """The settings of a run: what the command says, on top of what the library's settings keep (unless
+    ``--no-settings``), on top of the tool's own defaults."""
+    return cli_library.checked(cli_library.run_options(args, cli_library.saved_for(args)))
+
+
+def add_library_options(p: argparse.ArgumentParser, settings: bool = False) -> None:
+    p.add_argument("--data", type=Path, metavar="FOLDER",
+                   help="the library to use: the folder the web app keeps its books in (default: ~/ebook-processor-runs)")
+    if settings:
+        p.add_argument("--no-settings", action="store_true",
+                       help="do not start from the settings saved in the library; use the tool's own defaults")
 
 
 def add_source_options(p: argparse.ArgumentParser) -> None:
@@ -116,6 +139,9 @@ def add_source_options(p: argparse.ArgumentParser) -> None:
                    help="for what is no EPUB: do not cut it into chapters at its headings")
     p.add_argument("--whole-page", action="store_true",
                    help="for a web page: take the whole page, not only the article found in it")
+    p.add_argument("--title", help="for what is no EPUB: its title, in place of the one found in it")
+    p.add_argument("--author", help="for what is no EPUB: its author")
+    p.add_argument("--type", choices=sources.TYPES, help="what it is in the library: a book or an article (default: as the app guesses)")
 
 
 def make_parser() -> argparse.ArgumentParser:
@@ -127,13 +153,19 @@ def make_parser() -> argparse.ArgumentParser:
     sub = parser.add_subparsers(dest="command", metavar="COMMAND")
     sub.required = True
 
-    p = sub.add_parser("process", help="process a book (or continue an unfinished run)",
-                       description="Process an EPUB. The original is only read. An unfinished run in the output "
-                                   "folder is continued.")
-    p.add_argument("epub", metavar="FILE", help="the EPUB to process; or a Markdown, text, HTML or Word file, a saved page "
-                                                "(.mhtml), or the web address of an article")
-    p.add_argument("-o", "--output", type=Path, help="output folder (default: <name>-processed beside the file, or in "
-                                                     "this folder for a web address)")
+    p = sub.add_parser("process", help="process a book, or several, into the library",
+                       description="Process an EPUB into the library the web app shows. The original is only read. When "
+                                   "the app is running it does the work, in its queue, and this command follows it; "
+                                   "otherwise the command does the work itself. Several files are processed one after "
+                                   "another with the same options. With -o the book goes into a folder of its own "
+                                   "instead, and an unfinished run in that folder is continued.")
+    p.add_argument("epub", metavar="FILE", nargs="+",
+                   help="the EPUB to process; or a Markdown, text, HTML or Word file, a saved page (.mhtml), or the web "
+                        "address of an article. Several make a batch")
+    p.add_argument("-o", "--output", type=Path, help="a folder of its own for the run, in place of the library (one file)")
+    p.add_argument("--detach", action="store_true", help="hand the work to the running app and return at once")
+    p.add_argument("--again", action="store_true", help="add a file a second time although an unfinished book of it is in the library")
+    add_library_options(p, settings=True)
     add_source_options(p)
     add_run_options(p)
     add_steer_options(p)
@@ -143,15 +175,20 @@ def make_parser() -> argparse.ArgumentParser:
                        description="Print about how many sections and questions a run with these options would "
                                    "give, and the book's chapters with the numbers --try-chapter takes. No model "
                                    "is called.")
-    p.add_argument("epub", metavar="FILE", help="the EPUB; or another file or a web address, as for 'process'")
+    p.add_argument("epub", metavar="FILE", nargs="+", help="the EPUB; or another file or a web address, as for 'process'. "
+                                                           "Several are counted together as well")
+    add_library_options(p, settings=True)
     add_source_options(p)
     add_run_options(p)
+    add_steer_options(p)
     p.set_defaults(func=cmd_estimate)
 
     p = sub.add_parser("rebuild", help="build the outputs again after taking questions out (no model is called)",
                        description="Build every output again from a finished run, with some questions taken out "
                                    "or put back. No model is called.")
-    p.add_argument("output", type=Path, help="the output folder of an earlier run")
+    p.add_argument("output", type=Path, metavar="BOOK", help="a book of the library (its id, or a part of its title), or the "
+                                                             "output folder of a run made with -o")
+    add_library_options(p)
     p.add_argument("--remove", nargs="+", default=[], metavar="ID", help="question ids to take out (c0004-p2)")
     p.add_argument("--restore", nargs="+", default=[], metavar="ID", help="question ids to put back")
     p.add_argument("--epubcheck", action="store_true", default=None, help="also run EPUBCheck on both books")
@@ -162,6 +199,67 @@ def make_parser() -> argparse.ArgumentParser:
                    help="which questions go into the Anki deck and the text file, by your results in the web "
                         "reader: all, those you missed on the first try, or those you have met (default: as before)")
     p.set_defaults(func=cmd_rebuild)
+
+    p = sub.add_parser("library", help="list the books of the library", description="List the books of the library "
+                       "with their ids and what state each is in. The id, or a part of the title that fits one book "
+                       "only, is what the other commands take as BOOK.")
+    p.add_argument("--json", action="store_true", help="print the list as JSON")
+    add_library_options(p)
+    p.set_defaults(func=cli_library.cmd_library)
+
+    p = sub.add_parser("continue", help="go on with a stopped book, or with every book that was held back",
+                       description="Go on with books that did not finish. Without a name: every book that was held back "
+                                   "(the usage limit was reached, the model's tool was not ready, or the app or a "
+                                   "command was closed while it ran). With names: those books, also one that waits for "
+                                   "you after a reading of your wishes or after a trial chapter.")
+    p.add_argument("book", nargs="*", metavar="BOOK", help="a book's id, or a part of its title")
+    p.add_argument("--detach", action="store_true", help="leave the work to the running app and return at once")
+    p.add_argument("--yes", action="store_true", help="do not ask: use a reading as it is, and follow a trial chapter with the whole book")
+    add_library_options(p)
+    p.set_defaults(func=cli_library.cmd_continue)
+
+    p = sub.add_parser("stop", help="stop a book that is being processed", description="Stop a run that the app, or a "
+                       "command in another terminal, is working on. What was done is saved.")
+    p.add_argument("book", metavar="BOOK")
+    add_library_options(p)
+    p.set_defaults(func=cli_library.cmd_stop)
+
+    p = sub.add_parser("remove", help="remove a book from the library", description="Remove a book from the library, "
+                       "with its questions, your place in it and its cards. The file you added it from is not touched.")
+    p.add_argument("book", metavar="BOOK")
+    p.add_argument("--yes", action="store_true", help="do not ask first")
+    add_library_options(p)
+    p.set_defaults(func=cli_library.cmd_remove)
+
+    p = sub.add_parser("type", help="say whether an entry of the library is a book or an article",
+                       description="Say whether an entry of the library is a book or an article, where the guess made when "
+                                   "it was added is wrong. Without the word, print what it is.")
+    p.add_argument("book", metavar="BOOK")
+    p.add_argument("type", nargs="?", choices=sources.TYPES)
+    add_library_options(p)
+    p.set_defaults(func=cli_library.cmd_type)
+
+    p = sub.add_parser("add", help="add a finished run from a folder, or a prepared book, to the library",
+                       description="Add to the library a run that was made into a folder of its own (process -o): it "
+                                   "becomes a full book, whose questions can be changed. Or add a Book.prepared.epub "
+                                   "made elsewhere as it is: it can be read and practised.")
+    p.add_argument("path", type=Path, metavar="FOLDER-OR-FILE")
+    add_library_options(p)
+    p.set_defaults(func=cli_library.cmd_add)
+
+    p = sub.add_parser("defaults", help="show or set what a command and the Add form start from",
+                       description="Show the settings a new book starts from, or set some: the same ones the app keeps "
+                                   "under Settings. NAME=VALUE sets one, NAME= takes it away. Names: the options of a "
+                                   "run without the dashes in front (density, max-questions, forms, ephemeral, "
+                                   "ephemeral-forms, content, kind, rounds, model, checker-model, effort, jobs, epubcheck, "
+                                   "preview), about-me, question-style, confirm-reading (on or off), own-passage and "
+                                   "promote-kind.")
+    p.add_argument("set", nargs="*", metavar="NAME=VALUE")
+    p.add_argument("--json", action="store_true", help="print the settings as JSON")
+    add_library_options(p)
+    p.set_defaults(func=cli_library.cmd_defaults)
+
+    cli_questions.add_commands(sub)
 
     p = sub.add_parser("serve", help="start the local web app",
                        description="Start the web app on this computer and open it in the browser.")
@@ -306,17 +404,9 @@ def confirmed_steer(args: argparse.Namespace, epub: Path, out_dir: Path, setting
 
 
 def print_trial(data: dict[str, Any]) -> None:
-    for s in data["sections"]:
-        print(f"\n{s['label']}  ({s['words']:,} words)")
-        for q in s["questions"]:
-            mark = "" if q["kept"] else "  [left out: failed the check]"
-            print(f"  Q  {q['question']}{mark}\n  A  {q['answer']}")
-        if not s["questions"]:
-            print("  (no questions)")
-    count = sum(q["kept"] for s in data["sections"] for q in s["questions"])
-    print(f"\n{count} question{'s' if count != 1 else ''} in {len(data['sections'])} section"
-          f"{'s' if len(data['sections']) != 1 else ''}. Run the same command without --try-chapter for the whole "
-          "book; this chapter is taken over as it is.")
+    """A trial in a folder of its own: its questions, and how the whole book follows."""
+    cli_library.print_trial(data)
+    print("Run the same command without --try-chapter for the whole book; this chapter is taken over as it is.")
 
 
 def is_address(text: str) -> bool:
@@ -331,7 +421,17 @@ def _say(made: sources.Made) -> sources.Made:
 
 def _how(args: argparse.Namespace) -> dict[str, Any]:
     """How the options say a file or a page is converted: cut into chapters or not, and how much of a page."""
-    return {"split_how": "none" if args.one_piece else "auto", "whole": True if args.whole_page else None}
+    return {"split_how": "none" if args.one_piece else "auto", "whole": True if args.whole_page else None,
+            "title": getattr(args, "title", None) or None, "author": getattr(args, "author", None) or None}
+
+
+def _chapter_number(value: Any) -> int | None:
+    """What ``--try-chapter`` names: a chapter's number, or None for the word ``suggested``."""
+    if str(value).isdigit():
+        return int(value)
+    if value == "suggested":
+        return None
+    raise PipelineError(f"--try-chapter takes a chapter's number or the word 'suggested', not {value!r}")
 
 
 def converted(path: Path, args: argparse.Namespace) -> sources.Made:
@@ -382,7 +482,32 @@ def _kept_page(kept: Path, url: str) -> sources.Page | None:
 
 
 def cmd_process(args: argparse.Namespace) -> int:
+    """Into the library the app shows, unless ``-o`` names a folder for the run."""
+    if args.output is None:
+        return cli_library.process(args, _text, is_address)
+    if len(args.epub) > 1:
+        raise PipelineError("-o names the folder of one run. Give one file with it, or leave it out: several books go into "
+                            "the library.")
+    if args.detach:
+        raise PipelineError("--detach hands a book to the running app, which keeps its books in the library. Leave -o out with it.")
+    args.epub = args.epub[0]
+    return process_into_folder(args)
+
+
+def process_into_folder(args: argparse.Namespace) -> int:
+    """A run in a folder of its own, as the tool has always made them: nothing of it is in the library."""
+    saved = cli_library.saved_for(args)
     settings = settings_from(args)
+    # what the settings keep about the reader, where the command does not say it
+    if args.about_me is None and not args.no_interests:
+        args.about_me = saved.get("steer_about") or None
+    if args.question_style is None:
+        args.question_style = saved.get("steer_style") or None
+    if saved.get("steer_confirm") is False and not args.yes:
+        args.no_reading = True
+    trial = args.try_chapter is not None
+    if trial:
+        args.try_chapter = _chapter_number(args.try_chapter)  # None for the word 'suggested'
     cancel = threading.Event()
     made = None
     if is_address(args.epub):
@@ -406,11 +531,14 @@ def cmd_process(args: argparse.Namespace) -> int:
               + (f", {made.found['count']} chapters" if made.found else "") + f"). The EPUB made from it is {epub}", file=sys.stderr)
     try:
         steer, spent = confirmed_steer(args, epub, out_dir, settings, cancel)
-        if args.try_chapter is None:
+        if not trial:
             print(estimate_line(load_book(epub), settings, steer is not None), file=sys.stderr)
             report = run_book(epub, out_dir, settings, progress=Printer(), cancel=cancel, steer=steer, spent=spent)
         else:
-            chapters = {c["index"]: c for c in steering.chapter_list(load_book(epub))}
+            listed = steering.chapter_list(load_book(epub))
+            chapters = {c["index"]: c for c in listed}
+            if args.try_chapter is None:
+                args.try_chapter = suggested_chapter(listed)
             if args.try_chapter not in chapters:
                 raise PipelineError(f"there is no chapter {args.try_chapter}; 'ebook-processor estimate' lists them")
             print_trial(try_chapter(epub, out_dir, settings, args.try_chapter, progress=Printer(), cancel=cancel,
@@ -430,34 +558,50 @@ def cmd_process(args: argparse.Namespace) -> int:
     return EXIT_OK
 
 
-def cmd_estimate(args: argparse.Namespace) -> int:
-    settings = settings_from(args)
-    if is_address(args.epub):
+def _book_of(name: str, args: argparse.Namespace) -> tuple[Any, str]:
+    """The book a name of the ``estimate`` command stands for, and what to call it."""
+    if is_address(name):
         try:
-            page = sources.fetch_page(args.epub)
-            book = _say(sources.convert(page.name, page.data, url=page.url, fetched=page.fetched, charset=page.charset,
-                                        **_how(args))).book
+            page = sources.fetch_page(name)
+            return _say(sources.convert(page.name, page.data, url=page.url, fetched=page.fetched, charset=page.charset,
+                                        **_how(args))).book, name
         except sources.SourceError as exc:
             raise PipelineError(str(exc)) from exc
-        named = args.epub
-    else:
-        path = Path(args.epub).resolve()
-        if not path.is_file():
-            raise PipelineError(f"{path} does not exist")
-        try:
-            book = converted(path, args).book if sources.is_source(path.name) else load_book(path)
-        except (EpubError, OSError) as exc:
-            raise PipelineError(str(exc)) from exc
-        named = path.name
-    print(f"{book.title or named}: {estimate_line(book, settings, False)}")
-    print("The model decides both within your limits, so this is a range. With a statement of what you want from "
-          "the book, the parts that bear on it may get more.\n\nChapters (the number is what --try-chapter takes):")
-    for c in steering.chapter_list(book):
-        print(f"  {c['index']:>3}  {c['words']:>7,} words  {c['title']}")
+    path = Path(name).resolve()
+    if not path.is_file():
+        raise PipelineError(f"{path} does not exist")
+    try:
+        return (converted(path, args).book if sources.is_source(path.name) else load_book(path)), path.name
+    except (EpubError, OSError) as exc:
+        raise PipelineError(str(exc)) from exc
+
+
+def cmd_estimate(args: argparse.Namespace) -> int:
+    settings = settings_from(args)
+    steered = cli_library.estimate_steered(args, cli_library.saved_for(args), _text)  # what you want from a book is counted
+    books = [_book_of(name, args) for name in args.epub]
+    for book, named in books:
+        print(f"{book.title or named}: {estimate_line(book, settings, steered)}")
+    if len(books) > 1:
+        words = [c["words"] for book, _ in books for c in steering.chapter_list(book)]
+        e = steering.estimate(words, settings, steered)
+        print(f"\nTogether: {e['words']:,} words, about {e['sections'][0]} to {e['sections'][1]} sections and "
+              f"{e['questions'][0]} to {e['questions'][1]} questions.")
+    print("The model decides both within your limits, so this is a range."
+          + ("" if steered else " With a statement of what you want from the book, the parts that bear on it may get more."))
+    for book, named in books:
+        chapters = steering.chapter_list(book)
+        print(f"\nChapters{' of ' + (book.title or named) if len(books) > 1 else ''} (the number is what --try-chapter takes):")
+        print("\n".join(cli_library.chapter_lines(chapters, suggested_chapter(chapters) if len(chapters) > 1 else None)))
     return EXIT_OK
 
 
 def cmd_rebuild(args: argparse.Namespace) -> int:
+    if not args.output.is_dir():  # not a folder: a book of the library, by its id or its title
+        if args.output.parent != Path("."):  # written as a path, and no folder is there
+            raise PipelineError(f"{args.output} holds no run: there is no such folder. A book of the library is named by "
+                                "its id or by a part of its title.")
+        return cli_library.rebuild_in_library(args)
     out_dir = args.output.resolve()
     report = rebuild(out_dir, args.remove, args.restore, epubcheck=args.epubcheck, cards=args.cards,
                      preview=None if args.preview_questions is None else args.preview_questions == "on")
@@ -522,9 +666,12 @@ def main(argv: list[str] | None = None) -> int:
         return args.func(args)
     except SettingsError as exc:
         parser.error(str(exc))
-    except (PipelineError, BackendError) as exc:
+    except (PipelineError, BackendError, client.LibraryError, EditError) as exc:
         print(f"ebook-processor: {exc}", file=sys.stderr)
         return EXIT_INPUT
+    except KeyboardInterrupt:
+        print("\nStopped.", file=sys.stderr)
+        return EXIT_STOPPED
     return EXIT_OK
 
 

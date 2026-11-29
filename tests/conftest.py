@@ -9,6 +9,9 @@ the app an address. Paths to the test data are in ``tests/paths.py``; small help
 
 import http.server
 import importlib.util
+import os
+import shutil
+import subprocess
 import threading
 
 collect_ignore = [] if importlib.util.find_spec("playwright") and importlib.util.find_spec("pytest_playwright") else ["browser"]
@@ -42,6 +45,28 @@ def no_web(monkeypatch):
         real(url, public_only)
 
     monkeypatch.setattr(fetch, "check", check)
+
+
+REAL_TOOLS = {shutil.which(name) for name in ("claude", "codex")} - {None}
+
+
+@pytest.fixture(autouse=True)
+def no_real_model(monkeypatch):
+    """No test asks a real model. Where Claude Code or Codex is installed, a test that forgets its stand-in would
+    start it and use the plan of whoever runs the tests. So starting either program fails the test instead. (A
+    test that needs such a program starts a stand-in of its own, by its path: ``tests/programs.py``.)"""
+    real = subprocess.Popen
+
+    class Guarded(real):  # type: ignore[misc, valid-type]
+        def __init__(self, args, *more, **how):
+            first = args if isinstance(args, (str, bytes, os.PathLike)) else next(iter(args), "")
+            found = shutil.which(os.fsdecode(first)) if first else None
+            if found is not None and found in REAL_TOOLS:
+                raise AssertionError(f"a test tried to start {found}: no test asks a real model. Give the run a stand-in "
+                                     "(tests/scripted.py), or runner.default_backend one (tests/helpers.py: scripted_tools).")
+            super().__init__(args, *more, **how)
+
+    monkeypatch.setattr(subprocess, "Popen", Guarded)
 
 
 @pytest.fixture(autouse=True)

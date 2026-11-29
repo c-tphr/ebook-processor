@@ -3,13 +3,16 @@
 from __future__ import annotations
 
 import json
+import subprocess
+import sys
 import threading
+import time
 from pathlib import Path
 
 from ebook_processor.llm import ScriptedBackend
 from ebook_processor.runner import run_book
 from ebook_processor.settings import Settings, from_options
-from tests.paths import FIXTURE
+from tests.paths import FIXTURE, REPO
 from tests.scripted import Script
 
 SHORT = from_options(density="short")
@@ -45,6 +48,81 @@ class Limited:
                 raise self.error
             return script.reply(role, system, prompt, schema)
         return ScriptedBackend(reply)
+
+
+def scripted_tools(monkeypatch) -> None:
+    """A run that is given no backend (``ebook-processor Book.epub -o FOLDER``) looks for Claude Code and Codex.
+    After this it finds the stand-in for the model in their place."""
+    from ebook_processor import runner
+
+    def stand_in(*args, **kwargs):
+        backend = Script().backend()
+        backend.check_available = lambda models=None: {}
+        return backend
+
+    monkeypatch.setattr(runner, "default_backend", stand_in)
+
+
+class Terminal:
+    """A terminal with a person at it: what they type, in order, and what they were asked."""
+
+    def __init__(self, monkeypatch, *typed: str):
+        self.typed, self.asked = list(typed), []
+        monkeypatch.setattr(sys, "stdin", self)
+        monkeypatch.setattr("builtins.input", self.answer)
+
+    def isatty(self) -> bool:
+        return True
+
+    def answer(self, prompt: str = "") -> str:
+        self.asked.append(prompt)
+        assert self.typed, f"nothing left to type for: {prompt}"
+        return self.typed.pop(0)
+
+
+# A command as a process of its own, as it is in life. Its stand-in for the model says that it was called by making
+# the file "called" beside the gate, and waits until the gate is there.
+COMMAND = """
+import pathlib, sys, time
+from ebook_processor import cli, client
+from ebook_processor.llm import ScriptedBackend
+from tests.scripted import Script
+
+gate = pathlib.Path(sys.argv[1])
+
+
+def factory(settings):
+    script = Script()
+
+    def reply(role, system, prompt, schema):
+        (gate.parent / "called").touch()
+        while not gate.exists():
+            time.sleep(0.05)
+        return script.reply(role, system, prompt, schema)
+    return ScriptedBackend(reply)
+
+
+client.BACKEND_FACTORY = factory
+sys.exit(cli.main(sys.argv[2:]))
+"""
+
+
+def command(tmp_path: Path, *argv) -> tuple[subprocess.Popen, Path]:
+    """Start a command in a process of its own; gives the process and the gate its model waits for."""
+    gate = tmp_path / "gate" / "open"
+    gate.parent.mkdir(exist_ok=True)
+    process = subprocess.Popen([sys.executable, "-c", COMMAND, str(gate), *[str(a) for a in argv]], cwd=REPO,
+                               stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+    return process, gate
+
+
+def called(gate: Path, process: subprocess.Popen, seconds: float = 30.0) -> None:
+    """Wait until the command's model was asked for the first time."""
+    until = time.monotonic() + seconds
+    while not (gate.parent / "called").exists():
+        assert process.poll() is None, process.communicate()
+        assert time.monotonic() < until, "the command did not get as far as its model"
+        time.sleep(0.05)
 
 
 # A book's file in the notes folder, as the app writes one.

@@ -311,7 +311,7 @@ class Library:
             job["report"] = {k: report.get(k) for k in ("counts", "files", "firmware_format_ok", "notes", "warnings",
                                                         "usage", "complete", "doubted_breaks", "excluded", "cards")}
             job["report"]["preview"] = bool((report.get("settings") or {}).get("preview"))
-        job.update({k: v for k, v in self.summary(self.jobs[job_id]).items() if k in ("can_read", "reading", "practice", "notes", "type")})
+        job.update({k: v for k, v in self.summary(self.jobs[job_id]).items() if k in ("can_read", "reading", "practice", "notes", "type", "elsewhere")})
         if job["can_read"]:
             job["results"] = reading.results(reading.load_state(self.folder(job_id)))
             job["waiting"] = self.process_waiting(job_id)

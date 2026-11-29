@@ -179,7 +179,8 @@ def open_library(data: Path | None = None, own: bool = False, say: Callable[[str
             from .web.server import make_server  # the app's own server, without a browser and on a port of its own
             server = make_server(data, "127.0.0.1", 0, backend_factory=BACKEND_FACTORY, claude={"ok": True, "version": ""}, models=[])
             if _take_lock(data, server.server_address[1]):
-                threading.Thread(target=server.serve_forever, name="library", daemon=True).start()
+                # a short poll: the command ends as soon as its work does, not half a second later
+                threading.Thread(target=server.serve_forever, kwargs={"poll_interval": 0.05}, name="library", daemon=True).start()
                 return Library(f"http://127.0.0.1:{server.server_address[1]}", data, "own", server)
             server.server_close()  # another command took the library in the same moment
             continue

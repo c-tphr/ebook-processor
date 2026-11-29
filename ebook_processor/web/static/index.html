@@ -811,7 +811,7 @@ function runRow(j, labelled) {
     : c ? `${fmt(c.questions)} questions at ${fmt(c.checkpoints)} checkpoints` : "";
   // An article says what it is and where it came from; books say so once the library holds both.
   const what = j.type === "article" ? ["Article", fromOf(j.origin)].filter(Boolean).join(" / ") : labelled ? "Book" : "";
-  const sub = [what, state].filter(Boolean).join(" / ");
+  const sub = [what, j.elsewhere ? "In a terminal" : "", state].filter(Boolean).join(" / ");
   return h("div", { class: "run" },
     h("span", { class: "m mute d" }, day(j.created)), h("a", { class: "t", href: "#/run/" + j.id }, j.title),
     j.can_read ? h("a", { class: "btn", href: "/read/" + j.id }, r ? "Continue" : "Read") : h("span", { class: STATUS_LAB[j.status] || "lab" }, STATUS[j.status] || j.status),
@@ -1521,9 +1521,10 @@ async function showRun(id) {
           job.practice && job.practice.cards ? h("a", { class: "btn", href: "#/practice/" + id },
             (() => { const n = job.practice.due + job.practice.again + job.practice.new; return n ? `Practice ${n}` : "Practice"; })()) : null,
           job.status === "asking" || job.status === "tried" ? h("span", { class: "m" }, job.status === "asking" ? "Look at how your wishes were read, below." : "Look at the chapter you tried, below.") : null,
-          active ? h("button", { onclick: act("/cancel") }, "Stop") : null,
+          job.elsewhere ? h("span", { class: "m", id: "elsewhere" }, "A command in a terminal is processing this book. It can be stopped and changed here when that command has finished.") : null,
+          active && !job.elsewhere ? h("button", { onclick: act("/cancel") }, "Stop") : null,
           job.status === "stopped" || job.status === "failed" ? h("button", { onclick: act("/continue") }, "Continue") : null,
-          !active ? h("button", { class: "text", onclick: async () => {
+          !active && !job.elsewhere ? h("button", { class: "text", onclick: async () => {
             if (!confirm(`Delete this run of “${job.title}” and all its files? This cannot be undone.`)) return;
             try { await api("/jobs/" + id, { method: "DELETE" }); location.hash = "#/"; } catch (e) { alert(e.message); } } }, "Delete run") : null))));
   }

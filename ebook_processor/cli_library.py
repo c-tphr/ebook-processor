@@ -1,0 +1,583 @@
+"""The commands that work in the library the app shows (``docs/CLI-PLAN.md``): processing a book or several into
+it, following a run, the trial chapter, and the library's own commands (``library``, ``continue``, ``stop``,
+``remove``, ``type``, ``add``, ``defaults``).
+
+Each command reaches the library through ``client.open_library``: the running app when there is one, the
+command's own server when there is not. What it asks for are the app's routes, so a book processed here is the
+book the app would have made.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+import time
+from pathlib import Path
+from typing import Any
+
+from . import client, sources
+from .client import Library, LibraryError
+from .prompts import CRITERIA_WORDS
+from .runner import PipelineError
+from .settings import DENSITIES, Settings, SettingsError, from_options
+
+EXIT_OK, EXIT_INPUT, EXIT_STOPPED = 0, 1, 3
+SETTLED = ("done", "stopped", "failed")
+
+# The options of a run that the app's settings keep as what a new book starts with (``add_<name>``), and the
+# other things the settings hold that a command reads: name on the command line -> key in the settings file.
+RUN_KEYS = ("density", "max_questions", "kind", "content", "rounds", "model", "checker_model", "effort", "jobs", "epubcheck",
+            "preview", "forms", "ephemeral", "ephemeral_forms")
+OTHER_KEYS = {"about-me": "steer_about", "question-style": "steer_style", "confirm-reading": "steer_confirm",
+              "own-passage": "own_passage", "promote-kind": "promote_kind"}
+CHOICES = {"own-passage": ("section", "pick", "model_review", "model"), "promote-kind": ("keep", "rewrite", "ask")}
+
+
+def note(text: str) -> None:
+    print(text, file=sys.stderr, flush=True)
+
+
+def data_of(args: argparse.Namespace) -> Path:
+    return (getattr(args, "data", None) or client.DEFAULT_DATA).expanduser().resolve()
+
+
+def saved_for(args: argparse.Namespace) -> dict[str, Any]:
+    """The saved settings a command starts from: those of its library, or none with ``--no-settings``."""
+    return {} if getattr(args, "no_settings", False) else client.saved_settings(data_of(args))
+
+
+def run_options(args: argparse.Namespace, saved: dict[str, Any]) -> dict[str, Any]:
+    """The options of a run as ``settings.from_options`` takes them: what the command says, and for what it does
+    not say, what the settings keep. What neither says is left to the tool's own defaults."""
+    out: dict[str, Any] = {}
+    given = {"density": args.density, "section_words": args.section_words, "max_questions": args.max_questions,
+             "forms": args.forms, "ephemeral": args.ephemeral, "ephemeral_forms": args.ephemeral_forms, "content": args.content,
+             "kind": args.kind, "rounds": args.rounds, "model": args.model, "checker_model": args.checker_model,
+             "effort": args.effort, "jobs": args.jobs, "part_words": args.part_words, "epubcheck": args.epubcheck,
+             "title_suffix": args.title_suffix, "preview": args.preview_questions}
+    for key, value in given.items():
+        if value is None and key in RUN_KEYS and not (key == "density" and args.section_words):
+            value = saved.get("add_" + key)
+            if value == "" or (key == "density" and value not in DENSITIES):
+                value = None
+        if value is not None:
+            out[key] = value
+    return out
+
+
+def checked(options: dict[str, Any]) -> Settings:
+    try:
+        return from_options(**options)
+    except TypeError as exc:  # a saved value of a kind the option does not take
+        raise SettingsError(f"a saved setting cannot be used ({exc}); 'ebook-processor defaults' shows them") from exc
+
+
+def steer_texts(args: argparse.Namespace, saved: dict[str, Any], text: Any) -> dict[str, Any]:
+    """What the command says about the reader's wishes, as the plan of a new book holds it. ``text`` reads an
+    option's value (words, or ``@FILE``)."""
+    plan: dict[str, Any] = {"purpose": text(args.purpose)}
+    if args.about_me is not None:
+        plan["about"] = text(args.about_me)
+    if args.question_style is not None:
+        plan["style"] = text(args.question_style)
+    if getattr(args, "no_settings", False):  # the saved texts are not used: empty stands in their place
+        plan.setdefault("about", ""), plan.setdefault("style", "")
+    if getattr(args, "no_interests", False):
+        plan["interests"] = False
+    if args.no_reading:
+        plan["confirm"] = False
+    elif args.yes or getattr(args, "no_settings", False):
+        plan["confirm"] = True
+    return plan
+
+
+def steered(plan: dict[str, Any], saved: dict[str, Any]) -> bool:
+    about = plan.get("about", saved.get("steer_about") or "") if plan.get("interests") is not False else ""
+    return bool(plan.get("purpose") or about or plan.get("style", saved.get("steer_style") or ""))
+
+
+# --------------------------------------------------------------------------
+# Following a run
+
+
+class Follower:
+    """Prints what happens to the books a command started, asks the reader what the app would ask, and ends when
+    every one of them has ended or waits for another day."""
+
+    def __init__(self, library: Library, ids: list[str], args: argparse.Namespace, onward: bool = False, ask: bool = True):
+        """``onward``: a chapter that was tried is followed by the whole book when nobody is asked. ``ask``: the
+        reader is asked at a terminal; without it, as with ``--yes`` or in a script, a reading is used as it is."""
+        self.library, self.ids, self.args, self.onward = library, list(ids), args, onward
+        self.last: dict[str, Any] = {}       # the last event printed of each book
+        self.shown: str | None = None        # the book whose progress is being printed
+        self.asked = ask and sys.stdin.isatty() and not getattr(args, "yes", False)
+        self.ended: dict[str, dict[str, Any]] = {}
+
+    def events(self, job: dict[str, Any]) -> None:
+        events = job.get("events") or []
+        last = self.last.get(job["id"])
+        start = next((n + 1 for n in range(len(events) - 1, -1, -1) if events[n] == last), 0)
+        for event in events[start:]:
+            if self.shown != job["id"] and len(self.ids) > 1:
+                note(f"\n{job['title']} ({self.ids.index(job['id']) + 1} of {len(self.ids)})")
+            self.shown = job["id"]
+            done, total = event.get("done"), event.get("total")
+            share = f" [{100 * done // total:3d}%]" if total and done is not None else ""
+            note(f"{event['stage']:>8}{share}  {event['message']}")
+        if events:
+            self.last[job["id"]] = events[-1]
+
+    def run(self) -> int:
+        pending = list(self.ids)
+        try:
+            while pending:
+                for job_id in list(pending):
+                    job = self.library.call("GET", f"/jobs/{job_id}")
+                    self.events(job)
+                    if job["status"] == "asking":
+                        if not self.reading(job):
+                            pending.remove(job_id)
+                    elif job["status"] == "tried":
+                        if not self.tried(job):
+                            pending.remove(job_id)
+                    elif job["status"] in SETTLED:
+                        self.ended[job_id] = job
+                        pending.remove(job_id)
+                        self.summary(job)
+                if pending:
+                    time.sleep(0.4)
+        except KeyboardInterrupt:
+            for job_id in pending:
+                try:
+                    self.library.call("POST", f"/jobs/{job_id}/cancel")
+                except LibraryError:
+                    pass  # it waits for its reader, or has ended in this moment: nothing is running to stop
+            self.settle(pending)
+            note("\nStopped. What was done is saved. 'ebook-processor continue' with a book's id goes on with it.")
+            return EXIT_STOPPED
+        except LibraryError as exc:
+            if exc.status:  # a refusal: the caller says it
+                raise
+            note(f"\n{exc}\n'ebook-processor continue' with a book's id goes on with it.")  # the app was closed
+            return EXIT_STOPPED
+        return self.status()
+
+    def settle(self, pending: list[str], seconds: float = 15.0) -> None:
+        """Wait until the runs that were told to stop have saved themselves."""
+        until = time.monotonic() + seconds
+        while pending and time.monotonic() < until:
+            for job_id in list(pending):
+                try:
+                    if self.library.call("GET", f"/jobs/{job_id}")["status"] not in ("queued", "running"):
+                        pending.remove(job_id)
+                except LibraryError:
+                    return
+            time.sleep(0.2)
+
+    def status(self) -> int:
+        states = {j["status"] for j in self.ended.values()}
+        if "failed" in states:
+            return EXIT_INPUT
+        if "stopped" in states or len(self.ended) < len(self.ids):
+            if any(j.get("held") for j in self.ended.values()):
+                note("\n'ebook-processor continue' goes on with every book that was held back.")
+            return EXIT_STOPPED
+        return EXIT_OK
+
+    def summary(self, job: dict[str, Any]) -> None:
+        if job["status"] != "done":
+            note(f"\n{job['title']}: {job['status']}. {job.get('message') or ''}".rstrip())
+            return
+        c = (job.get("report") or {}).get("counts") or job.get("counts") or {}
+        print(f"\n{job['title']}: {c.get('questions', 0)} questions at {c.get('checkpoints', 0)} checkpoints in "
+              f"{c.get('sections', 0)} sections" + (f"; {c['left_out']} questions left out" if c.get("left_out") else "")
+              + (f"; {c['ephemeral']} ephemeral questions" if c.get("ephemeral") else "") + ".")
+        print(f"  In the library as {job['id']}. Its files are in {self.library.data / job['id']}")
+        report = job.get("report") or {}
+        if (report.get("files") or {}).get("prepared") and report.get("firmware_format_ok") is False:
+            print("  The firmware-format book did not pass all its structure checks; the report says which.")
+
+    # ---- the reading of the reader's wishes
+
+    def reading(self, job: dict[str, Any]) -> bool:
+        """The run waits for the reader's word on how their wishes were read. False: it is left waiting."""
+        from .cli import print_reading  # here, not at the top: cli.py imports this module
+
+        shown = job.get("read_as") or {}
+        send = lambda body: self.library.call("POST", f"/jobs/{job['id']}/reading", body)  # noqa: E731
+        print_reading({"focus": "", "style": "", "cannot": "", "gaps": "", "chapters": [], "questions": [], **shown})
+        if not self.asked:
+            send({"action": "confirm"})
+            return True
+        answers = [input(f"  The model asks: {question}\n  (Enter to pass) > ") for question in shown.get("questions") or []]
+        while True:
+            choice = input("Enter: use this reading   f: say what to change   n: go on without it   q: leave it for later > ").strip().lower()
+            if choice == "q":
+                note(f"It waits in the library. 'ebook-processor continue {job['id']}' takes it up again.")
+                self.ended[job["id"]] = {**job, "status": "stopped"}
+                return False
+            if choice == "n":
+                send({"action": "without"})
+            elif choice == "f":
+                feedback = input("What should change? > ")
+                if not feedback.strip() and not any(a.strip() for a in answers):
+                    print("Nothing was said to change.")
+                    continue
+                send({"action": "again", "answers": answers, "feedback": feedback})  # read again: the new reading is shown next
+            elif choice == "":
+                send({"action": "confirm", "answers": answers})
+            else:
+                continue
+            return True
+
+    # ---- the chapter that was tried
+
+    def tried(self, job: dict[str, Any]) -> bool:
+        """A trial chapter is ready. False: the book is left as it is, for the reader to go on with later."""
+        print_trial(job.get("tried") or {"sections": []})
+        go = lambda body: self.library.call("POST", f"/jobs/{job['id']}/next", body)  # noqa: E731
+        if not self.asked:
+            if self.onward:  # asked to go on, by a script or with --yes: the whole book
+                go({"next": "whole"})
+                return True
+            print(f"\n'ebook-processor continue {job['id']}' processes the whole book; the chapter is taken over as it is.")
+            self.ended[job["id"]] = {**job, "status": "done"}
+            return False
+        chapters = {c["index"]: c for c in job.get("chapters") or []}
+        while True:
+            choice = input("\nEnter: process the whole book   t N: try chapter N   w: change what you want and try again   "
+                           "q: leave it for later > ").strip()
+            if not choice:
+                go({"next": "whole"})
+                return True
+            if choice.lower() == "q":
+                note(f"It waits in the library. 'ebook-processor continue {job['id']}' takes it up again.")
+                self.ended[job["id"]] = {**job, "status": "done"}
+                return False
+            if choice.lower() == "w":
+                wish = input("What do you want from this book? > ")
+                self.library.call("PUT", f"/jobs/{job['id']}/steer", {"purpose": wish, "next": "trial", "doc": (job.get("trial") or {}).get("doc")})
+                return True
+            head, _, number = choice.partition(" ")
+            if head.lower() == "t" and number.strip().isdigit() and int(number) in chapters:
+                go({"next": "trial", "doc": int(number)})
+                return True
+            print("The chapters: " + ", ".join(f"{i} {c['title']}" for i, c in chapters.items()))
+
+
+def print_trial(data: dict[str, Any]) -> None:
+    """The questions of a chapter that was tried, with what the check said of each one it did not pass."""
+    for s in data["sections"]:
+        print(f"\n{s['label']}  ({s['words']:,} words)")
+        for q in s["questions"]:
+            print(f"  Q  {q['question']}{'' if q['kept'] else '  [left out]'}\n  A  {q['answer']}")
+            if not q["kept"]:
+                why = "; ".join(CRITERIA_WORDS.get(k, k) for k in q.get("failed_criteria") or [])
+                print("     Why: " + ". ".join(part for part in (why.capitalize(), q.get("problem") or "") if part))
+            elif q.get("minor_note"):
+                print(f"     The check remarks: {q['minor_note']}")
+        if not s["questions"]:
+            print("  (no questions)")
+        for c in s.get("ephemeral") or []:
+            print(f"  While reading, after {c['after']}:  {c['question']}{'' if c['kept'] else '  [left out]'}\n     {c['answer']}")
+    count = sum(q["kept"] for s in data["sections"] for q in s["questions"])
+    print(f"\n{count} question{'s' if count != 1 else ''} in {len(data['sections'])} section{'s' if len(data['sections']) != 1 else ''}.")
+
+
+# --------------------------------------------------------------------------
+# process: one book, or several, into the library
+
+
+def process(args: argparse.Namespace, text: Any, is_address: Any) -> int:
+    """``text`` reads an option's value (words or ``@FILE``); ``is_address`` says whether a name is a web address."""
+    files = list(args.epub)
+    saved = saved_for(args)
+    options = run_options(args, saved)
+    checked(options)
+    plan = steer_texts(args, saved, text)
+    several = len(files) > 1
+    if several and args.try_chapter is not None:
+        raise PipelineError("A trial is of one book: give --try-chapter with one file.")
+    if several and plan["purpose"] and not (args.yes or args.no_reading):
+        raise PipelineError("With several books, --purpose applies to each of them. Give --yes (use the model's reading of it "
+                            "without asking) or --no-reading (use your words as they are), so that no book waits for you.")
+    if args.one_piece:
+        plan["split"] = "none"
+    if args.whole_page:
+        plan["whole"] = True
+    for name in ("title", "author", "type"):
+        if getattr(args, name, None):
+            plan[name] = getattr(args, name)
+    if saved and (options or steered(plan, saved)):
+        note(f"Starting from the settings saved in {data_of(args)} (--no-settings leaves them out).")
+    with client.open_library(data_of(args), own=True, say=note) as library:
+        if args.detach and library.how != "app":
+            raise PipelineError("--detach hands the book to the running app, and the app is not running for this library. "
+                                "Without it, this command does the work and shows it.")
+        if library.how == "app":
+            note("The app is running: it processes the book" + ("s" if several else "") + ", in its queue.")
+        ids, failed = [], 0
+        for name in files:
+            try:
+                job = add_one(library, name, options, plan, args, is_address)
+            except (LibraryError, PipelineError) as exc:
+                if not several:
+                    raise
+                note(f"{name}: {exc}")
+                failed += 1
+                continue
+            ids.append(job["id"])
+            note(f"{job['title']} is in the library as {job['id']}.")
+        if not ids:
+            return EXIT_INPUT
+        if args.detach:
+            note("The app goes on with " + ("them" if len(ids) > 1 else "it") + ". 'ebook-processor library' shows how far it is.")
+            return EXIT_INPUT if failed else EXIT_OK
+        # several books: nobody is asked book by book, so a reading of the reader's wishes is used as it is made
+        status = Follower(library, ids, args, onward=several or bool(args.yes), ask=not several).run()
+        return status or (EXIT_INPUT if failed else EXIT_OK)
+
+
+def add_one(library: Library, name: str, options: dict[str, Any], plan: dict[str, Any], args: argparse.Namespace,
+            is_address: Any) -> dict[str, Any]:
+    """Add one file, or the page at one address, to the library and start its run."""
+    plan = dict(plan)
+    if is_address(name):
+        if args.try_chapter is not None:
+            raise PipelineError("A page from the web is tried as a whole: it is short. Leave --try-chapter out.")
+        note(f"Fetching {name} ...")
+        return library.call("POST", "/jobs/url", {"url": name, "settings": options, "plan": plan})
+    path = Path(name).expanduser().resolve()
+    if not path.is_file():
+        raise PipelineError(f"{path} does not exist")
+    again = [j for j in library.call("GET", "/jobs")["jobs"]
+             if j["file"] == path.name and j["status"] != "done" and not getattr(args, "again", False)]
+    if again and not sources.is_source(path.name):
+        raise PipelineError(f"{path.name} is in the library already and not finished ({again[0]['id']}: {again[0]['status']}). "
+                            f"'ebook-processor continue {again[0]['id']}' goes on with it; --again adds it a second time.")
+    if args.try_chapter is not None:
+        seen = library.call("POST", "/look/local", {"path": str(path), "split": plan.get("split", "auto")})
+        chapters = {c["index"] for c in seen["chapters"]}
+        wanted = seen.get("suggested") if args.try_chapter == "suggested" else int(args.try_chapter) if str(args.try_chapter).isdigit() else None
+        if wanted not in chapters:
+            raise PipelineError(f"there is no chapter {args.try_chapter}; 'ebook-processor estimate' lists them")
+        plan["trial"] = wanted
+    return library.call("POST", "/jobs/local", {"path": str(path), "settings": options, "plan": plan})
+
+
+# --------------------------------------------------------------------------
+# The library's own commands
+
+
+def state_of(job: dict[str, Any]) -> str:
+    if job.get("elsewhere"):
+        return "in a terminal"
+    if job.get("held"):
+        return "held back"
+    return {"asking": "waits for you", "tried": "chapter tried", "queued": "waiting", "running": "running"}.get(job["status"], job["status"])
+
+
+def cmd_library(args: argparse.Namespace) -> int:
+    with client.open_library(data_of(args)) as library:
+        jobs = sorted(library.call("GET", "/jobs")["jobs"], key=lambda j: j["created"])
+    if args.json:
+        print(json.dumps(jobs, indent=1, ensure_ascii=False))
+        return EXIT_OK
+    if not jobs:
+        print(f"No books yet in {data_of(args)}. 'ebook-processor Book.epub' adds one.")
+        return EXIT_OK
+    width = max(len(j["id"]) for j in jobs)
+    for j in jobs:
+        c = j.get("counts") or {}
+        what = f"{c['questions']} questions" if j["status"] == "done" and c.get("questions") is not None else (j.get("message") or "")
+        print(f"{j['id']:<{width}}  {state_of(j):<13}  {j['title']}" + (f"  ({what})" if what else ""))
+    held = sum(bool(j.get("held")) for j in jobs)
+    if held:
+        print(f"\n{held} book{'s were' if held != 1 else ' was'} held back. 'ebook-processor continue' goes on with "
+              + ("them." if held != 1 else "it."))
+    return EXIT_OK
+
+
+def cmd_continue(args: argparse.Namespace) -> int:
+    with client.open_library(data_of(args), own=True, say=note) as library:
+        if args.detach and library.how != "app":
+            raise PipelineError("--detach leaves the work to the running app, and the app is not running for this library.")
+        if args.book:
+            ids = []
+            for name in args.book:
+                job = client.find_book(library, name)
+                if job["status"] in ("stopped", "failed"):
+                    library.call("POST", f"/jobs/{job['id']}/continue")
+                elif job["status"] == "done":
+                    raise PipelineError(f"{job['title']} is finished: there is nothing to continue.")
+                ids.append(job["id"])
+        else:
+            ids = library.call("POST", "/jobs/continue")["continued"]
+            if not ids:
+                print("No book was held back. Name a book to continue it: 'ebook-processor library' lists them.")
+                return EXIT_OK
+            note(f"Going on with {len(ids)} book{'s' if len(ids) != 1 else ''}.")
+        if args.detach:
+            return EXIT_OK
+        return Follower(library, ids, args, onward=True).run()
+
+
+def cmd_stop(args: argparse.Namespace) -> int:
+    with client.open_library(data_of(args)) as library:
+        job = client.find_book(library, args.book)
+        library.call("POST", f"/jobs/{job['id']}/cancel")
+    print(f"{job['title']} is being stopped. What was done is saved; 'ebook-processor continue {job['id']}' goes on with it.")
+    return EXIT_OK
+
+
+def cmd_type(args: argparse.Namespace) -> int:
+    with client.open_library(data_of(args)) as library:
+        job = client.find_book(library, args.book)
+        if args.type is None:
+            print(f"{job['title']} is {'an article' if job.get('type') == 'article' else 'a book'} in the library.")
+            return EXIT_OK
+        library.call("POST", f"/jobs/{job['id']}/type", {"type": args.type})
+    print(f"{job['title']} is {'an article' if args.type == 'article' else 'a book'} in the library now.")
+    return EXIT_OK
+
+
+def cmd_remove(args: argparse.Namespace) -> int:
+    with client.open_library(data_of(args)) as library:
+        job = client.find_book(library, args.book)
+        if not args.yes:
+            if not sys.stdin.isatty():
+                raise PipelineError(f"Removing {job['title']} deletes its questions, your place in it and its cards. Give --yes to do it.")
+            if input(f"Remove {job['title']} ({job['id']}) with its questions, your place in it and its cards? y/N > ").strip().lower() != "y":
+                print("Nothing was removed.")
+                return EXIT_OK
+        library.call("DELETE", f"/jobs/{job['id']}")
+    print(f"{job['title']} was removed from the library.")
+    return EXIT_OK
+
+
+def cmd_add(args: argparse.Namespace) -> int:
+    path = args.path.expanduser().resolve()
+    with client.open_library(data_of(args)) as library:
+        if path.is_dir():
+            job = library.call("POST", "/books/adopt", {"path": str(path)})
+            print(f"{job['title']} is in the library as {job['id']}, with its questions as they are in {path}. "
+                  "The folder is no longer needed by the library.")
+        elif path.is_file():
+            job = library.call("POST", f"/books/import?name={_quoted(path.name)}", body=path.read_bytes())
+            print(f"{job['title']} is in the library as {job['id']}. It was added as a prepared book: it can be read and "
+                  "practised, and its questions cannot be changed.")
+        else:
+            raise PipelineError(f"{path} does not exist")
+    return EXIT_OK
+
+
+def _quoted(name: str) -> str:
+    from urllib.parse import quote
+
+    return quote(name, safe="")
+
+
+def _value(name: str, value: str) -> Any:
+    """What ``NAME=VALUE`` of the ``defaults`` command means for the settings file. An empty value takes the
+    setting away, so that the tool's own default stands again."""
+    if value == "":
+        return None
+    key = name.replace("-", "_")
+    if key in ("max_questions", "rounds", "jobs"):
+        if not value.isdigit():
+            raise SettingsError(f"{name} is a number")
+        return int(value)
+    if key in ("epubcheck", "preview") or name == "confirm-reading":
+        if value.lower() not in ("on", "off", "true", "false", "yes", "no"):
+            raise SettingsError(f"{name} is on or off")
+        return value.lower() in ("on", "true", "yes")
+    if name in CHOICES and value not in CHOICES[name]:
+        raise SettingsError(f"{name} is one of: {', '.join(CHOICES[name])}")
+    if key in ("forms", "ephemeral_forms"):
+        from .forms import FormError, clean_forms
+        try:
+            return ",".join(clean_forms(value))
+        except FormError as exc:
+            raise SettingsError(str(exc)) from exc
+    return value
+
+
+def cmd_defaults(args: argparse.Namespace) -> int:
+    names = {**{k.replace("_", "-"): "add_" + k for k in RUN_KEYS}, **OTHER_KEYS}
+    changes: dict[str, Any] = {}
+    for item in args.set:
+        name, sep, value = item.partition("=")
+        if not sep or name not in names:
+            raise SettingsError(f"{item!r}: write NAME=VALUE, with NAME one of: {', '.join(names)}")
+        changes[names[name]] = _value(name, value)
+    with client.open_library(data_of(args)) as library:
+        if changes:
+            now = {**library.call("GET", "/settings"), **changes}
+            checked({k[4:]: v for k, v in now.items() if k.startswith("add_") and k[4:] in RUN_KEYS and v not in (None, "")})
+            saved = library.call("PUT", "/settings", changes)
+        else:
+            saved = library.call("GET", "/settings")
+    if args.json:
+        print(json.dumps({name: saved.get(key) for name, key in names.items()}, indent=1, ensure_ascii=False))
+        return EXIT_OK
+    built_in = Settings().as_json()
+    print(f"What a command and the Add form start from, in {data_of(args)}:\n")
+    for name, key in names.items():
+        value = saved.get(key)
+        if value in (None, ""):
+            own = "medium" if name == "density" else built_in.get(key[4:]) if key.startswith("add_") else \
+                {"confirm-reading": True, "own-passage": "section", "promote-kind": "keep"}.get(name, "")
+            shown = f"(not set; the tool's own: {_shown(own)})" if own not in (None, "") else "(not set)"
+        else:
+            shown = _shown(value)
+        print(f"  {name:<16} {shown}")
+    print("\n'ebook-processor defaults NAME=VALUE' sets one; 'NAME=' takes it away. An option on a command wins over these.")
+    return EXIT_OK
+
+
+def _shown(value: Any) -> str:
+    if isinstance(value, bool):
+        return "on" if value else "off"
+    if isinstance(value, (list, tuple)):
+        return ",".join(str(v) for v in value)
+    text = str(value)
+    return text if len(text) <= 70 else text[:67].rstrip() + "..."
+
+
+def rebuild_in_library(args: argparse.Namespace) -> int:
+    """``rebuild`` for a book of the library: take questions out, put them back, choose the cards, switch previews."""
+    with client.open_library(data_of(args)) as library:
+        job = client.find_book(library, str(args.output))
+        removed = None
+        if args.remove or args.restore:
+            review = library.call("GET", f"/jobs/{job['id']}/review")
+            known = {q["id"]: q for s in review["sections"] for q in s["questions"]}
+            unknown = [i for i in [*args.remove, *args.restore] if i not in known]
+            if unknown:
+                raise PipelineError(f"no such question: {', '.join(sorted(set(unknown)))}")
+            out = ({i for i, q in known.items() if q["removed"]} | set(args.remove)) - set(args.restore)
+            removed = sorted(out)
+        if args.epubcheck:
+            note("EPUBCheck is run on a library book when it was asked for at its run; this option is left out here.")
+        done = library.call("POST", f"/jobs/{job['id']}/rebuild", {
+            "removed": removed, "cards": args.cards,
+            "preview": None if args.preview_questions is None else args.preview_questions == "on"})
+    c = (done.get("report") or {}).get("counts") or done.get("counts") or {}
+    print(f"{done['title']}: {c.get('questions', 0)} questions at {c.get('checkpoints', 0)} checkpoints in {c.get('sections', 0)} "
+          f"sections" + (f"; {c['left_out']} questions left out" if c.get("left_out") else "") + ". Its files were built again.")
+    return EXIT_OK
+
+
+def chapter_lines(chapters: list[dict[str, Any]], suggested: int | None) -> list[str]:
+    return [f"  {c['index']:>3}  {c['words']:>7,} words  {c['title']}" + ("   <- a good one to try" if c["index"] == suggested else "")
+            for c in chapters]
+
+
+def estimate_steered(args: argparse.Namespace, saved: dict[str, Any], text: Any) -> bool:
+    """Whether a run of this command would be steered by what the reader wants: the estimate counts it."""
+    plan = {"purpose": text(getattr(args, "purpose", None))}
+    for name, key in (("about_me", "about"), ("question_style", "style")):
+        if getattr(args, name, None) is not None:
+            plan[key] = text(getattr(args, name))
+    return steered(plan, saved)

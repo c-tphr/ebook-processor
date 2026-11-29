@@ -109,11 +109,12 @@ def test_the_command_line_estimates_and_processes_a_file(tmp_path: Path, capsys,
         return backend
 
     monkeypatch.setattr(runner, "default_backend", stand_in)
-    assert cli.main([str(essay)]) == 0
     out_dir = tmp_path / "my_essay-processed"
+    assert cli.main([str(essay), "-o", str(out_dir)]) == 0
     assert (out_dir / "On Keeping Lamps.epub").is_file() and (out_dir / "On Keeping Lamps.prepared.epub").is_file()
     made = (out_dir / "On Keeping Lamps.epub").stat().st_mtime_ns
-    assert cli.main([str(essay)]) == 0 and (out_dir / "On Keeping Lamps.epub").stat().st_mtime_ns == made  # carried on, not made again
+    assert cli.main([str(essay), "-o", str(out_dir)]) == 0
+    assert (out_dir / "On Keeping Lamps.epub").stat().st_mtime_ns == made  # carried on, not made again
 
 
 def test_the_command_line_takes_an_address(tmp_path: Path, the_web, capsys, monkeypatch) -> None:
@@ -127,8 +128,8 @@ def test_the_command_line_takes_an_address(tmp_path: Path, the_web, capsys, monk
     monkeypatch.setattr(runner, "default_backend", stand_in)
     assert cli.main(["estimate", the_web + "/essay"]) == 0 and capsys.readouterr().out.startswith("On Keeping Lamps: ")
     assert cli.main(["estimate", the_web + "/forbidden"]) == 1 and "refused to give the page" in capsys.readouterr().err
-    assert cli.main([the_web + "/essay"]) == 0
     out_dir = tmp_path / "On Keeping Lamps-processed"
+    assert cli.main([the_web + "/essay", "-o", str(out_dir)]) == 0
     assert (out_dir / "On Keeping Lamps.prepared.epub").is_file() and (out_dir / "source" / "page.html").read_bytes() == CLUTTER.encode()
     said = json.loads((out_dir / "source" / "page.json").read_text(encoding="utf-8"))
     assert said["url"] == the_web + "/essay" and said["asked"] == the_web + "/essay"

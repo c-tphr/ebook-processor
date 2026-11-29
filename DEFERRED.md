@@ -267,6 +267,7 @@ Built on 2026-11-29. Considered and left for later:
 | Following a detached run | `--detach` returns at once. `library` shows how far the book is, and `continue BOOK` follows it only once it has stopped or waits for you |
 | Several commands processing at one time without the app | The second waits for the first. To have books queue up while you work, start the app: every command then hands its books to the app's queue |
 | An estimate through the app | `estimate` reads the file itself and calls no route, so it also works for a file the library has never seen |
+| How long the app and a command take to start on your Mac | Python's own server asked the system for the computer's full name at every start. On GitHub's macOS machines that took 35 seconds, for the app and for each command that works without it. The app's server no longer asks (`AppServer` in `web/server.py`). Whether your Mac was affected is not known: if `ebook-processor serve` used to wait long before it printed its address, it was |
 | Windows: Ctrl-C while a command follows the app | Ctrl-C stops the book and the command. Not tried on Windows, where a console sends the signal to every process of the window |
 
 ### The graduated pathway (ephemeral questions)

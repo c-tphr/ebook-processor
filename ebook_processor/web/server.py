@@ -27,6 +27,7 @@ import traceback
 import webbrowser
 from http import HTTPStatus
 from concurrent.futures import ThreadPoolExecutor
+import socketserver
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any
@@ -209,6 +210,18 @@ class Handler(BaseHTTPRequestHandler):
             raise ApiError(HTTPStatus.REQUEST_ENTITY_TOO_LARGE, "the file is larger than 300 MB")
         return self.rfile.read(length) if length else b""
 
+    def refuse(self, why: str) -> ApiError:
+        """The refusal of a request before anything of it was used. A small body it carries is read first: a
+        connection closed with unread bytes in it is reset on some systems, and the sender would then see a broken
+        connection where it should see the refusal."""
+        try:
+            length = int(self.headers.get("Content-Length") or 0)
+        except ValueError:
+            length = 0
+        if 0 < length <= 65536:
+            self.rfile.read(length)
+        return ApiError(HTTPStatus.FORBIDDEN, why)
+
     def upload(self) -> bytes:
         """The file a request carries as its body."""
         data = self.body()
@@ -254,13 +267,13 @@ class Handler(BaseHTTPRequestHandler):
             # computer's address (DNS rebinding), and the browser then takes the app for that page's own site. Such
             # a request still carries the other name, so only this computer's names are answered.
             if self.hosts is not None and _host_name(self.headers.get("Host")) not in {*self.hosts, ""}:
-                raise ApiError(HTTPStatus.FORBIDDEN, "this app answers only at localhost, on this computer")
+                raise self.refuse("this app answers only at localhost, on this computer")
             if method != "GET" and self.headers.get(CSRF_HEADER) != "1":
-                raise ApiError(HTTPStatus.FORBIDDEN, "this request did not come from the app's own page")
+                raise self.refuse("this request did not come from the app's own page")
             origin = self.headers.get("Origin")
             if method != "GET" and origin and self.hosts is not None \
                     and _host_name(urlparse(origin).netloc) not in self.hosts:
-                raise ApiError(HTTPStatus.FORBIDDEN, "this request did not come from the app's own page")
+                raise self.refuse("this request did not come from the app's own page")
             self.route(method, parts, parse_qs(url.query))
         except ApiError as exc:
             self.send_json({"error": str(exc)}, exc.status)
@@ -661,6 +674,16 @@ def _host_name(value: str | None) -> str:
     return value.rsplit(":", 1)[0] if ":" in value else value
 
 
+class AppServer(ThreadingHTTPServer):
+    """The app's server. Python's own asks the system for the full name of the computer when it starts
+    (``socket.getfqdn``). Nothing here uses that name, and on some computers, Macs above all, the question takes half
+    a minute: the app would start that much later, and so would every command that works without the app."""
+
+    def server_bind(self) -> None:
+        socketserver.TCPServer.server_bind(self)
+        self.server_name, self.server_port = self.server_address[:2]
+
+
 def make_server(data: Path, host: str = "127.0.0.1", port: int = 8765, backend_factory: Any = None,
                 claude: dict[str, Any] | None = None, models: list[dict[str, Any]] | None = None,
                 shutdown_token: str | None = None, codex: dict[str, Any] | None = None) -> ThreadingHTTPServer:
@@ -680,7 +703,7 @@ def make_server(data: Path, host: str = "127.0.0.1", port: int = 8765, backend_f
     handler = type("BoundHandler", (Handler,), {"jobs": Jobs(data, backend_factory), "claude": claude, "codex": codex,
                                                 "models": models, "pages": pages, "shutdown_token": shutdown_token,
                                                 "hosts": LOCAL_HOSTS if _host_name(host) in LOCAL_HOSTS else None})
-    server = ThreadingHTTPServer((host, port), handler)
+    server = AppServer((host, port), handler)
     server.daemon_threads = True
     return server
 

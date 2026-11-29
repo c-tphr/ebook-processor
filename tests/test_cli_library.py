@@ -625,3 +625,16 @@ def test_a_question_is_started_over_from_a_terminal(form, tmp_path, monkeypatch,
     capsys.readouterr()
     assert run("question", "restart", tmp_path / "alone", "c0001-p1", data=form) == 1
     assert "ebook-processor add" in capsys.readouterr().err
+
+
+def test_the_apps_server_does_not_ask_for_the_computers_full_name(tmp_path, monkeypatch):
+    """Python's own server asks the system for it when it starts. On some Macs the answer takes half a minute, and
+    a command that works without the app starts a server every time."""
+    import socket
+
+    def asked(*args):
+        raise AssertionError("the server asked for the computer's full name")
+
+    monkeypatch.setattr(socket, "getfqdn", asked)
+    with client.open_library(tmp_path / "data") as library:
+        assert library.how == "own" and library.call("GET", "/jobs")["jobs"] == []

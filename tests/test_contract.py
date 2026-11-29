@@ -62,7 +62,8 @@ SOMETIMES = {
         "results": "only for a book that can be read",
         "waiting": "only for a book that can be read",
     },
-    "GET /api/practice": {"today": "only when the day's Practice is done"},
+    "GET /api/practice": {"today": "only when the day's Practice is done",
+                          "did": "only in the answer to POST /api/practice/answer, which is this answer and what the answer did"},
     "GET /api/practice: its card": {"note": "only for a card of a question made from a note"},
     "the review of a book: a question": {
         "cue": "only for a higher-order question with a recall prompt of its own",

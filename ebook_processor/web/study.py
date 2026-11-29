@@ -31,13 +31,14 @@ class Study:
 
     # ---- reading: the book as the reader shows it, and the reader's place and grades
 
-    def manifest(self, job_id: str) -> dict[str, Any]:
+    def manifest(self, job_id: str, kept: dict[str, Any] | None = None) -> dict[str, Any]:
         """The book as the reader needs it, with the questions from highlights that its checkpoints ask, and with
         its graduated pathway when it was prepared with one: the ephemeral questions inside its sections, and
-        what the pathway adds to its practice questions (see ``pathway.into_manifest``)."""
+        what the pathway adds to its practice questions (see ``pathway.into_manifest``). ``kept``: the book's
+        ``notes.json``, when the caller has read it already."""
         book = self.book(job_id)
         made = pathway.into_manifest(book.manifest(), pathway.load(self.folder(job_id)), book.blocks)
-        made = hq.with_questions(made, notes.load(self.folder(job_id)))
+        made = hq.with_questions(made, notes.load(self.folder(job_id)) if kept is None else kept)
         return {**made, "editable": self.editable(job_id)}
 
     def reading_state(self, job_id: str) -> dict[str, Any]:
@@ -191,16 +192,18 @@ class Study:
             raise ApiError(HTTPStatus.CONFLICT, "this book cannot be practised yet")
         stores = {}
         decks: list[tuple[str, dict[str, Any], Any, dict[str, Any]]] = []
+        kept_notes = {}  # each book's notes.json, read once in a request
         for job_id in ids:
             store = self.cards(job_id)
             if not store["cards"]:
                 continue
+            kept_notes[job_id] = notes.load(self.folder(job_id))
             try:
-                manifest = self.manifest(job_id)
+                manifest = self.manifest(job_id, kept_notes[job_id])
             except ApiError:
                 continue
             prompts = {p["id"]: (s, p) for s in manifest["sections"] for p in s["prompts"]}
-            prompts.update(hq.practice_prompts(manifest, notes.load(self.folder(job_id))))  # cards from highlights
+            prompts.update(hq.practice_prompts(manifest, kept_notes[job_id]))  # cards from highlights
             decks.append((job_id, store, manifest, prompts))
         if only is None:  # the cards made from notes are practised with those of the books
             store = srs.load(self.data / assist.FOLDER)
@@ -246,7 +249,7 @@ class Study:
             else:
                 chapter = next((c["title"] for c in manifest["chapters"] if c["index"] == section["chapter"]), "")
                 card = shown(manifest["title"], chapter, section["label"], f"{section['chapter']}:{section['start']}",
-                             editable=not prompt.get("hq") and self.editable(job_id), passage=self.passage(job_id, pid))
+                             editable=not prompt.get("hq") and self.editable(job_id), passage=self.passage(job_id, pid, kept_notes[job_id]))
         return {"counts": total, "left": len(line), "card": card, "settings": settings, "today": srs.day(today),
                 "undo": self.can_undo()}
 
@@ -290,13 +293,19 @@ class Study:
             write_json(folder / srs.FILE, store)
         return last["job"], last["pid"]
 
-    def passage(self, job_id: str, pid: str) -> list[list[dict[str, Any]]]:
+    def passage(self, job_id: str, pid: str, kept: dict[str, Any] | None = None) -> list[list[dict[str, Any]]]:
         """The paragraphs that support a question's answer, when the book was processed here. Each paragraph is
-        a list of runs ``{"t": text, "h": highlighted?}``, so that what the reader highlighted shows here too."""
-        store = notes.load(self.folder(job_id))
+        a list of runs ``{"t": text, "h": highlighted?}``, so that what the reader highlighted shows here too.
+        ``kept``: the book's ``notes.json``, when the caller has read it already. The words come from the text
+        each paragraph is stored with, so the book is read only where that text does not fit the paragraph, and
+        once for a question from a highlight that does not keep its paragraphs yet."""
+        store = notes.load(self.folder(job_id)) if kept is None else kept
         mine = next((q for q in hq.questions(store) if q["id"] == pid), None)
         if mine is not None:  # made from a highlight: the paragraphs the highlight lies in
-            refs = [{"ref": b.ref, "text": " ".join(b.words)} for _, b in hq.passage_refs(self.book(job_id), mine)]
+            refs = hq.kept_passage(mine)
+            if refs is None:  # written by the reader, or made before questions kept them: worked out once, and kept
+                refs = hq.passage_of(self.book(job_id).book, mine)
+                self._keep_passage(job_id, pid, refs)
         else:
             doc = self._questions_doc(job_id)
             if doc is None:
@@ -311,9 +320,11 @@ class Study:
             if not marks:  # nothing in it is highlighted: the text as the files hold it, and the book is not read
                 out.append([{"t": entry["text"], "h": False}])
                 continue
-            if words is None:
-                words = {b.ref: b.words for sd in book.book.spine for b in sd.blocks}
-            mine_words = words.get(entry["ref"]) or []
+            mine_words = entry["text"].split(" ") if entry["text"] else []  # a paragraph's text is its words joined
+            if len(mine_words) != place[2] - place[1]:  # not the paragraph's words after all: the book's own, as before
+                if words is None:
+                    words = {b.ref: b.words for sd in book.book.spine for b in sd.blocks}
+                mine_words = words.get(entry["ref"]) or []
             lit = [False] * len(mine_words)
             for start, end in marks:
                 for i in range(max(0, start - place[1]), min(len(lit), end - place[1])):
@@ -326,6 +337,16 @@ class Study:
                     runs.append({"t": word, "h": h})
             out.append(runs)
         return out
+
+    def _keep_passage(self, job_id: str, pid: str, refs: list[dict[str, str]]) -> None:
+        """A question from a highlight keeps its paragraphs, the first time it is shown: one write of notes.json."""
+        folder = self.folder(job_id)
+        with self.lock:
+            store = notes.load(folder)
+            q = next((q for q in hq.questions(store) if q["id"] == pid), None)
+            if q is not None and hq.kept_passage(q) is None:
+                q["passage"] = refs
+                write_json(folder / notes.FILE, store)
 
     def _questions_doc(self, job_id: str) -> Any:
         """The book's ``questions.json`` as it is on disk; None when it is not there or cannot be read."""

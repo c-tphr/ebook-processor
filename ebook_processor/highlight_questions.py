@@ -36,7 +36,7 @@ from .bookinfo import book_line
 from .content import render_blocks
 from .llm import Backend, Completion
 from .store import now
-from .prep.epub import Block, SpineDoc
+from .prep.epub import Block, Book, SpineDoc
 from .prep.checkpoints import ANSWER_MAX_CHARS, PROMPT_MAX_CHARS, plain_text_problem
 from .reading import ReadingBook
 from .settings import INSTRUCTIONS_VERSION, Settings, instruction
@@ -109,9 +109,9 @@ def formed(question: Any, answer: Any, form: Any = None) -> dict[str, Any]:
 
 
 def add(store: dict[str, Any], manifest: dict[str, Any], highlight: dict[str, Any], question: Any, answer: Any,
-        by: str, model: str | None = None, form: Any = None) -> dict[str, Any]:
+        by: str, model: str | None = None, form: Any = None, passage: list[dict[str, str]] | None = None) -> dict[str, Any]:
     """A new question for a highlight, waiting for the reader (``proposed``). ``form`` holds the members of a
-    question that is not open."""
+    question that is not open; ``passage`` its supporting paragraphs (``passage_of``), when they are known."""
     section = section_at(manifest, highlight["chapter"], highlight["start"])
     q = {"id": "hq" + secrets.token_hex(4), "highlight": highlight["id"], "chapter": highlight["chapter"],
          "start": highlight["start"], "end": highlight["end"], "text": highlight["text"],
@@ -119,6 +119,8 @@ def add(store: dict[str, Any], manifest: dict[str, Any], highlight: dict[str, An
          **formed(question, answer, form),
          "status": "proposed", "by": by, "model": model, "ask": None, "checked": None, "problem": "",
          "created": now(), "accepted": None}
+    if passage is not None:
+        q["passage"] = passage
     questions(store).append(q)
     return q
 
@@ -235,10 +237,29 @@ def around(book: ReadingBook, manifest: dict[str, Any], chapter: int, start: int
 
 def passage_refs(book: ReadingBook, q: dict[str, Any]) -> list[tuple[SpineDoc, Block]]:
     """The blocks a question's highlight lies in: its supporting passage."""
-    sd = next((d for d in book.book.spine if d.index == q["chapter"] and d.doc is not None), None)
+    return _lying_in(book.book, q)
+
+
+def _lying_in(parsed: Book, q: dict[str, Any]) -> list[tuple[SpineDoc, Block]]:
+    sd = next((d for d in parsed.spine if d.index == q["chapter"] and d.doc is not None), None)
     if sd is None:
         return []
     return [(sd, b) for b in sd.blocks if b.start < q["end"] and q["start"] < b.end]
+
+
+def passage_of(parsed: Book, q: dict[str, Any]) -> list[dict[str, str]]:
+    """A question's supporting paragraphs as a question keeps them, ``{"ref", "text"}``, as ``questions.json``
+    keeps those of a book's own question. Kept, Practice shows the card without reading the book."""
+    return [{"ref": b.ref, "text": " ".join(b.words)} for _, b in _lying_in(parsed, q)]
+
+
+def kept_passage(q: dict[str, Any]) -> list[dict[str, str]] | None:
+    """The paragraphs a question keeps, or None when it has none that can be used (written before it kept them)."""
+    kept = q.get("passage")
+    if not isinstance(kept, list) or not all(isinstance(e, dict) and isinstance(e.get("ref"), str)
+                                             and isinstance(e.get("text"), str) for e in kept):
+        return None
+    return kept
 
 
 # --------------------------------------------------------------------------

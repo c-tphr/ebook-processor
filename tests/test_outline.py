@@ -7,8 +7,10 @@ import json
 import pytest
 
 from ebook_processor import reading
+from ebook_processor.content import passage_text
+from ebook_processor.prep.epub import load_book
 from ebook_processor.web import server as web
-from tests.paths import FIXTURE
+from tests.paths import BOOKS, FIXTURE
 from tests.scripted import Script
 from tests.webapp import wait_for_run
 
@@ -58,11 +60,29 @@ def test_practice_the_library_and_the_notebook_read_no_book(tmp_path, opened, mo
     assert again.listing()[0]["practice"]["cards"] == 1 and again.notebook(jid)["editable"] and again.detail(jid)["status"] == "done"
     assert again.reading_state(jid)["grades"] and again.manifest(jid)["sections"][0]["prompts"]
     assert opened == [] and again.parsed == {}
-    # a highlight inside the card's passage: now the words are needed, to show it marked
+    # a highlight inside the card's passage: the words are needed to show it marked, and questions.json has them
     again.notes_do(jid, lambda store, book: web.notes.add_highlight(store, book, first["chapter"], first["start"] + 1, first["start"] + 4))
-    runs = [run for paragraph in again.practice()["card"]["passage"] for run in paragraph]
-    assert any(run["h"] for run in runs) and len(opened) == 1
+    opened.clear()        # making the highlight may read the book; a new start forgets it
+    again = web.Jobs(tmp_path / "data", backend_factory=lambda settings: Script().backend())
+    monkeypatch.setattr(web.Jobs, "today", staticmethod(lambda: web._dt.date(2026, 12, 1)))
+    card = again.practice()["card"]
+    assert opened == []   # no book is read
+    lit = " ".join(run["t"] for paragraph in card["passage"] for run in paragraph if run["h"])
+    book = again.book(jid)
+    words = book.chapter(first["chapter"])["words"]
+    refs = next(q["passage"] for q in again._questions_doc(jid)["questions"] if q["id"] == card["id"])
+    marked = [n for e in refs for n in range(*book.blocks[e["ref"]][1:]) if first["start"] + 1 <= n < first["start"] + 4]
+    assert marked and lit == " ".join(words[n] for n in marked)   # the highlighted words of the passage, and only those
     assert again.book(jid).chapter(first["chapter"])["words"] and len(opened) == 1   # the read book is kept
+
+
+def test_a_paragraphs_stored_text_splits_into_its_words():
+    """Practice takes a paragraph's words from the text it is stored with (content.passage_text): the rule it rests on."""
+    for path in (PREPARED, BOOKS / "paine-essays.epub"):
+        prose = [b for sd in load_book(path).spine for b in sd.blocks if b.placeholder is None and b.words]
+        assert len(prose) > 20
+        for block in prose:
+            assert passage_text(block).split(" ") == block.words and len(block.words) == block.end - block.start
 
 
 def test_the_outline_follows_the_book_and_only_a_few_books_are_kept_whole(tmp_path, opened):

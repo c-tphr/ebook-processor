@@ -40,7 +40,7 @@ Each book of the library has a folder named by its id (`20261118-101500-almanac`
 | `work/source.epub`, `work/source.json`, `work/structure.json`, `work/draft.json`, `work/validation.json`, `work/text/` | What the run read and sent, and the last checks of the e-reader book | The engine | |
 | `reading.json` | The reader's place, reading speed, answers at the checkpoints (`x_attempts`), first grades (`grades`), questions started over (`x_restarted`), what was shown and helped | The app (`reading.merge_state`, `Study`) | `version: 1` |
 | `srs.json` | The Practice cards of the book, each with its reviews, and the answers already taken in (`taken`) | The app (`srs.py`) | 1 |
-| `notes.json` | Highlights, notes on them and on the book, and questions made from highlights | The app (`notes.py`, `highlight_questions.py`) | 1 |
+| `notes.json` | Highlights, notes on them and on the book, and questions made from highlights. A question keeps its paragraphs (`passage`, as in the questions file), so that Practice shows it without opening the book; an older question gets them the first time it is shown | The app (`notes.py`, `highlight_questions.py`, `Study.passage`) | 1 |
 | `process.json` | What was set aside in the Process view | The app (`process.py`) | 1 |
 | `pathway.json` | The questions inside the sections (the graduated pathway), for the reader | Every build of the book (`outputs.py`) | `format: "ebook-processor-pathway"`, `version: 1` |
 | `outline.json` | The book's chapters and words, kept so that the library need not open the book | The app (`reading.py`) | `OUTLINE_FORMAT` 1. Built again when it does not fit the book |

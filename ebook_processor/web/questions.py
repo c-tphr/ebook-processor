@@ -301,6 +301,7 @@ class Questions:
                 return
             backend = self._backend(settings, ["draft", "check"] if auto else ["draft"], cancel)
             made = hq.propose(backend, book, manifest, store, highlight, settings, steer, instruction)
+            parsed = book.book  # read for the model's task: held here, so that the passage below needs no reading
             with self.lock:
                 store = notes.load(folder)
                 # the highlight may have grown into another meanwhile: the question goes to whichever holds its start
@@ -308,7 +309,8 @@ class Questions:
                     (h for h in store["highlights"] if h["chapter"] == highlight["chapter"] and h["start"] <= highlight["start"] < h["end"]), None)
                 if now_h is None or cancel.is_set():
                     return
-                q = hq.add(store, manifest, now_h, made["question"], made["answer"], "model", made["model"], made["form"])
+                q = hq.add(store, manifest, now_h, made["question"], made["answer"], "model", made["model"], made["form"],
+                           passage=hq.passage_of(parsed, now_h))  # from the highlight as it is now, which may have grown
                 write_json(folder / notes.FILE, store)
                 asked = copy.deepcopy(q)
             if auto:  # accepted without the reader seeing it: checked first, and held back when it fails

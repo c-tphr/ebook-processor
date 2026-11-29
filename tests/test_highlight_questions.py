@@ -403,3 +403,62 @@ def test_the_exports_hold_the_questions_from_highlights_and_are_refreshed_when_t
         server.shutdown()
         server.server_close()
     assert zipfile.is_zipfile(jobs.folder(jid) / "fixture.anki.apkg")
+
+
+def as_before(jobs, jid, q) -> list:
+    """A card's passage as Practice made it before a question kept its paragraphs: from the book's own words."""
+    book, store = jobs.book(jid), notes.load(jobs.folder(jid))
+    out = []
+    for _, block in hq.passage_refs(book, q):
+        place = book.blocks.get(block.ref)
+        marks = list(notes.marked(store, *place)) if place else []
+        if not marks:
+            out.append([{"t": " ".join(block.words), "h": False}])
+            continue
+        runs: list = []
+        for n, word in enumerate(block.words):
+            lit = any(start <= place[1] + n < end for start, end in marks)
+            if runs and runs[-1]["h"] == lit:
+                runs[-1]["t"] += " " + word
+            else:
+                runs.append({"t": word, "h": lit})
+        out.append(runs)
+    return out
+
+
+def test_a_card_from_a_highlight_is_shown_without_reading_the_book(app, monkeypatch):
+    """Practice read the whole EPUB for the passage of a card made from a highlight. Now the question keeps its
+    paragraphs: one the model wrote from the start, one the reader wrote the first time it is shown."""
+    from ebook_processor import reading
+    jobs, jid, stand = app
+    sections = [s for s in jobs.manifest(jid)["sections"] if s["prompts"]]
+    read = jobs.reading_state(jid)
+    read.update(x_furthest={"chapter": sections[-1]["chapter"], "word": sections[-1]["end"]})
+    jobs.save_reading(jid, read)                          # every section is read: the questions go to Practice
+    first, second = sections[0], sections[1]
+    h1 = highlight(jobs, jid, first["chapter"], first["start"] + 3, first["start"] + 9)
+    jobs.propose(jid, [h1["id"]])
+    by_model = settle(jobs, jid)["questions"][0]
+    jobs.change_question(jid, by_model["id"], {"accept": True})
+    h2 = highlight(jobs, jid, second["chapter"], second["start"] + 2, second["start"] + 5)
+    mine = next(q for q in jobs.write_question(jid, h2["id"], "My own question?", "My own answer.")["questions"] if q["by"] == "you")
+    kept = {q["id"]: q for q in hq.questions(notes.load(jobs.folder(jid)))}
+    assert hq.kept_passage(kept[by_model["id"]]) and "passage" not in kept[mine["id"]]
+    expected = {qid: as_before(jobs, jid, kept[qid]) for qid in kept}
+    assert all(any(run["h"] for p in shown for run in p) for shown in expected.values())
+    opened: list[str] = []
+    real = reading.open_reading_book
+    monkeypatch.setattr(reading, "open_reading_book", lambda path: (opened.append(path.name), real(path))[1])
+    again = web.Jobs(jobs.data, backend_factory=stand.backend)   # the app is started again: no book is in memory
+    seen = {}
+    for _ in range(2):
+        card = again.practice(jid)["card"]
+        seen[card["id"]] = (card["passage"], len(opened))
+        again.practice_answer(jid, card["id"], True, "")
+    assert {qid: shown for qid, (shown, _) in seen.items()} == expected
+    assert seen[by_model["id"]][1] == 0 or seen[mine["id"]][1] == 0   # whichever came first, the model's needed no reading
+    assert len(opened) == 1                                           # the reader's question, once, to work its paragraphs out
+    assert hq.kept_passage(next(q for q in hq.questions(notes.load(jobs.folder(jid))) if q["id"] == mine["id"]))
+    opened.clear()
+    later = web.Jobs(jobs.data, backend_factory=stand.backend)
+    assert {qid: later.passage(jid, qid) for qid in kept} == expected and opened == []

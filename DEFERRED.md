@@ -297,6 +297,14 @@ Decided on 2026-11-29, after the reviews of that day (`docs/proposals/CONSOLIDAT
 | Salvage of a file with one bad entry | When a file of the reader's work (`notes.json`, `reading.json`, `srs.json`, the settings) cannot be used, the app is to keep a copy beside it and say so on the book's page. It still shows the book as empty. Salvage would go further: skip the one entry that is wrong and keep the others, so that 139 good highlights of 140 stay on the page. It has to be written for each kind of file. **The owner wants to return to this** |
 | An older version of the tool on a newer library | Not guarded (owner's decision): do not go back to an older version on a library that a newer one has written. When a file format first changes, a one-time conversion of the older files is written then |
 
+### Books in scripts that are not Latin
+
+Decided on 2026-11-29 (`docs/proposals/CONSOLIDATED.md`, question Q7; `docs/proposals/ANSWERS.md`).
+
+| Item | What it means |
+| --- | --- |
+| Chinese, Japanese, Korean and other scripts that are not Latin | For now the tool only warns, before anything is paid, that its rules were written for English books. What is wrong today: a text without spaces between words is counted as almost no words (10,443 Japanese characters as 181 words), so section lengths and limits are wrong or the book is refused; a fill-in-the-blank question in such a script is always refused; "True or false:" is written in English; no instruction says in which language to write. Making the basics right means counting by characters where a script has no spaces, judging blanks by characters, telling the model to write in the book's language, and verdict words in that language (`docs/proposals/FOLLOWUP-model-pipeline.md`, M9). **The owner wants to return to this** |
+
 ## To verify
 
 Things that work in tests but have not been confirmed in real use, and facts that are still unknown.

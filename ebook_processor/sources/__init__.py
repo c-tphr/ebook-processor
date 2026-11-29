@@ -126,9 +126,10 @@ def fetch_page(url: str) -> Page:
     return Page(name, got.data, tidy(got.url), got.charset, now())
 
 
-def _getter(base: str | None, folder: Path | None, web: bool, parts: dict[str, bytes] | None = None) -> Callable[[str], bytes | None]:
+def _getter(base: str | None, folder: Path | None, web: bool, parts: dict[str, bytes] | None = None,
+            skipped: set[str] | None = None) -> Callable[[str], bytes | None]:
     """How the bytes of a picture are had: written into the text, kept in a saved page, beside the file, or on
-    the web."""
+    the web. A picture on the web that is not fetched (``web`` False) is noted in ``skipped``."""
 
     def get(address: str) -> bytes | None:
         if parts and address in parts:
@@ -146,6 +147,8 @@ def _getter(base: str | None, folder: Path | None, web: bool, parts: dict[str, b
         scheme = urllib.parse.urlsplit(address).scheme.lower()
         if scheme in ("http", "https"):
             if not web:
+                if skipped is not None:
+                    skipped.add(address)
                 return None
             try:
                 return fetch.get(address, fetch.PICTURE_LIMIT, fetch.PICTURE_SECONDS, public_only=True,
@@ -270,8 +273,12 @@ def convert(name: str, data: bytes, *, url: str | None = None, folder: Path | No
     for extra in root.findall(".//h1")[1:2]:  # a title page and the first heading that say the same: once is enough
         if top is not None and C.plain(extra) == C.plain(top) and not (extra.tail or "").strip():
             extra.getparent().remove(extra)
-    getter = _getter(address, folder, web, parts)
+    skipped: set[str] = set()
+    getter = _getter(address, folder, web, parts, skipped)
     files, counts = pack.pictures(root, pictures(getter) if pictures else getter)
+    # the pictures on the web that were not fetched are not missing: the reader may ask for them
+    if skipped:
+        counts = {**counts, "missing": max(0, counts["missing"] - len(skipped)), "web": len(skipped)}
     docs = split.split(root, final, "none" if split_how == "none" else "auto")
     if len(docs) > 1 and found is None:
         found = {"rule": "headings", "count": len(docs), "example": docs[-1].title}

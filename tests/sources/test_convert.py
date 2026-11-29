@@ -225,7 +225,7 @@ def test_html_file() -> None:
     assert made.origin["published"] == "2024-03-09" and made.book.language == "fr"
     html = shown(made)
     assert "Home" not in html and "Shore Review" not in html and "var x" not in html and html.count("</h1>") == 1
-    assert "Gannet Rock." in html and "[The light]" in html and made.pictures == {"kept": 0, "missing": 1}
+    assert "Gannet Rock." in html and "[The light]" in html and made.pictures == {"kept": 0, "missing": 0, "web": 1}  # not asked for (D13)
 
 
 def test_html_declared_encoding() -> None:
@@ -280,7 +280,7 @@ def test_pictures_from_the_web(site: str, monkeypatch: pytest.MonkeyPatch) -> No
     monkeypatch.setattr(fetch, "private_address", lambda ip: False)  # the address a connection reaches, too
     made = sources.convert("l.md", text.encode())
     assert made.pictures == {"kept": 2, "missing": 2}
-    assert sources.convert("l.md", text.encode(), web=False).pictures == {"kept": 0, "missing": 4}
+    assert sources.convert("l.md", text.encode(), web=False).pictures == {"kept": 0, "missing": 0, "web": 4}  # not asked for (D13)
 
 
 def test_fetch_refuses_what_is_not_the_web(site: str) -> None:

@@ -204,21 +204,24 @@ class Runs:
     HELD, HELD_SECONDS = 4, 30 * 60
 
     def _convert(self, entry: dict[str, Any], split_how: str, title: str | None = None, author: str | None = None,
-                 whole: bool | None = None) -> sources.Made:
-        """``entry`` is a held file. Its pictures are fetched once, however often it is converted."""
+                 whole: bool | None = None, web: bool | None = None) -> sources.Made:
+        """``entry`` is a held file. Its pictures are fetched once, however often it is converted. Its pictures on
+        the web are fetched only for a page added by its address, or when ``web`` says so: opening a file must not
+        tell its author that it was opened."""
         cache = entry["pictures"]
+        web = entry.get("fetched") is not None if web is None else web
 
         def remember(get: Any) -> Any:
             def cached(address: str) -> bytes | None:
-                if address not in cache:
-                    cache[address] = get(address)
-                return cache[address]
+                if (address, web) not in cache:
+                    cache[(address, web)] = get(address)
+                return cache[(address, web)]
             return cached
 
         try:
             return sources.convert(entry["name"], entry["data"], url=entry["url"], folder=entry["folder"], split_how=split_how,
                                    whole=whole, title=title, author=author, pictures=remember, fetched=entry.get("fetched"),
-                                   charset=entry.get("charset"))
+                                   charset=entry.get("charset"), web=web)
         except sources.SourceError as exc:
             raise ApiError(HTTPStatus.BAD_REQUEST, str(exc)) from exc
 
@@ -289,7 +292,8 @@ class Runs:
         plan = plan if isinstance(plan, dict) else {}
         title, author = plan.get("title"), plan.get("author")
         made = self._convert(entry, _split_how(plan.get("split")), _text(title, 300) if isinstance(title, str) else None,
-                             _text(author, 300) if isinstance(author, str) else None, _whole(plan.get("whole")))
+                             _text(author, 300) if isinstance(author, str) else None, _whole(plan.get("whole")),
+                             web=True if plan.get("web_pictures") is True else None)
         job = self.create(made.name, made.epub, settings, plan, made, entry)
         with self.lock:
             self.held.pop(token, None)

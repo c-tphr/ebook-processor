@@ -157,3 +157,30 @@ def test_a_word_file_and_a_saved_page_through_the_app(app):
     seen = app("POST", "/look?name=lamps.mhtml", body=page)[1]
     assert seen["origin"]["format"] == "saved" and seen["origin"]["url"] == "https://example.org/essays/lamps" and seen["pictures"]["kept"] == 1
     assert seen["page"] == {"page": True, "whole": False, "lost": False}
+
+
+def test_a_local_files_pictures_on_the_web_are_fetched_only_when_asked(the_web, make_web_app, tmp_path):
+    """p9: looking at a file, or processing it, must not tell its author that it was opened."""
+    from tests.sources.makers import Web, body
+    page = (f"<html><head><title>Lamps</title></head><body><h1>Lamps</h1><p>{body(300)}</p>"
+            f'<img src="{the_web}/light.png" alt="The light in the tower"></body></html>')
+    app = make_web_app()
+    Web.asked.clear()
+    looked = app.call("POST", "/api/look?name=lamps.html", body=page.encode()).data
+    assert looked["pictures"]["web"] == 1 and Web.asked == []                          # a look asks nothing
+    job = app.call("POST", "/api/jobs/held", json={"held": looked["held"], "settings": {"density": "short"}, "plan": {}}).data
+    assert Web.asked == []                                                              # nor does Process without the tick
+    done = app.wait(job["id"])
+    assert done["status"] == "done"
+    again = app.call("POST", "/api/look?name=lamps.html", body=page.encode()).data
+    app.call("POST", "/api/jobs/held", json={"held": again["held"], "settings": {"density": "short"}, "plan": {"web_pictures": True}})
+    assert Web.asked == ["/light.png"]                                                  # with the tick: one request
+    # the same from the command line: off unless --web-pictures
+    from ebook_processor import cli
+    path = tmp_path / "lamps.html"
+    path.write_text(page, encoding="utf-8")
+    Web.asked.clear()
+    assert cli.main([str(path), "--density", "short", "-o", str(tmp_path / "out")]) == 0
+    assert Web.asked == []
+    assert cli.main([str(path), "--density", "short", "--web-pictures", "-o", str(tmp_path / "out2")]) == 0
+    assert Web.asked == ["/light.png"]

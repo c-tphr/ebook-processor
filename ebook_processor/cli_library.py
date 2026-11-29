@@ -340,6 +340,8 @@ def process(args: argparse.Namespace, text: Any, is_address: Any) -> int:
         plan["whole"] = True
     if getattr(args, "without_ereader", False):  # a book too large for the e-reader's file is not left out
         plan["without_ereader"] = True
+    if getattr(args, "web_pictures", False):  # a file's pictures on the web are fetched only when asked
+        plan["web_pictures"] = True
     for name in ("title", "author", "type"):
         if getattr(args, name, None):
             plan[name] = getattr(args, name)

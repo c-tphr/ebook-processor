@@ -493,6 +493,10 @@ function showAdd() {
         : pg.whole ? "The whole page is taken. Untick to take only the article in it" : "Only the article was taken. Tick to take the whole page")) : null,
       src && f ? h("details", { class: "adv", style: "margin-top:8px" }, h("summary", {}, "The chapters"), h("ol", { class: "chapters" }, looked.chapters.map((c) => h("li", {}, c.title, h("span", { class: "m mute" }, ` / ${fmt(c.words)} words`))))) : null,
       src && looked.pictures.kept ? h("p", { class: "m mute", style: "margin:10px 0 0" }, `${looked.pictures.kept} picture${looked.pictures.kept === 1 ? "" : "s"} kept.`) : null,
+      // pictures on the web are fetched only when asked: opening a file must not tell its author (off for each file)
+      src && looked.pictures.web ? h("label", { class: "check", id: "web-pictures", style: "margin-top:8px" }, webPictures,
+        h("span", {}, `Fetch the ${looked.pictures.web} picture${looked.pictures.web === 1 ? "" : "s"} from the web`)) : null,
+      src && looked.pictures.web ? h("small", { style: "display:block;margin-top:4px" }, "Without them the book holds each picture's description in its place.") : null,
       ...(looked.warnings || []).map((w) => h("p", { class: "msg", style: "margin:10px 0 0" }, w)),
       looked.seen_before ? h("p", { class: "msg", id: "seen-before", style: "margin:10px 0 0" }, `You added this on ${day(looked.seen_before)}. Adding it again makes a second entry.`) : null);
   }
@@ -515,7 +519,8 @@ function showAdd() {
   // A batch: several EPUB files, processed with the same settings one after another and without waiting for the
   // reader. Each file is looked at first, for its length and to see that it can be read. There is no text of what
   // you want from each book, no reading to confirm and no trial chapter: what Settings says about you applies.
-  let batch = [], lookLine = Promise.resolve(), adding = false;   // batch: { file, state: "looking" | "ok" | "bad" | "added", title, words, chapters, note }
+  let batch = [], lookLine = Promise.resolve(), adding = false;
+  const webPictures = h("input", { type: "checkbox" });   // unticked for every file that is looked at   // batch: { file, state: "looking" | "ok" | "bad" | "added", title, words, chapters, note }
   const batchBox = h("div", { class: "batch", id: "batch", hidden: true });
   const batchNote = h("div", { class: "want", id: "batch-note", hidden: true, style: "margin-top:26px;border-top:1px solid var(--ghost);padding-top:18px" });
   const batchTooLarge = h("label", { class: "check", id: "batch-too-large", hidden: true, style: "margin-top:14px" },
@@ -609,7 +614,7 @@ function showAdd() {
     if (!key) { looked = lookedOf = null; drawSeen(); return estimate(); }
     if (lookedOf === key && !again) return;
     const held = again && looked && looked.held;
-    if (!again) { splitHow = "auto"; wholeHow = null; }
+    if (!again) { splitHow = "auto"; wholeHow = null; webPictures.checked = false; }
     lookedOf = key; error.hidden = true;
     const address = !file && isAddress(path);
     if (address && !again) { looked = null; put(seen, h("p", { class: "m mute", style: "margin:0", id: "fetching" }, "Fetching the page")); seen.hidden = false; }
@@ -715,7 +720,8 @@ function showAdd() {
     if (withoutEreader) plan.without_ereader = true;
     withoutEreader = false; tooLarge.hidden = true;
     const held = looked && looked.held;
-    if (held) Object.assign(plan, { title: titleIn.value.trim(), author: authorIn.value.trim(), split: splitHow, whole: wholeHow });
+    if (held) Object.assign(plan, { title: titleIn.value.trim(), author: authorIn.value.trim(), split: splitHow, whole: wholeHow,
+      ...(webPictures.checked ? { web_pictures: true } : {}) });
     $("go").disabled = $("go-try").disabled = true; $("go").textContent = "Reading the " + kindSel.value;
     const whole = () => (path && !file
       ? api(isAddress(path) ? "/jobs/url" : "/jobs/local", { method: "POST", json: { path, url: path, settings, plan } })

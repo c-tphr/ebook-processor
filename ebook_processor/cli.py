@@ -167,6 +167,9 @@ def make_parser() -> argparse.ArgumentParser:
     p.add_argument("-o", "--output", type=Path, help="a folder of its own for the run, in place of the library (one file)")
     p.add_argument("--detach", action="store_true", help="hand the work to the running app and return at once")
     p.add_argument("--again", action="store_true", help="add a file a second time although an unfinished book of it is in the library")
+    p.add_argument("--web-pictures", action="store_true",
+                   help="fetch the pictures a Markdown, HTML or Word file has on the web (off: the book holds each "
+                        "picture's description, and nobody learns that the file was opened)")
     p.add_argument("--without-ereader", action="store_true",
                    help="process a book that is too large for the e-reader's checkpoint file, without the e-reader edition")
     add_library_options(p, settings=True)
@@ -450,7 +453,8 @@ def _chapter_number(value: Any) -> int | None:
 def converted(path: Path, args: argparse.Namespace) -> sources.Made:
     """A file that is no EPUB, as the EPUB that is processed in its place."""
     try:
-        return _say(sources.convert(path.name, path.read_bytes(), folder=path.parent, **_how(args)))
+        return _say(sources.convert(path.name, path.read_bytes(), folder=path.parent, **_how(args),
+                                    web=bool(getattr(args, "web_pictures", False))))  # a file's web pictures only when asked
     except (sources.SourceError, OSError) as exc:
         raise PipelineError(str(exc)) from exc
 

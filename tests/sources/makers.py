@@ -208,10 +208,14 @@ class Site(http.server.BaseHTTPRequestHandler):
 
 
 class Web(Site):
-    """Serves ``PAGES``, and the addresses that move, refuse, are slow or unpack to too much."""
+    """Serves ``PAGES``, and the addresses that move, refuse, are slow or unpack to too much. ``asked`` lists the
+    paths asked for, so that a test can see whether a request was made."""
+
+    asked: list[str] = []
 
     def do_GET(self) -> None:  # noqa: N802
         path = self.path.split("?")[0]
+        Web.asked.append(path)
         if path in PAGES:
             kind, data = PAGES[path]
             self.send_response(200)

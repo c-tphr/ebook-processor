@@ -48,7 +48,7 @@ One row per work package, in the order of the plan's parts. The state is one of:
 | D1 | A long confirmed reading still continues | done | 8c3f450 |  | steer.CONFIRMED_FOCUS_MAX (FOCUS_MAX + 900) is the limit of a confirmed reading: confirm clips to it and Steer.from_json keeps it; the model's proposed reading keeps FOCUS_MAX. Steer.key works from the stored form (Steer.from_json(as_json)). The test runs a tried chapter, the whole book (no draft of the tried chapter) and the run again (no call), on the runner; the app's path goes through the same key. |
 | D2 | A book too large for the e-reader format stops before the first call, and asks | done | f65940e, 79811f9 |  | prep/limits.py: book_limits, limits_of, chapter_names, stops, WITHOUT (listed in prep/__init__.py). The stop is in Run.prepare (so run_book, try_chapter and a continued run all meet it, before extract and any call) and in Runs.create (before anything is kept). The refusal is pipeline.too_large: a PipelineError of status 409, code too_large, whose answer carries limits through UserError.extra (new; answer_for puts it in the body). without_ereader is kept in the entry and in the run's state; the build then skips the edition with one sentence, and an edit does not try to build it (runner.change_run). Several files and a batch leave such a book out with its sentence (the existing per-file handling), unless --without-ereader or the batch's new tick. The Add form shows the sentences with Go on and, only for a likely entry, Change the section length; the estimate under the form gives the sentences for one looked-at book (the look now gives names, the bytes of the chapter names), and estimate prints them. steer.estimate counts short documents' words; sources/split.py joins chapters under 300 words to the next, and test_convert's case with a four-word opening was split in two: the old expectation with a 400-word opening, and the joined case. Not done: a detached command is not different from a command with one file here (it refuses, and the app is not reached); the 1,024-question case stays in A4. The whole suite then found the new box taken for the form's error box by four browser tests, and the fixture's estimate grown from 1,380 to 1,400 words (its short documents now count): 79811f9 gives the box the plain class msg and moves the two expected numbers. |
 | D3 | A chapter of only pictures, a repeated spine entry, DRM | done | 3cf0697 |  | K63: plan_units sends no document without words to the model, prep/draft.py lets a block without words lie outside every section (listed in prep/__init__.py), and the message for a range without words says it can join the section before or after it or be left out. K64: load_book_bytes reads a document listed twice once, and Book.warnings (new) goes into the report's notes. K66: a rights.xml, a license.lcpl, or an encryption.xml naming a spine document with a method other than a font's obfuscation is refused with the sentence of the plan; a run meets it as a PipelineError before any call. The DRM test of the io report needed the document's bytes replaced after the book was made (tests/test_odd_books.py, rewritten). |
-| D4 | File names made from titles are short and safe | done |  |  | store.safe_stem (new) cuts a stem to 80 characters and adds an underscore to a device name of Windows (RESERVED moved from vault.py to store.py; vault imports it). _safe_name, _plain_name (which keeps an ending of up to 10 characters) and sources._file_name use it. A name of 80 characters or fewer that is no device name is unchanged, so the names of an existing library stay. |
+| D4 | File names made from titles are short and safe | done | 335aa44 |  | store.safe_stem (new) cuts a stem to 80 characters and adds an underscore to a device name of Windows (RESERVED moved from vault.py to store.py; vault imports it). _safe_name, _plain_name (which keeps an ending of up to 10 characters) and sources._file_name use it. A name of 80 characters or fewer that is no device name is unchanged, so the names of an existing library stay. |
 | D5 | A run records what it asked again, and every call is counted | not started | | | |
 | D6 | The model's replies are read and reported rightly | not started | | | |
 | D7 | The notes folder's model help | not started | | | |
@@ -78,3 +78,47 @@ One row per work package, in the order of the plan's parts. The state is one of:
 | E16 | Small clean-ups; optional: the command line in layers | not started | | | |
 | E17 | One word for one thing, and "Quick check" everywhere | not started | | | |
 | E18 | The documents say what is so | not started | | | |
+
+## Where the work stopped
+
+The work stopped after step 12 of the order of work (`00-START-HERE.md`, section 5), at the end of D4, a clean package boundary: parts A and C, B1 to B10, and D1 to D4 are done. Not started: D5 to D15 (steps 13 and 14), E1 to E18 (steps 15 to 17, 19 and 20), and B11 to B13 (step 18). The reason is the length of this session, not a block: none of the packages left needs a real model or the owner to be started, except where section 6 says so.
+
+The whole suite (with the browser tests, Chromium) passed at D4: 1,395 passed, 2 skipped (two tests for Windows only). `python3 -m ruff check .` passes.
+
+## Departures from the plan
+
+- A10 and A11 are one commit. C4 is one commit and a fix commit. K6 (pytest-xdist) was not tried. In A4, the routes and messages of the follow-up's section 4 (vault/cite and the list of item 16) are not written.
+- A9: a run is held back only when stop_all set its cancel (`Jobs.cut_off`), not whenever the app is stopping, so that a book stopped by hand before the close is not held too.
+- C6: `deck_line` takes no `new_left`; the day's limit is applied in `join_lines`, over every deck. The fix of the shadowed test helpers that C6 left in `test_srs.py` is in C7's commit.
+- C8: the card held back behind one other is the one whose last answer in Practice was a miss; a checkpoint's answer does not count (11809b6).
+- C11: a question from a highlight keeps the words of its paragraphs joined, as Practice showed them, not `passage_text` (which shows a placeholder for a picture).
+- C12: the one-time pass covers the whole library folder, because `srs-settings.json` lies beside the books' folders; its mark is left out of `/api/settings`. Not changed: the engine's own command, the EPUBCheck download, the model's temporary files (in a 0700 temporary folder).
+- C13: the notes folder's temporary files are left; K48 names `.tmp-*` only.
+- D2: the stop is in `Run.prepare` and in `Runs.create`. A detached command refuses as a command of one file does. The look at a book now gives the bytes of its chapter names, so that the form's estimate can say every limit.
+- Existing tests changed to new rules (none was skipped or weakened): three of `test_reading` and two of `test_cli_questions` (C4); `test_outline`'s check that a highlight reads one book now checks that it reads none (C11); `test_library_of_today`'s settings test compares with the kept file (C12); `test_convert`'s opening of four words became two cases (D2); two browser tests of the estimate expect 1,400 words, not 1,380 (D2).
+
+## Where the plan or its sources were wrong about the code
+
+- The follow-up said `update.servers()` is always empty under `own_home`. It is not in the "app" form of the tests, which records the app.
+- The guard of U5 cannot be reached through the continue route (its status is checked first); the test calls `Runs.start`.
+- A9's rule "stopping.is_set()" would hold back books the reader had stopped by hand.
+- There was no test of the 5,000 cut to remove (C5).
+- The parity list already covered `/practice/undo` (C9). The contract test did not know the member `did`, which only the answer route sends (51cadfb).
+- The plan's `deck_line` signature has `new_left`, which cannot work once the limit is over every deck (C6).
+- B5's cache must read every file at once.
+- The kept library leaves out two Anki decks to stay under 500 KB (A8).
+- C12's one-time pass, as written, misses `srs-settings.json` at the library's top.
+- D2: a batch and a command of several files already left out a refused book with its sentence; only the tick and the option were needed. The look did not carry what the form's estimate needs for the limit on names.
+- D3: the input report's DRM generator writes the document's bytes through its own helper; with `bookmaker.make_epub` the member must be replaced after the book is made.
+
+## Waiting for the owner (section 6)
+
+- A real run of one book after D5: D5 is not built yet.
+- Five minutes on the Mac: the start time of `serve` (B10), the cost of forced writes of `reading.json` (C12 leaves it unforced), certificates (D15, not built), the install script (B12, not built).
+- Which form of the option Claude Code accepts with `-p` (D12, not built).
+- The firmware's reading of a chapter split into runs (D14's held half, not built).
+- A batch overnight (B13, not built).
+- One library on two computers through the owner's sync program: whether 15 and 60 seconds are enough (B7, built).
+- The branch `beta` on GitHub (B11, not built; the branch is the owner's step).
+- Windows itself beyond CI's Windows jobs: B10 and A14 (built), B12 and D15 (not built).
+- Real messages of the model tools (A15, built): each real message goes into the table when it is met.

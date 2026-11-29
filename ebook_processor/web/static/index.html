@@ -345,6 +345,7 @@ body.dragging { cursor: col-resize; user-select: none; } body.dragging .side ifr
 <div class="sticky" id="sticky"><div><span class="m" id="sticky-text"></span>
   <span class="row"><button id="sticky-reset">Undo changes</button><button class="go" id="sticky-go">Rebuild files</button></span></div></div>
 <script>
+/* global showGraph, showProcess */
 "use strict";
 const $ = (id) => document.getElementById(id);
 const { h, api } = App;                // base.js

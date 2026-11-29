@@ -2,6 +2,7 @@
 
    A part of the library page (index.html), in a file of its own. It is an ordinary script that shares the page's
    names: h, api, put, $, fmt, kv and the rest are defined in index.html, and the page calls showProcess(params). */
+/* global $, h, api, put, fmt, kv, notesAt, openPlace, notesReload:writable, noteView:writable */
 "use strict";
 /* ---------- notes: processing what was marked ---------- */
 // Everything marked in a book, and every quick note, ends in one of three ways: an idea note is written from it,

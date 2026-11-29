@@ -612,7 +612,7 @@ python3 -m pip install -e '.[browser]' && python3 -m playwright install
 python3 -m pytest tests/browser --browser firefox
 ```
 
-After every push GitHub runs both (`.github/workflows/tests.yml`): the test suite on Linux, Windows and macOS, and the browser tests in Chromium and Firefox on Linux and Windows and in WebKit, the engine of Safari, on macOS. One more job runs the linter (`ruff check`, with the few rules set in `pyproject.toml`) and builds the note editor from its source, and fails when the committed `editor.js` is not that build.
+After every push GitHub runs both (`.github/workflows/tests.yml`): the test suite on Linux, Windows and macOS, and the browser tests in Chromium and Firefox on Linux and Windows and in WebKit, the engine of Safari, on macOS. One more job runs the linter (`ruff check`, with the few rules set in `pyproject.toml`) and builds the note editor from its source, and fails when the committed `editor.js` is not that build. The same job checks the hand-written scripts of the pages with ESLint, so that a misspelt name fails before a browser runs it. To run that check yourself, from the repository's root: `npm ci --prefix tools/lint`, then `tools/lint/node_modules/.bin/eslint -c tools/lint/eslint.config.mjs ebook_processor/web/static`.
 
 | Path | Contents |
 | --- | --- |

@@ -577,7 +577,7 @@ function mount(root, options) {
 
   /* -- taking the note from the app -- */
   function take(got, text) {
-    const renamed = note && note.title !== got.title, first = !note || note.id !== got.id;
+    const renamed = note && note.title !== got.title;
     note = got;
     if (!dirty.props) props = got.props.map((p) => ({ ...p }));
     if (document.activeElement !== title && !titled) title.value = got.untitled ? "" : got.title;

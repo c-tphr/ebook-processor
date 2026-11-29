@@ -2,6 +2,7 @@
 
    A part of the library page (index.html), in a file of its own. It is an ordinary script that shares the page's
    names: h, api, put, $, fmt, kv and the rest are defined in index.html, and the page calls showGraph(params). */
+/* global $, h, api, put, fmt, viewStop:writable */
 "use strict";
 /* ---------- notes: the graph ---------- */
 // Every note and every book is a point; two are joined when one links to or cites the other. The layout is a

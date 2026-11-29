@@ -49,7 +49,8 @@ jobs:
           EBOOK_PROCESSOR_TESTS_MAY_DOWNLOAD: "1"
           EBOOK_PROCESSOR_TESTS_NEED_EPUBCHECK: "1"
 
-  # Two checks that need no test run: the linter, and that the committed editor is the build of its committed source.
+  # Checks that need no test run: the linter, that the committed editor is the build of its committed source, and
+  # the pages' scripts.
   checks:
     name: linter and editor build
     runs-on: ubuntu-latest
@@ -67,13 +68,20 @@ jobs:
         with:
           node-version: "22"
           cache: npm
-          cache-dependency-path: editor/package-lock.json
+          cache-dependency-path: |
+            editor/package-lock.json
+            tools/lint/package-lock.json
       - name: The editor is built from its source
         run: |
           cd editor
           npm ci
           npm run build
           git diff --exit-code -- ../ebook_processor/web/static/editor.js
+      # The hand-written scripts of the pages: a misspelt or missing name fails here, before any browser runs them.
+      - name: The pages' scripts
+        run: |
+          npm ci --prefix tools/lint
+          tools/lint/node_modules/.bin/eslint -c tools/lint/eslint.config.mjs ebook_processor/web/static --max-warnings 20
 
   browser:
     name: ${{ matrix.browser }} on ${{ matrix.os }}

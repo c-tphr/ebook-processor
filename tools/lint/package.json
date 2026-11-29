@@ -1,0 +1,9 @@
+{
+  "name": "ebook-processor-lint",
+  "private": true,
+  "description": "Checks the hand-written scripts of the app's pages (ebook_processor/web/static) before a browser runs them",
+  "license": "MIT",
+  "devDependencies": {
+    "eslint": "10.16.0"
+  }
+}

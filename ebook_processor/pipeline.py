@@ -429,9 +429,12 @@ def load_state(work: Path) -> dict[str, Any] | None:
     try:
         state = json.loads(path.read_text(encoding="utf-8"))
     except ValueError as exc:
-        raise PipelineError(f"{path} is not readable JSON ({exc}); delete the output folder or choose a new one")
-    if state.get("format") != STATE_FORMAT or state.get("version") != STATE_VERSION:
-        raise PipelineError(f"{path} was not written by this version of the tool; choose a new output folder")
+        raise PipelineError(f"The run's file {path} cannot be read ({exc}). The run cannot be continued or changed: "
+                            "process the book again, into a new folder or as a new book of the library.") from exc
+    if not isinstance(state, dict) or state.get("format") != STATE_FORMAT or state.get("version") != STATE_VERSION:
+        raise PipelineError(f"The run's file {path} was not written by this version of the tool. The run cannot be "
+                            "continued or changed: process the book again, into a new folder or as a new book of the "
+                            "library.")
     return state
 
 

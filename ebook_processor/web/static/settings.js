@@ -480,7 +480,10 @@ async function show(name, focus) {
   let body;
   try { body = await DRAW[current](); } catch (e) { body = [el("h3", {}, TABS.find(([k]) => k === mine)[1]), el("p", { class: "err" }, e.message)]; }
   if (mine !== current) return;         // another tab was chosen while this one loaded
-  tab.replaceChildren(...body); tab.scrollTop = 0;
+  // the settings file could not be read: it was copied aside before anything was written over it
+  const kept = (values.unreadable || []).map((k) => el("p", { class: "err stg-kept" },
+    `The settings file could not be read. A copy of it is kept as ${k.copy} in the library's folder.`));
+  tab.replaceChildren(...kept, ...body); tab.scrollTop = 0;
 }
 async function open(name) {
   await ready;

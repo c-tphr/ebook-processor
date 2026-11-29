@@ -153,7 +153,7 @@ def test_a_library_book_whose_files_cannot_be_read_says_so(make_web_app, monkeyp
         raise reading.ReadingError("The book's file is cut short.")
     monkeypatch.setattr(web_library.Library, "summary", summary)
     entry = app.call("GET", "/api/jobs").data["jobs"][0]
-    assert entry["unreadable"] is True
+    assert entry["cannot_be_read"] is True
     assert entry["message"].startswith("The files of this entry cannot be read (The book's file is cut short)")
     capsys.readouterr()
     assert cli.main(["library", "--data", str(app.data)]) == 0

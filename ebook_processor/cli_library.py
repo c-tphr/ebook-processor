@@ -405,7 +405,7 @@ def state_of(job: dict[str, Any]) -> str:
         return "in a terminal"
     if job.get("held"):
         return "held back"
-    if job.get("unreadable"):
+    if job.get("cannot_be_read"):
         return "cannot be read"
     return {"asking": "waits for you", "tried": "chapter tried", "queued": "waiting", "running": "running"}.get(job["status"], job["status"])
 
@@ -424,6 +424,9 @@ def cmd_library(args: argparse.Namespace) -> int:
         c = j.get("counts") or {}
         what = f"{c['questions']} questions" if j["status"] == "done" and c.get("questions") is not None else (j.get("message") or "")
         print(f"{j['id']:<{width}}  {state_of(j):<13}  {j['title']}" + (f"  ({what})" if what else ""))
+        for kept in j.get("unreadable") or []:
+            print(f"{'':<{width}}  Some of its {kept['what']} could not be read. A copy is kept as {kept['copy']} "
+                  "in the book's folder.")
     held = sum(bool(j.get("held")) for j in jobs)
     if held:
         print(f"\n{held} book{'s were' if held != 1 else ' was'} held back. 'ebook-processor continue' goes on with "

@@ -1470,9 +1470,12 @@ async function showRun(id) {
   const app = $("app");
   put(app, h("p", { class: "empty" }, "Loading"));
   let job, review = null, lastStatus = null;
-  const head = h("div"), body = h("div");
+  const head = h("div"), kept = h("div"), body = h("div");
   const worded = (text) => (job.type === "article" ? text.replace(/\bbook\b/g, "article") : text);   // an article is not called a book where it shows
-  put(app, h("a", { class: "back m", href: "#/" }, "← Library"), head, body);
+  put(app, h("a", { class: "back m", href: "#/" }, "← Library"), head, kept, body);
+  // a file of the reader's work that could not be read: it was copied aside before anything was written over it
+  const drawKept = () => put(kept, ...(job.unreadable || []).map((k) => h("p", { class: "msg err kept-aside" },
+    `Some of this book's ${k.what} could not be read. A copy of the file is kept as ${k.copy} in the book's folder.`)));
 
   async function poll() {
     try { job = await api("/jobs/" + id); }
@@ -1482,6 +1485,7 @@ async function showRun(id) {
     }
     found();
     drawHead();
+    drawKept();
     if (job.status === "done" && lastStatus !== "done") await (job.report ? loadReview() : drawImported());
     else if (job.status === "asking") { if (lastStatus !== "asking") drawAsking(); }   // not redrawn while you write in it
     else if (job.status === "tried") { if (lastStatus !== "tried") drawTried(); }

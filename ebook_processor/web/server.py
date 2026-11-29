@@ -665,7 +665,9 @@ class Handler(BaseHTTPRequestHandler):
                                        "limits": {"text": steering.TEXT_MAX, "instruction": steering.INSTRUCTION_MAX},
                                        "models": self.models, "other_computer": jobs.other_computer})
             case ("GET", ["settings"]):
-                return self.send_json(jobs.ui_settings())
+                stored = jobs.ui_settings()
+                kept = jobs.kept_aside(jobs.data)  # the settings file, when it could not be used
+                return self.send_json({**stored, **({"unreadable": kept} if kept else {})})
             case ("PUT", ["settings"]):
                 return self.send_json(jobs.ui_settings(self.json_body()))
             case ("POST", ["shutdown"]):  # asked for by 'ebook-processor update', which holds the token

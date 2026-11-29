@@ -113,3 +113,16 @@ def test_the_library_replaces_only_the_rows_that_changed(page: Page, book: App):
     page.evaluate("() => libraryLook()")                          # this book changed: its row is a new one
     expect(page.locator(mine)).to_contain_text("50% read")
     assert page.evaluate("(sel) => document.querySelector(sel).dataset.same", mine) is None
+
+
+def test_a_file_of_the_readers_work_that_could_not_be_read_is_said_on_the_books_page_and_in_settings(page: Page, book: App):
+    (book.folder / "notes.json").write_text('{"version": 1, "highlights": [', encoding="utf-8")
+    (book.data / "reader-settings.json").write_text('{"theme": ', encoding="utf-8")
+    book.notes()                                                          # a look at the file copies it aside
+    page.goto(f"{book.url}/#/run/{book.id}")
+    copy = next(book.folder.glob("notes.unreadable-*.json")).name
+    expect(page.locator(".kept-aside")).to_have_text(
+        f"Some of this book's highlights and notes could not be read. A copy of the file is kept as {copy} in the book's folder.")
+    page.reload()                                                         # the settings are read when a page opens
+    page.evaluate("() => AppSettings.open('general')")
+    expect(page.locator(".stg-kept")).to_contain_text("The settings file could not be read. A copy of it is kept as reader-settings.unreadable-")

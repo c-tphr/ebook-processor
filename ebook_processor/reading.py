@@ -32,7 +32,7 @@ from .prep import words as W
 from .prep.build import CHECKPOINTS_ID
 from .prep.epub import Book, EpubError, SpineDoc, is_footnote_container, is_invisible, is_noteref, load_book_bytes
 from .prep.xmltree import Element
-from .store import write_json
+from .store import keep_aside, write_json
 from .errors import UserError
 
 STATE_FILE = "reading.json"
@@ -518,9 +518,12 @@ def load_state(folder: Path) -> dict[str, Any] | None:
         return None
     try:
         state = json.loads(path.read_text(encoding="utf-8"))
-    except ValueError:
-        return None
-    return state if isinstance(state, dict) else None
+    except (ValueError, OSError):
+        state = None
+    if isinstance(state, dict) and state.get("version", STATE_VERSION) == STATE_VERSION:
+        return state
+    keep_aside(path)  # copied before the next save writes a new state over it
+    return None
 
 
 def summary(state: dict[str, Any] | None, question_ids: set[str] | None = None) -> dict[str, Any] | None:

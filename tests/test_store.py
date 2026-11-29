@@ -87,3 +87,82 @@ def test_a_forced_write_reaches_the_disk(tmp_path, monkeypatch):
     assert len(synced) == 1
     store.write_json(tmp_path / "state.json", {"a": 2})
     assert len(synced) == 1                                     # a write that is not forced is not forced
+
+
+# --------------------------------------------------------------------------
+# A file of the reader's work that cannot be used is copied aside
+
+
+def loaders():
+    from ebook_processor import assist, notes, process, reading, srs
+
+    return {  # name: (where the file is, how it is loaded)
+        "notes": (lambda d: d / notes.FILE, notes.load),
+        "srs": (lambda d: d / srs.FILE, srs.load),
+        "process": (lambda d: d / process.FILE, process.load),
+        "notes' questions": (lambda d: d / assist.FOLDER / assist.FILE, assist.load),
+        "reading": (lambda d: d / reading.STATE_FILE, reading.load_state),
+    }
+
+
+@pytest.mark.parametrize("which", ["notes", "srs", "process", "notes' questions", "reading"])
+@pytest.mark.parametrize("damage", ["cut short", "another version"])
+def test_a_file_that_cannot_be_used_is_copied_aside_once_and_left_as_it_is(which, damage, tmp_path, capsys):
+    where, load = loaders()[which]
+    path = where(tmp_path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    raw = b'{"version": 1, "highlights": [{"id": "h1"' if damage == "cut short" else b'{"version": 2, "highlights": []}'
+    path.write_bytes(raw)
+    load(tmp_path)
+    copies = list(path.parent.glob(f"{path.stem}.unreadable-*{path.suffix}"))
+    assert len(copies) == 1 and copies[0].read_bytes() == raw and path.read_bytes() == raw   # the original is untouched
+    assert f"{path} could not be read. A copy is kept at {copies[0]}." in capsys.readouterr().err
+    load(tmp_path)
+    assert len(list(path.parent.glob(f"{path.stem}.unreadable-*"))) == 1       # a second load makes no second copy
+    failed: list = []
+
+    def load_one() -> None:
+        try:
+            load(tmp_path)
+        except Exception as exc:  # noqa: BLE001  what a thread met is the finding
+            failed.append(exc)
+    threads = [threading.Thread(target=load_one) for _ in range(4)]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+    assert failed == [] and len(list(path.parent.glob(f"{path.stem}.unreadable-*"))) == 1
+
+
+def test_highlights_of_a_newer_file_are_kept_in_a_copy_when_one_more_is_made(make_web_app):
+    """The reproduction of the red team: a notes.json of version 2, then one more highlight."""
+    app = make_web_app(model=None)
+    jid = app.import_fixture()
+    folder = app.data / jid
+    older = {"version": 2, "highlights": [{"id": "h-one"}, {"id": "h-two"}], "notes": []}
+    (folder / "notes.json").write_text(json.dumps(older), encoding="utf-8")
+    assert app.call("POST", f"/api/jobs/{jid}/notes/highlight", json={"chapter": 2, "start": 3, "end": 9}).status == 200
+    copies = list(folder.glob("notes.unreadable-*.json"))
+    assert len(copies) == 1 and json.loads(copies[0].read_text(encoding="utf-8")) == older
+    detail = app.call("GET", f"/api/jobs/{jid}").data
+    assert detail["unreadable"] == [{"what": "highlights and notes", "copy": copies[0].name}]
+    import contextlib
+    import io
+
+    from ebook_processor import cli
+
+    out = io.StringIO()
+    with contextlib.redirect_stdout(out):
+        assert cli.main(["library", "--data", str(app.data)]) == 0
+    assert f"Some of its highlights and notes could not be read. A copy is kept as {copies[0].name}" in out.getvalue()
+
+
+def test_settings_that_cannot_be_read_are_copied_aside_and_said(make_web_app, capsys):
+    app = make_web_app(model=None)
+    app.data.mkdir(parents=True, exist_ok=True)
+    (app.data / "reader-settings.json").write_text('{"theme": "da', encoding="utf-8")
+    shown = app.call("GET", "/api/settings").data
+    copy = next(app.data.glob("reader-settings.unreadable-*.json"))
+    assert shown["unreadable"] == [{"what": "settings", "copy": copy.name}]
+    assert app.call("PUT", "/api/settings", json={"theme": "dark"}).status == 200
+    assert copy.read_text(encoding="utf-8") == '{"theme": "da'                  # still there after the next save

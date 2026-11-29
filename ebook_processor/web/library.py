@@ -25,7 +25,7 @@ from ..errors import UserError
 from ..prep.epub import EpubError, load_book_bytes
 from ..runner import PipelineError, review_data, trial_dir, work_dir
 from ..settings import Settings, SettingsError
-from ..store import now, write_json
+from ..store import UNREADABLE, keep_aside, now, write_json
 from .common import JOB_ID_RE, LONG_SETTINGS, SETTINGS_FILE, WAITING, ApiError, _safe_name, _slug, estimate
 
 # The locks, as in every part of ``Jobs``: a book's lock (``self.booked(id)``) is taken first, the library's lock
@@ -267,6 +267,7 @@ class Library:
         out = {k: job.get(k) for k in ("id", "file", "title", "created", "updated", "status", "message", "stage",
                                        "done", "total", "counts", "words", "kind", "origin")}
         out["held"] = bool(job.get("held")) and job["status"] in ("stopped", "failed")  # waits to be continued with the others
+        out["unreadable"] = self.kept_aside(self.folder(job["id"]))
         out["elsewhere"] = job["id"] in self.elsewhere  # a command in a terminal is processing it
         out["type"] = self.type_of(job)
         out["can_read"] = job["status"] == "done" and self.prepared(job["id"]).is_file()
@@ -307,7 +308,7 @@ class Library:
             except Exception as exc:  # noqa: BLE001  a file of this entry changed by hand: it costs this entry only
                 why = str(exc).rstrip(".") if isinstance(exc, UserError) else repr(exc)
                 return {**{k: job.get(k) for k in ("id", "file", "title", "created", "updated", "counts", "words", "kind", "origin")},
-                        "type": self.type_of(job), "status": "failed", "unreadable": True, "stage": None, "done": None,
+                        "type": self.type_of(job), "status": "failed", "cannot_be_read": True, "stage": None, "done": None,
                         "total": None, "message": f"The files of this entry cannot be read ({why}). They are in "
                                                   f"{self.folder(job['id'])}.",
                         "can_read": False, "reading": None, "practice": None, "notes": None}
@@ -316,6 +317,15 @@ class Library:
             self._forget_held()
             jobs = sorted(self.jobs.values(), key=lambda j: j["created"], reverse=True)
         return [one(j) for j in jobs]
+
+    # What the reader is told of a file of theirs that could not be used (``store.keep_aside``)
+    KEPT_ASIDE = {"notes": "highlights and notes", "reading": "your place and answers", "srs": "practice cards",
+                  "process": "idea notes in progress", "reader-settings": "settings"}
+
+    def kept_aside(self, folder: Path) -> list[dict[str, str]]:
+        """The copies of files in ``folder`` that could not be used, with what they held."""
+        return [{"what": self.KEPT_ASIDE.get(path.name.split(UNREADABLE)[0], "files"), "copy": path.name}
+                for path in sorted(folder.glob(f"*{UNREADABLE}*"))]
 
     def detail(self, job_id: str) -> dict[str, Any]:
         self._look_elsewhere()
@@ -327,6 +337,7 @@ class Library:
                                                         "usage", "complete", "doubted_breaks", "excluded", "cards")}
             job["report"]["preview"] = bool((report.get("settings") or {}).get("preview"))
         job.update({k: v for k, v in self.summary(self.jobs[job_id]).items() if k in ("can_read", "reading", "practice", "notes", "type", "elsewhere")})
+        job["unreadable"] = self.kept_aside(self.folder(job_id))
         if job["can_read"]:
             job["results"] = reading.results(reading.load_state(self.folder(job_id)))
             job["waiting"] = self.process_waiting(job_id)
@@ -421,9 +432,10 @@ class Library:
         with self.lock:
             try:
                 stored = json.loads(path.read_text(encoding="utf-8")) if path.is_file() else {}
-            except ValueError:
-                stored = {}
+            except (ValueError, OSError):
+                stored = None
             if not isinstance(stored, dict):
+                keep_aside(path)  # copied before a change writes new settings over it
                 stored = {}
             if change is None:
                 return stored

@@ -57,6 +57,8 @@ class App:
             (self.folder / name).unlink(missing_ok=True)
         for name in ("reader-settings.json", "srs-settings.json"):
             (self.data / name).unlink(missing_ok=True)
+        for kept in [*self.folder.glob("*.unreadable-*"), *self.data.glob("*.unreadable-*")]:
+            kept.unlink()                      # copies of files that could not be read (store.keep_aside)
         return self
 
 

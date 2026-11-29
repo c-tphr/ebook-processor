@@ -32,7 +32,7 @@ One row per work package, in the order of the plan's parts. The state is one of:
 | B11 | `beta` fetches a fixed branch | not started | | | |
 | B12 | An install script; Windows itself in the README | not started | | | |
 | B13 | The computer stays awake during a run | not started | | | |
-| C1 | A stored file that cannot be used is copied aside, and the book's page says so | not started | | | |
+| C1 | A stored file that cannot be used is copied aside, and the book's page says so | done |  |  | keep_aside copies through store.write_bytes (temporary file, then a move). reading.load_state now also keeps aside a reading.json of another version. A10's flag for an entry whose files cannot be read was renamed cannot_be_read, so that unreadable (the list of copies, in the detail and in the listing) has one meaning. The settings answer carries unreadable only when a copy exists. The library command prints a line under such a book. |
 | C2 | One bad card or grade leaves Practice and the notebook working | not started | | | |
 | C3 | A note keeps its id; a copy does not take it | not started | | | |
 | C4 | Deleted questions, removed questions, start-overs and old tabs | not started | | | |

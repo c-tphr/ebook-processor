@@ -9,8 +9,10 @@ one, never a part of one.
 from __future__ import annotations
 
 import datetime as _dt
+import hashlib
 import json
 import os
+import sys
 import tempfile
 import time
 from pathlib import Path
@@ -64,15 +66,34 @@ def write_json(path: Path, data: Any, sync: bool = False) -> None:
     write_bytes(path, (json.dumps(data, indent=2, ensure_ascii=False) + "\n").encode("utf-8"), sync)
 
 
+UNREADABLE = ".unreadable-"  # in the name of the copy of a file that could not be used
+
+
+def keep_aside(path: Path) -> Path | None:
+    """A file of the reader's work that cannot be used: copy it beside itself before anything is written over
+    it, as ``<name>.unreadable-<8 hex digits of its SHA-256><ending>``, unless that copy is there already. The
+    original is never moved or deleted. Gives the copy, or None when there was nothing to copy."""
+    try:
+        data = path.read_bytes()
+    except OSError:
+        return None
+    copy = path.with_name(f"{path.stem}{UNREADABLE}{hashlib.sha256(data).hexdigest()[:8]}{path.suffix}")
+    if not copy.exists():
+        write_bytes(copy, data)
+        print(f"{path} could not be read. A copy is kept at {copy}.", file=sys.stderr, flush=True)
+    return copy
+
+
 def load_json(path: Path, version: int, empty: Callable[[], dict[str, Any]],
               valid: Callable[[dict[str, Any]], bool] | None = None) -> dict[str, Any]:
     """A stored JSON object of this version, or ``empty()`` when the file is not there, is not JSON, is of
-    another version or does not pass ``valid``."""
+    another version or does not pass ``valid``. A file that is there but cannot be used is kept aside first."""
     if path.is_file():
         try:
             data = json.loads(path.read_text(encoding="utf-8"))
-        except ValueError:
+        except (ValueError, OSError):
             data = None
         if isinstance(data, dict) and data.get("version") == version and (valid is None or valid(data)):
             return data
+        keep_aside(path)
     return empty()

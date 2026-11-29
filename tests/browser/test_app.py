@@ -210,6 +210,7 @@ def test_where_a_longer_section_length_helps_the_form_offers_to_change_it(page: 
     page.get_by_role("button", name="Process book").click()
     box = page.locator("#too-large")
     expect(box).to_contain_text("This book may get more than 512 sections.")
+    page.wait_for_load_state("networkidle")                               # every answer is in (seen late in Firefox)
     expect(box).not_to_contain_text("No section length helps")
     box.get_by_role("button", name="Change the section length").click()
     expect(box).to_be_hidden()

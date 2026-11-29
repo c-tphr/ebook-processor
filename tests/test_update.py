@@ -138,7 +138,9 @@ def test_update_stops_the_app_updates_and_starts_it_again_as_it_was(app, checkou
     assert launched == [[update.sys.executable, "-m", "ebook_processor", "serve", "--host", "127.0.0.1", "--port",
                          str(record["port"]), "--data", record["data"], "--no-open"]]
     text = "\n".join(said)
-    assert f"Stopping the app on port {record['port']}" in text and "second" in text and "Starting the app" in text
+    short = git(clone, "rev-parse", "--short", "HEAD")
+    assert f"Stopping the app on port {record['port']}" in text and "Starting the app" in text
+    assert f"\n{short} second\n" in text                                    # the log line of the new commit
 
 
 def test_update_without_a_running_app_and_without_starting_one(tmp_path, checkout, monkeypatch):
@@ -169,11 +171,43 @@ def test_update_will_not_interrupt_a_book_or_an_app_it_cannot_stop(app, checkout
         update.update(say=lambda s: None, installer=lambda r: None, launch=lambda c: None)
 
 
-def test_the_command_reports_what_stops_it(monkeypatch, capsys, tmp_path):
+def test_the_command_reports_what_stops_it(monkeypatch, capsys, tmp_path, checkout):
     monkeypatch.setattr(update, "repo_root", lambda: (_ for _ in ()).throw(update.UpdateError("not a git checkout")))
     assert cli.main(["update", "--no-serve"]) == 1 and "not a git checkout" in capsys.readouterr().err
-    monkeypatch.undo()
-    assert (Path(update.__file__).resolve().parent.parent / ".git").exists() and update.repo_root().name
+    clone, _ = checkout                                                     # from a checkout, the command goes on
+    monkeypatch.setattr(update, "repo_root", lambda: clone)
+    real = update.update
+    monkeypatch.setattr(update, "update", lambda **how: real(**how, installer=lambda repo: None))   # pip is not run
+    monkeypatch.setenv("EBOOK_PROCESSOR_HOME", str(tmp_path / "home"))
+    monkeypatch.setattr(update, "unrecorded", lambda port=update.DEFAULT_PORT: False)
+    assert cli.main(["update", "--no-serve"]) == 0 and (clone / "file.txt").read_text() == "two\n"
+
+
+def test_update_sees_a_book_that_is_being_processed(tmp_path, checkout, monkeypatch, make_web_app):
+    import threading as th
+
+    from ebook_processor.llm import ScriptedBackend
+    from tests.scripted import Script
+
+    gate = th.Event()
+
+    def model(settings):
+        script = Script()
+        return ScriptedBackend(lambda *a: gate.wait(20) and script.reply(*a))
+    monkeypatch.setenv("EBOOK_PROCESSOR_HOME", str(tmp_path / "home"))
+    it = make_web_app(model=model)
+    record = update.write_record("127.0.0.1", it.port, it.data)
+    job_id = it.add_fixture(density="short")
+    clone, _ = checkout
+    monkeypatch.setattr(update, "repo_root", lambda: clone)
+    try:
+        assert update.busy(record) == ["The Lighthouse Keeper's Almanac"]
+        with pytest.raises(update.UpdateError, match="is processing The Lighthouse Keeper's Almanac"):
+            update.update(say=lambda s: None, installer=lambda r: None, launch=lambda c: None)
+        assert (clone / "file.txt").read_text() == "one\n"                  # nothing was changed under the run
+    finally:
+        gate.set()
+    assert it.wait(job_id)["status"] == "done"
 
 
 def test_an_update_that_cannot_be_made_leaves_the_app_running(app, checkout, monkeypatch):

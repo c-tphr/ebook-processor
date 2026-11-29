@@ -76,20 +76,22 @@ def test_a_book_from_a_terminal_is_a_book_of_the_library(form, make_web_app, cap
     job_id = listed[0]["id"]
     assert f"In the library as {job_id}" in said.out and "questions at" in said.out
     assert "draft" in said.err                                    # its progress was shown as it went
-    assert ("The app is running" in said.err) == (client.lock_holder(form) is None and bool(update.servers()))
+    assert ("The app is running" in said.err) == bool(update.servers())  # the form "app": the app did the work
     assert not (form / client.LOCK).exists()                      # the command's own mark is gone with the command
     assert (form / job_id / "work" / "state.json").is_file()
     # the app shows it as a book of its own: it can be read, practised and changed with no other step
-    app = make_web_app(form) if not update.servers() else None
-    reach = app or make_web_app(form.parent / "other")            # any app object, to send requests with
-    url = app.url if app else f"http://127.0.0.1:{update.servers()[0]['port']}"
-    reach.url = url
+    running = update.servers()
+    if running:                                                   # the form "app": the app that did the work
+        reach = make_web_app(form.parent / "other")               # any app object, to send requests with
+        reach.url = f"http://127.0.0.1:{running[0]['port']}"
+    else:
+        reach = make_web_app(form)
     assert reach.call("GET", f"/api/jobs/{job_id}/review").status == 200
     assert reach.call("GET", f"/api/jobs/{job_id}").data["status"] == "done"
-    assert capsys.readouterr() is not None
+    capsys.readouterr()
     assert run("library", data=form) == 0
-    shown = capsys.readouterr().out
-    assert job_id in shown and "done" in shown and "questions" in shown
+    row = next(line for line in capsys.readouterr().out.splitlines() if line.startswith(job_id))
+    assert " done " in row and f"({listed[0]['counts']['questions']} questions)" in row
 
 
 def test_the_library_command_says_when_there_are_no_books(form, capsys):
@@ -99,7 +101,7 @@ def test_the_library_command_says_when_there_are_no_books(form, capsys):
 
 def test_the_default_library_is_used_when_none_is_named(capsys):
     assert run(FIXTURE, *SHORT) == 0
-    assert (client.DEFAULT_DATA / "jobs.json").is_file() or any(client.DEFAULT_DATA.iterdir())
+    assert len(list(client.DEFAULT_DATA.glob("*/job.json"))) == 1
     assert len(books(client.DEFAULT_DATA)) == 1
 
 
@@ -154,8 +156,10 @@ def test_a_file_that_is_in_the_library_unfinished_is_not_added_twice(tmp_path, m
 
 def test_a_command_starts_from_the_saved_settings_and_its_options_win(form, capsys):
     assert run("defaults", "density=short", "forms=open,choice", "max-questions=2", data=form) == 0
-    shown = capsys.readouterr().out
-    assert "density" in shown and "short" in shown and "open,choice" in shown
+    capsys.readouterr()
+    assert run("defaults", "--json", data=form) == 0
+    saved = json.loads(capsys.readouterr().out)
+    assert (saved["density"], saved["forms"], saved["max-questions"]) == ("short", "open,choice", 2)
     assert run(FIXTURE, data=form) == 0
     assert "Starting from the settings saved" in capsys.readouterr().err
     first = books(form)[0]
@@ -341,17 +345,33 @@ def test_a_tried_chapter_shows_why_a_question_was_left_out(tmp_path, monkeypatch
 # Several books
 
 
-def test_several_books_run_in_the_order_of_the_command(form, tmp_path, capsys):
+@pytest.mark.parametrize("with_app", [False, True], ids=["alone", "app"])
+def test_several_books_run_in_the_order_of_the_command(with_app, tmp_path, monkeypatch, make_web_app, capsys):
+    from tests import messenger
+
+    order: list[str] = []
+
+    def model(settings):
+        script = Script()
+
+        def reply(role, system, prompt, schema):
+            if role == "draft":
+                which = "letter" if "Tomas" in prompt else "almanac" if "Gannet" in prompt else "essay"
+                if which not in order:
+                    order.append(which)
+            return (messenger.script() if "Tomas" in prompt else script).reply(role, system, prompt, schema)
+        return ScriptedBackend(reply)
+    data = library_with(model, with_app, tmp_path, monkeypatch, make_web_app)
     essay = tmp_path / "essay.md"
     essay.write_text(MARKDOWN + "\n\n" + body(600), encoding="utf-8")
-    copy = tmp_path / "second.epub"
-    copy.write_bytes(FIXTURE.read_bytes())
-    assert run(FIXTURE, essay, copy, *SHORT, data=form) == 0
+    letter = tmp_path / "letter.epub"
+    letter.write_bytes(messenger.book())
+    assert run(FIXTURE, essay, letter, *SHORT, data=data) == 0
     said = capsys.readouterr()
-    listed = books(form)
-    assert [b["file"] for b in listed] == ["fixture.epub", "essay.md", "second.epub"] or len(listed) == 3
-    assert all(b["status"] == "done" for b in listed) and "(1 of 3)" in said.err and "(3 of 3)" in said.err
-    assert said.out.count("In the library as") == 3
+    assert order == ["almanac", "essay", "letter"]                          # the order of the command, no other
+    listed = books(data)
+    assert len(listed) == 3 and all(b["status"] == "done" for b in listed)
+    assert "(1 of 3)" in said.err and "(3 of 3)" in said.err and said.out.count("In the library as") == 3
     assert any(b["title"] == "On Keeping Lamps" for b in listed)            # a file that is no EPUB is taken too
 
 
@@ -406,13 +426,31 @@ def test_a_finished_folder_becomes_a_full_book_and_a_prepared_book_is_imported(f
     assert adopted["status"] == "done" and adopted["id"] in said and "with its questions" in said
     assert (form / adopted["id"] / "work" / "state.json").is_file()         # a copy: the folder is no longer needed
     assert run("rebuild", adopted["id"], "--remove", "c0001-p1", data=form) == 0       # its questions can be changed
-    assert "left out" in capsys.readouterr().out
+    assert "1 questions left out" in capsys.readouterr().out
     assert run("add", PREPARED, data=form) == 0
     assert "prepared book" in capsys.readouterr().out and len(books(form)) == 2
     assert run("add", tmp_path / "nothing", data=form) == 1
     empty = tmp_path / "empty"
     empty.mkdir()
     assert run("add", empty, data=form) == 1 and "ebook-processor: " in capsys.readouterr().err
+
+
+def test_a_folder_whose_run_is_not_finished_is_not_added(form, tmp_path, monkeypatch, capsys):
+    from ebook_processor import runner
+
+    limited = Limited(UsageLimitError("Claude's usage limit is reached."))
+    limited.go.set()
+    def stand_in(*args, **kwargs):
+        backend = limited(None)
+        backend.check_available = lambda models=None: {}
+        return backend
+    monkeypatch.setattr(runner, "default_backend", stand_in)
+    out_dir = tmp_path / "alone"
+    assert run(FIXTURE, *SHORT, "-o", out_dir) == 3                         # stopped at the limit: a run, not finished
+    assert (out_dir / "work" / "state.json").is_file()
+    capsys.readouterr()
+    assert run("add", out_dir, data=form) == 1
+    assert "holds no finished run" in capsys.readouterr().err and books(form) == []
 
 
 def link_or_skip(target: Path, link: Path) -> None:
@@ -609,8 +647,11 @@ def test_while_a_command_works_alone_others_use_its_server_or_wait_and_the_app_l
         done: dict[str, int] = {}
         second = threading.Thread(target=lambda: done.update(books=_wait_and_list(data, told)))
         second.start()
-        time.sleep(1.2)
+        until = time.monotonic() + 20                                       # wait for the second to say that it waits
+        while not told and time.monotonic() < until:
+            time.sleep(0.05)
         assert second.is_alive() and told == ["Another command is working in this library. This one starts when it has finished."]
+        assert "books" not in done                                          # it waits: it has listed nothing yet
         gate.touch()
         out, err = first.communicate(timeout=60)
         assert first.returncode == 0 and f"In the library as {job_id}" in out, err
@@ -675,7 +716,9 @@ def test_a_command_says_so_when_the_app_it_follows_is_closed(tmp_path, make_web_
     command.join(30)
     said = capsys.readouterr().err
     # stopped, and it can be continued: either the command saw the run stop, or it found the app gone
-    assert result["code"] == 3 and ("no longer answers" in said or "stopped" in said) and "continue" in said
+    saw_the_stop, found_it_gone = "stopped" in said and "no longer answers" not in said, "no longer answers" in said
+    assert result["code"] == 3 and (saw_the_stop or found_it_gone) and "'ebook-processor continue" in said
+    assert books(app.data)[0]["status"] == "stopped"                        # the run's own state says so
 
 
 @pytest.mark.parametrize("with_app", [False, True], ids=["alone", "app"])

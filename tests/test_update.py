@@ -5,6 +5,7 @@ from __future__ import annotations
 import os
 import subprocess
 import threading
+import time
 import urllib.error
 import urllib.request
 from pathlib import Path
@@ -123,8 +124,19 @@ def test_a_running_app_is_found_by_its_record_and_stops_when_asked_with_its_toke
 def test_records_of_apps_that_are_gone_are_dropped(tmp_path, monkeypatch):
     monkeypatch.setenv("EBOOK_PROCESSOR_HOME", str(tmp_path / "home"))
     update.write_record("127.0.0.1", 1, tmp_path)  # this process, but nothing listens on port 1
-    (update.home() / "servers" / "junk.json").write_text("not json")
+    junk = update.home() / "servers" / "junk.json"
+    junk.write_text("not json")
+    old = time.time() - 60
+    os.utime(junk, (old, old))                                   # not one being written: it is dropped
     assert update.servers() == [] and list((update.home() / "servers").iterdir()) == []
+
+
+def test_a_record_being_written_is_kept(tmp_path, monkeypatch):
+    monkeypatch.setenv("EBOOK_PROCESSOR_HOME", str(tmp_path / "home"))
+    (update.home() / "servers").mkdir(parents=True)
+    half = update.home() / "servers" / "8765.json"
+    half.write_text('{"pid": 1234, "host": "127.0.0.1", "po')     # the first half, as a reader may meet it
+    assert update.servers() == [] and half.exists()
 
 
 def test_update_stops_the_app_updates_and_starts_it_again_as_it_was(app, checkout, monkeypatch):

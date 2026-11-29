@@ -49,5 +49,6 @@ select = ["F", "E4", "E7", "E9", "N802", "BLE001"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 markers = ["epubcheck: starts Java for the real EPUBCheck, seconds each; leave them out with -m 'not epubcheck'",
-           "real_pauses: a command follows its runs with the product's own pauses, not the tests' shorter ones"]
+           "real_pauses: a command follows its runs with the product's own pauses, not the tests' shorter ones",
+           "slow: takes half a minute or more; leave them out with -m 'not slow'"]
 filterwarnings = ["ignore:Session-scoped fixtures defined as instance methods:pytest.PytestRemovedIn10Warning"]  # from pytest-playwright

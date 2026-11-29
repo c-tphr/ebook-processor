@@ -55,16 +55,26 @@ def record_path(port: int) -> Path:
     return home() / "servers" / f"{port}.json"
 
 
+def write_private(path: Path, text: str) -> None:
+    """Write ``path`` whole, readable by this account only from the first moment: through a temporary file made
+    with that mode in the same folder, then moved into place. A reader sees the old file or the new one."""
+    tmp = path.parent / f".{path.name}.{secrets.token_hex(4)}.tmp"
+    handle = os.open(tmp, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
+    try:
+        with os.fdopen(handle, "w", encoding="utf-8") as out:
+            out.write(text)
+        os.replace(tmp, path)
+    except BaseException:
+        tmp.unlink(missing_ok=True)
+        raise
+
+
 def write_record(host: str, port: int, data: Path) -> dict[str, Any]:
     record = {"pid": os.getpid(), "host": host, "port": port, "data": str(data), "token": secrets.token_hex(16),
               "started": time.strftime("%Y-%m-%dT%H:%M:%S")}
     path = record_path(port)
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(record, indent=2) + "\n", encoding="utf-8")
-    try:
-        path.chmod(0o600)  # the token lets its holder stop the app
-    except OSError:
-        pass
+    path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)  # the token lets its holder stop the app
+    write_private(path, json.dumps(record, indent=2) + "\n")
     return record
 
 
@@ -114,20 +124,67 @@ def _reach(host: str) -> str:
     return "127.0.0.1" if host in ("0.0.0.0", "", "::") else host
 
 
+BEING_WRITTEN = 5.0  # seconds: a file of a mark or a record younger than this that cannot be read is being written
+
+
+def same_folder(a: Any, b: Path) -> bool:
+    try:
+        return os.path.samefile(str(a), b)
+    except (OSError, TypeError, ValueError):
+        return False
+
+
+def gone(pid: Any, port: Any, data: Path, host: str = "127.0.0.1") -> bool:
+    """Whether the program a mark or a record names is shown to be gone: its process does not exist, a connection
+    to its port is refused, or what answers at the port is not this tool's app for the library ``data``. No answer
+    in time, or a slow one, is no proof: the program may only be busy, or stopped for a moment."""
+    if not isinstance(pid, int) or not isinstance(port, int) or not alive(pid):
+        return True
+    try:
+        with socket.create_connection((_reach(host), port), timeout=3):
+            pass
+    except ConnectionRefusedError:
+        return True
+    except OSError:
+        return False
+    try:
+        with local_request(f"http://{_reach(host)}:{port}/api/info", headers={"X-Ebook-Processor": "1"},
+                           timeout=3) as response:
+            said = json.loads(response.read())
+    except urllib.error.HTTPError:
+        return True  # something answers, and it is not this tool's app
+    except (urllib.error.URLError, OSError):
+        return False
+    except ValueError:
+        return True
+    return not (isinstance(said, dict) and same_folder(said.get("data"), data))
+
+
+def unreadable_and_old(path: Path) -> bool:
+    """A file that could not be read: True when it is old enough not to be one being written now."""
+    try:
+        return time.time() - path.stat().st_mtime >= BEING_WRITTEN
+    except OSError:
+        return False
+
+
 def servers() -> list[dict[str, Any]]:
-    """The apps that are running now, by their records. Records of apps that are gone are removed."""
+    """The apps that are running now, by their records. A record is removed only when its app is shown to be gone
+    (``gone``), or when it cannot be read and is not being written."""
     out = []
     for path in sorted((home() / "servers").glob("*.json")):
         try:
             record = json.loads(path.read_text(encoding="utf-8"))
-            ok = isinstance(record.get("pid"), int) and isinstance(record.get("port"), int) and alive(record["pid"]) \
-                and listening(str(record.get("host", "")), record["port"])
+            if not isinstance(record, dict):
+                raise ValueError("not a record")
         except (OSError, ValueError):
-            ok, record = False, {}
-        if ok:
-            out.append(record)
-        else:
+            if unreadable_and_old(path):
+                path.unlink(missing_ok=True)
+            continue
+        if gone(record.get("pid"), record.get("port"), Path(str(record.get("data", ""))), str(record.get("host", ""))):
             path.unlink(missing_ok=True)
+        else:
+            out.append(record)
     return sorted(out, key=lambda r: r.get("started", ""))
 
 

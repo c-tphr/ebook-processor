@@ -6,19 +6,19 @@ One row per work package, in the order of the plan's parts. The state is one of:
 | --- | --- | --- | --- | --- | --- |
 | A1 | `add FOLDER` no longer follows links | done | aa112e5 |  | Also refuses a linked folder; the check runs after the finished-run check, so a folder with no run still gets that message first. |
 | A2 | No test can reach a real model, the web or the real library | done | 234cc14 |  | The guard also refuses a download of EPUBCheck in-process and in children unless EBOOK_PROCESSOR_TESTS_MAY_DOWNLOAD is set (run_prep children never get it); prep validate skips EPUBCheck when the original cannot be read. COMMAND gets its default library as its second argument. |
-| A3 | The tests stop waiting where nothing happens | done |  |  | Suite 399 s and 404 s before, 337 s and 328 s after (about 17% less, not a third: the 0.4 s follower pause sits in processes the tests start, which keep the product's pauses). One test keeps the real pauses (mark real_pauses). |
+| A3 | The tests stop waiting where nothing happens | done | 6ed859a |  | Suite 399 s and 404 s before, 337 s and 328 s after (about 17% less, not a third: the 0.4 s follower pause sits in processes the tests start, which keep the product's pauses). One test keeps the real pauses (mark real_pauses). |
 | A4 | The weak tests are corrected and the missing ones written | not started | | | |
 | A5 | EPUBCheck runs once per file in a test run | not started | | | |
 | A6 | The pages' scripts are linted in CI | not started | | | |
 | A7 | The contract between pages and server is tested | not started | | | |
 | A8 | The table of stored files, and a library of today kept as test data | not started | | | |
-| A9 | A clean stop keeps "held back" | not started | | | |
-| A10 | One base class for errors, one place per surface that words them | not started | | | |
-| A11 | Codes where a page decides; a full disk | not started | | | |
-| A12 | A command's questions: the standard error, and the end of input | not started | | | |
-| A13 | One rule for what BOOK names, and the file's name | not started | | | |
-| A14 | Output that a Windows console or a pipe cannot encode | not started | | | |
-| A15 | The model tools' messages | not started | | | |
+| A9 | A clean stop keeps "held back" | done | 47d569f |  | A run stopped by stop_all is held only when its cancel was set by stop_all (Jobs.cut_off), not merely when stopping is set: a book the reader had stopped by hand before the close would otherwise be held too, against the package's own test. |
+| A10 | One base class for errors, one place per surface that words them | done | 97514ca |  | One commit with A11. UserError also on ApiError (with status and code), EpubError (prep, noted in prep/__init__.py) and BackendError. 'Unexpected error' is written in one place (web.common.fault), used by the three last-resort clauses. runner.review_data also refuses a state that no longer fits (it raised KeyError for questions FOLDER). The listing marks such an entry unreadable: true and the library command prints 'cannot be read'; the status stays 'failed' for the pages. |
+| A11 | Codes where a page decides; a full disk | done | 97514ca |  | One commit with A10. no_route, no_book, held_gone, changed_on_disk; a disk-full error found anywhere in the exception chain gives 507 disk_full; in a run it holds back every waiting book. The reader decides on no_book and no_route. |
+| A12 | A command's questions: the standard error, and the end of input | done | 59df6a9 |  | None at 'keep its kind' (question keep) refuses with a sentence (exit 1), since keeping is the action itself; at 'add with these paragraphs' it adds nothing. |
+| A13 | One rule for what BOOK names, and the file's name | done | df1d828 |  | find_book's not-found error has code no_book; rebuild uses it to keep the 'holds no run' sentence for a path. |
+| A14 | Output that a Windows console or a pipe cannot encode | done | 39d0f7b |  | pip's output in update.install is decoded the same way. |
+| A15 | The model tools' messages | done | f03eb51 |  | A 429 that says the plan's own words ('hit your limit') stays the plan's limit; 'rate' or 'too many requests' is temporary. The message table is hand-written: real messages wait for the owner (section 6). |
 | B1 | One place for the model's stand-in | not started | | | |
 | B2 | Requests to this computer never go through a proxy | not started | | | |
 | B3 | A mark or a record is removed only on proof | not started | | | |

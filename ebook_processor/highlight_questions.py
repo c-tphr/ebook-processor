@@ -26,7 +26,6 @@ from __future__ import annotations
 
 import copy
 import secrets
-from pathlib import Path
 from string import Template
 from typing import Any
 
@@ -40,7 +39,7 @@ from .store import now
 from .prep.epub import Block, SpineDoc
 from .prep.checkpoints import ANSWER_MAX_CHARS, PROMPT_MAX_CHARS, plain_text_problem
 from .reading import ReadingBook
-from .settings import INSTRUCTIONS_VERSION, Settings
+from .settings import INSTRUCTIONS_VERSION, Settings, instruction
 from .steer import Steer, highlight_rules
 from .errors import UserError
 
@@ -247,7 +246,7 @@ def passage_refs(book: ReadingBook, q: dict[str, Any]) -> list[tuple[SpineDoc, B
 
 
 def system(settings: Settings, steer: Steer | None = None) -> str:
-    text = (Path(__file__).resolve().parent / "instructions" / "highlight.md").read_text(encoding="utf-8")
+    text = instruction("highlight.md")
     form_rules, form_reply = prompts.highlight_forms(settings)
     return Template(text).substitute(version=INSTRUCTIONS_VERSION, prompt_chars=PROMPT_MAX_CHARS, answer_chars=ANSWER_MAX_CHARS,
                                      reader_rules=highlight_rules(steer), form_rules=form_rules, form_reply=form_reply)

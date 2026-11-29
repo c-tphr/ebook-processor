@@ -3,12 +3,24 @@
 from __future__ import annotations
 
 from dataclasses import asdict, dataclass, fields
+from pathlib import Path
 from typing import Any
 
 from .forms import FORMS, FormError, clean_forms
 from .errors import UserError
 
 INSTRUCTIONS_VERSION = "2.3"
+INSTRUCTIONS = Path(__file__).resolve().parent / "instructions"
+_read: dict[str, str] = {}
+
+
+def instruction(name: str) -> str:
+    """The text of the instruction file ``name``. Every file of the folder is read at the first call, once per
+    process: a run that goes on while ``update`` puts new files in place keeps the instructions it started with,
+    the same as its code, also those it first needs later in the run."""
+    if not _read:
+        _read.update({path.name: path.read_text(encoding="utf-8") for path in INSTRUCTIONS.glob("*.md")})
+    return _read[name]
 
 # Target section length in words, by name. At 240 words per minute "medium" is 3 to 8 minutes of reading.
 DENSITIES = {

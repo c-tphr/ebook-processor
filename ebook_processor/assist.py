@@ -35,7 +35,7 @@ from .asking import Unusable, ask_with_retry, with_form
 from .llm import Backend, Completion
 from .store import load_json, now
 from .prep.checkpoints import ANSWER_MAX_CHARS, PROMPT_MAX_CHARS
-from .settings import Settings
+from .settings import Settings, instruction
 from .notetext import mask_code
 from .vault import Note, Vault, key
 from .errors import UserError
@@ -44,7 +44,6 @@ DECK = "notes"  # what the notes' cards are called where a book's cards carry th
 FOLDER, FILE, VERSION = "notes-practice", "questions.json", 1
 LISTED, FULL, PASSAGES, TEXT_MAX = 400, 16, 10, 1800
 MOST_CONNECTIONS, ANSWER_WORDS = 6, 180
-INSTRUCTIONS = Path(__file__).resolve().parent / "instructions"
 
 CONNECTIONS_SCHEMA = {"type": "object", "additionalProperties": False, "required": ["connections"], "properties": {
     "connections": {"type": "array", "items": {"type": "object", "additionalProperties": False, "required": ["to", "reason", "mine", "theirs"],
@@ -60,7 +59,7 @@ class AssistError(UserError, ValueError):
 
 
 def _instructions(name: str, **values: Any) -> str:
-    return Template((INSTRUCTIONS / name).read_text(encoding="utf-8")).substitute(**values)
+    return Template(instruction(name)).substitute(**values)
 
 
 def _flat(text: str) -> str:

@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-from pathlib import Path
 from string import Template
 from typing import Any
 
@@ -12,10 +11,9 @@ from .bookinfo import book_line
 from .content import clipped, render_blocks
 from .prep.checkpoints import ANSWER_MAX_CHARS, PROMPT_MAX_CHARS
 from .prep.epub import Block, Book, SpineDoc
-from .settings import INSTRUCTIONS_VERSION, Settings
+from .settings import INSTRUCTIONS_VERSION, Settings, instruction
 from .steer import Steer, chapter_note, checker_rules, drafter_rules
 
-_DIR = Path(__file__).resolve().parent / "instructions"
 
 CONTENT_RULES = {
     "prose": (
@@ -349,7 +347,7 @@ def criteria(settings: Settings) -> tuple[str, ...]:
 
 
 def _template(name: str) -> Template:
-    return Template((_DIR / name).read_text(encoding="utf-8"))
+    return Template(instruction(name))
 
 
 def drafter_system(settings: Settings, steer: Steer | None = None) -> str:

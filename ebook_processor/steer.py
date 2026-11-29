@@ -15,14 +15,13 @@ import hashlib
 import json
 import math
 from dataclasses import dataclass
-from pathlib import Path
 from string import Template
 from typing import Any
 
 from .bookinfo import book_line
 from .llm import Backend, BackendError, Completion
 from .prep.epub import Book
-from .settings import INSTRUCTIONS_VERSION, Settings
+from .settings import INSTRUCTIONS_VERSION, Settings, instruction
 from .errors import UserError
 
 TEXT_MAX = 2000  # each of the reader's own texts
@@ -36,7 +35,6 @@ INSTRUCTION_MAX = 300  # a one-off wish for one question on a highlight
 SKIM_WORDS = 110  # of each document's opening, for the reading
 SKIM_BUDGET = 7000  # words of openings in all
 
-_DIR = Path(__file__).resolve().parent / "instructions"
 
 
 class SteerError(UserError, ValueError):
@@ -259,7 +257,7 @@ def _forms_rule(settings: Settings) -> str:
 
 
 def reading_system(settings: Settings) -> str:
-    return Template((_DIR / "reading.md").read_text(encoding="utf-8")).substitute(
+    return Template(instruction("reading.md")).substitute(
         version=INSTRUCTIONS_VERSION, max_questions=settings.max_questions, min_words=settings.min_words,
         max_words=settings.max_words, focus_chars=FOCUS_MAX, style_chars=MANNER_MAX, why_chars=WHY_MAX,
         note_chars=NOTE_MAX, questions_back=QUESTIONS_BACK, chapters_max=CHAPTERS_MAX, forms_rule=_forms_rule(settings))

@@ -327,6 +327,20 @@ def serve_command(record: dict[str, Any] | None) -> list[str]:
     return cmd
 
 
+def commands_at_work(running: list[dict[str, Any]]) -> list[str]:
+    """The commands that work by themselves in the default library or in a library of a running app, as
+    "process PID" (``client.lock_holder``). Their code and their instructions must not change under them."""
+    from . import client  # here: client imports this module
+
+    libraries = {Path(str(r.get("data"))) for r in running if r.get("data")} | {client.DEFAULT_DATA.expanduser()}
+    found = []
+    for data in sorted(libraries):
+        holder = client.lock_holder(data)
+        if holder is not None:
+            found.append(f"process {holder['pid']}" if holder.get("pid") else "a command that is just starting")
+    return found
+
+
 def update(serve: bool = True, force: bool = False, say: Callable[[str], None] = print,
            installer: Callable[[Path], None] = install,
            launch: Callable[[list[str]], Any] = lambda cmd: os.execv(cmd[0], cmd), branch: str = BRANCH) -> int:
@@ -339,6 +353,9 @@ def update(serve: bool = True, force: bool = False, say: Callable[[str], None] =
             f"An app started before this command existed is running on port {DEFAULT_PORT}, and it cannot be "
             "stopped from here. Stop it with Ctrl-C in its terminal, then give this command again. (--force "
             "updates without stopping it; it must then be restarted by hand.)")
+    for working in commands_at_work(running):
+        if not force:
+            raise UpdateError(f"A command in a terminal is processing books ({working}). Wait for it, or use --force.")
     for record in running:
         titles = busy(record)
         if titles is None and not force:

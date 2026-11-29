@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import json
 import os
+import shutil
 import subprocess
 import threading
 import time
@@ -296,3 +298,43 @@ def test_update_will_not_stop_an_app_that_does_not_answer(app, checkout, monkeyp
     with pytest.raises(update.UpdateError, match="did not answer. Use --force to stop it anyway"):
         update.update(say=lambda s: None, installer=lambda r: None, launch=lambda c: None)
     assert update.listening("127.0.0.1", record["port"]) and (clone / "file.txt").read_text() == "one\n"
+
+
+def test_update_will_not_change_the_files_under_a_command_at_work(tmp_path, checkout, monkeypatch, make_web_app):
+    from ebook_processor import client
+
+    monkeypatch.setenv("EBOOK_PROCESSOR_HOME", str(tmp_path / "home"))
+    monkeypatch.setattr(update, "unrecorded", lambda port=update.DEFAULT_PORT: False)
+    clone, _ = checkout
+    monkeypatch.setattr(update, "repo_root", lambda: clone)
+    server = make_web_app(client.DEFAULT_DATA)                             # stands for the command's own server
+    (client.DEFAULT_DATA / client.LOCK).write_text(json.dumps({"pid": os.getpid(), "port": server.port}), encoding="utf-8")
+    with pytest.raises(update.UpdateError, match=f"A command in a terminal is processing books \\(process {os.getpid()}\\)"):
+        update.update(serve=False, say=lambda s: None, installer=lambda r: None, launch=lambda c: None)
+    assert (clone / "file.txt").read_text() == "one\n"                     # nothing was changed
+    assert update.update(serve=False, force=True, say=lambda s: None, installer=lambda r: None, launch=lambda c: None) == 0
+
+
+def test_a_run_keeps_the_instructions_it_started_with(tmp_path, monkeypatch):
+    from ebook_processor import settings as settings_mod
+    from ebook_processor.llm import ScriptedBackend
+    from tests.helpers import SHORT
+    from tests.paths import FIXTURE
+    from tests.scripted import Script
+
+    from ebook_processor.runner import run_book
+
+    shown, script = [], Script()
+    folder = tmp_path / "instructions"
+    shutil.copytree(settings_mod.INSTRUCTIONS, folder)
+    monkeypatch.setattr(settings_mod, "INSTRUCTIONS", folder)
+    monkeypatch.setattr(settings_mod, "_read", {})
+
+    def reply(role, system, prompt, schema):
+        shown.append((role, system))
+        if len(shown) == 1:                                                  # an update puts new instructions in place
+            for path in folder.glob("*.md"):
+                path.write_text(path.read_text(encoding="utf-8") + "\nNEW WORDING\n", encoding="utf-8")
+        return script.reply(role, system, prompt, schema)
+    run_book(FIXTURE, tmp_path / "out", SHORT, backend=ScriptedBackend(reply))
+    assert len(shown) > 2 and not any("NEW WORDING" in system for _, system in shown)

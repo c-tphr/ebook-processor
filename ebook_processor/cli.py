@@ -42,6 +42,7 @@ from .pipeline import STATE_FILE, load_state
 from .prep.epub import EpubError, load_book
 from .prep.limits import MAX_PROMPTS, book_limits
 from .sources.language import book_warnings
+from .content import one_paragraph_warnings
 from .llm import UsageLimitError
 from .runner import ready_backend
 from .runner import Cancelled, PipelineError, default_out_dir, rebuild, run_book, trial_dir, try_chapter, work_dir
@@ -604,7 +605,7 @@ def cmd_estimate(args: argparse.Namespace) -> int:
         print(f"{book.title or named}: {estimate_line(book, settings, steered)}")
         for entry in book_limits(book, settings):  # what the e-reader's checkpoint file cannot or may not hold
             print("  " + entry["sentence"])
-        for said in book_warnings(book):  # a book not in English
+        for said in book_warnings(book) + one_paragraph_warnings(book):  # not in English; a chapter of one paragraph
             print("  " + said)
     if len(books) > 1:
         words = [c["words"] for book, _ in books for c in steering.chapter_list(book)]

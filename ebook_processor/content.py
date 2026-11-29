@@ -101,6 +101,25 @@ def render_blocks(sd: SpineDoc, blocks: list[Block], mode: str, images: dict[str
     return "\n\n".join(f"{block_header(b)}\n{block_body(sd, b, mode, images)}" for b in blocks)
 
 
+ONE_PARAGRAPH = 1500  # words; a "paragraph" this long is most often a chapter whose markup could not be divided
+
+
+def one_paragraph_warnings(book: Book) -> list[str]:
+    """A chapter read as one paragraph: its questions each carry the whole chapter. Said before a run (io-F1)."""
+    out = []
+    number = 0
+    for sd in book.spine:
+        if not (sd.is_xhtml and sd.blocks and sd.words):
+            continue
+        number += 1
+        for block in sd.blocks:
+            if block.placeholder is None and block.end - block.start >= ONE_PARAGRAPH:
+                out.append(f"Chapter {number} is read as one paragraph of {block.end - block.start:,} words. Its "
+                           "questions will each carry the whole chapter.")
+                break
+    return out
+
+
 def passage_text(block: Block) -> str:
     """A block as quoted on a flashcard: its words, or for a non-prose block its text or placeholder."""
     if block.placeholder is None:

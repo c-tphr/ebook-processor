@@ -19,6 +19,7 @@ from typing import Any
 from . import __version__, exports, pathway, reading
 from . import forms as qforms
 from . import highlight_questions as hq
+from .content import one_paragraph_warnings
 from . import notes as notes_mod
 from .pipeline import DRAFT_ATTEMPTS, KEPT, PipelineError, draft_bytes, kept
 from .store import now, write_bytes, write_json, write_text
@@ -114,7 +115,7 @@ def build_outputs(book: Book, original: bytes, state: dict[str, Any], out_dir: P
     work = out_dir / "work"
     stem = stem_of(state["source"]["file"])
     files: dict[str, str | None] = {}
-    notes: list[str] = list(book.warnings)  # what was changed while the book was read (a document listed twice)
+    notes: list[str] = list(book.warnings) + one_paragraph_warnings(book)  # what reading the book found
 
     draft_raw = draft_bytes(state)
     work.mkdir(parents=True, exist_ok=True, mode=0o700)

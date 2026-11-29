@@ -287,6 +287,9 @@ def render_chapter(book: Book, sd: SpineDoc) -> str:
             out.append(f'<span data-anchor="{escape(anchor[5:])}"></span>')
             return
         keep = name in KEEP
+        wrap = not keep and id(el) in blocks  # a block of an element the reader does not keep: its place still shows
+        if wrap:
+            out.append(f"<div{marks(el)}>")
         if keep:
             attrs = []
             if id(el) in blocks:
@@ -320,14 +323,21 @@ def render_chapter(book: Book, sd: SpineDoc) -> str:
                 walk(child, sup, link)
         if keep:
             out.append(f"</{name}>")
+        if wrap:
+            out.append("</div>")
 
     body = next((c for c in sd.doc.root.elements() if c.local == "body"), None)
     if body is not None:
+        whole = id(body) in blocks  # loose words in the body make the whole chapter one block (io-F1)
+        if whole:
+            out.append(f"<div{marks(body)}>")
         for child in body.children:
             if isinstance(child, str):
                 out.append(escape(child, quote=False))
             else:
                 walk(child, False, False)
+        if whole:
+            out.append("</div>")
     return "".join(out)
 
 

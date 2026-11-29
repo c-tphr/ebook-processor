@@ -166,3 +166,20 @@ def test_a_chapter_that_declares_another_encoding_is_read_as_utf8_or_refused_pla
             out.writestr(name, data)
     with pytest.raises(EpubError, match="OEBPS/c1.xhtml is not in UTF-8, as EPUB requires"):
         load_book(latin)
+
+
+def test_a_chapter_of_loose_words_is_said_before_the_run_and_the_reader_can_place_a_mark_in_it(tmp_path, make_web_app):
+    """io-F1: loose words in a chapter's body make it one paragraph; nobody was told, and the reader lost its place."""
+    from ebook_processor.reading import ReadingBook, render_chapter
+    loose = "Some loose words <em>and an inline element</em> " + TEXT * 80
+    epub = make_epub(tmp_path / "loose.epub", [("c1.xhtml", chapter(1)), ("c2.xhtml", xhtml(loose))])
+    book = load_book(epub)
+    said = "Chapter 2 is read as one paragraph of"
+    looked = make_web_app(model=None).call("POST", "/api/look?name=loose.epub", body=epub.read_bytes()).data
+    assert any(w.startswith(said) for w in looked["warnings"])
+    report = run_book(epub, tmp_path / "out", SHORT, backend=Script().backend())
+    assert any(n.startswith(said) for n in report["notes"])
+    sd = book.spine[1]
+    html = render_chapter(book, sd)
+    assert f'data-w="{sd.blocks[0].start}"' in html and html.lstrip().startswith("<div")   # the block says where it lies
+    assert ReadingBook(book, {}, "loose.epub").chapter(sd.index)["html"] == html

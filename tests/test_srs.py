@@ -453,3 +453,47 @@ def test_practice_settings_refuse_a_value_out_of_range_and_keep_the_rest(app):
     stored = json.loads((call.app.data / "srs-settings.json").read_text(encoding="utf-8"))
     assert stored["a_later_setting"] == 3 and stored["new_per_day"] == 12                  # a name it does not know is kept
     assert call("PUT", "/api/practice/settings", json_body={"new_per_day": 2.5})[0] == 400
+
+
+def test_a_forgotten_card_is_not_served_twice_in_a_row_while_another_waits(app):
+    call, clock = app
+    jid, _ = two_books(call)
+    met_at_its_checkpoint(call, jid, "c0001-p1", D)
+    practise_all(call, only=jid)                                # learned, and reviewed the same day
+    clock["today"] = D + dt.timedelta(days=60)
+    many_new(call, jid, 4)                                      # three more questions wait as new cards
+    now = call("GET", f"/api/practice?job={jid}")[1]
+    assert now["card"]["id"] == "c0001-p1"
+    now = call("POST", "/api/practice/answer", json_body={"job": jid, "id": "c0001-p1", "remembered": False, "only": jid})[1]
+    assert now["card"]["id"] != "c0001-p1"                      # forgotten: another card comes between
+    second = now["card"]["id"]
+    from ebook_processor import reading
+
+    stamp = reading.local_now()
+    while reading.local_now() == stamp:                         # answers are stamped to the second
+        pass
+    now = call("POST", "/api/practice/answer", json_body={"job": jid, "id": second, "remembered": True, "only": jid})[1]
+    assert now["card"]["id"] == "c0001-p1"                      # and then it is back
+
+
+def test_a_card_alone_in_the_line_comes_back_at_once(app):
+    call, _ = app
+    jid, _ = two_books(call)
+    many_new(call, jid, 1)
+    card = call("GET", f"/api/practice?job={jid}")[1]["card"]
+    after = call("POST", "/api/practice/answer", json_body={"job": jid, "id": card["id"], "remembered": False, "only": jid})[1]
+    assert after["card"]["id"] == card["id"]
+
+
+def test_cards_remembered_in_re_review_on_one_day_get_varied_due_dates():
+    import random
+
+    settings = srs.clean_settings({"fuzz": True})
+    rng = random.Random(7)
+    dues = set()
+    for _ in range(30):
+        card = {**srs.new_card(), "state": "learned", "interval": 20.0, "due": "2026-12-01", "last": "2026-11-30", "again": True,
+                "reviews": [{"at": "2026-11-30T10:00:00", "remembered": False, "kind": "review", "interval": 20.0, "due": "2026-11-30"}]}
+        srs.answer(card, True, D, settings, "2026-12-01T10:00:00", "review", rng=rng)
+        dues.add(card["due"])
+    assert len(dues) > 1

@@ -136,7 +136,7 @@ def answer(card: dict[str, Any], remembered: bool, today: _dt.date, settings: di
         return card
     if card["again"]:  # re-review of a card forgotten earlier
         if remembered:
-            card.update(again=False, due=due_date(today, card["interval"]), last=day(today))
+            card.update(again=False, due=due_date(today, card["interval"], settings, rng), last=day(today))  # varied too
         else:  # forgotten twice: down to one day
             card.update(interval=RESET_INTERVAL, due=day(today), last=day(today))
         _log(card, at, remembered, "rereview" if kind == "review" else kind, text)
@@ -365,6 +365,11 @@ def queue(store: dict[str, Any], today: _dt.date, order: dict[str, int], new_lef
 # The line of Practice: what each deck gives, and the line across decks
 
 
+def last_answers(lines: list[tuple[str, dict[str, Any]]]) -> dict[str, dict[str, tuple[str, bool]]]:
+    """The last answer of each card, by deck, as ``deck_line`` noted it: its time, and whether it was a miss."""
+    return {deck: line.get("last", {}) for deck, line in lines}
+
+
 def deck_line(store: dict[str, Any], today: _dt.date, order: dict[str, int], known: set[str]) -> dict[str, Any]:
     """What one deck gives Practice today, as plain data: its counts (``counts``), how many new cards it showed
     today (``new_done``) and its cards by kind, each as ``(due, key, pid)``: ``key`` orders cards within a kind
@@ -376,7 +381,10 @@ def deck_line(store: dict[str, Any], today: _dt.date, order: dict[str, int], kno
         kind = kind_of(card, today)
         key = shuffle_key(pid, today) if kind in ("due", "first") else card["reviews"][-1]["at"] if card["reviews"] else ""
         kinds[kind].append((card["due"] or "", key, pid))
-    return {"counts": counts(store, today, known), "new_done": new_today(store, today), "kinds": kinds}
+    # each card's last answer: its time, and whether it was a miss
+    last = {pid: (str(c["reviews"][-1]["at"]), not c["reviews"][-1].get("remembered"))
+            for pid, c in store["cards"].items() if pid in known and c["reviews"]}
+    return {"counts": counts(store, today, known), "new_done": new_today(store, today), "kinds": kinds, "last": last}
 
 
 def join_lines(lines: list[tuple[str, dict[str, Any]]], today: _dt.date, new_per_day: int | None,
@@ -406,6 +414,14 @@ def join_lines(lines: list[tuple[str, dict[str, Any]]], today: _dt.date, new_per
     total["new"] = len(fresh) + len(later)
     line = sorted(kinds["due"]) + sorted(kinds["again"], key=lambda t: t[1]) + fresh \
         + sorted(kinds["first"], key=lambda t: t[1]) + later
+    # The card just forgotten does not come straight back while another card waits: one other card comes between
+    # (the owner's rule). With several forgotten cards they already take turns.
+    answered = {(deck, pid): seen for deck, cards in last_answers(lines).items() for pid, seen in cards.items()}
+    latest = max((at for at, _ in answered.values()), default="")
+    if len(line) > 1:
+        at, missed = answered.get((line[0][2], line[0][3]), ("", False))
+        if missed and at == latest:
+            line[0], line[1] = line[1], line[0]
     total["learned_today"] = len(kinds["first"])  # learned today, waiting for the first review: not "due"
     total["due"] -= len(kinds["first"])
     total["offered"] = len(line)

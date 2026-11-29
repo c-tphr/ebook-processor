@@ -508,7 +508,8 @@ A question becomes a **card** when you meet it at its checkpoint. From then on i
 - Remembered multiplies the card's interval. An overdue card is credited with the time it actually waited.
 - Forgot shortens the interval without resetting it and sends the card to the **re-review** queue, after the cards that are due. Remembered there, it keeps the shortened interval. Forgotten there again, it drops to one day.
 - A card **joins the schedule the first time you remember it**, at its checkpoint or in Practice, and is due for its first review the same day. Until then it is a **new** card: missed or skipped at its checkpoint, it stays new.
-- Due dates are varied slightly, so that cards learned together do not always come back together.
+- Due dates are varied slightly, so that cards learned together do not always come back together. The variation shows from intervals of about ten days on, and applies to a card remembered in re-review too.
+- A card you just forgot does not come back at once while another card waits: at least one other card comes between.
 - Meeting a card early, by rereading its section, changes its schedule only if it was due.
 
 A session shows the most overdue cards first (cards due the same day in random order), then re-reviews, then new cards, then the first reviews of cards learned that day. Questions of sections you have not read never appear. You can type your recall before revealing the answer, open the supporting passage from the book, and jump to reread the section.

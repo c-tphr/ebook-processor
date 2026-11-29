@@ -382,9 +382,12 @@ def deck_line(store: dict[str, Any], today: _dt.date, order: dict[str, int], kno
         kind = kind_of(card, today)
         key = shuffle_key(pid, today) if kind in ("due", "first") else card["reviews"][-1]["at"] if card["reviews"] else ""
         kinds[kind].append((card["due"] or "", key, pid))
-    # each card's last answer: its time, and whether it was a miss
-    last = {pid: (str(c["reviews"][-1]["at"]), not c["reviews"][-1].get("remembered"))
-            for pid, c in store["cards"].items() if pid in known and c["reviews"]}
+    # each card's last answer in Practice (not at a checkpoint): its time, and whether it was a miss
+    last = {}
+    for pid, card in store["cards"].items():
+        mine = [r for r in card["reviews"] if r.get("kind") != "checkpoint"] if pid in known else []
+        if mine:
+            last[pid] = (str(mine[-1]["at"]), not mine[-1].get("remembered"))
     return {"counts": counts(store, today, known), "new_done": new_today(store, today), "kinds": kinds, "last": last}
 
 

@@ -58,7 +58,9 @@ def guarded(real: type, tools: set[str]) -> type:
     class Guarded(real):  # type: ignore[misc, valid-type]
         def __init__(self, args: Any, *more: Any, **how: Any):
             first = _first_word(args, bool(how.get("shell")))
-            found = shutil.which(first) if first else None
+            # which() finds a program on PATH; on Windows it also needs an ending (.exe, .cmd), so a path that
+            # exists is taken as it is, whatever its name
+            found = (shutil.which(first) or (first if os.path.isfile(first) else None)) if first else None
             if found is not None and os.path.realpath(found) in tools:
                 raise AssertionError(f"a test tried to start {found}: no test asks a real model. Give the run a stand-in "
                                      "(tests/scripted.py), or runner.default_backend one (tests/helpers.py: scripted_tools).")

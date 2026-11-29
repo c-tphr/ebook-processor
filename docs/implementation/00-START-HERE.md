@@ -103,12 +103,76 @@ Stop and report, without building further, when: a step needs a real model, a re
 
 ## 5. The order of work
 
-(To be completed when the five parts are checked against each other.)
+One sequence for everything. A package may start when the packages named in its "Depends on" or in its part's "Order" are done. Within a line of this table the packages are independent of each other unless the part says otherwise.
+
+| Step | Packages | Why here |
+| --- | --- | --- |
+| 1 | A1 | It closes a proven hole in the released code and needs nothing |
+| 2 | A2, A3 | The guards of the tests, then the shorter waits. Everything later runs the suite many times |
+| 3 | A4, A5, A6, A7, A8 | The tests that guard the data, the lint, the contract, the kept library |
+| 4 | A9, then A10, then A11 to A15 | Errors become sentences. A9 before A10: both edit `Runs._work` |
+| 5 | B1, B2 | One stand-in; no proxy |
+| 6 | B3, B4, B5, B6, then B7 | Who works in a library: one implementer, in this order |
+| 7 | B8, B9, B10 | Progress, signals, Windows |
+| 8 | C1, C2, C3 | Stored files |
+| 9 | C4, then C5 | The reader's state: one implementer |
+| 10 | C6, then C7, C8, C9, C11 | The practice line moves first; then the rules that change it |
+| 11 | C10, C12, C13 | Keys, permissions, small fixes |
+| 12 | D1, D2, D3, D4 | Nothing paid for nothing |
+| 13 | D5, then D6, D7, then D8 with D9, then D10 | What a run records and reads; one new instructions version for D8 and D9 together |
+| 14 | D11, D12, D13, D14, D15 | Security and odd input |
+| 15 | E1, E2, E3, E4, E5, E6, E7 | The pages |
+| 16 | E8, then E9, then E10, E11 | Speed |
+| 17 | E12, E13, E14, E15, E16 | Tidiness. E14 never in one commit with E8 |
+| 18 | B11, B12, B13 | Updating, installing, staying awake. They can be done at any time after step 4; they are here so that the README is written once |
+| 19 | E17 | The rename, after everything that writes sentences |
+| 20 | E18 | The documents, last |
+
+Places where two or more packages edit the same code, and the order that follows:
+
+| Code | Packages, in order |
+| --- | --- |
+| `tests/helpers.COMMAND`, `tests/conftest.py` | A2, A3, B1 |
+| `Runs._work` | A9, A10, A11, B13 |
+| `Handler.dispatch` and `answer_for` | A10, A11; nobody edits `dispatch` afterwards |
+| `client.lock_holder`, `update.servers`, `serve` | B2, B3, B4, B5, B6, B7 |
+| `reading.merge_state`, `reading.clean_state`, `Questions._forget_answers` | C4, C5 |
+| `Study.practice`, `srs.queue`, `srs.new_today` | C6, C7, C8, C9, C11 |
+| `Library.adopt`, `Runs.create`, `Library.import_prepared` | A1, E9, E10 |
+| The Add form in `index.html` | D2, D10, D13, E7 |
+| `web/questions.py` | A10, C4, E14 |
+| Every user-facing sentence | E17 last |
 
 ## 6. What only the owner can check
 
-(To be completed from the parts: the checks on a real Mac, on Windows, and with a real model.)
+These cannot be done in a session that has no real model, no Mac and no Windows machine. Build and test with the stand-in and CI, and list in your report which of these are now waiting.
+
+| Check | What it settles | Where the detail is |
+| --- | --- | --- |
+| A real run of one book after D5 is in | How often second tries happen and what they cost. It is the first step of the check-and-revise project | `CONSOLIDATED.md` section 7 (N1); `FOLLOWUP-model-pipeline.md` section 5 |
+| Five minutes on the Mac | How long `serve` takes to start (B10: whether the tools must be asked side by side); what forced writes cost for `reading.json` (C12); certificates with the installed Python (D15); the install script (B12) | `CONSOLIDATED.md` section 7 (N2); `FOLLOWUP-systems-install-update.md`, the five-minute list |
+| Which form of the option Claude Code accepts with `-p` | D12 (figures mode) | `CONSOLIDATED.md` section 7 (N8) |
+| The firmware's reading of a chapter split into runs | Whether the held half of D14 (split a one-paragraph chapter) and the reader's missing text can be built | `CONSOLIDATED.md` section 7 (N5) |
+| A batch overnight | B13 (the computer stays awake) | |
+| One library on two computers through the owner's sync program | B7: whether 15 and 60 seconds are enough | |
+| The branch `beta` on GitHub | B11 needs it before it reaches `main`. Creating or moving a branch on GitHub is the owner's step, or needs the owner's word | |
+| Windows itself | B10, B12, A14, D15 beyond what CI's Windows job runs | |
+| Real messages of the model tools | A15: add each real message to the table when it is met | |
 
 ## 7. Where every item went
 
-(To be completed: every K item of `CONSOLIDATED.md` and every answer of the owner, with the part and the work package.)
+Each part ends with a trace table: every K item of `CONSOLIDATED.md` and every answer of the owner, with its package or the reason it is not built. In short:
+
+| Items | Part |
+| --- | --- |
+| K1, K2, K4 to K17, K19 to K23 (server), K25, K28, K29, K52, K82; Q1 (the rules), Q25, Q34 | A |
+| K3, K51, K53 to K59, K117 to K119; Q4, Q30 to Q33 | B |
+| K27, K30 to K42, K46 to K50, K120, K122, K126; Q1, Q2, Q3, Q9, Q11 to Q17 | C |
+| K60 to K78, K81, K83 to K89, K91 to K101; Q5, Q6, Q7, Q8, Q10, Q19 | D |
+| K18, K23 (page), K24, K26, K43 to K45, K79, K80, K90, K102 to K116, K121, K123 to K125, K127, K128; Q18, Q20 to Q24, Q26 to Q29 | E |
+
+Not built anywhere, and why: K27 and K31 (the owner needs no protection between versions); K59 (the owner: both run); K68 and the stricter halves of K70, K74, K76 (held for the check-and-revise project); K80 and K105 (dropped by a red team); K81 (the owner: no key); K91 step 2 and K93 (wait for the firmware check); K113 (not now); K128 (done in another shape). `DEFERRED.md` holds what the owner wants to return to: salvage of a damaged file, scripts that are not Latin, and the check-and-revise project.
+
+## 8. The record of the work
+
+Keep `docs/implementation/PROGRESS.md` as you go: one row per package with its state (done, partly done, not started, blocked), the commits, the CI run that passed, and one line on anything that differed from the plan. Update it in the same commit as the package. Whoever checks the work reads this file first.

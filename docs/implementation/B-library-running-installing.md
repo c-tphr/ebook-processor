@@ -53,7 +53,7 @@ Order: B1 (after A2 and A3), B2, then B3 to B6 as one piece of work by one imple
 ### B3. A mark or a record is removed only on proof
 
 - **Goal.** A file that says "a program is working here" is believed until there is proof that the program is gone. It is never removed because an answer was slow.
-- **Traces to.** K53 parts 1, 2 and 6, fault B35; `PLAN-performance.md` R3; **`REDTEAM-performance.md` on R3 and R2, which replaces the plan's fix**; `FOLLOWUP-security.md` X12.
+- **Traces to.** K53 parts 1, 2 and 6, faults B35, B49; `PLAN-performance.md` R3; **`REDTEAM-performance.md` on R3 and R2, which replaces the plan's fix**; `FOLLOWUP-security.md` X12.
 - **Today.** `client.lock_holder(data)` believes `terminal.json` whenever `update.alive(pid)` is true, whatever program now has that process number: a mark left by a killed command blocks the library (`library` exits 1, `continue` waits without end, the app refuses Continue and Delete). `update.servers()` removes the record of an app whose port did not answer the one look of `update.listening`, also when the app is only busy or stopped for a moment; a record read while it is being written is removed too. `update.write_record` writes the file and then calls `chmod(0o600)`.
 - **Change.** One function, for the mark and for the record: `gone(pid, port, data) -> bool`. It is true only when one of these is shown: the process does not exist; a connection to `127.0.0.1:port` is refused; or `GET /api/info` on the port answers and names another library folder (compare with `os.path.samefile`) or is no app of this tool. No answer in time, a slow answer, or an error while reading the file is not proof: the mark stays. `lock_holder` and `servers` use it. A record or mark that cannot be parsed is left alone when it is younger than five seconds (it is being written) and treated as gone only after that. Both files are written through a temporary file in the same folder and moved into place; the folder of the records is made with mode `0700` and the file is created with `0600` (`os.open` with the mode), not changed afterwards.
 - **Do not.** Do not build `PLAN-performance.md` R3 as it is worded (a probe with a short time limit and a two-second cache): the red team showed that a command stopped for a moment (SIGSTOP) loses its mark after about 19 seconds, and the book is then processed twice; the cache fails an existing test; a port taken over by another web server keeps the mark for ever.
@@ -76,7 +76,7 @@ Order: B1 (after A2 and A3), B2, then B3 to B6 as one piece of work by one imple
 
 ### B5. `update` sees a command at work; a run reads its instructions once
 
-- **Traces to.** K53 part 5, fault B57; `FOLLOWUP-systems-install-update.md` Y11.
+- **Traces to.** K53 part 5, fault B31; `FOLLOWUP-systems-install-update.md` Y11.
 - **Today.** `update.busy()` asks running apps only. A command that works in a library by itself (`terminal.json`) is not seen: `update` changes the files under it. The instruction files (`ebook_processor/instructions/*.md`) are read again at every call, so that command goes on with old code and new instructions.
 - **Change.** `update` (and `beta`) also look at `lock_holder` for the default library and for every library a record names, and refuse without `--force`: "A command in a terminal is processing books (process PID). Wait for it, or use --force." `prompts` reads each instruction file once per process (a module-level cache keyed by name), so that a run uses one version from start to end.
 - **Tests.** `update` with a living mark refuses and changes nothing (the test's git checkout fixture); an instruction file changed on disk during a stand-in run does not change the system text of later calls of that run.
@@ -109,7 +109,7 @@ Order: B1 (after A2 and A3), B2, then B3 to B6 as one piece of work by one imple
 
 ### B8. A command's progress shows in the app
 
-- **Traces to.** K54, fault B33; `PLAN-performance.md` R8; `REDTEAM-performance.md` on R8 (the plan's first rule changes nothing in the first model call).
+- **Traces to.** K54, fault B77; `PLAN-performance.md` R8; `REDTEAM-performance.md` on R8 (the plan's first rule changes nothing in the first model call).
 - **Today.** `job.json` is written at the start and the end of a run. An app that shows a command's book (`Jobs._look_elsewhere` reads the files) shows "Starting" for the whole run.
 - **Change.** `Runs._event` stores the entry at every event (about 21 small writes and 73 KB for a whole run). The library's row shows the share done for a running book (one line in `runRow`, `index.html`). Mend `tests/test_recovery.py::test_a_run_says_when_it_waits_for_the_network_and_when_it_goes_on`, which gives `_event` an entry without an id.
 - **Tests.** In the two-process test of `tests/test_cli_library.py` (a command with a gate), the app's `GET /api/jobs/<id>` shows the stage "draft" and its message while the command waits at its first model call. Fails today.
@@ -117,7 +117,7 @@ Order: B1 (after A2 and A3), B2, then B3 to B6 as one piece of work by one imple
 
 ### B9. A closed terminal ends the model call; Stop is seen at once
 
-- **Traces to.** K55, K56, faults B27 and B28; `FOLLOWUP-systems-install-update.md` Y5, Y6 (both imitated on Linux).
+- **Traces to.** K55, K56, faults B21, B60; `FOLLOWUP-systems-install-update.md` Y5, Y6 (both imitated on Linux).
 - **Today.** `serve` and `cli.main` handle Ctrl-C only. On SIGHUP (the terminal window is closed) or SIGTERM the process dies while the model tool, which runs in its own process group, goes on for up to 30 minutes and spends the plan. A Stop waits while `llm.Connection` does a name lookup with no time limit of its own (pressed at 1.5 s, seen at 21 s in the imitation).
 - **Change.** On POSIX, `serve` and `cli.main` install handlers for SIGHUP and SIGTERM that take the same path as Ctrl-C (`jobs.stop_all()`, then exit). `Connection`'s probe runs in a thread of its own; `lost()` returns the last answer at once and never blocks a cancel.
 - **Tests.** A command started with `tests/helpers.command` and a hanging stand-in program (`tests/programs.py`) gets SIGTERM: within five seconds the stand-in program is gone (`tests/programs.gone`) and the book is "stopped" and held. With `socket.getaddrinfo` patched to sleep 20 seconds, a cancel ends the call within two seconds. POSIX only.
@@ -125,7 +125,7 @@ Order: B1 (after A2 and A3), B2, then B3 to B6 as one piece of work by one imple
 
 ### B10. Windows: the restart, short tool calls; `serve` speaks first
 
-- **Traces to.** K57, K58, faults B54, B56; `FOLLOWUP-systems-install-update.md` Y3, Y9, Y10.
+- **Traces to.** K57, K58, faults B55, B56; `FOLLOWUP-systems-install-update.md` Y3, Y9, Y10.
 - **Change.** `update.restart(cmd)`: `os.execv` on POSIX; on Windows `sys.exit(subprocess.call(cmd))`, because `execv` there does not quote arguments and a space in the user's name or in `--data` breaks the restart. A helper `llm.run_short(cmd, timeout)` for the five short tool calls (`--version`, the model lists): on a time-out it ends the whole process tree (`taskkill /T /F` on Windows, the process group on POSIX), since with npm's `.cmd` scripts `subprocess.run` waits for the grandchild after its limit. `serve` prints "ebook-processor VERSION is starting ..." before it asks the tools.
 - **Do not.** Do not ask the tools side by side or listen before asking, unless the owner's check on the Mac shows a start of more than two seconds (START-HERE section 6): the owner left that out on 22 November.
 - **Tests.** In CI's Windows job: `restart` with a path that holds a space starts the given program (a stand-in). On every system: `run_short` with a stand-in program that starts a child and hangs returns within its limit and leaves no process.
@@ -142,7 +142,7 @@ Order: B1 (after A2 and A3), B2, then B3 to B6 as one piece of work by one imple
 
 ### B12. An install script; Windows itself in the README
 
-- **Traces to.** K117, K119, fault B58; `FOLLOWUP-systems-install-update.md` Y1, D2, D4; the owner's answers to Q32 (an install script) and Q31 (Windows itself is supported).
+- **Traces to.** K117, K119, fault B57; `FOLLOWUP-systems-install-update.md` Y1, D2, D4; the owner's answers to Q32 (an install script) and Q31 (Windows itself is supported).
 - **Today.** The README says `python3 -m pip install -e .`. That fails with Apple's Python 3.9, with Homebrew's Python and on Ubuntu under WSL (both refuse `pip` outside a virtual environment).
 - **Change.**
   1. `install.sh` at the repository's root, POSIX `sh`, for macOS, Linux and WSL. It finds a Python of 3.10 or later (`python3.13` down to `python3.10`, then `python3`; if none, it says which to install and stops); makes the environment `~/.ebook-processor/venv` (reused when it is there); runs `pip install -e <the repository>` in it; links `~/.local/bin/ebook-processor` to the environment's command; when `~/.local/bin` is not on `PATH`, prints the one line to add to the shell's start file; ends with `ebook-processor --version`. It can be run again at any time.

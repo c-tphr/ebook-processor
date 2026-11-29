@@ -79,7 +79,7 @@ Order: A1 first of all. Then A2, A3 (A3 before part B's B1: both edit `tests/hel
 ### A4. The weak tests are corrected and the missing ones written
 
 - **Goal.** A deliberate fault in the code that guards a reader's data or the owner's plan makes a test fail.
-- **Traces to.** K7, K8, K9; `FOLLOWUP-tests-and-documents.md` sections 2 to 5 (the table of deliberate changes names each gap: E1, O1 to O5, L1 to L5, U1, U5, U9, P4, P7, T3 to T8, V4, C2, C3, S3, G6, G10, D8, and the rows of its section 3).
+- **Traces to.** K7, K8, K9, fault B84; `FOLLOWUP-tests-and-documents.md` sections 2 to 5 (the table of deliberate changes names each gap: E1, O1 to O5, L1 to L5, U1, U5, U9, P4, P7, T3 to T8, V4, C2, C3, S3, G6, G10, D8, and the rows of its section 3).
 - **Change.** Write each test of K7 through the product's own entry points (the routes of an app from `tests/webapp.py`, `cli.main`), never by writing a state file by hand. Correct each row of K8 (assertions that can never fail: `tests/test_cli_library.py` at the `or` in the batch-order test and the other eight places; `tests/test_batch.py` times to the second; every assertion of `firmware_format_ok` that only ever sees True: add one run whose build fails). K9: `tests/test_vault_web.py` computes its expected day with `astimezone()`; `tests/test_update.py` uses the `checkout` fixture where it needs a git checkout; fixed sleeps become waits for a condition.
 - **Tests that wait for their fix.** A test that fails today because of a real fault is written in the package that mends the fault, not here: "Continue all" after a clean stop (A9); a refused import leaves no folder (part E, E9); a question's number given out again (part C, C4); two commands and a mark being written (part B, B3); the 5,000 kept answers (replaced by part C, C5).
 - **Verification.** For ten of the new tests, chosen across the areas, repeat the reviewer's deliberate change in a scratch copy and see the new test fail. Say which ten in the report.
@@ -140,7 +140,7 @@ Order: A1 first of all. Then A2, A3 (A3 before part B's B1: both edit `tests/hel
 ### A10. One base class for errors, one place per surface that words them
 
 - **Goal.** No error meant for the user ends as a traceback on the command line or as "Unexpected error" on a page.
-- **Traces to.** K12, K13, K15, faults B52 and B53; `PLAN-architecture.md` A1 steps 1 to 5; `REDTEAM-architecture.md` on A1 (dry run green, with corrections).
+- **Traces to.** K12, K13, K15, fault B52; `PLAN-architecture.md` A1 steps 1 to 5; `REDTEAM-architecture.md` on A1 (dry run green, with corrections).
 - **Today.** Fourteen kinds of error carry a sentence for the user (`PipelineError`, `SettingsError`, `SteerError`, `EditError`, `EpubError`, `SourceError`, `BackendError` and its subclasses, `VaultError`, `LibraryError`, `ApiError` and others). `Handler.dispatch` (`web/server.py`) and `cli.main` each catch a list of them, and the lists are not complete: `estimate --purpose <over 2,000 characters>` ends in a `SteerError` traceback; `--purpose @FILE` with a file that is not UTF-8 ends in `UnicodeDecodeError`; "Save and check", "Rewrite" and "the model picks the passage" answer `500 Unexpected error: BackendUnavailable(...)` because `Questions._models` is called outside `_asked` (`web/questions.py`).
 - **Change.**
   1. New `ebook_processor/errors.py`: `class UserError(Exception)` with an optional `status: int | None` and `code: str | None`. Each of the fourteen classes gets `UserError` as a base (keep each class where it is; change only its base).
@@ -156,7 +156,7 @@ Order: A1 first of all. Then A2, A3 (A3 before part B's B1: both edit `tests/hel
 ### A11. Codes where a page decides; a full disk
 
 - **Goal.** A page decides on a code, not on the words of a sentence; a full disk is said plainly.
-- **Traces to.** K25, K23 (server half), fault B31; `PLAN-pages-and-functionality.md` U5 part B; `PLAN-performance.md` R5; `REDTEAM-performance.md` on R5.
+- **Traces to.** K25, K23 (server half), fault B36; `PLAN-pages-and-functionality.md` U5 part B; `PLAN-performance.md` R5; `REDTEAM-performance.md` on R5.
 - **Change.**
   1. `answer_for` adds `code` for: an unknown route (`no_route`), an unknown book (`no_book`), a held file of the Add form that is gone (`held_gone`), a note changed on disk (`changed_on_disk`). The reader's `init` in `reader.html` decides on `code === "no_book"`, not on the text "not found".
   2. An `OSError` with `errno.ENOSPC` (and `EDQUOT`) anywhere under a request becomes status 507 with code `disk_full` and the sentence "The disk is full. Free some space; then try again. A change that was being saved may be only partly written: the book's files are built again at the next change." It must not say that nothing was changed. The entry of the book gets `exports_stale: true` so that the next download or edit builds the files again. In `Runs._work`, a full disk holds back every waiting book, whatever tool it uses.
@@ -177,7 +177,7 @@ Order: A1 first of all. Then A2, A3 (A3 before part B's B1: both edit `tests/hel
 ### A13. One rule for what BOOK names, and the file's name
 
 - **Goal.** Every command that takes BOOK finds the book the same way, and the name of the file it was made from works too.
-- **Traces to.** K16, Q25 (the owner's answer: also the end of the id or the file's name, when it fits one book only).
+- **Traces to.** K16, fault B53, Q25 (the owner's answer: also the end of the id or the file's name, when it fits one book only).
 - **Today.** `client.find_book` takes an id or a part of a title. `cmd_rebuild` (`cli.py`) treats any existing directory as a run and never asks the library; `cli_questions.opened` asks the library unless the directory holds `work/state.json`.
 - **Change.** One function `client.find_book(library, name)` with this order: (1) the full id; (2) a title equal to the name; (3) the name of the file the book was made from (`job["file"]`), with or without its ending; (4) the end of an id (`...-fixture`); (5) a part of a title. At each step, one match is the answer, and more than one stops with the list of the books that fit and their ids. `cmd_rebuild` uses the rule of `opened`: a directory that holds a run is a folder book, anything else is asked of the library.
 - **Tests.** `questions fixture` finds the book made from `fixture.epub`; a word that fits two books by file name lists both and changes nothing; `rebuild NAME` with a directory of that name that holds no run goes to the library.
@@ -186,14 +186,14 @@ Order: A1 first of all. Then A2, A3 (A3 before part B's B1: both edit `tests/hel
 
 ### A14. Output that a Windows console or a pipe cannot encode
 
-- **Traces to.** K19, fault B55; `FOLLOWUP-systems-install-update.md` Y7 (imitated on Linux with cp1252).
+- **Traces to.** K19, fault B54; `FOLLOWUP-systems-install-update.md` Y7 (imitated on Linux with cp1252).
 - **Change.** At the start of `cli.main`: for `sys.stdout` and `sys.stderr`, when the stream has `reconfigure` and its encoding is not UTF-8, call `reconfigure(errors="backslashreplace")`. `update.git` and `run_epubcheck` decode with `encoding="utf-8", errors="replace"`.
 - **Tests.** Run `cli.main(["library"])` on a library whose book has a title with "ő" and "→", with `sys.stdout` replaced by a `TextIOWrapper(BytesIO(), encoding="cp1252")`: exit 0, no exception.
 - **Size.** Small.
 
 ### A15. The model tools' messages
 
-- **Traces to.** K20, K21, K22, fault B24; `FOLLOWUP-model-pipeline.md` M3, M18; `FOLLOWUP-systems-install-update.md` Y17.
+- **Traces to.** K20, K21, K22, faults B23, B24, B25, B62; `FOLLOWUP-model-pipeline.md` M3, M18; `FOLLOWUP-systems-install-update.md` Y17.
 - **Today.** `llm._classify` turns a tool's message into `UsageLimitError`, a temporary error or a hard error by patterns. "Rate limit reached" is taken for the plan's usage limit; a Codex "429 Too Many Requests" fails the run; "error_max_structured_output_retries" is tried three more times; "unknown option" from an old Claude Code is a bare failure. `llm.extract_json` gives up when prose after the JSON holds a brace.
 - **Change.** As K20 to K22: for Claude, look at status 429 and the word "rate" before the plan's own words, and treat it as temporary; for Codex add `429` and "too many requests" to the temporary pattern; allow one more try at most for a failed structured reply; "unknown option" becomes "Claude Code VERSION is too old for this tool. Update it (`claude update`, or `brew upgrade claude-code`) and try again."; `extract_json` tries `json.JSONDecoder().raw_decode` from each `{` in turn.
 - **Tests.** A table of messages in `tests/test_llm_messages.py` with the class each must give. The messages are written by hand today; add each real one when it is met (START-HERE section 6).

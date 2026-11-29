@@ -33,7 +33,7 @@ Order: C1, C2, C3; then C4 and C5 by one implementer, one after the other (they 
 ### C1. A stored file that cannot be used is copied aside, and the book's page says so
 
 - **Goal.** When a file of the reader's work cannot be used, nothing writes over it before a copy exists, and the reader is told.
-- **Traces to.** K30, K32, faults B1 to B3; the owner's answer to Q1 (copy and say so; no protection between versions; salvage is in `DEFERRED.md`); `REDTEAM-architecture.md` on A7 (a move races: 482 of 800 reads failed; a copy does not).
+- **Traces to.** K30, K32, fault B1; the owner's answer to Q1 (copy and say so; no protection between versions; salvage is in `DEFERRED.md`); `REDTEAM-architecture.md` on A7 (a move races: 482 of 800 reads failed; a copy does not).
 - **Today.** `store.load_json(path, version, empty, valid)` returns `empty()` when the file is not JSON, is of another version or fails `valid`. The next save writes the empty state over the file. This holds for `notes.json`, `srs.json`, `process.json`, the notes' questions file and, through their own loaders, `reading.json` (`reading.load_state`) and `reader-settings.json` (`Library.ui_settings`).
 - **Change.**
   1. `store.keep_aside(path) -> Path | None`: when `path` exists and cannot be used, copy it to `<name>.unreadable-<first 8 hex digits of the SHA-256 of its bytes><ending>` in the same folder, unless that copy is there already. Copy through a temporary file and `os.replace`. Never move or delete the original. Print one line to the standard error: "FILE could not be read. A copy is kept at COPY."
@@ -47,7 +47,7 @@ Order: C1, C2, C3; then C4 and C5 by one implementer, one after the other (they 
 
 ### C2. One bad card or grade leaves Practice and the notebook working
 
-- **Traces to.** K33, fault B6; study-D10 (with a script).
+- **Traces to.** K33, fault B3; study-D10 (with a script).
 - **Today.** A card without `reviews`, or a grade or attempt of an unexpected shape, makes `GET /api/practice` or the notebook answer 500 for every book.
 - **Change.** As study-D10 says: `srs.load` gives each card the members it lacks (`new_card()` as the base) and drops an entry that is not a dictionary; `reading.clean_state` already drops malformed grades and attempts at a save: do the same at a load, in `reading.load_state`. A dropped entry counts as a file that could not be fully used: call `store.keep_aside` first (C1).
 - **Tests.** The script of study-D10 as a test: one malformed card in one of two books; Practice still serves the other cards and the good cards of that book.
@@ -64,7 +64,7 @@ Order: C1, C2, C3; then C4 and C5 by one implementer, one after the other (they 
 ### C4. Deleted questions, removed questions, start-overs and old tabs
 
 - **Goal.** No old answer shows under a new question, no grade comes back from an old tab, and a forgotten tab cannot move the reader back.
-- **Traces to.** K36 to K39, faults B7 to B9, B12; study-D6 to study-D9 (each with a script); table 6.9 (study-D9: keep the answers of a question that left the book, and do not count them); the owner's answer to Q2 (the tab that read last wins).
+- **Traces to.** K36 to K39, faults B6 to B9; study-D6 to study-D9 (each with a script); table 6.9 (study-D9: keep the answers of a question that left the book, and do not count them); the owner's answer to Q2 (the tab that read last wins).
 - **Today.**
   - K36: a deleted question's number is free again: the next question added to that section gets the same id and the notebook shows the old answers under it (`editing.add` takes the next free number; `Questions._forget_answers` leaves `x_attempts`).
   - K37: answers of a question that left the book are dropped at the next save (`reading._merge_attempts` with `known`), but its grade stays: the book's page counts 2 answered, the notebook lists 1.
@@ -106,7 +106,7 @@ Order: C1, C2, C3; then C4 and C5 by one implementer, one after the other (they 
 
 ### C7. The daily limit and the "Practice N" count say what Practice offers
 
-- **Traces to.** K40, K41, K42, faults B13, B11; study-D3, study-D5, study-D4; the owner's answer to Q12 (the limit counts every new card shown for the first time that day).
+- **Traces to.** K40, K41, K42, faults B11, B12, B13; study-D3, study-D5, study-D4; the owner's answer to Q12 (the limit counts every new card shown for the first time that day).
 - **Today.** `srs.new_today(store, today)` counts reviews of kind "new" that were remembered, per deck; `Study.practice(only=...)` counts the limit per page, so with a limit of 2 four new cards were learned through two book pages. A new card that is forgotten does not use the limit (17 different new cards in a day under a limit of 5). The "Practice N" on the library and a book's page (`Library._study`, `srs.counts`) ignores the limit and counts cards of questions that left the book. `PUT /api/practice/settings` turns a value out of range into the default silently.
 - **Change.**
   1. Q12: `new_today` counts every card whose first review of kind "new" is today, remembered or not.
@@ -161,7 +161,7 @@ Order: C1, C2, C3; then C4 and C5 by one implementer, one after the other (they 
 
 ### C12. Files are readable by the owner's account only; writes are forced to disk
 
-- **Traces to.** K46, K47, faults B14, B43; `PLAN-performance.md` R6, R7; `REDTEAM-performance.md` on both; the owner's answer to Q9: everything the tool writes is readable by the owner's account only, the notes included.
+- **Traces to.** K46, K47, faults B39, B50; `PLAN-performance.md` R6, R7; `REDTEAM-performance.md` on both; the owner's answer to Q9: everything the tool writes is readable by the owner's account only, the notes included.
 - **Today.** `store.write_bytes` writes through `tempfile.mkstemp`, so its files are `0600`. `Vault._write` (`vault.py`) writes notes through its own temporary file with the usual mode. The Anki deck (`exports.py`) is `0644`. `prep/build.py` sets a built EPUB to `0o666 & ~umask`. `store.write_bytes(sync=True)` forces a write to disk only where a caller asks.
 - **Change.**
   1. One helper `store.private(path)`: `os.chmod(path, 0o600)` on POSIX, nothing on Windows. Every file the tool writes goes through `store.write_bytes` or calls the helper: the notes (`Vault._write` gets the five tries of `store.put_in_place`, a forced write and the helper), the deck, the built EPUBs (`prep/build.py`, with its line in `prep/__init__.py`), the report and the cards' text file. New folders of a book and of the records are made `0700`.
@@ -173,7 +173,7 @@ Order: C1, C2, C3; then C4 and C5 by one implementer, one after the other (they 
 
 ### C13. Smaller robustness fixes
 
-- **Traces to.** K48, K49; `PLAN-performance.md` R9; `REDTEAM-performance.md` missed-5; study-D14.
+- **Traces to.** K48, K49, faults B37, B38; `PLAN-performance.md` R9; `REDTEAM-performance.md` missed-5; study-D14.
 - **Change.** As K48: a marker file while a book's outputs are built, and `exports_stale` for an entry whose marker is still there at the next start; `.tmp-*` files older than a day are removed at the start; the path of a `job.json` that is not JSON is printed; the source file of a book is copied through a temporary file and moved into place. K49: one line in the docstring of `srs.py` about a card of the first version without `last`.
 - **Tests.** A build cut off in the middle (raise inside the build) leaves the entry stale and the next download builds again; an old `.tmp-` file is gone after a start.
 - **Size.** Small.

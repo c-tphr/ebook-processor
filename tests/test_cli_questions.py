@@ -589,7 +589,10 @@ def test_an_ephemeral_question_is_changed_in_the_editor_before_it_is_kept(make_k
     capsys.readouterr()
     assert kit.q("keep", "s0001-e2") == 0
     assert capsys.readouterr().out == "Nothing was kept. s0001-e2 is an ephemeral question as before.\n" and kit.state()["ephemeral"][1]["promoted"] is None
-    editor("")
+    editor("")                                                  # closed at once (D15): an offered wording is not kept
+    assert kit.q("keep", "s0001-e2") == 0
+    assert "The editor closed at once. Nothing was changed." in capsys.readouterr().err and kit.state()["ephemeral"][1]["promoted"] is None
+    editor("import time; time.sleep(1.2)")                      # read for a moment, and saved as it is
     assert kit.q("keep", "s0001-e2") == 0
     assert kit.question("c0001-p4")["prompt"] == "Who knows that the letter Tomas carries was forged?" and drafts(tmp_path) == []
 
@@ -848,7 +851,7 @@ def test_a_question_is_added_and_a_rewrite_is_kept_through_the_editor(make_kit, 
     editor("text = ''")
     assert kit.q("rewrite", "c0005-p1", "--wish", "make it harder") == 0
     assert capsys.readouterr().out.endswith("Nothing was changed: c0005-p1 is as it was.\n") and kit.state() == before
-    editor("")                                                  # the rewrite as the model wrote it, saved as it is
+    editor("import time; time.sleep(1.2)")                      # the rewrite as the model wrote it, read and saved as it is
     assert kit.q("rewrite", "c0005-p1", "--wish", "make it harder") == 0
     assert kit.question("c0005-p1")["answer"].endswith("(as asked: make it harder)") and drafts(tmp_path) == []
 

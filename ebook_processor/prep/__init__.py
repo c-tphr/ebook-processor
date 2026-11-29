@@ -29,6 +29,9 @@ were. Paths in the docstrings below are those of the other repository: its ``too
   document of the spine with a method other than a font's obfuscation) is refused with ``DRM``. A document listed
   twice in the spine is read once; ``Book.warnings`` (new) says so.
 - ``draft.py``, ``check_draft``: a block without words may lie outside every section.
+- ``epubcheck.py``: the download of EPUBCheck uses ``sources.fetch.tls_context`` (``certifi`` where the system
+  has no certificates); ``find_java`` knows ``java.exe`` under ``JAVA_HOME`` and macOS's ``/usr/bin/java`` stub
+  without a Java, each with a sentence.
 - ``epub.py``, ``_parse_member``: a chapter of the spine is read as UTF-8, as EPUB requires. One that declares
   another encoding over UTF-8 bytes is read as UTF-8 with a warning (``Book.warnings``); one that is not UTF-8 is
   refused with a sentence.

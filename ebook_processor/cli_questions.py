@@ -31,6 +31,7 @@ import shlex
 import subprocess
 import sys
 import tempfile
+import time
 from pathlib import Path
 from typing import Any, Callable, Iterator
 from urllib.parse import quote
@@ -38,7 +39,7 @@ from urllib.parse import quote
 from . import client, editing, runner
 from .cli_library import ask
 from . import forms as qforms
-from .llm import BackendError
+from .llm import BackendError, find_program
 from .pipeline import STATE_FILE
 from .prompts import CRITERIA_WORDS
 from .settings import Settings
@@ -560,6 +561,8 @@ def editor_command() -> list[str]:
         parts = [p[1:-1] if len(p) > 1 and p[0] == p[-1] and p[0] in "\"'" else p for p in parts]
     if not parts:
         raise editing.EditError("VISUAL or EDITOR names no editor.")
+    if os.name == "nt":  # code or subl from npm or an installer is a .cmd script: it is started by its full path
+        parts[0] = find_program(parts[0]) or parts[0]
     return parts
 
 
@@ -574,6 +577,7 @@ def through_editor(book: Any, text: str, apply: Callable[[str], Any], nothing: s
     path = Path(name)
     with os.fdopen(handle, "w", encoding="utf-8", newline="\n") as out:
         out.write(text)
+    began = time.monotonic()
     try:
         done = subprocess.run([*command, name])
     except OSError as exc:
@@ -588,6 +592,12 @@ def through_editor(book: Any, text: str, apply: Callable[[str], Any], nothing: s
         path.unlink(missing_ok=True)
         raise editing.EditError(f"The editor ended with an error (exit status {done.returncode}). {nothing}")
     written = "\n".join(line for line in after.splitlines() if not line.startswith("#")).strip()
+    if unchanged_applies and after == text and time.monotonic() - began < 1:
+        # an editor that returns at once (one that opens a window and goes on, like "code" without --wait)
+        # did not give the person a chance: an offered wording is not taken as kept
+        path.unlink(missing_ok=True)
+        note("The editor closed at once. Nothing was changed.")
+        return None
     if not written or (not unchanged_applies and after.split() == text.split()):
         path.unlink(missing_ok=True)
         return None

@@ -92,3 +92,53 @@ def test_figures_mode_holds_claude_code_to_the_folder_of_the_pictures(form, tmp_
     llm.ClaudeCodeBackend(executable=exe).complete(role="draft", system="x", prompt="y", schema={"type": "object"})
     argv = json.loads(said.read_text(encoding="utf-8"))
     assert argv[argv.index("--tools") + 1] == "" and "--add-dir" not in argv                # no pictures: no tool at all
+
+
+def test_a_python_without_certificates_gets_certifis(monkeypatch):
+    """K98: the python.org Python on a Mac has none until its "Install Certificates" step has run."""
+    import ssl
+
+    import certifi
+
+    from ebook_processor.sources import fetch
+    loaded = []
+
+    monkeypatch.setattr(ssl.SSLContext, "get_ca_certs", lambda self, *a: [])
+    monkeypatch.setattr(ssl.SSLContext, "cert_store_stats", lambda self: {"x509_ca": 0})
+    monkeypatch.setattr(ssl.SSLContext, "load_verify_locations", lambda self, path=None, *a, **k: loaded.append(path))
+    fetch.tls_context()
+    assert loaded == [certifi.where()]
+
+
+def test_a_note_titled_in_decomposed_letters_is_found_by_its_composed_name(tmp_path):
+    """K99: a title made on HFS+ or a network share can come back in another Unicode form."""
+    from ebook_processor.vault import Vault
+    vault = Vault(tmp_path / "notes")
+    vault.ensure()
+    (tmp_path / "notes" / "Café notes.md").write_text("About the cafe at the harbour.", encoding="utf-8")
+    vault.refresh(force=True)
+    assert vault.resolve("Café notes") is not None
+
+
+@pytest.mark.parametrize("case", ["stub", "java_home"])
+def test_java_that_is_not_there_is_said_plainly(case, tmp_path, monkeypatch):
+    """K101: macOS's /usr/bin/java without a Java behind it, and a JAVA_HOME that holds no bin/java."""
+    import sys
+
+    from ebook_processor.prep import epubcheck
+    from tests.programs import make_program
+    monkeypatch.delenv("JAVA_HOME", raising=False)
+    if case == "stub":
+        stub = make_program(tmp_path / "bin", "java", "import sys\nprint('The operation couldn’t be completed. Unable to locate a Java Runtime.', file=sys.stderr)\nsys.exit(1)\n")
+        monkeypatch.setattr(sys, "platform", "darwin")
+        monkeypatch.setattr(epubcheck.shutil, "which", lambda name: stub)
+        monkeypatch.setattr(epubcheck, "STUB_JAVA", epubcheck.Path(stub).resolve())
+        with pytest.raises(epubcheck.EpubcheckUnavailable, match="This Mac has no Java"):
+            epubcheck.find_java()
+    else:
+        monkeypatch.setenv("JAVA_HOME", str(tmp_path / "jdk"))
+        with pytest.raises(epubcheck.EpubcheckUnavailable, match="there is no bin/java in it"):
+            epubcheck.find_java()
+        (tmp_path / "jdk" / "bin").mkdir(parents=True)
+        (tmp_path / "jdk" / "bin" / "java.exe").write_text("", encoding="utf-8")
+        assert epubcheck.find_java().endswith("java.exe")                          # Windows names it so

@@ -80,20 +80,36 @@ def cache_dir() -> Path:
     return Path(base) / "ebook-processor"
 
 
+STUB_JAVA = Path("/usr/bin/java")  # on macOS: a stub that runs an installed Java, or asks to install one
+
+
 def find_java() -> str:
     java_home = os.environ.get("JAVA_HOME")
-    if java_home and (Path(java_home) / "bin" / "java").is_file():
-        return str(Path(java_home) / "bin" / "java")
+    if java_home:
+        for name in ("java", "java.exe"):  # Windows names its program java.exe
+            if (Path(java_home) / "bin" / name).is_file():
+                return str(Path(java_home) / "bin" / name)
+        raise EpubcheckUnavailable(f"JAVA_HOME is {java_home}, and there is no bin/java in it. Set JAVA_HOME to the "
+                                   "folder of a Java installation, or unset it to use the java on PATH.")
     java = shutil.which("java")
     if not java:
         raise EpubcheckUnavailable("Java not found: set JAVA_HOME or put 'java' on PATH")
+    if sys.platform == "darwin" and Path(java).resolve() == STUB_JAVA:  # macOS's stub, with or without a Java behind it
+        try:
+            said = subprocess.run([java, "-version"], capture_output=True, text=True, timeout=30)
+        except (OSError, subprocess.TimeoutExpired):
+            said = None
+        if said is None or said.returncode != 0 or "Unable to locate a Java Runtime" in (said.stderr or ""):
+            raise EpubcheckUnavailable("This Mac has no Java: /usr/bin/java is only a stub that asks to install one. "
+                                       "Install a Java runtime (for example from adoptium.net), then try again.")
     return java
 
 
 def _download(url: str, target: Path) -> None:
     host = urllib.parse.urlsplit(url).hostname
     try:
-        with urllib.request.urlopen(url, timeout=120) as response, target.open("wb") as out:
+        from ..sources.fetch import tls_context  # certifi's certificates where the system has none
+        with urllib.request.urlopen(url, timeout=120, context=tls_context()) as response, target.open("wb") as out:
             shutil.copyfileobj(response, out)
     except urllib.error.HTTPError as exc:
         raise EpubcheckUnavailable(f"download of {url} refused by host {host}: HTTP {exc.code} {exc.reason}") from exc

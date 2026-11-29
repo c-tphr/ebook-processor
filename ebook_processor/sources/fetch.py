@@ -8,6 +8,7 @@ from __future__ import annotations
 import http.client
 import ipaddress
 import socket
+import ssl
 import time
 import urllib.error
 import urllib.parse
@@ -35,6 +36,16 @@ class Fetched:
     kind: str  # the content type, without its parameters
     charset: str | None
     url: str  # where the answer came from, after redirects
+
+
+def tls_context() -> ssl.SSLContext:
+    """The system's certificates; ``certifi``'s when the system has none for Python (the python.org Python on a
+    Mac, before its "Install Certificates" step), so that a web address can be fetched at all."""
+    context = ssl.create_default_context()
+    if not context.get_ca_certs() and not context.cert_store_stats().get("x509_ca"):
+        import certifi
+        context.load_verify_locations(certifi.where())
+    return context
 
 
 def private_address(ip: str) -> bool:
@@ -82,6 +93,9 @@ class _Public(urllib.request.HTTPHandler):
 
 
 class _PublicS(urllib.request.HTTPSHandler):
+    def __init__(self) -> None:
+        super().__init__(context=tls_context())
+
     def https_open(self, req):  # type: ignore[no-untyped-def]
         return self.do_open(_HTTPS, req, context=self._context)
 
@@ -113,7 +127,8 @@ def get(url: str, limit: int = PAGE_LIMIT, seconds: float = PAGE_SECONDS, public
     public = public_only or not is_private(urllib.parse.urlsplit(url).hostname or "")
     request = urllib.request.Request(url, headers={"User-Agent": AGENT, "Accept": accept,
                                                    "Accept-Language": "en,*;q=0.5", "Accept-Encoding": "gzip, deflate"})
-    opener = urllib.request.build_opener(_Guard(public), *([_Public(), _PublicS()] if public else []))
+    opener = urllib.request.build_opener(_Guard(public), *([_Public(), _PublicS()] if public else
+                                                            [urllib.request.HTTPSHandler(context=tls_context())]))
     until = time.monotonic() + seconds  # one limit of time for the whole answer, not for each read of it
     try:
         with opener.open(request, timeout=seconds) as reply:

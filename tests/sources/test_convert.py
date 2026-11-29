@@ -529,3 +529,15 @@ def test_a_saved_viewer_gives_the_page_of_its_frame_and_a_script_page_file_says_
               "<noscript>You need to enable JavaScript to run this app.</noscript><script src='/app.js'></script></body></html>")
     with pytest.raises(sources.SourceError, match="builds its text with JavaScript"):
         sources.convert("app.html", script.encode())
+
+
+def test_headings_in_plain_text_that_are_not_chapters() -> None:
+    """io-F10: a contents list, a sentence that starts like a heading, and lines in capitals that are speech."""
+    heads = [f"Chapter {i}" for i in range(1, 6)]
+    contents = "My Book\n\nContents\n\n" + "\n\n".join(heads) + "\n\n" + "\n\n".join(f"{h}\n\n{body(1500)}" for h in heads)
+    made = sources.convert("book.txt", contents.encode())
+    assert len(made.book.spine) == 5 and all(len(sd.words) > 1000 for sd in made.book.spine)   # no chapter of two words
+    sentence = "\n\n".join([body(2000), "Chapter 11 bankruptcy was filed.", body(2000), "Chapter 7 then followed it.", body(2000)])
+    assert len(sources.convert("s.txt", sentence.encode()).book.spine) == 1
+    caps = "\n\n".join([body(1500), "HELP ME!", body(1500), "STOP THAT NOW", body(1500), "NO", body(1500)])
+    assert len(sources.convert("c.txt", caps.encode()).book.spine) == 1

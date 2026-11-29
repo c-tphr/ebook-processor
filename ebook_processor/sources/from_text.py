@@ -47,7 +47,19 @@ def _blocks(text: str) -> list[list[str]]:
 def _capitals(line: str) -> bool:
     letters = [c for c in line if c.isalpha()]
     return (len(letters) >= 3 and len(line) <= 60 and all(c.isupper() for c in letters)
-            and line.lower().strip(" .!") not in ENDS and not line.endswith((",", ";")))
+            and line.lower().strip(" .!") not in ENDS and not line.endswith((",", ";", "!", "?")))  # "HELP ME!" is speech
+
+
+def _alike(blocks: list[list[str]]) -> bool:
+    """Lines in capitals make chapters when there are three or more, or when they look alike (two may be shouts)."""
+    lines = [b[0].strip() for b in blocks if _heading(b, "capitals") is not None]
+    return len(lines) >= 3 or max(map(len, lines)) <= 2 * min(map(len, lines))
+
+
+def _sentence(m: re.Match[str]) -> bool:
+    """A NAMED match that goes on as a sentence ("Chapter 11 bankruptcy was filed.") is no heading."""
+    rest = m.group(m.lastindex or 0).strip() if m.lastindex else ""
+    return len(rest.split()) >= 2 and rest.endswith((".", "!", "?"))
 
 
 def _heading(block: list[str], rule: str) -> str | None:
@@ -55,7 +67,10 @@ def _heading(block: list[str], rule: str) -> str | None:
     lines = [line.strip() for line in block]
     first = lines[0]
     if rule == "named":
-        if len(lines) <= 2 and (NAMED.match(first) or (len(lines) == 1 and ALONE.match(first))) and len(" ".join(lines)) <= 140:
+        m = NAMED.match(first)
+        if m and _sentence(m):
+            return None
+        if len(lines) <= 2 and (m or (len(lines) == 1 and ALONE.match(first))) and len(" ".join(lines)) <= 140:
             return " ".join(lines)
     elif rule == "capitals":
         if len(lines) == 1 and _capitals(first):
@@ -74,7 +89,7 @@ def _heading(block: list[str], rule: str) -> str | None:
 
 def _counts(blocks: list[list[str]], rule: str) -> int:
     if rule == "named":  # a lone "Preface" does not make a book of chapters; two numbered headings do
-        return sum(1 for b in blocks if len(b) <= 2 and NAMED.match(b[0].strip()))
+        return sum(1 for b in blocks if len(b) <= 2 and _heading(b, rule) is not None and NAMED.match(b[0].strip()))
     return sum(1 for b in blocks if _heading(b, rule) is not None)
 
 
@@ -93,7 +108,18 @@ def read(text: str) -> tuple[str, dict[str, Any], dict[str, Any] | None]:
         end = END.search(text, start.end())
         text = text[start.end():end.start() if end else len(text)]
     blocks = _blocks(text)
-    rule = next((r for r in ("named", "capitals", "numerals", "marks") if _counts(blocks, r) >= 2), None)
+    rule = next((r for r in ("named", "capitals", "numerals", "marks") if _counts(blocks, r) >= 2
+                 and (r != "capitals" or _alike(blocks))), None)
+    heads = [_heading(b, rule) if rule else None for b in blocks]
+    listed: set[int] = set()  # a run of three or more headings with no text between them is a contents list
+    run: list[int] = []
+    for n, head in enumerate(heads + [None]):
+        if head is not None:
+            run.append(n)
+            continue
+        if len(run) >= 3:
+            listed.update(run)
+        run = []
     indented = [all(line.startswith("    ") for line in b) for b in blocks]
     verse = sum(indented) * 2 < len(blocks)  # where everything is indented, the indent is only the page's margin
     out: list[str] = []
@@ -102,7 +128,12 @@ def read(text: str) -> tuple[str, dict[str, Any], dict[str, Any] | None]:
     for n, block in enumerate(blocks):
         if n == taken:
             continue
-        head = _heading(block, rule) if rule else None
+        if n in listed:  # one paragraph of the opening, where the contents list stood
+            if n - 1 not in listed:
+                out.append("<p>" + escape(" / ".join(heads[i] or "" for i in sorted(listed) if i >= n
+                                                     and all(j in listed for j in range(n, i + 1)))) + "</p>")
+            continue
+        head = heads[n]
         if head is not None:
             following = blocks[n + 1] if n + 1 < len(blocks) else None
             m = NAMED.match(head) if rule == "named" else None

@@ -28,7 +28,7 @@ The weak places are where something goes wrong: a file that cannot be read, a ru
 4. **Typed text is lost** in the notebook and on a note's page when a save is refused or the app does not answer, and even after a successful press elsewhere (B10). Reproduced (ST6).
 5. **Paid runs that end in nothing, or run twice** (B20 to B29): a long confirmed reading makes Continue fail and a trial be paid twice; a book too large for the e-reader format is processed in full and then cannot be opened in the app at all; a chapter of only pictures or a long file name ends the run after the model was paid; a closed terminal leaves the model running for up to 30 minutes; a second app on the same library runs the same book again.
 6. **Two programs in one library** (B22, B35). The fix that the performance plan proposes for a stale mark must not be built as worded: its red team showed that it lets a book be processed twice. A corrected rule ("only proof removes a mark") exists and was tried (ST2).
-7. **Other programs and other accounts on the same computer can read your files through the app** (B40), and `add FOLDER` follows symbolic links to any file (B41). The links are fixed at once (ST5). Whether to add a key for every request is Q8.
+7. **Other programs and other accounts on the same computer can read your files through the app** (B40), and `add FOLDER` follows symbolic links to any file (B41). The fix for the links is small, proven and needs no answer; it is listed in ST5 but can be done before every stage, and is recommended first (K82; it only has to come before K123). Whether to add a key for every request is Q8.
 8. **Messages that are tracebacks or "Unexpected error"**, "Continue all" that starts nothing after a normal close, and `update` that stops a running book when a proxy is set (B30, B34, B52). Small fixes (ST1, ST2).
 9. **The model side is untested with a real model** (model-M1). The repair paths have run only against the stand-in, while real checker notes describe faults that passed. Record what a run repeats (ST4), then run the cheap experiments (ST10) before Q6 is decided.
 10. **Installing and updating on your own machines** (B54 to B59): the README's install command fails on a new Mac and on WSL; on Windows `update` cannot restart the app when a path holds a space; `beta` is tied to one working branch. A five-minute check on the Mac settles most of it (N2).
@@ -37,7 +37,7 @@ Speed comes after these (section 4.10): an edit of a long book reads it seven ti
 
 ### What can be started at once
 
-Stages ST0 to ST8 of the order of work (section 5) need no answer from the owner. Within them, the few items that wait for a question say so. Stage ST9 holds what waits for the answers. The checks on the owner's own Mac and with a real model (section 7) can be run at any time, and two of them cost nothing.
+Stages ST0 to ST8 of the order of work (section 5) need no answer from the owner. Within them, the few items that wait for a question say so. One fix is recommended before everything else: K82, which stops `add FOLDER` from following symbolic links to any file of yours (B41). It closes a proven hole in the released code, is small, needs no answer, and only has to come before K123. Stage ST9 holds what waits for the answers. The checks on the owner's own Mac and with a real model (section 7) can be run at any time, and two of them cost nothing.
 
 ## 2. How to read this report
 
@@ -533,7 +533,7 @@ Verdicts: **do** (as written), **do with changes** (the listed corrections apply
 
 **K81. A key for every request** (sec-X1, sys-Y19). Waits for Q8. Now: the README says that every program and every account on this computer can use the app (sec's minimum).
 
-**K82. `add FOLDER` refuses links** (sec-X2). Do: refuse a folder that holds a link (`os.walk` with `os.path.islink`), or copy only the run's files with `follow_symlinks=False`; the files route refuses a link (`copytree(symlinks=True)` alone is not enough). Before K123 rewrites `adopt`. pages' idea of taking a folder on the Add page waits for this and for Q8. Small. Stage ST5.
+**K82. `add FOLDER` refuses links** (sec-X2). Do: refuse a folder that holds a link (`os.walk` with `os.path.islink`), or copy only the run's files with `follow_symlinks=False`; the files route refuses a link (`copytree(symlinks=True)` alone is not enough). It can be done before every stage and is recommended first; it only has to come before K123 rewrites `adopt`. pages' idea of taking a folder on the Add page waits for this and for Q8. Small. Stage ST5.
 
 **K83. `--host` keeps its checks, and the README says what it does** (sec-X3, td-doc-D7). Do: with `--host`, allow the address given, names given with `--allow-host NAME`, and this computer's names; the README names `--port`, `--host` and `--no-open`, and says that `--host` opens the app, which has no password, to everyone who can reach it. Small. Stage ST5.
 
@@ -607,7 +607,7 @@ Verdicts: **do** (as written), **do with changes** (the listed corrections apply
 
 ### 4.9 Documents, installing and updating
 
-**K116. Correct the documents.** Do: td-doc-D1 (an interim sentence until K52 is in, then none needed), D2 to D19; pages-U7 item 7 (four stale `DEFERRED.md` entries); arch-S9 (the README's row of `vault.py`); `README.md:587` (K61); the README notes of K9, K50, K81, K83, K85, K90; `DEFERRED.md` loses its entry on the kept run when K121 step 3 is built (rt-perf). Small. Stage ST6.
+**K116. Correct the documents.** Do: td-doc-D1 (an interim sentence until K52 is in, then none needed), D2 to D19; pages-U7 item 7 (four stale `DEFERRED.md` entries); arch-S9 (the README's row of `vault.py`); `README.md:587` (K61); the README notes of K9, K50, K81, K83, K85, K90, and Q4 part (iii)'s sentence that a library should be open on one computer at a time; `DEFERRED.md` loses its entry on the kept run when K121 step 3 is built (rt-perf). Small. Stage ST6.
 
 **K117. The README installs into a virtual environment** (sys-Y1). Do as sys's default: its three commands for macOS, Linux and WSL; which Python to get below 3.10; python.org's "Install Certificates" step; a CI step that installs the README's way and runs `--help`. Anything more is Q32. Small. Stage ST6.
 
@@ -678,7 +678,7 @@ The three plans had their own stages. This is one sequence for everything. Its r
 - Waits for: Q5 (stop and ask, or an app copy), Q6 (smaller second tries, new rules, sending replies back), Q7 (other languages), Q19 (a question with no recall prompt).
 
 **ST5. Security and odd input.**
-- Contents: K82 (links in `adopt`; before ST7's K123); K83, K84, K85 (after K21, and after N8 confirms `--restricted`), K86, K88, K89; K91 steps 1 and 3, K92, K94, K95, K96, K97 (odd books and files); K98, K99, K100, K101 (certificates, accented names, the editor, Java).
+- Contents: K82 (links in `add FOLDER`): it can be done before every other stage, and is recommended first, since it closes a proven hole in the released code, is small and needs no answer; it only has to come before ST7's K123. Then K83, K84, K85 (after K21, and after N8 confirms `--restricted`), K86, K88, K89; K91 steps 1 and 3, K92, K94, K95, K96, K97 (odd books and files); K98, K99, K100, K101 (certificates, accented names, the editor, Java).
 - Before it starts: ST0; K21 for K85.
 - Done when: sec's proofs, turned into tests, are refused (except B40, which is Q8); io's generated inputs give the right text or a sentence.
 - Waits for: Q8 (a key), Q10 (web pictures of a local file); N5 for K91 step 2 and K93.
@@ -892,29 +892,67 @@ The questions that protect your data or your plan, or that block the most work, 
 
 #### Q4. Two programs working in one library at once
 
-**The question**, in three parts. (i) When the app is open while a command in a terminal processes books, should the app start its own books at the same time, or wait? (ii) When someone starts a second app on the same library, should it refuse and name the running one, or open the browser at it? (iii) Do you, or will you, open one library from two computers (a network drive, a synced folder) or from a container and the host?
+**The question**, in three parts. (i) When the app is open while a command in a terminal processes books, should the app start its own books at the same time, or wait for the command? (ii) When a second app is started on the same library on the same computer, how should it be refused? (iii) Will you open one library from two computers (a folder that a sync program such as iCloud Drive, OneDrive or Dropbox shares, or a network drive), or from a container and its host; and if so, how should the tool guard it?
 
-**Why it comes up.** (i) The pages reviewer added a book in the app while a command was drafting: the app ran it at once and finished it first, so two runs used the plan at the same time (pages 3.10, seen; not produced by rt-pages). A second command would have waited its turn. (ii) A second app on the same folder, started as the port's error message suggests, shows the first app's running book as stopped and held, and "Continue all" runs it again: six model calls where three were recorded, two writers on one run's state (perf-R2, ran twice). That is fixed whatever you answer (K53); you only choose how the refusal looks. (iii) The guards (the app's record and the command's mark) name a process and a port of one computer; on a second computer they mean nothing (rt-perf missed-6).
+The library is the folder that holds your books (`~/ebook-processor-runs` unless you name another). The tool's own rule is that two writers never meet: one program at a time works on a book (`docs/CLI-PLAN.md`).
 
-**The options for (i).**
+**Part (i): the app beside a command**
 
-*(a) Leave it: both run.* Good: nothing you add waits. Bad: two runs reach your plan's usage limit sooner; when it is reached, both stop and wait for Continue. No call is wasted; the order changes.
+*Why it comes up.* The pages reviewer started a command that processed a book from a terminal, then opened the app on the same library and added a second book there: the app ran it at once and finished it first, while the command was still drafting (pages 3.10, seen; rt-pages did not repeat it). Two runs used your plan at the same time. A second command would have waited its turn. The command's own book is safe: the app shows it as "In a terminal" and does not touch it.
 
-*(b) The app holds its queue while a command works,* and says "Waiting for the command in a terminal". Good: one line of books, as the README says everywhere else ("Runs take their turn in the order they were started"). Bad: a book you add waits for the whole terminal batch. Cost: small to medium; it relies on the mark being true, so it comes after K53's rule of proof (rt-perf). Who: those who run long batches from a terminal.
+*(a) Leave it: both run.* In practice: you start a batch of ten books in a terminal before dinner; in the evening you add an article in the app; it starts at once, beside the batch. Good: nothing you add waits. Bad: two runs reach your plan's usage limit sooner; when it is reached, both stop and wait for Continue. No call is wasted; only the order and the time of the stop change. Cost: none. Over months: now and then an earlier stop at the usage limit.
 
-*(c) Say on the Add form that a command is at work,* and leave the choice to you. Good: small; you decide each time. Bad: one more line to read.
+*(b) The app holds its queue while a command works.* In practice: the article you add shows "Waiting for the command in a terminal" and starts when the batch has ended. Good: one line of books, as the README says everywhere else ("Runs take their turn in the order they were started"). Bad: a short article may wait hours behind a long batch. Cost: small to medium. Risk: it relies on the command's mark (the small file that says a command is at work) being true; until the mark is removed only on proof (part (ii)), a wrong mark could hold the app's books for ever, or let them run beside a live command.
 
-**The options for (ii).** *(a) Refuse, with the address of the running app* (perf and rt-perf recommend it; it is what K53 builds). *(b) Open the browser at the running app and end.* Friendlier, a little more work.
+*(c) Say it on the Add form, and leave the choice to you.* In practice: the Add form shows "A command in a terminal is processing books in this library", with "Add now" and "Add when it has finished". Good: you decide each time. Bad: one more line to read. Cost: small.
 
-**For (iii).** If yes, the guard must live in the library's own folder: a mark of the app there, checked by the same rule of proof, or a lock of the operating system on a file there (rt-perf). That is technical work for K53, needed only if you say yes.
+*Who is affected.* Readers who run long batches from a terminal and use the app meanwhile.
 
-**The tradeoffs.** (i) is about order and your usage limit, not about money spent twice; (ii) is about money and is fixed anyway.
+*The tradeoffs.* When a new book starts, against how soon you reach your plan's usage limit; no money is lost either way.
 
-**What the evidence says.** (ii) reproduced twice; the refusal tried by rt-perf, and shown to need the rule of proof. (i) seen once. (iii): no reviewer had a network drive.
+*What the evidence says and does not say.* Seen once by pages, not repeated by rt-pages. How a real usage limit behaves was never seen by anyone (`DEFERRED.md`: no real limit message has been seen).
 
-**Recommendation.** (i) (c) now, and (b) if you often add books while a terminal batch runs and your usage limit is tight. (ii) (a). (iii) please say. pages recommended (i) (b) if the usage limit matters to you, else (c).
+*Recommendation.* (c) now; (b) if you often add books while a terminal batch runs and your usage limit is tight. pages recommended (b) if the usage limit matters to you, else (c).
 
-**What waits.** K59 and the browser variant. Meanwhile K53 refuses a second app with its address.
+**Part (ii): a second app on the same library, on one computer**
+
+*Why it comes up.* The app runs in a terminal window, which is easy to forget behind other windows. If you then type `ebook-processor serve` again, it fails on the port, and its message suggests "Give --port to use another port". The performance reviewer did exactly that (perf-R2, ran by perf and again by rt-perf): the second app, on another port, showed the first app's running book as stopped and held back, and "Continue all" there ran it again. Six model calls were made where three were recorded, and two programs wrote into one run's state. On Windows the second app does not even fail on the same port: both listen on it, and each request goes to one or the other (sys-Y4, read). This is a fault and is mended whatever you answer: a second app on the same library will not start (K53). You choose only how the refusal looks to you. rt-perf found one more thing that every option needs: the refusal looks for the running app's record (a small file in your home folder), and today that record is deleted when the app is stopped for a moment (Ctrl-Z in its terminal) or read in the instant it is written, so a second app then starts anyway. The fix therefore deletes a record only on proof that its app is gone (also K53).
+
+*(a) Refuse, and name the running app.* In practice: the second `serve` stops at once with "The app is already running for this library, at http://localhost:8765/. Open that address, or stop that app first." You open the address in your browser. Good: plain, and nothing else happens. Bad: one step for you. Cost: small, inside K53. Risk: low.
+
+*(b) Open the browser at the running app, and end.* In practice: the second `serve` opens a browser tab at the running app, prints its address, and ends; you land where you wanted to be. Good: no step for you. Bad: on a computer where no browser can be opened (a server, a container) it must fall back to printing the address; a little more to build and test. Cost: small.
+
+Leaving it as it is is not offered: today the second app runs a book again, which spends your plan twice.
+
+*Who is affected.* Anyone who forgets that the app is running; most on Windows, where today nothing at all stops the second app.
+
+*The tradeoffs.* A plain refusal that tells you where to go, against a small convenience that takes you there.
+
+*What the evidence says and does not say.* Two apps on one library were reproduced by two reviewers. rt-perf built the refusal in a copy of the code: it refused while the first app answered, recognised the same folder reached through a symbolic link, and let an app on another folder start; and it failed when the first app was stopped for a moment, which is why the proof rule is part of the fix. Not tried: the same folder written in two letter cases on a Mac (`~/Books` and `~/books` are one folder there; rt-perf: compare the folders themselves, not their names), and anything on Windows.
+
+*Recommendation.* (a); (b) later if you like it. perf and rt-perf recommended (a).
+
+**Part (iii): one library from two computers**
+
+*Why it comes up.* The tool knows of a running app by its record in your home folder, and of a working command by a mark in the library's folder that names the command's process and port (perf-R3; rt-perf missed-6). Both belong to one computer. Nobody ran two computers on one library, nor a library inside a sync program or on a network drive. Read from the code (mine): a second computer finds no record of the first computer's app at all, and it takes the first computer's command mark for one left by a dead process, because that process number does not exist on the second computer. So a book that the first computer is processing looks, to the second, like one whose app was closed, and "Continue all" there would run it again: by part (ii)'s evidence, the same model calls twice and two programs writing one run's state. A sync program adds its own delay: `DEFERRED.md` notes that the mark "may arrive late" in a folder inside OneDrive or iCloud.
+
+*(a) No: one computer at a time.* In practice: the library lives on one computer; or, if it lives in a synced folder, you quit the app on the laptop (Ctrl-C in its terminal), wait for any command there to finish, let the sync program finish copying, and only then start the app on the desktop. What you must remember: never to have the app or a command running on both computers at once, and to give the sync time. What happens today if you forget: the second computer cannot see the first, so it may run a book that the first is running (the calls twice), and the sync program may keep one computer's version of a file and drop the other's, or leave "conflicted copy" files beside them (a guess; it depends on the program; nobody tried). Good: nothing to build. Bad: the only guard is your memory. Cost: one sentence in the README.
+
+*(b) Yes: each app leaves a mark in the library's folder that names its computer.* In practice: you start the app on the desktop while the laptop's app runs on the shared library; it refuses: "This library is open on the computer 'Laptop'. Close the app there first." The mark carries the time it was last renewed, every few seconds (mine), so that a mark left by a crash can be taken over after a minute or so. Good: you are told where the library is open. Bad: through a sync program the mark arrives seconds or minutes late, so two starts close together can still both pass; a crashed app blocks the other computer for about a minute; the automatic tests, which run on one machine, cannot prove it. Cost: medium.
+
+*(c) Yes: a lock of the operating system on a file in the library's folder* (rt-perf). In practice: the app holds a lock while it runs; a second app that cannot take the lock refuses. Good: the system releases the lock when the app ends or crashes, so no mark is ever left behind; certain on one computer. Bad: sync programs copy files, not locks, so between two computers this guards only on a network drive whose server supports locks (not checked). Cost: small to medium.
+
+(b) and (c) can be combined: (c) for one computer and network drives, (b) for synced folders.
+
+*Who is affected.* Anyone whose library is in iCloud Drive, OneDrive or Dropbox, or on a network drive; a container and its host that share a folder. Not someone whose library stays on one computer.
+
+*The tradeoffs.* Remembering to close the app on one computer before opening it on the other, against building a guard that must work through a sync program that delays files.
+
+*What the evidence says and does not say.* Nobody ran two computers, a sync program or a network drive (rt-perf missed-6; `DEFERRED.md`, "To verify"; N7). What is said above about the second computer is read from the code, not seen.
+
+*Recommendation.* Tell us whether you do this. If not, (a), with its README sentence. If you do, (b) and (c) together, added to the same piece of work as part (ii).
+
+**What waits on the answers.** Part (i): K59, after K53. Part (ii): only the variant that opens the browser; the refusal itself, with the proof rule, comes in stage ST2. Part (iii): the mark or the lock, added to K53 if you answer yes. Meanwhile: the refusal of part (ii) is built in form (a), and the README says that a library should be open on one computer at a time (K116).
 
 #### Q5. A book too large for the e-reader format
 

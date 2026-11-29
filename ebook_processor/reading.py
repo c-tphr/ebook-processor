@@ -33,6 +33,7 @@ from .prep.build import CHECKPOINTS_ID
 from .prep.epub import Book, EpubError, SpineDoc, is_footnote_container, is_invisible, is_noteref, load_book_bytes
 from .prep.xmltree import Element
 from .store import write_json
+from .errors import UserError
 
 STATE_FILE = "reading.json"
 STATE_VERSION = 1
@@ -51,7 +52,7 @@ XLINK_HREF = "{http://www.w3.org/1999/xlink}href"
 EXTERNAL = re.compile(r"^(https?|mailto):", re.I)
 
 
-class ReadingError(Exception):
+class ReadingError(UserError):
     """The file cannot be read as a prepared book."""
 
 

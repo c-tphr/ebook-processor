@@ -23,7 +23,6 @@ import mimetypes
 import os
 import threading
 import time  # noqa: F401  kept for the tests, which reach the module as server.time
-import traceback
 import webbrowser
 from http import HTTPStatus
 from concurrent.futures import ThreadPoolExecutor
@@ -46,7 +45,8 @@ from ..runner import PipelineError, review_data
 from ..settings import DENSITIES, MAX_QUESTIONS, Settings, SettingsError, from_options
 from ..vault import Conflict, Vault
 from .common import JOB_ID_RE  # noqa: F401  (the tests take it from here)
-from .common import NOTES_FOLDER, WAITING, ApiError, Turn, _is_epub, _looked, _safe_name, _split_how, estimate, home_path
+from ..errors import UserError
+from .common import DISK_FULL, INSUFFICIENT_STORAGE, NOTES_FOLDER, WAITING, ApiError, Turn, answer_for, disk_full, fault, _is_epub, _looked, _safe_name, _split_how, estimate, home_path
 from .library import Library, LibraryLock
 from .notes_folder import NotesFolder
 from .questions import Questions
@@ -276,13 +276,32 @@ class Handler(BaseHTTPRequestHandler):
                     and _host_name(urlparse(origin).netloc) not in self.hosts:
                 raise self.refuse("this request did not come from the app's own page")
             self.route(method, parts, parse_qs(url.query))
-        except ApiError as exc:
-            self.send_json({"error": str(exc)}, exc.status)
         except (BrokenPipeError, ConnectionResetError):
             pass
-        except Exception as exc:  # noqa: BLE001
-            traceback.print_exc()
-            self.send_json({"error": f"Unexpected error: {exc!r}"}, HTTPStatus.INTERNAL_SERVER_ERROR)
+        except Exception as exc:  # noqa: BLE001  the last resort: a fault of the tool
+            if disk_full(exc):
+                self._disk_full(parts)
+            elif isinstance(exc, UserError):
+                status, body = answer_for(exc)
+                self.send_json(body, status)
+            else:
+                self.send_json({"error": fault(exc)}, HTTPStatus.INTERNAL_SERVER_ERROR)
+
+    def _disk_full(self, parts: list[str]) -> None:
+        """A write under this request found the disk full. A book's files may now be partly old and partly new:
+        its entry is marked, so that the next download or change builds them again."""
+        if len(parts) > 2 and parts[:2] == ["api", "jobs"] and parts[2] in self.jobs.jobs:
+            with self.jobs.lock:
+                job = self.jobs.jobs[parts[2]]
+                job["exports_stale"] = int(job.get("exports_stale") or 0) + 1
+                try:
+                    self.jobs._store(job)
+                except OSError:
+                    pass  # the mark stays in memory: it is written with the entry's next change
+        try:
+            self.send_json({"error": DISK_FULL, "code": "disk_full"}, INSUFFICIENT_STORAGE)
+        except (BrokenPipeError, ConnectionResetError):
+            pass
 
     def do_GET(self) -> None:
         self.dispatch("GET")
@@ -309,7 +328,7 @@ class Handler(BaseHTTPRequestHandler):
                 and not parts[1].endswith(".html"):
             return self.send_page(parts[1])
         if not parts or parts[0] != "api":
-            raise ApiError(HTTPStatus.NOT_FOUND, "not found")
+            raise ApiError(HTTPStatus.NOT_FOUND, "not found", code="no_route")
         # The cases stand by area. No two of them take the same request, so their order decides nothing.
         match (method, parts[1:]):
 
@@ -587,7 +606,7 @@ class Handler(BaseHTTPRequestHandler):
                 try:
                     return self.send_json(jobs.vault_save(note_id, self.json_body()))
                 except Conflict as exc:  # changed on disk since the page loaded it: the page asks which to keep
-                    return self.send_json(jobs.vault_conflict(exc), HTTPStatus.CONFLICT)
+                    return self.send_json({**jobs.vault_conflict(exc), "code": "changed_on_disk"}, HTTPStatus.CONFLICT)
             case ("DELETE", ["vault", "notes", note_id]):
                 return self.send_json(jobs.vault_delete(note_id))
             case ("GET", ["vault", "notes", note_id, "token"]):
@@ -649,7 +668,7 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_json({"stopping": True})
                 threading.Thread(target=self.server.shutdown, daemon=True).start()
                 return None
-        raise ApiError(HTTPStatus.NOT_FOUND, "not found")
+        raise ApiError(HTTPStatus.NOT_FOUND, "not found", code="no_route")
 
 
 def claude_status() -> dict[str, Any]:

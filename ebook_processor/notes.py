@@ -29,6 +29,7 @@ from . import forms as qforms
 from . import highlight_questions
 from .store import load_json, now
 from .reading import ReadingBook
+from .errors import UserError
 
 FILE = "notes.json"
 VERSION = 1
@@ -37,7 +38,7 @@ MAX_HIGHLIGHT_WORDS = 2000
 TARGETS = ("place", "section", "chapter", "book")
 
 
-class NotesError(ValueError):
+class NotesError(UserError, ValueError):
     """A request about highlights or notes cannot be carried out; the message says why."""
 
 

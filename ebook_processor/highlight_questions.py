@@ -42,12 +42,13 @@ from .prep.checkpoints import ANSWER_MAX_CHARS, PROMPT_MAX_CHARS, plain_text_pro
 from .reading import ReadingBook
 from .settings import INSTRUCTIONS_VERSION, Settings
 from .steer import Steer, highlight_rules
+from .errors import UserError
 
 PROPOSE_SCHEMA = {"type": "object", "additionalProperties": False, "required": ["question", "answer"],
                   "properties": {"question": {"type": "string"}, "answer": {"type": "string"}}}
 
 
-class QuestionError(ValueError):
+class QuestionError(UserError, ValueError):
     """A request about a question cannot be carried out; the message says why."""
 
 

@@ -20,7 +20,7 @@ from . import __version__, exports, pathway, reading
 from . import forms as qforms
 from . import highlight_questions as hq
 from . import notes as notes_mod
-from .pipeline import KEPT, draft_bytes, kept
+from .pipeline import KEPT, PipelineError, draft_bytes, kept
 from .store import now, write_bytes, write_json, write_text
 from .prompts import CRITERIA_WORDS
 from .prep import epubcheck as epubcheck_mod
@@ -119,7 +119,8 @@ def build_outputs(book: Book, original: bytes, state: dict[str, Any], out_dir: P
     write_bytes(work / "draft.json", draft_raw)
     draft, issues, plan = check_draft(draft_raw, book)
     if issues:  # cannot happen after a completed run; a hand-edited state can do it
-        raise ValueError("the saved run no longer fits the book:\n" + "\n".join(f"  {i}" for i in issues[:20]))
+        raise PipelineError("The saved run no longer fits its book: its files were changed by hand.\n"
+                            + "\n".join(f"  {i}" for i in issues[:20]))
 
     # 1. the firmware format
     checks: list[dict[str, Any]] = []

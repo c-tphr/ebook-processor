@@ -23,6 +23,7 @@ from .bookinfo import book_line
 from .llm import Backend, BackendError, Completion
 from .prep.epub import Book
 from .settings import INSTRUCTIONS_VERSION, Settings
+from .errors import UserError
 
 TEXT_MAX = 2000  # each of the reader's own texts
 FOCUS_MAX = 1500  # the reading: what will be favoured
@@ -38,7 +39,7 @@ SKIM_BUDGET = 7000  # words of openings in all
 _DIR = Path(__file__).resolve().parent / "instructions"
 
 
-class SteerError(ValueError):
+class SteerError(UserError, ValueError):
     """A steer that cannot be used."""
 
 

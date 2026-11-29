@@ -21,6 +21,7 @@ from .. import client, notes, reading, sources, srs
 from .. import steer as steering
 from ..outputs import load_report, stem_of
 from ..pipeline import load_state
+from ..errors import UserError
 from ..prep.epub import EpubError, load_book_bytes
 from ..runner import PipelineError, review_data, trial_dir, work_dir
 from ..settings import Settings, SettingsError
@@ -73,7 +74,7 @@ class Library:
 
     def get(self, job_id: str) -> dict[str, Any]:
         if not JOB_ID_RE.match(job_id) or job_id not in self.jobs:
-            raise ApiError(HTTPStatus.NOT_FOUND, "no such run")
+            raise ApiError(HTTPStatus.NOT_FOUND, "no such run", code="no_book")
         return self.jobs[job_id]
 
     @staticmethod
@@ -304,9 +305,11 @@ class Library:
             try:
                 return self.summary(job)
             except Exception as exc:  # noqa: BLE001  a file of this entry changed by hand: it costs this entry only
+                why = str(exc).rstrip(".") if isinstance(exc, UserError) else repr(exc)
                 return {**{k: job.get(k) for k in ("id", "file", "title", "created", "updated", "counts", "words", "kind", "origin")},
-                        "type": self.type_of(job), "status": "failed", "stage": None, "done": None, "total": None,
-                        "message": f"The files of this entry cannot be read ({exc!r}). They are in {self.folder(job['id'])}.",
+                        "type": self.type_of(job), "status": "failed", "unreadable": True, "stage": None, "done": None,
+                        "total": None, "message": f"The files of this entry cannot be read ({why}). They are in "
+                                                  f"{self.folder(job['id'])}.",
                         "can_read": False, "reading": None, "practice": None, "notes": None}
         self._look_elsewhere()
         with self.lock:  # held to copy the list only: a long library does not hold up every other request

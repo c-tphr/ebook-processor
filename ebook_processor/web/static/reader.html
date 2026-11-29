@@ -1557,8 +1557,11 @@ addEventListener("keydown", (e) => {
   try {
     [book, S, NB] = await Promise.all([api(`/jobs/${ID}/book`), api(`/jobs/${ID}/reading`), api(`/jobs/${ID}/notes`), AppSettings.ready]);
   } catch (e) {
+    const code = e.data && e.data.code;
     return put(stage, h("p", { class: "empty" }, "The book could not be opened: ", e.message, ". ",
-      e.message === "not found" ? "The app may have been updated while it was running: stop it and start it again. " : "", h("a", { href: "/" }, "Back to the library")));
+      code === "no_book" ? "It is no longer in the library. " :
+      code === "no_route" ? "The app may have been updated while it was running: stop it and start it again. " : "",
+      h("a", { href: "/" }, "Back to the library")));
   }
   S.x_previewed = S.x_previewed || {};   // a state saved before previews existed
   S.x_checks = S.x_checks || {}; S.x_helped = S.x_helped || {};   // ... and before the questions inside a section

@@ -32,12 +32,14 @@ import urllib.request
 from pathlib import Path
 from typing import Any, Callable
 
+from .errors import UserError
+
 BRANCH = "main"
 BETA_BRANCH = "claude/dreamy-allen-6un3tt"  # where work goes before it reaches main; ``beta --branch`` names another
 DEFAULT_PORT = 8765
 
 
-class UpdateError(Exception):
+class UpdateError(UserError):
     """The update cannot go on; the message says why and what to do."""
 
 

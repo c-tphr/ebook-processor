@@ -1,4 +1,5 @@
-"""What the parts of the local web app share: the error a request ends with, a few constants and small helpers.
+"""What the parts of the local web app share: the error a request ends with and how it is answered, a few
+constants and small helpers.
 
 ``server.py`` and the parts of its class ``Jobs`` (``library.py``, ``runs.py``, ``study.py``, ``questions.py`` and
 ``notes_folder.py``) import from here. This module imports none of them.
@@ -6,8 +7,10 @@
 
 from __future__ import annotations
 
+import errno
 import re
 import threading
+import traceback
 from collections import deque
 from contextlib import contextmanager
 from http import HTTPStatus
@@ -18,7 +21,10 @@ from .. import sources
 from .. import steer as steering
 from ..prep.limits import MAX_PROMPTS
 from ..settings import Settings
+from ..errors import UserError
+from ..llm import BackendError, UsageLimitError
 from ..steer import SteerError
+from ..vault import Missing
 
 BATCH_MAX = 50  # the most files the Add form sends as one batch
 
@@ -66,10 +72,50 @@ NOTES_FOLDER = "ebook-processor-notes"  # the notes folder's name where none was
 CITED = ("id", "title", "block", "text", "found", "job", "go", "in_library")  # what a page is told of a cited passage
 
 
-class ApiError(Exception):
-    def __init__(self, status: HTTPStatus, message: str):
-        super().__init__(message)
-        self.status = status
+class ApiError(UserError):
+    """A refusal of the app's own, with the status it is answered with."""
+
+    def __init__(self, status: HTTPStatus, message: str, code: str | None = None):
+        super().__init__(message, status=status, code=code)
+
+
+DISK_FULL = ("The disk is full. Free some space; then try again. A change that was being saved may be only partly "
+             "written: the book's files are built again at the next change.")
+INSUFFICIENT_STORAGE = 507
+
+
+def disk_full(exc: BaseException | None) -> bool:
+    """Whether ``exc``, or an error it was raised from, says that the disk or the user's quota is full."""
+    seen = 0
+    while exc is not None and seen < 20:
+        if isinstance(exc, OSError) and exc.errno in (errno.ENOSPC, getattr(errno, "EDQUOT", errno.ENOSPC)):
+            return True
+        exc, seen = exc.__cause__ or exc.__context__, seen + 1
+    return False
+
+
+def answer_for(exc: UserError) -> tuple[int, dict[str, Any]]:
+    """The status and the body a request that ended in ``exc`` is answered with. An error that says its own
+    status keeps it; the model's usage limit is 429; a model that could not be asked is 502; a note that is not
+    there is 404; any other error for the user is 400."""
+    if isinstance(exc, UsageLimitError):
+        status, message = HTTPStatus.TOO_MANY_REQUESTS, str(exc)
+    elif isinstance(exc, BackendError):
+        status, message = HTTPStatus.BAD_GATEWAY, f"The model could not be asked: {exc}"
+    elif isinstance(exc, Missing):
+        status, message = HTTPStatus.NOT_FOUND, str(exc)
+    else:
+        status, message = exc.status or HTTPStatus.BAD_REQUEST, str(exc)
+    body: dict[str, Any] = {"error": message}
+    if exc.code:
+        body["code"] = exc.code
+    return int(status), body
+
+
+def fault(exc: BaseException) -> str:
+    """A fault of the tool, not of what the user did: printed where it happened, and said in one line."""
+    traceback.print_exception(type(exc), exc, exc.__traceback__)
+    return f"Unexpected error: {exc!r}"
 
 
 def _slug(name: str) -> str:

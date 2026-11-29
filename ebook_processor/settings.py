@@ -6,6 +6,7 @@ from dataclasses import asdict, dataclass, fields
 from typing import Any
 
 from .forms import FORMS, FormError, clean_forms
+from .errors import UserError
 
 INSTRUCTIONS_VERSION = "2.3"
 
@@ -22,7 +23,7 @@ EFFORTS = ("low", "medium", "high", "xhigh", "max")
 EPHEMERAL = ("none", "attention", "linked")  # see ``pathway``
 
 
-class SettingsError(ValueError):
+class SettingsError(UserError, ValueError):
     """An option has a value that cannot be used."""
 
 

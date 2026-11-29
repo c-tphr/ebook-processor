@@ -46,6 +46,7 @@ from typing import Any, Iterator
 from .frontmatter import OPAQUE, Prop, clean_tags, compose, parse_props, prop, set_prop, split
 from .notetext import BLOCK_RE, FENCE_RE, LINK_RE, TAG_RE, entry_of, head_of, mask_code, unescape
 from .store import now
+from .errors import UserError
 
 BOOKS, ARTICLES, INBOX, TRASH = "Books", "Articles", "Inbox", ".trash"
 KINDS = ("idea", "index", "quick", "project-note", "project", "book", "article")
@@ -62,7 +63,7 @@ UNTITLED_RE = re.compile(r"^\d{4}-\d{2}-\d{2} \d{4}(?: |$)")  # the name the app
 ID_RE = re.compile(r"^[A-Za-z0-9_-]{1,80}$")
 
 
-class VaultError(ValueError):
+class VaultError(UserError, ValueError):
     """A request about the notes folder cannot be carried out; the message says why."""
 
 

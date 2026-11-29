@@ -38,6 +38,7 @@ from .prep.checkpoints import ANSWER_MAX_CHARS, PROMPT_MAX_CHARS
 from .settings import Settings
 from .notetext import mask_code
 from .vault import Note, Vault, key
+from .errors import UserError
 
 DECK = "notes"  # what the notes' cards are called where a book's cards carry the book's id
 FOLDER, FILE, VERSION = "notes-practice", "questions.json", 1
@@ -54,7 +55,7 @@ CHECKS = ("supported_by_note", "answerable_from_note", "does_not_give_away_answe
 ONE_RIGHT = "one_right_answer"
 
 
-class AssistError(ValueError):
+class AssistError(UserError, ValueError):
     """A request to the model's help cannot be carried out; the message says why."""
 
 

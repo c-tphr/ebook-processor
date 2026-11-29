@@ -27,6 +27,7 @@ from pathlib import Path
 from typing import Any, Callable
 
 from . import update
+from .errors import UserError
 
 DEFAULT_DATA = Path.home() / "ebook-processor-runs"
 LOCK = "terminal.json"
@@ -39,7 +40,7 @@ BACKEND_FACTORY: Any = None  # the tests put a stand-in for the model here; None
 _DIRECT = urllib.request.build_opener(urllib.request.ProxyHandler({}))
 
 
-class LibraryError(Exception):
+class LibraryError(UserError):
     """A request the library refused, or could not be asked; the message says why."""
 
     def __init__(self, message: str, status: int = 0):

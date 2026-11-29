@@ -24,6 +24,7 @@ from ..store import now
 from . import clean as C
 from . import fetch, pack, split
 from .chars import declared_in_html, decode
+from ..errors import UserError
 
 FORMATS = {".md": "markdown", ".markdown": "markdown", ".txt": "text", ".text": "text", ".html": "html",
            ".htm": "html", ".xhtml": "html", ".docx": "docx", ".mhtml": "saved", ".mht": "saved"}
@@ -36,7 +37,7 @@ MAX_BYTES = 50 * 1024 * 1024  # of text or HTML; a whole library in one file is 
 BOOK_WORDS, BOOK_CHAPTERS = 20000, 3
 
 
-class SourceError(ValueError):
+class SourceError(UserError, ValueError):
     """The file cannot be taken in, said in words the reader can act on."""
 
 

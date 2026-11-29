@@ -260,6 +260,10 @@ def review_data(out_dir: Path) -> dict[str, Any]:
         for row in rows:
             q = known[row["id"]]
             row.update({k: q[k] for k in ("reasoning", "accounts_for", "cue", "earlier_paragraphs", "promoted_from") if q.get(k)})
+    lost = [ref for s in state["sections"] for ref in (s["first_paragraph"], s["last_paragraph"]) if ref not in where]
+    if lost:  # cannot happen after a completed run; a hand-edited state can do it
+        raise PipelineError("The saved run no longer fits its book: its files were changed by hand. These paragraphs "
+                            "are not in the book: " + ", ".join(lost[:20]))
     return {
         "book": state["source"], "stage": state["stage"], "ephemeral": state["settings"].get("ephemeral", "none"),
         "sections": [{"id": s["id"], "label": s["label"], "chapter": titles.get(s["chapter_href"], s["chapter_href"]),

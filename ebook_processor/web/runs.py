@@ -10,7 +10,6 @@ from __future__ import annotations
 import secrets
 import threading
 import time
-import traceback
 from http import HTTPStatus
 from pathlib import Path
 from typing import Any
@@ -22,10 +21,11 @@ from ..outputs import stem_of
 from ..pipeline import STATE_FILE
 from ..prep.epub import EpubError, load_book_bytes
 from ..runner import Cancelled, PipelineError, default_backend, models_for, rebuild, run_book, trial_dir, try_chapter, work_dir
-from ..settings import Settings, SettingsError
+from ..settings import Settings
 from ..steer import Steer, SteerError
 from ..store import now
-from .common import EVENTS_KEPT, WAITING, ApiError, _is_epub, _looked, _plain_name, _safe_name, _split_how, _text, _whole
+from ..errors import UserError
+from .common import DISK_FULL, EVENTS_KEPT, WAITING, ApiError, _is_epub, disk_full, fault, _looked, _plain_name, _safe_name, _split_how, _text, _whole
 
 # The locks, as in every part of ``Jobs``: a book's lock (``self.booked(id)``) is taken first, the library's lock
 # (``self.lock``) second and for moments only, never across a call to a model or while a book's files are built. The
@@ -262,7 +262,7 @@ class Runs:
             if entry is None or time.monotonic() - entry["time"] > self.HELD_SECONDS:
                 if entry is not None:
                     del self.held[token]
-                raise ApiError(HTTPStatus.GONE, "the app no longer holds this file; choose it again")
+                raise ApiError(HTTPStatus.GONE, "the app no longer holds this file; choose it again", code="held_gone")
             return entry
 
     def look_held(self, token: Any, split_how: str, whole: Any = None) -> dict[str, Any]:
@@ -391,12 +391,14 @@ class Runs:
         settings = job.get("settings") or {}
         return {split_model(settings.get(k))[0] for k in ("model", "checker_model") if k == "model" or settings.get(k)}
 
-    def _hold_waiting(self, job_id: str, why: str) -> None:
-        """Hold back the runs that wait for their turn and use a tool this run could not use."""
+    def _hold_waiting(self, job_id: str, why: str, every: bool = False) -> None:
+        """Hold back the runs that wait for their turn and use a tool this run could not use; with ``every``, all
+        the runs that wait."""
         with self.lock:
             mine = self._tools(self.jobs[job_id])
             for other, job in self.jobs.items():
-                if other != job_id and other in self.cancels and job["status"] == "queued" and mine & self._tools(job):
+                if other != job_id and other in self.cancels and job["status"] == "queued" \
+                        and (every or mine & self._tools(job)):
                     self.on_hold[other] = (f"Waiting: {why}. Nothing was asked of the model for this book. Press Continue "
                                            "when it can go on, here or for every waiting book in the library.")
 
@@ -522,11 +524,14 @@ class Runs:
             except BackendUnavailable as exc:
                 ended = {"status": "failed", "held": True, "message": str(exc)}
                 self._hold_waiting(job_id, f"an earlier book could not be processed ({str(exc).rstrip('.')})")
-            except (PipelineError, BackendError, SettingsError) as exc:
-                ended = {"status": "failed", "message": str(exc)}
             except Exception as exc:  # noqa: BLE001 a fault of the tool: show it instead of leaving the run "running" for ever
-                traceback.print_exc()
-                ended = {"status": "failed", "message": f"Unexpected error: {exc!r}"}
+                if disk_full(exc):  # no book can be written now, whatever tool it uses
+                    ended = {"status": "stopped", "held": True, "message": f"{DISK_FULL} Press Continue when there is room."}
+                    self._hold_waiting(job_id, "the disk is full", every=True)
+                elif isinstance(exc, UserError):
+                    ended = {"status": "failed", "message": str(exc)}
+                else:
+                    ended = {"status": "failed", "message": fault(exc)}
             finally:
                 # How the run ended and that it is no longer going are said in one step: a page that sees "stopped"
                 # can press Continue at once, and is not told that the run is still going.

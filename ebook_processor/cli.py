@@ -36,12 +36,12 @@ from pathlib import Path
 from typing import Any
 
 from . import __version__, cli_library, cli_questions, client, sources
+from .errors import UserError
 from . import steer as steering
 from .pipeline import load_state
 from .prep.epub import EpubError, load_book
 from .prep.limits import MAX_PROMPTS
-from .editing import EditError
-from .llm import BackendError, UsageLimitError
+from .llm import UsageLimitError
 from .runner import ready_backend
 from .runner import Cancelled, PipelineError, default_out_dir, rebuild, run_book, trial_dir, try_chapter, work_dir
 from .web.common import suggested_chapter
@@ -331,6 +331,8 @@ def _text(value: str | None) -> str:
             value = Path(value[1:]).expanduser().read_text(encoding="utf-8")
         except OSError as exc:
             raise PipelineError(f"cannot read {value[1:]}: {exc}") from exc
+        except UnicodeDecodeError as exc:
+            raise PipelineError(f"{value[1:]} is not UTF-8 text. Save it as UTF-8 and try again.") from exc
     return steering.clean(value)
 
 
@@ -666,7 +668,7 @@ def main(argv: list[str] | None = None) -> int:
         return args.func(args)
     except SettingsError as exc:
         parser.error(str(exc))
-    except (PipelineError, BackendError, client.LibraryError, EditError) as exc:
+    except UserError as exc:
         print(f"ebook-processor: {exc}", file=sys.stderr)
         return EXIT_INPUT
     except KeyboardInterrupt:

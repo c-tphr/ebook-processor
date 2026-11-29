@@ -34,13 +34,14 @@ from .prep.checkpoints import plain_text_problem
 from .prep.epub import Block, Book, SpineDoc
 from .settings import Settings
 from .steer import INSTRUCTION_MAX, Steer
+from .errors import UserError
 
 PASSAGES = ("section", "pick", "model_review", "model")  # how an added question gets its passage
 CHECKED = ("status", "checks", "criteria", "citations", "evidence", "problem", "suggested_fix", "minor_note")
 SHOWN = 160  # characters of a paragraph in the list to pick from
 
 
-class EditError(ValueError):
+class EditError(UserError, ValueError):
     """A change that cannot be made; the message says why."""
 
 

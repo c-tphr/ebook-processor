@@ -16,6 +16,8 @@ were. Paths in the docstrings below are those of the other repository: its ``too
 - ``epubzip.py``, ``Archive``: an entry may unpack to 64 MB and an archive to 1 GB, by the sizes the archive
   states, and ``read`` unpacks no more than the stated size. ``epub.py``, ``_parse_member``: a document of the
   book may be 16 MB. A small file could otherwise unpack to gigabytes and hold the app for minutes.
+- ``epub.py``, ``EpubError``: its first base is the tool's ``errors.UserError``, so that every surface of the tool
+  words it as a sentence for the user. It is still a ``ValueError``.
 - ``validate.py``, ``validate_bytes``: EPUBCheck is not run when the original cannot be read. The result fails
   anyway, and a missing original no longer starts Java (or a download of EPUBCheck).
 """

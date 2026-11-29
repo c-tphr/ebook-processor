@@ -62,6 +62,7 @@ from .epubzip import Archive, ZipFormatError
 from . import words as W
 from .words import WordStream, is_separator_only, tokenize, word_stream
 from .xmltree import OPS_NS, XHTML_NS, Document, Element, XmlError, parse
+from ..errors import UserError
 
 CONTAINER_PATH = "META-INF/container.xml"
 CONTAINER_NS = "urn:oasis:names:tc:opendocument:xmlns:container"
@@ -90,7 +91,7 @@ EPUB_TYPE = f"{{{OPS_NS}}}type"
 _XML_SPACE_RE = re.compile(r"[ \t\n\r]+")
 
 
-class EpubError(ValueError):
+class EpubError(UserError, ValueError):
     """A problem with the input book (the commands exit with status 1)."""
 
 

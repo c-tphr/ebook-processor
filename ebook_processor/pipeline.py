@@ -45,6 +45,7 @@ from .prep.validate import exclusion_category
 from .settings import INSTRUCTIONS_VERSION, Settings
 from .steer import Steer
 from .store import now, write_json  # noqa: F401  kept here too: older code and tests take them from this module
+from .errors import UserError
 
 STATE_FORMAT = "ebook-processor-state"
 STATE_VERSION = 1
@@ -58,7 +59,7 @@ KEPT = ("passed", "unchecked", "unverified", "edited")
 Progress = Callable[[dict[str, Any]], None]
 
 
-class PipelineError(Exception):
+class PipelineError(UserError):
     """The run cannot go on; the message says why."""
 
 

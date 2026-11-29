@@ -29,6 +29,8 @@ import random
 import re
 from typing import Any, Callable
 
+from .errors import UserError
+
 FORMS = ("open", "choice", "truefalse", "cloze")
 NAMES = {"open": "open question", "choice": "multiple choice", "truefalse": "true or false", "cloze": "fill in the blank"}
 GRADED = FORMS[1:]  # the forms the app grades
@@ -46,7 +48,7 @@ EXPLANATION_MAX = 400  # with the right answer before it, it still fits the firm
 _GAPS = re.compile(r"_{3,}")
 
 
-class FormError(ValueError):
+class FormError(UserError, ValueError):
     """Forms that cannot be used."""
 
 

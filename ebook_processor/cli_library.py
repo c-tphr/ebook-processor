@@ -378,6 +378,8 @@ def state_of(job: dict[str, Any]) -> str:
         return "in a terminal"
     if job.get("held"):
         return "held back"
+    if job.get("unreadable"):
+        return "cannot be read"
     return {"asking": "waits for you", "tried": "chapter tried", "queued": "waiting", "running": "running"}.get(job["status"], job["status"])
 
 

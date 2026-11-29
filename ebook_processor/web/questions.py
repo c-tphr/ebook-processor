@@ -9,20 +9,20 @@ from __future__ import annotations
 
 import copy
 import threading
-import traceback
 from http import HTTPStatus
 from typing import Any
 
 from .. import editing, notes, reading, srs
 from .. import highlight_questions as hq
 from .. import steer as steering
-from ..llm import BackendCancelled, BackendError, UsageLimitError
+from ..llm import BackendCancelled, UsageLimitError
 from ..outputs import load_report
 from ..runner import PipelineError, change_run, open_run
 from ..settings import Settings, SettingsError, from_options
 from ..steer import Steer
 from ..store import write_json
-from .common import ApiError, _text
+from ..errors import UserError
+from .common import ApiError, _text, fault
 
 # The locks, as in every part of ``Jobs``: a book's lock (``self.booked(id)``) is taken first, the library's lock
 # (``self.lock``) second and for moments only, never across a call to a model or while a book's files are built. The
@@ -106,7 +106,7 @@ class Questions:
         (``{"review": [...]}``) before anything is kept."""
         mode = raw.get("passage") if raw.get("passage") in editing.PASSAGES else "section"
         if raw.get("supporting_paragraphs") is None and mode in ("model", "model_review"):
-            settings, backend, _ = self._models(job_id, ["draft"])
+            settings, backend, _ = self._asked(lambda: self._models(job_id, ["draft"]))  # the tool may not be ready
             chosen = self._asked(lambda: self._look(
                 job_id, lambda book, state: editing.choose_passage(backend, book, state, raw.get("section"), raw, settings)))
             if mode == "model_review":
@@ -162,7 +162,7 @@ class Questions:
         return self.book_question(job_id, qid)
 
     def check_question(self, job_id: str, qid: str) -> dict[str, Any]:
-        settings, backend, steer = self._models(job_id, ["check"])
+        settings, backend, steer = self._asked(lambda: self._models(job_id, ["check"]))  # the tool may not be ready
 
         def ask(book: Any, state: dict[str, Any]) -> tuple[str, dict[str, Any]]:
             return editing.wording_of(editing.find(state, qid)), editing.check(backend, book, state, qid, settings, steer)
@@ -174,7 +174,7 @@ class Questions:
         """A model's rewrite of a question to the reader's wish, for the reader to take or change. ``qid`` may be
         an ephemeral question's: it is then rewritten as the practice question the reader is making of it, and with
         ``convert`` in one of the forms of the book's practice questions."""
-        settings, backend, steer = self._models(job_id, ["draft"])
+        settings, backend, steer = self._asked(lambda: self._models(job_id, ["draft"]))  # the tool may not be ready
         draft = raw.get("draft") if isinstance(raw.get("draft"), dict) else None
         return self._asked(lambda: self._look(job_id, lambda book, state: editing.rewrite(
             backend, book, state, qid, raw.get("wish"), settings, steer, draft, convert=raw.get("convert") is True)))
@@ -325,13 +325,13 @@ class Questions:
                 if asking["batch"] and asking["pending"].get(hid):
                     asking["batch"]["error"] = str(exc)
                     cancel.set()
-        except (BackendError, hq.QuestionError, ApiError) as exc:
+        except UserError as exc:
             with self.lock:
                 asking["failed"][hid] = str(exc)
         except Exception as exc:  # noqa: BLE001 a fault of the tool: say so instead of leaving the request "being written"
-            traceback.print_exc()
+            said = fault(exc)
             with self.lock:
-                asking["failed"][hid] = f"Unexpected error: {exc!r}"
+                asking["failed"][hid] = said
         finally:
             with self.lock:
                 in_batch = asking["pending"].pop(hid, False)

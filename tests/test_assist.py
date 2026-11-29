@@ -163,3 +163,26 @@ def test_a_question_of_a_note_can_take_a_form_the_reader_ticked(folder):
     assert wording["form"] == "truefalse" and wording["truth"] is False and "## The form of the question" in asked.calls[0]["system"]
     judge = backend({**{c: True for c in assist.CHECKS}, "one_right_answer": True, "problem": ""})
     assert assist.check(judge, folder, note, wording, SETTINGS)["criteria"]["one_right_answer"] is True and "one_right_answer" in judge.calls[0]["system"]
+
+
+def test_citations_listed_in_one_pair_of_brackets_are_kept_and_a_kept_answer_holds_no_picture_or_html(folder):
+    folder.create("A duty is kept by rule", "The keeper lights the lamp whatever the weather, because a rule removes the daily decision.")
+
+    def reply(prompt: str) -> dict:
+        n = ref_of(prompt, "A duty is kept by rule")
+        return {"covered": True, "answer": f"A rule removes the decision, and the lamp is lit at sunset [{n}, P1].", "missing": ""}
+    got = assist.answer(backend(reply), folder, "Why does the keeper light the lamp at sunset whatever the weather?", SETTINGS)
+    assert got["covered"] and got["answer"].endswith("lit at sunset [N1][P1].") and len(got["sources"]) == 2
+    risky = {**got, "answer": 'See ![the plan](http://example.org/p.png) and <img src="http://example.org/q.png"> and '
+                              '[the rule](http://example.org/r) [N1].'}
+    kept = assist.answer_markdown("Why?", risky, "2026-11-19")
+    assert "example.org" not in kept and "<img" not in kept and "See the plan and  and the rule [[A duty is kept by rule]]." in kept
+
+
+def test_the_instructions_for_a_note_s_question_hold_a_whole_example_with_every_form():
+    import json
+    import re
+    text = assist.system(from_options(forms="open,choice,truefalse,cloze"))
+    example = re.search(r"`(\{.*?\})`", text.split("Reply with the JSON object only:", 1)[1]).group(1)
+    assert json.loads(example.replace("...", "x")) == {"question": "x", "answer": "x"}
+    assert "The two parts above" not in text and "The rules above describe this form." in text

@@ -15,4 +15,5 @@ A reader keeps notes in their own words, one idea per note. You are given one su
 
 $form_rules
 
-Reply with the JSON object only: `{"question": "...", "answer": "..."$form_reply}`.
+Reply with the JSON object only: `{"question": "...", "answer": "..."}`.
+$form_reply

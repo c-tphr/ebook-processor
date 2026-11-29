@@ -211,6 +211,9 @@ def answer(backend: Backend, vault: Vault, question: Any, settings: Settings) ->
             named.append(ref)
         return f"[{ref}]"
 
+    # a list in one pair of brackets, [N1, P2] or [N1; N2], is written back as [N1][P2]
+    text = re.sub(r"\[\s*([NnPp]\d+(?:\s*[,;]\s*[NnPp]\d+)+)\s*\]",
+                  lambda m: "".join(f"[{r}]" for r in re.split(r"\s*[,;]\s*", m.group(1))), text)
     text = re.sub(r"[ \t]+([.,;])", r"\1", re.sub(r"\[([NnPp]\d+)\]", keep, text))
     covered = data.get("covered") is True and bool(text) and bool(named)
     missing = _flat(str(data.get("missing") or ""))[:600]
@@ -222,10 +225,18 @@ def answer(backend: Backend, vault: Vault, question: Any, settings: Settings) ->
                 "sent": material["sent"], "model": done.model}
 
 
+def _plain_markdown(text: str) -> str:
+    """A model's answer as safe text for a note: no Markdown pictures and no raw HTML (either could fetch from the
+    web when the note is shown); a link keeps its words."""
+    text = re.sub(r"!\[([^\]]*)\]\([^)]*\)", r"\1", text)            # ![words](address) -> words
+    text = re.sub(r"(?<!\[)\[([^\]\[]+)\]\((?:[^)]*)\)", r"\1", text)     # [words](address) -> words
+    return re.sub(r"<[^>\n]*>", "", text)                              # raw HTML tags go
+
+
 def answer_markdown(question: str, got: dict[str, Any], day: str) -> str:
     """An answer as the text of a quick note: its citations as links, and a line that says who wrote it."""
     links = {s["ref"]: f"[[{s['link']}]]" for s in got["sources"]}
-    body = re.sub(r"\[([NP]\d+)\]", lambda m: links.get(m.group(1), ""), got["answer"])
+    body = re.sub(r"\[([NP]\d+)\]", lambda m: links.get(m.group(1), ""), _plain_markdown(got["answer"]))
     return f"**Question:** {_flat(question)}\n\n{body}\n\n*Answered by a model from my notes and highlights on {day}. Not my own words.*\n"
 
 
@@ -278,7 +289,9 @@ def reword(store: dict[str, Any], note: Note, qid: str, question: Any, answer: A
 def system(settings: Settings) -> str:
     form_rules, form_reply = prompts.highlight_forms(settings)
     return _instructions("note_question.md", prompt_chars=PROMPT_MAX_CHARS, answer_chars=ANSWER_MAX_CHARS,
-                         form_rules=form_rules.replace("the highlight", "the note"), form_reply=form_reply)
+                         form_rules=form_rules.replace("the highlight", "the note")
+                         .replace("The two parts above describe this form.", "The rules above describe this form."),
+                         form_reply=form_reply)
 
 
 def plain_note(vault: Vault, note: Note) -> str:

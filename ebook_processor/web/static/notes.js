@@ -492,7 +492,9 @@ function mount(root, options) {
       writing ? el("p", { class: "none", role: "status" }, "The model is at work")
         : wording ? null : el("div", { class: "rowline", style: "margin-top:10px" }, el("button", { type: "button", onclick: make, title: "A model writes a question about this note's idea, and it is checked against the note" }, "Make a question"),
           forms ? el("button", { type: "button", class: "quiet", onclick: () => { wording = "new"; drawAside(); } }, "Write my own") : null),
-      rows.length || writing || wording ? null : el("small", { style: "display:block;margin-top:6px" }, "To remember the idea: a question from this note joins your cards in Practice."));
+      rows.length || writing || wording ? null : el("small", { style: "display:block;margin-top:6px" }, "To remember the idea: a question from this note joins your cards in Practice."),
+      writing || wording ? null : el("small", { class: "nt-sends", style: "display:block;margin-top:6px" },
+        "Make a question sends the model this note's title and text (up to 8,000 characters) and the questions it already has."));
   }
   // What else in the folder is about the same thing: asked when the note opens and after each save.
   async function findRelated() {

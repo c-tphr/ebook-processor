@@ -641,6 +641,7 @@ def test_a_model_finds_connections_answers_from_the_notes_and_makes_a_card(page:
     assert (vault / "A duty is kept by rule.md").read_text(encoding="utf-8").rstrip().endswith("[[Decide once]]")   # the link, and no word of the model's
     # a question from the note: proposed, checked, accepted, and then a card in Practice
     asked = page.locator(".nt-questions")
+    expect(asked.locator(".nt-sends")).to_contain_text("sends the model this note's title and text")   # said before it is sent
     asked.get_by_role("button", name="Make a question").click()
     card = asked.locator(".nq")
     expect(card).to_have_count(1)

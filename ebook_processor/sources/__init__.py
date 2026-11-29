@@ -22,8 +22,8 @@ import lxml.etree as ET
 from ..prep.epub import EpubError, load_book_bytes
 from ..store import now, safe_stem
 from . import clean as C
-from . import fetch, pack, split
-from .chars import declared_in_html, decode
+from . import chars, fetch, pack, split
+from .chars import declared_in_html
 from ..errors import UserError
 
 FORMATS = {".md": "markdown", ".markdown": "markdown", ".txt": "text", ".text": "text", ".html": "html",
@@ -126,6 +126,14 @@ def fetch_page(url: str) -> Page:
     return Page(name, got.data, tidy(got.url), got.charset, now())
 
 
+def _read_text(data: bytes, declared: str | None, warnings: list[str]) -> str:
+    """The text of a file; when its encoding had to be guessed, a warning says which was taken."""
+    text, guessed = chars.decoded(data, declared)
+    if guessed:
+        warnings.append(f"This file was read as {chars.encoding_name(guessed)}. Check the title above.")
+    return text
+
+
 def _getter(base: str | None, folder: Path | None, web: bool, parts: dict[str, bytes] | None = None,
             skipped: set[str] | None = None) -> Callable[[str], bytes | None]:
     """How the bytes of a picture are had: written into the text, kept in a saved page, beside the file, or on
@@ -216,10 +224,10 @@ def convert(name: str, data: bytes, *, url: str | None = None, folder: Path | No
     signs: dict[str, Any] = {}
     if kind == "markdown":
         from . import from_markdown
-        html, facts = from_markdown.read(decode(data, charset))
+        html, facts = from_markdown.read(_read_text(data, charset, warnings))
     elif kind == "text":
         from . import from_text
-        html, facts, found = from_text.read(decode(data, charset))
+        html, facts, found = from_text.read(_read_text(data, charset, warnings))
     elif kind == "docx":
         from . import from_docx
         try:
@@ -237,9 +245,9 @@ def convert(name: str, data: bytes, *, url: str | None = None, folder: Path | No
             except saved.NotSaved as exc:
                 raise SourceError(str(exc)) from exc
             url = url or address_saved
-            text = decode(data_html, charset or declared_in_html(data_html))
+            text = _read_text(data_html, charset or declared_in_html(data_html), warnings)
         else:
-            text = decode(data, charset or declared_in_html(data))
+            text = _read_text(data, charset or declared_in_html(data), warnings)
         html, facts, how, written = from_html.read(text, whole, url)
         if written:
             parts = {**(parts or {}), **written}

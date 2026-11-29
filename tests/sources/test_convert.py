@@ -494,3 +494,18 @@ def test_a_fetch_that_began_on_the_web_stays_on_it_and_has_one_deadline(the_web:
         fetch.get(the_web + "/drip", seconds=1)
     assert caught.value.reason == "timeout"
     assert fetch.get(the_web + "/drip", seconds=5).data.count(b"<p>") == 4
+
+
+@pytest.mark.parametrize("encoding, sample", [
+    ("cp1250", "První kapitola. Byl teplý letní večer a všichni obyvatelé vesnice se shromáždili na náměstí. Řekl jí, že přijde zítra. "),
+    ("cp1250", "Első fejezet. Meleg nyári este volt, és a falu lakói összegyűltek a téren. Azt mondta, holnap jön. "),
+    ("cp1254", "Birinci bölüm. Sıcak bir yaz akşamıydı ve köyün bütün sakinleri meydanda toplanmıştı. Yarın geleceğini söyledi. "),
+    ("cp1257", "Pirmas skyrius. Buvo šiltas vasaros vakaras, ir visi kaimo gyventojai susirinko aikštėje. Jis pasakė, kad ateis rytoj. "),
+    ("cp1252", "Premier chapitre. C'était un soir d'été très chaud, et tous les habitants du village s'étaient réunis sur la place. "),
+])
+def test_a_file_in_a_windows_code_page_comes_back_unchanged_and_says_how_it_was_read(encoding, sample) -> None:
+    """io-F6: the detector's best answer is taken; preferring Windows-1252 garbled Central European and Turkish text."""
+    text = sample * 30
+    made = sources.convert("t.txt", text.encode(encoding))
+    assert sample.split(".")[1].strip() in shown(made)
+    assert any(w.startswith("This file was read as ") and w.endswith("Check the title above.") for w in made.warnings)

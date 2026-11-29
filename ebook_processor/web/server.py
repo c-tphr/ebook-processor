@@ -56,6 +56,13 @@ from .study import Study
 STATIC = Path(__file__).resolve().parent / "static"
 MAX_UPLOAD = 300 * 1024 * 1024
 ACTIVE = ("queued", "running")
+# The settings of a run that a request may give: the Add form's (the same list as RUN_KEYS in settings.js and in
+# cli_library.py; tests/test_contract.py compares them), then what the command line also has.
+RUN_SETTINGS = ("density", "max_questions", "kind", "content", "rounds", "model", "checker_model", "effort", "jobs",
+                "epubcheck", "preview", "forms", "ephemeral", "ephemeral_forms", "section_words", "part_words",
+                "title_suffix")
+ONLY_THE_COMMAND_LINE = ("section_words", "part_words", "title_suffix")
+
 PAGES = {"index.html": "text/html; charset=utf-8", "reader.html": "text/html; charset=utf-8",
          "base.js": "text/javascript; charset=utf-8",
          "graph.js": "text/javascript; charset=utf-8", "process.js": "text/javascript; charset=utf-8",
@@ -251,10 +258,7 @@ class Handler(BaseHTTPRequestHandler):
     def settings(self, raw: Any) -> Settings:
         if not isinstance(raw, dict):
             raise ApiError(HTTPStatus.BAD_REQUEST, "settings must be an object")
-        allowed = {"density", "section_words", "max_questions", "content", "kind", "rounds", "model", "checker_model",
-                   "effort", "jobs", "epubcheck", "preview", "forms", "ephemeral", "ephemeral_forms",
-                   "part_words", "title_suffix"}  # the last two: options the command line has and the form has not
-        options = {k: (v if v != "" else None) for k, v in raw.items() if k in allowed}
+        options = {k: (v if v != "" else None) for k, v in raw.items() if k in RUN_SETTINGS}
         try:
             return from_options(**options)
         except (SettingsError, TypeError) as exc:

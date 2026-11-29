@@ -96,6 +96,37 @@ def extras(raw: Any, clean: Callable[[Any], str]) -> dict[str, Any]:
             "cue": {"prompt": prompt, "answer": answer} if prompt or answer else None}
 
 
+def without_help(state: dict[str, Any], kept: Callable[[dict[str, Any]], bool]) -> list[str]:
+    """The ids of kept higher-order questions that have neither a cue of their own nor a kept ephemeral question
+    that supports them: "Help me recall" would have nothing to show."""
+    supported = {pid for c in ephemeral(state) if kept(c) for pid in c.get("supports") or []}
+    return [q["id"] for q in state["questions"]
+            if kept(q) and q.get("reasoning") and not (q.get("cue") or {}).get("prompt") and q["id"] not in supported]
+
+
+def read_cues(reply: Any, wanted: dict[str, dict[str, Any]], plain: Callable[[str], str | None],
+              clean: Callable[[Any], str]) -> tuple[dict[str, dict[str, str]], list[str]]:
+    """(usable cues by question id, problems to send back) from a reply to ``pathway_cue.md``."""
+    got: dict[str, dict[str, str]] = {}
+    problems: list[str] = []
+    entries = reply.get("cues") if isinstance(reply, dict) else None
+    for entry in entries if isinstance(entries, list) else []:
+        qid = str(entry.get("id") or "").strip() if isinstance(entry, dict) else ""
+        if qid not in wanted:
+            problems.append(f"{qid or 'an entry without an id'} is not one of the questions listed; give each listed id once")
+            continue
+        prompt, answer = clean(entry.get("cue_prompt")), clean(entry.get("cue_answer"))
+        found = _short_problems(prompt, answer, f"{qid}: the cue's question", f"{qid}: the cue's answer", plain)
+        if not found and " ".join(answer.lower().split()) == " ".join(str(wanted[qid].get("answer", "")).lower().split()):
+            found.append(f"{qid}: the cue's answer is the question's own answer; ask for one fact the question builds on")
+        if found:
+            problems += found
+            continue
+        got[qid] = {"prompt": prompt, "answer": answer}
+    problems += [f"{qid} has no recall prompt; write one" for qid in wanted if qid not in got and not any(p.startswith(qid) for p in problems)]
+    return got, problems
+
+
 def extras_of(q: dict[str, Any]) -> dict[str, Any]:
     """The pathway's members a question has, to compare two wordings or to carry them over."""
     return {k: copy.deepcopy(q[k]) for k in EXTRAS if k in q}

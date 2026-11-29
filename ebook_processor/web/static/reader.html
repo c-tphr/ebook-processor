@@ -934,7 +934,8 @@ function drawCp() {
     cp.help = { items: helps, index: 0 };
     if (!S.x_helped[p.id]) { S.x_helped[p.id] = stamp(); save(); }
     drawCp();
-  } }, "Help me recall") : null;
+  } }, "Help me recall") : !first && !cp.review && p.reasoning
+    ? h("span", { class: "m mute", id: "cp-no-help" }, "There is no recall prompt for this question.") : null;
   const number = book.sections.filter((x) => x.prompts.length).indexOf(s) + 1;
   const box = h("textarea", { placeholder: "Type what you recall, if you like. It is kept with your grade.", "aria-label": "Your recall", value: cp.text, oninput: () => { cp.text = box.value; } });
   const skips = h("span", { class: "row" },

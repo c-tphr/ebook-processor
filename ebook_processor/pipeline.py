@@ -435,7 +435,7 @@ def new_state(book: Book, settings: Settings, steer: Steer | None = None,
         "steer": steer.as_json() if steer is not None and not steer.empty else None,
         "only": sorted(only) if only is not None else None,  # a trial: the spine indexes it is kept to
         "carried": [],  # documents (by prefix) whose ranges came from a trial
-        "stage": "draft",  # draft -> check -> done
+        "stage": "draft",  # draft -> check -> (cues, with the pathway) -> done
         "parts": {},
         "excluded": [],
         "sections": [],
@@ -1152,9 +1152,47 @@ class Run:
         if self.state["stage"] == "check":
             self.check_loop()
             with self.lock:
+                self.state["stage"] = "cues" if self.settings.pathway else "done"
+            self.save()
+        if self.state["stage"] == "cues":  # a higher-order question kept with no help gets a recall prompt
+            self.write_cues()
+            with self.lock:
                 self.state["stage"] = "done"
             self.save()
         return self.state
+
+    def write_cues(self) -> None:
+        """Ask for a recall prompt for each kept higher-order question that has no help; one call per batch of
+        sections. A question that still has none after that is listed in the report (``without_cue``)."""
+        ids = set(pathway.without_help(self.state, kept))
+        if ids:
+            by_section = self.questions_by_section(lambda q: q["id"] in ids)
+            items = [{**self.section_item(s), "questions": by_section[s["id"]]} for s in self.state["sections"] if s["id"] in by_section]
+            self.emit("cues", f"writing a recall prompt for {len(ids)} question{'s' if len(ids) != 1 else ''} that have none")
+            self.parallel([(lambda b=b: self.cue_batch(b)) for b in self.batches(items)])
+        with self.lock:
+            self.state["without_cue"] = pathway.without_help(self.state, kept)
+
+    def cue_batch(self, items: list[dict[str, Any]]) -> None:
+        system = prompts.cue_system(self.settings)
+        wanted = {q["id"]: q for item in items for q in item["questions"]}
+        feedback, why, got = None, "", {}
+        for attempt in range(2):
+            message = prompts.cue_message(self.book, items, self.settings, self.images, feedback)
+            if attempt:
+                self.asked_again("cue", {"batch": ", ".join(wanted)}, why, message)
+            reply = self.call("cue", system, message, prompts.CUE_SCHEMA).data
+            more, problems = pathway.read_cues(reply, {k: v for k, v in wanted.items() if k not in got},
+                                               cp.plain_text_problem, clean_text)
+            got.update(more)
+            if not problems:
+                break
+            why = problems[0]
+            feedback = "\n".join(f"- {p}" for p in problems)
+        with self.lock:
+            for qid, cue in got.items():
+                wanted[qid]["cue"] = cue
+        self.save()
 
 
 def _differences(old: Settings, new: Settings) -> str:

@@ -251,6 +251,8 @@ def make_report(state: dict[str, Any], doc: dict[str, Any], files: dict[str, str
                               "failures": c["failures"]} for c in checks],
         "left_out": doc["left_out"],
         # questions the drafter did not correct in three tries: never questions of the run (D6, M17)
+        "without_cue": [{"id": q["id"], "section": q["section"], "question": q["prompt"]}
+                        for q in state["questions"] if q["id"] in set(state.get("without_cue") or [])],
         "dropped": [{"section_label": next((s["label"] for s in state["sections"] if s["id"] == d["section"]), ""),
                      "question": d["prompt"], "fault": d["fault"]} for d in state.get("dropped", [])],
         "minor_notes": [{"id": q["id"], "section": q["section"], "question": q["prompt"], "note": q["minor_note"]}
@@ -353,6 +355,10 @@ def report_markdown(r: dict[str, Any]) -> str:
         for d in r.get("dropped") or []:
             rows.append(("", d["section_label"], d["question"], f"The drafter did not correct it in {DRAFT_ATTEMPTS} tries: {d['fault']}"))
         lines += _table(("Id", "Section", "Question", "Why"), rows)
+    if r.get("without_cue"):
+        lines += ["## Kept without a recall prompt", "",
+                  "These higher-order questions have no prompt for \"Help me recall\": the model gave none that could be used.", ""]
+        lines += _table(("Id", "Section", "Question"), [(q["id"], q["section"], q["question"]) for q in r["without_cue"]])
     if r["unchecked"] and r["settings"]["rounds"] > 0:
         lines += ["## Kept without a check", ""]
         lines += _table(("Id", "Question", "Why"), [(q["id"], q["question"], q["why"]) for q in r["unchecked"]])

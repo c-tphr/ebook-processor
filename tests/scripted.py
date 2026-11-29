@@ -94,6 +94,10 @@ class Script:
         need = schema.get("required", [])
         if "connections" in need:
             return self.connections(prompt)
+        if "cues" in need:  # a recall prompt for each higher-order question listed
+            self.cues_asked = getattr(self, "cues_asked", 0) + 1
+            return {"cues": [{"id": m.group(1), "cue_prompt": f"What does the section name first for {m.group(1)}?",
+                              "cue_answer": "The keeper's lamp."} for m in re.finditer(r"^QUESTION \[([^\]]+)\]$", prompt, re.M)]}
         if "covered" in need:
             return self.answer(prompt)
         if "supported_by_note" in need:

@@ -564,6 +564,31 @@ def section_view(sd: SpineDoc, section: dict[str, Any], blocks: list[Block], fir
     ]
 
 
+CUE_SCHEMA = _obj(cues={"type": "array", "items": _obj(id=_STR, cue_prompt=_STR, cue_answer=_STR)})
+
+
+def cue_system(settings: Settings) -> str:
+    """The instructions for the recall prompts of higher-order questions that have no help (``pathway_cue.md``)."""
+    return _template("pathway_cue.md").substitute(version=INSTRUCTIONS_VERSION, prompt_chars=pathway.CHECK_PROMPT_MAX,
+                                                  answer_chars=pathway.CHECK_ANSWER_MAX)
+
+
+def cue_message(book: Book, items: list[dict[str, Any]], settings: Settings, images: dict[str, list[str]] | None,
+                feedback: str | None = None) -> str:
+    """``items``: one per section, with ``doc``, ``section``, ``blocks``, ``first``, ``last`` and ``questions``."""
+    parts = [book_header(book, {i["doc"].index for i in items}), "", "TASK",
+             "Write one recall prompt for every question listed below. Reply with the JSON object only."]
+    if feedback:
+        parts += ["", feedback_block(feedback)]
+    parts.append("")
+    for item in items:
+        parts += section_view(item["doc"], item["section"], item["blocks"], item["first"], item["last"], settings, images)
+        for q in item["questions"]:
+            parts += [f"QUESTION [{q['id']}]", q["prompt"], f"Its answer: {q['answer']}"]
+        parts.append("")
+    return "\n".join(parts)
+
+
 def check_message(book: Book, items: list[dict[str, Any]], settings: Settings,
                   images: dict[str, list[str]] | None, feedback: str | None = None,
                   practice: dict[str, dict[str, Any]] | None = None) -> str:

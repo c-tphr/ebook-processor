@@ -252,6 +252,8 @@ def change_run(out_dir: Path, change: Any, build: bool = True) -> Any:
     _count_numbers_given(out_dir, state)
     before = json.dumps(state, sort_keys=True)
     result = change(book, state)
+    if state["settings"].get("ephemeral", "none") != "none":  # no call here: the report and the page say it
+        state["without_cue"] = pathway.without_help(state, kept)
     # before anything is written: a change the e-reader's format cannot hold is refused, not half kept
     prepared = _fits(book, state) if build and not state.get("without_ereader") else None  # no edition to keep whole
     if json.dumps(state, sort_keys=True) != before:  # a look at the run writes nothing: it could undo a change made meanwhile

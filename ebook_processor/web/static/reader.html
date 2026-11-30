@@ -19,7 +19,7 @@
 * { box-sizing: border-box; }
 html, body { height: 100%; }
 body { margin: 0; color: var(--ink); background: var(--paper); font: 15px/1.45 var(--grot); -webkit-font-smoothing: antialiased; overflow: hidden; }
-.shell { height: 100%; display: grid; grid-template-rows: auto minmax(0, 1fr) auto; max-width: 1400px; margin: 0 auto; padding: 0 var(--gut); border-left: 1px solid var(--ghost); border-right: 1px solid var(--ghost); }
+.shell { container-type: inline-size; container-name: shell; height: 100%; display: grid; grid-template-rows: auto minmax(0, 1fr) auto; max-width: 1400px; margin: 0 auto; padding: 0 var(--gut); border-left: 1px solid var(--ghost); border-right: 1px solid var(--ghost); }
 a { color: inherit; }
 :focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
 .m { font: 12px/1.5 var(--mono); letter-spacing: 0.04em; text-transform: uppercase; }
@@ -40,6 +40,17 @@ button:disabled { opacity: 0.4; cursor: not-allowed; }
 .top .where { min-width: 0; flex: 1; display: flex; align-items: baseline; gap: 14px; }
 .top .where b { font: 500 17px/1.2 var(--grot); letter-spacing: -0.02em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .top .where span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* Between 560 and 1,240 pixels of the reader's own width, the less used buttons go into a "More" menu, so that the
+   bar stays one row with the title in it. Not in the reader beside the notebook, which hides most of them. Every
+   fixed element of the reader is put on the body, so the container does not move any. */
+#b-more { display: none; }
+.more-in { display: contents; }
+@container shell (min-width: 560px) and (max-width: 1240px) {
+  body:not(.pane) #b-more { display: inline-block; }
+  body:not(.pane) .more-in { display: none; position: absolute; right: 0; top: 100%; flex-direction: column; background: var(--paper); border: 1px solid var(--ink); z-index: 20; }
+  body:not(.pane) .more-in.on { display: flex; }
+  body:not(.pane) .top { flex-wrap: nowrap; position: relative; }
+}
 .foot { padding: 10px 0 12px; border-top: 1px solid var(--ink); display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 18px; align-items: center; }
 .map { display: flex; align-items: flex-start; gap: 2px; overflow: hidden; }
 .map .col { flex: var(--w) 1 0; min-width: 3px; display: flex; flex-direction: column; align-items: flex-end; gap: 2px; }
@@ -223,7 +234,7 @@ body.noting .shell { margin: 0 var(--np-w) 0 0; max-width: none; }
     <div class="where"><a class="m" href="/" id="back">← Book page</a><b id="t-book"></b><span class="m mute" id="t-chap"></span></div>
     <div class="row">
       <span class="seg" role="group" aria-label="Reading mode" id="modes"></span>
-      <button id="b-toc">Contents</button><button id="b-find">Search</button><button id="b-rev">Practice</button><button id="b-notes">Notes</button><button id="b-capture" title="Write a quick note (Ctrl or Cmd + .)">Quick note</button><button id="b-set">Settings</button><button id="b-close" hidden>Close</button>
+      <button id="b-toc">Contents</button><span class="more-in" id="more-in"><button id="b-find">Search</button><button id="b-rev">Practice</button><button id="b-notes">Notes</button><button id="b-capture" title="Write a quick note (Ctrl or Cmd + .)">Quick note</button><button id="b-set">Settings</button></span><button id="b-more" aria-expanded="false" aria-controls="more-in">More</button><button id="b-close" hidden>Close</button>
     </div>
   </header>
   <main id="stage"><p class="empty">Loading</p></main>
@@ -1503,6 +1514,11 @@ $("b-notes").onclick = marks;
 // A quick note from the reader remembers the place it was written at. Opened from here, a note shows beside the text.
 Notes.install({ where: () => (book ? { job: ID, chapter: pos.chapter, word: pos.word } : null), button: $("b-capture") });
 Notes.open = PANE ? (id) => { top.location.href = "/#/notes/" + encodeURIComponent(id); } : (id) => showIdea({ id });
+// The "More" menu: a click elsewhere or Escape closes it; a button inside closes it after its own work.
+function closeMore() { $("more-in").classList.remove("on"); $("b-more").setAttribute("aria-expanded", "false"); }
+$("b-more").onclick = (e) => { e.stopPropagation(); const on = $("more-in").classList.toggle("on"); $("b-more").setAttribute("aria-expanded", String(on)); if (on) $("more-in").querySelector("button").focus(); };
+$("more-in").addEventListener("click", () => setTimeout(closeMore));
+addEventListener("click", (e) => { if (!e.target.closest || !e.target.closest("#more-in, #b-more")) closeMore(); });
 $("b-toc").onclick = contents; $("b-find").onclick = search; $("b-set").onclick = () => AppSettings.open("reader");
 $("b-rev").onclick = () => { save(true); setTimeout(() => { location.href = "/#/practice/" + ID; }, 150); };
 
@@ -1517,6 +1533,7 @@ addEventListener("keydown", (e) => {
   const typing = /^(TEXTAREA|INPUT|SELECT)$/.test(e.target.tagName);
   if (AppSettings.isOpen || QForms.isOpen) return;      // the settings window, or the question editor, has the keys
   if (e.target.closest && e.target.closest(".np, .nt-capture")) return;   // so has a note that is being written
+  if (e.key === "Escape" && $("more-in").classList.contains("on")) { closeMore(); $("b-more").focus(); return; }   // the menu first
   if (e.key === "Escape") { if ($("drawer").classList.contains("on")) return closeDrawer(); if (stage.querySelector(".notebox")) return closeNote(); }
   if (qc) {                             // an ephemeral question is open
     if (typing || e.ctrlKey || e.metaKey || e.altKey) return;

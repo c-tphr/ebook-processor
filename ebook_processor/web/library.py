@@ -35,6 +35,7 @@ from .common import JOB_ID_RE, LONG_SETTINGS, SETTINGS_FILE, WAITING, ApiError, 
 # (``self.lock``) second and for moments only, never across a call to a model or while a book's files are built. The
 # whole rule is in ``Jobs.__init__`` (server.py).
 
+KNOWN_SETTINGS = (*preferences.TABLE, *LONG_SETTINGS)  # the names of reader-settings.json this version knows
 
 
 def _refuse_links(path: Path) -> None:
@@ -570,6 +571,8 @@ class Library:
                 elif key not in LONG_SETTINGS and preferences.problem(key, value):
                     # each changed name is judged alone: a wrong value stored before stops nothing
                     raise ApiError(HTTPStatus.BAD_REQUEST, preferences.problem(key, value))
+                elif key not in KNOWN_SETTINGS and (refused := preferences.unknown_problem(stored, KNOWN_SETTINGS, key, value)):
+                    raise ApiError(HTTPStatus.BAD_REQUEST, refused)
                 elif isinstance(value, (bool, int, float)) or (isinstance(value, str) and len(value) <= 200):
                     stored[key] = value
                 elif key in LONG_SETTINGS and isinstance(value, str):

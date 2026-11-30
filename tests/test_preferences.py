@@ -61,3 +61,17 @@ def test_a_typed_about_me_is_used_also_when_the_interests_do_not_apply():
     assert Runs._own_texts(ui, False) == {"about": "", "style": ""}
     assert Runs._own_texts(ui, False, {"about": "Typed for this book."})["about"] == "Typed for this book."
     assert Runs._own_texts(ui, True)["about"] == "From the settings."
+
+
+def test_names_this_version_does_not_know_are_kept_within_limits(make_web_app):
+    """S19, J14: a name no table knows was stored as it came, so a page or a script could fill the file."""
+    app = make_web_app(model=None)
+    for route in ("/api/settings", "/api/practice/settings"):
+        assert app.call("PUT", route, json={"from_a_newer_page": "kept"}).status == 200
+        refused = app.call("PUT", route, json={"too_long": "x" * 300})
+        assert refused.status == 400 and "at most 200 characters" in refused.data["error"], route
+        for n in range(60):
+            reply = app.call("PUT", route, json={f"newer_{n}": n})
+            if reply.status != 200:
+                break
+        assert reply.status == 400 and "50 settings this version does not know" in reply.data["error"], route

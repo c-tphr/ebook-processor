@@ -43,6 +43,7 @@ import random
 from pathlib import Path
 from typing import Any
 
+from . import preferences
 from .errors import UserError
 from .reading import trim_reviews
 from .store import keep_aside, load_json
@@ -65,6 +66,7 @@ DEFAULTS: dict[str, Any] = {
 LIMITS = {"remember_multiplier": (1.1, 5.0), "forget_multiplier": (0.0, 1.0), "first_interval": (1.0, 30.0),
           "max_interval": (7.0, HARD_CAP), "new_per_day": (0, 500)}
 OPTIONAL = ("max_interval", "new_per_day")
+KNOWN = (*LIMITS, "fuzz", "same_day_first_review", "notice")  # the names of the settings this version knows
 _random = random.Random()
 
 
@@ -289,8 +291,8 @@ LABELS = {"remember_multiplier": "Remembered multiplies by", "forget_multiplier"
 
 def check_settings(raw: Any, stored: dict[str, Any]) -> dict[str, Any]:
     """The Practice settings with what a page changed: each name it sends is judged alone. A value out of range
-    is refused with a sentence that names the range; a name this version does not know is kept as it is; what
-    was set before and is not sent stays."""
+    is refused with a sentence that names the range; a name this version does not know is kept as it is, within
+    the limits of ``preferences.unknown_problem``; what was set before and is not sent stays."""
     if not isinstance(raw, dict):
         raise UserError("The Practice settings are an object of names and values.")
     out = dict(stored)
@@ -312,8 +314,11 @@ def check_settings(raw: Any, stored: dict[str, Any]) -> dict[str, Any]:
             if not isinstance(value, bool):
                 raise UserError(f"{key.replace('_', ' ').capitalize()}: yes or no.", status=400)
             out[key] = value
-        else:
-            out[key] = value  # a setting of another version: kept
+        else:  # a setting of another version: kept, within limits
+            refused = preferences.unknown_problem(out, KNOWN, key, value)
+            if refused:
+                raise UserError(refused, status=400)
+            out[key] = value
     return out
 
 

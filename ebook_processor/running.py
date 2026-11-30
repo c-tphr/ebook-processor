@@ -344,6 +344,9 @@ class Presence:
     def renew(self) -> None:
         """One renewal: look at the folder first, then write this computer's mark again."""
         now, at = self.marks(), time.monotonic()
+        for path, mark in self._seen.items():  # there, but caught while it is written: as it was last read
+            if path not in now and os.path.exists(path):
+                now[path] = mark
         moved = [m for path, m in now.items() if path in self._seen and self._seen[path].get("beat") != m.get("beat")]
         for path, mark in now.items():  # a mark first seen counts as one that moved now
             if path not in self._seen or self._seen[path].get("beat") != mark.get("beat"):

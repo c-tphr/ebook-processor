@@ -385,6 +385,20 @@ def test_a_mark_that_appears_while_the_app_runs_holds_back_the_waiting_books(qui
     assert not (data / running.OPEN_ON).exists()
 
 
+def test_a_mark_of_the_other_computer_caught_while_it_is_written_is_not_taken_for_gone(quick, tmp_path):
+    """R7's rule forgets the other computer when its mark is gone. A mark read in the middle of its writing (empty,
+    or half of it) is still there: it keeps what was last read of it."""
+    data, told = tmp_path / "data", []
+    presence = running.Presence(data, "app", lambda text: None, told.append)
+    mark = foreign(data, beat=1)
+    presence.renew()
+    mark.write_text(json.dumps({"id": "c-there", "name": "Kitchen", "what": "app", "beat": 2}), encoding="utf-8")
+    presence.renew()
+    mark.write_text("", encoding="utf-8")                                # caught in the middle of a write
+    presence.renew()
+    assert presence.other == {"name": "Kitchen"} and told == [{"name": "Kitchen"}]
+
+
 @pytest.mark.parametrize("leaves", ["its mark goes", "its mark stops moving"])
 def test_the_other_computer_is_forgotten_when_it_leaves_and_continue_starts_the_held_book(leaves, quick, tmp_path, make_web_app):
     """F8: once seen, the other computer was never forgotten. Every new run was held back and Continue did nothing,

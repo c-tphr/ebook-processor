@@ -241,6 +241,18 @@ def test_help_is_a_cue_where_no_check_is_linked_and_is_there_without_any_check_b
     assert reading.state()["question"] == REACTIONS and not reading.state()["help"]
 
 
+def test_a_higher_order_question_without_help_says_that_it_has_no_recall_prompt(page: Page, prepared):
+    """D9's line, which no browser test saw: a question that builds on others, with no cue and no linked check."""
+    app = prepared("attention")
+    reading = Reading(page, app)
+    page.evaluate("() => AppSettings.set('read_checks', 'off')")
+    page.evaluate("() => { for (const s of book.sections) for (const p of s.prompts) delete p.cue; }")   # as a run left it
+    stop = reading.on()
+    assert stop["question"] == REACTIONS
+    expect(page.locator("#cp-no-help")).to_have_text("There is no recall prompt for this question.")
+    expect(page.locator("#cp-help")).to_have_count(0)
+
+
 def test_practice_has_the_checkpoints_question_and_a_quick_check_only_when_it_is_promoted(page: Page, road: WebApp):
     app = prepare(road, "attention").never_opened()            # its questions change: a book of this test's own
     reading = Reading(page, app)

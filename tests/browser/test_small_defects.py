@@ -102,11 +102,14 @@ def test_settings_names_every_key_and_the_notes_panel_names_q_and_i(page: Page, 
     expect(keys).to_contain_text("Enter goes on")
 
 
-def test_a_placeholder_is_as_readable_as_the_other_quiet_text(page: Page, book: App):
-    page.goto(f"{book.url}/#/notes")
-    field = page.locator("#nz-q")
-    field.wait_for()
-    colours = field.evaluate("(f) => [getComputedStyle(f, '::placeholder').color, getComputedStyle(document.documentElement).getPropertyValue('--mute').trim()]")
+@pytest.mark.parametrize("where, field", [("#/notes", "#nz-q"), ("#/add", "#purpose")])
+def test_a_placeholder_is_as_readable_as_the_other_quiet_text(where: str, field: str, page: Page, book: App):
+    """An input and a text area. Before E4 only inputs had the quiet colour: a text area's hint was the browser's
+    lighter grey (rgb(117, 117, 117) in Chromium, where the quiet text is rgb(104, 104, 104))."""
+    page.goto(f"{book.url}/{where}")
+    found = page.locator(field)
+    found.wait_for()
+    colours = found.evaluate("(f) => [getComputedStyle(f, '::placeholder').color, getComputedStyle(document.documentElement).getPropertyValue('--mute').trim()]")
     probe = page.evaluate("(c) => { const d = document.createElement('i'); d.style.color = c; document.body.append(d); const v = getComputedStyle(d).color; d.remove(); return v; }", colours[1])
     assert colours[0] == probe
 

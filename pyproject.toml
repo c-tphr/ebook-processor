@@ -22,9 +22,9 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-test = ["pytest>=7"]
+test = ["pytest>=7", "pytest-xdist>=3.6"]  # -n spreads the tests over workers (CI uses -n auto)
 lint = ["ruff>=0.6"]
-browser = ["pytest>=7", "pytest-playwright>=0.5", "playwright>=1.49"]  # the app in Chromium, Firefox and WebKit
+browser = ["pytest>=7", "pytest-xdist>=3.6", "pytest-playwright>=0.5", "playwright>=1.49"]  # the app in Chromium, Firefox and WebKit
 
 [project.scripts]
 ebook-processor = "ebook_processor.cli:main"

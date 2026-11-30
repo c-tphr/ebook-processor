@@ -34,6 +34,21 @@ def finish(page: Page) -> str:
     return page.url.rsplit("/", 1)[-1]
 
 
+def test_web_pictures_of_a_file_are_fetched_only_when_the_tick_asks(page: Page, own: App, tmp_path: Path):
+    """D13's tick, which no browser test saw: off for each file, with the line under it, and sent when ticked."""
+    essay = tmp_path / "lamps.md"
+    essay.write_text(MARKDOWN + "\n\n![The lamp room](https://example.org/lamp.png)\n\n" + body(900), encoding="utf-8")
+    add(page, own, essay)
+    tick = page.locator("#web-pictures")
+    expect(tick).to_contain_text("Fetch the 1 picture from the web")
+    expect(tick.locator("input")).not_to_be_checked()
+    expect(page.locator("#web-pictures + small")).to_have_text("Without them the book holds each picture's description in its place.")
+    tick.locator("input").check()
+    with page.expect_request(lambda r: r.url.endswith("/api/jobs/held") and r.method == "POST") as sent:
+        page.get_by_role("button", name="Process article").click()
+    assert sent.value.post_data_json["plan"]["web_pictures"] is True
+
+
 def test_an_essay_is_added_read_and_cited_and_the_library_is_narrowed(page: Page, own: App, tmp_path: Path):
     essay = tmp_path / "lamps.md"
     essay.write_text(MARKDOWN + "\n\n## What the log shows\n\n" + body(900), encoding="utf-8")

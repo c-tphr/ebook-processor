@@ -82,7 +82,7 @@ const ONE_OF = {
   own_passage: ["section", "pick", "model_review", "model"], promote_kind: ["keep", "rewrite", "ask"],
   add_density: ["short", "medium", "long"], add_quick_checks: QUICK_CHECKS.map(([k]) => k),
 };
-const BETWEEN = { size: [14, 30], leading: [1, 3], nb_split: [0.05, 0.95], add_max_questions: [1, 8], add_jobs: [1, 8], add_rounds: [0, 3] };
+const BETWEEN = { size: [14, 30], leading: [1, 3], nb_split: [0.05, 0.95], add_max_questions: [1, 8], add_jobs: [1, 8], add_rounds: [0, 5] };
 const YES_NO = ["read_preview", "nb_beside", "steer_confirm", "add_epubcheck", "add_preview", "keep_awake"];
 const TEXTS = ["steer_about", "steer_style", "add_kind", "add_content", "add_model", "add_checker_model", "add_effort", "add_forms", "add_quick_check_forms"];
 function fits(key, value) {

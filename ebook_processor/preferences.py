@@ -66,7 +66,7 @@ TABLE: dict[str, tuple[Any, tuple[Any, ...]]] = {
     "add_max_questions": (None, ("whole", 1, MAX_QUESTIONS)),
     "add_kind": (None, ("one of", KINDS)),
     "add_content": (None, ("one of", CONTENT_MODES)),
-    "add_rounds": (None, ("whole", 0, 3)),
+    "add_rounds": (None, ("whole", 0, 5)),
     "add_model": (None, ("text", 200)),
     "add_checker_model": (None, ("text", 200)),
     "add_effort": (None, ("one of", ("", *EFFORTS))),

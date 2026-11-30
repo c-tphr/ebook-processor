@@ -8,8 +8,6 @@ These were chosen as later work by the project owner. The knowledge system is pl
 
 | Item | What it means | Notes |
 | --- | --- | --- |
-| Personal knowledge system | Grow the per-book notebook into a full system in the spirit of Zettelkasten: conceptual "permanent notes" that stand apart from any one book, links between notes with back-links, and other features familiar from Obsidian | The first step, a notebook per book for "literature notes", is the current highlights and notes work |
-| Notebook across all books | One place for every book's highlights and notes, with search and filtering | Part of the knowledge system above |
 | Search over the full text of every book | From the Notes area, search the whole text of every book in the library, not only what was highlighted or noted, with results that open the passage | Asked for by the owner on 2026-11-18 as a later addition. Phase 1 of the knowledge system searches notes and book highlights. The reader already searches inside one book |
 
 ## Considered and not chosen for now
@@ -58,7 +56,7 @@ Options that came up in the interviews and were passed over. They are not planne
 | --- | --- |
 | Colours or named kinds of highlight | One kind of highlight was chosen. Named kinds (Key idea, Question, Quote) would let the notebook filter and let question generation treat them differently |
 | Export for other tools | A CSV in the layout Readwise imports, and JSON. Markdown export was chosen |
-| Links between notes | `[[double-bracket]]` links resolved in the notebook. Notes are Markdown, so this has a format to build on; it belongs with the knowledge system above |
+| Links between notes | Built in the notes folder (`[[double-bracket]]` links). The per-book notebook does not resolve them |
 | A summary required at every checkpoint | The reader will offer a section note after a checkpoint; it will not insist on one |
 
 ### Questions from highlights
@@ -80,7 +78,7 @@ Options that came up in the interviews and were passed over. They are not planne
 | Checking every edit | An edit is checked only when you press "Save and check" |
 | Edits collected until "Rebuild files" | Edits and added questions apply at once; only taking questions out is collected |
 | Editing a highlight's question from Practice or a checkpoint | Those are edited in the notebook or in the reader's Questions panel. "Edit question" at a checkpoint and in Practice is for the book's own questions |
-| Editing from the command line | The app only |
+| Editing from the command line | Built: `question edit`, `add`, `delete`, `restore`, `check`, `rewrite` and `keep` do at a terminal what the editor does in the app |
 
 ### Kinds of question
 
@@ -95,7 +93,7 @@ Options that came up in the interviews and were passed over. They are not planne
 | Trying again after a wrong answer | A second pick after a wrong one. One try, then the answer |
 | Overruling any verdict | "I was right" exists for typed answers only; a lucky guess at multiple choice cannot be marked as a miss |
 | Open recall in Practice | Asking a multiple-choice or true-or-false card without its choices when it comes back. Practice asks in the same form |
-| Writing your own in the new kinds | "Write my own" on a highlight makes an open question. A proposal of any kind can be edited |
+| Writing your own in the new kinds | Built: "Write my own" on a highlight offers the four kinds, as a proposal does |
 | Choosing the kind when asking for a highlight's question | The model picks among the kinds ticked in Settings; "Another" takes a wish in words |
 | Native Anki cloze and graded Anki cards | The deck has ordinary cards for every kind: choices on the front, the right answer on the back |
 
@@ -133,8 +131,6 @@ Passed over while Phase 1 was built. The later phases are in `docs/KNOWLEDGE-PLA
 | --- | --- |
 | Emptying the trash | Deleted notes stay in `.trash` until they are removed in a file manager. The app only lists them and puts them back |
 | Moving the notes for you | Pointing the app at another folder never moves or copies files. A "move my notes there" button was left out as too easy to get wrong |
-| Index notes and project notes in the app | Done in Phase 3 |
-| Embeds, callouts, footnotes, tables and task lists in the editor | Done in Phase 3 |
 | An idea note from RSVP | "Idea note" is offered on selected text in the page and scroll views. In RSVP a sentence can be highlighted and noted, and the idea note started from the highlight afterwards |
 | Citing a second passage with one click | Done in Phase 2: "Cite" on a related passage, and "Add as a source" in the Process view. From a search result or from the reader a second citation is still typed with `[[Book#^` |
 | A list of every note | The front page shows the inbox and the notes worked on last (forty at most); the rest are found by search, tag or book. A full, sortable list was not asked for |
@@ -220,7 +216,7 @@ Both steps of `docs/SOURCES-PLAN.md` are built: Markdown, text, HTML and Word fi
 | Small first document | What stands before the first chapter is a document of its own, however short |
 | SVG pictures | Not kept from a file that is no EPUB: only PNG, JPEG, GIF and WebP |
 | Tiny pictures | A picture one or two pixels wide or high is dropped as a counter or spacer. The plan said "under 2 KB", which would also drop small real pictures |
-| `--as book\|article` on the command line | Not built: the command line has no library. The kind is chosen in the app |
+| `--as book\|article` on the command line | Built as `--type book\|article` (for what is no EPUB) |
 | Tables that arrange a page | Opened into plain blocks by a guess (no header cells, and long text or blocks in the cells). A real table without header cells and with long cells would be opened too |
 | Text files: indented blocks | A block whose every line is indented is kept as it is (verse, code), unless most of the file is indented |
 
@@ -360,6 +356,6 @@ Things that work in tests but have not been confirmed in real use, and facts tha
 | The visible-checkpoints book on a real reader | Page breaks were checked by rendering to pages in a browser engine, not in a reading app or on a device |
 | The Anki deck in Anki | The deck was checked by reading its database, not by importing it |
 | Fiction and technical books | The rules are written; no such book has been processed |
-| Long RSVP sessions | RSVP was played for seconds at a time. Checkpoints firing during playback and stops at pictures and tables are untested in the browser |
-| Browser tests not yet written | Editing a question in RSVP; "I pick the paragraphs" when adding; The new kinds of question in RSVP and in the side reader; a question from a highlight edited in the reader's own panel; Changing what you want after a trial and trying the chapter again; the reader's search, footnotes and pictures; rereading a section after a missed question; taking questions out and rebuilding on a book's page; the practice schedule over several answers; Markdown export of the notebook |
+| Long RSVP sessions | RSVP was played for seconds at a time. Checkpoints firing during playback and stops at tables are untested in the browser |
+| Browser tests not yet written | Editing a question in RSVP; "I pick the paragraphs" when adding; The new kinds of question in RSVP and in the side reader; a question from a highlight edited in the reader's own panel; Changing what you want after a trial and trying the chapter again; the reader's footnotes; rereading a section after a missed question; taking questions out and rebuilding on a book's page; the practice schedule over several answers; Markdown export of the notebook |
 | The schedule over real days | Practice was tested with a controlled calendar, not across days of real use |

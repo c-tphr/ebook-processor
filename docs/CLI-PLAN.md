@@ -40,7 +40,7 @@ Whatever the web app can do to prepare a book and to work on its questions, `ebo
 
 ## The commands, when this is done
 
-`BOOK` names a book by its library id, by a part of its title that fits one book only, or by the path of a stand-alone output folder. Every command that prints a list takes `--json`.
+`BOOK` names a book by its library id, by a part of its title that fits one book only, or by the path of a stand-alone output folder. `library`, `defaults`, `questions` and each `question` command take `--json`.
 
 ```text
 ebook-processor process FILE [FILE ...]       into the library; several files are a batch

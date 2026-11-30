@@ -17,7 +17,7 @@ For `Book.epub`, in the book's folder in your library (the command prints where 
 | `Book.prepared.epub` | For the Picco firmware of [eink-learner-aid](https://github.com/c-tphr/eink-learner-aid), and for readers built for this format. The text is untouched: the file only gains invisible markers and a data file, `rsvp/checkpoints.json`. An ordinary reading app shows it as the plain book. |
 | `Book.questions.json` | Every question with its answer, chapter, section, the passage that supports it and the checker's verdict. Schema: `ebook_processor/schema/questions.schema.json`. |
 | `Book.anki.apkg` | An Anki deck, `Books::<Title>`. Front: the question, with the book and chapter above it. Back: the answer, the section, and the supporting passage from the book. |
-| `Book.cards.tsv` | The same cards as tab-separated text with a header row (`id`, `question`, `answer`, `book`, `chapter`, `section`, `passage`, `tags`), for Mochi, RemNote, Quizlet and others. |
+| `Book.cards.tsv` | The same cards as tab-separated text with a header row (`id`, `question`, `answer`, `book`, `chapter`, `section`, `passage`, `tags`), for Mochi, RemNote, Quizlet and others. Import it into Anki with HTML off, since a passage may hold the signs of HTML; a spreadsheet may read a cell that starts with `=` as a formula. |
 | `Book.report.md`, `.json` | What was made, which questions were left out and why, what the checker remarked on, and how much Claude usage the run took. |
 | `work/` | The run's saved state. Keep it if you want to remove questions later or continue an unfinished run. |
 
@@ -126,6 +126,7 @@ Useful options:
 | `--data FOLDER` | The library to use | `~/ebook-processor-runs` |
 | `--no-settings` | Do not start from your saved Settings | they are used |
 | `--detach` | Hand the book to the running app and return at once | the command follows the run |
+| `--again` | Add a file again although an unfinished book of it is in the library | the unfinished book is named |
 | `--title TEXT`, `--author TEXT`, `--type book\|article` | For what is no EPUB: its title and author in place of what was found in it, and what it is in the library | as found |
 | `--one-piece` | For what is no EPUB: do not cut it into chapters at its headings | |
 | `--whole-page` | For a web page: take the whole page, not only the article found in it | |
@@ -133,13 +134,16 @@ Useful options:
 | `--section-words MIN-MAX` | The same, in your own numbers | |
 | `--max-questions N` | Most questions per checkpoint, 1 to 8. The model chooses how many, up to this, by the section's length and density and by what you want from the book | 3 |
 | `--forms LIST` | The kinds of the practice questions, separated by commas: `open`, `choice` (multiple choice), `truefalse`, `cloze` (fill in the blank), or `all`. See "Kinds of question" | `open` |
+| `--quick-checks none\|attention\|linked` | Quick checks inside the sections, for the app's reader: none, to sustain your attention, or to build toward the practice questions. See "Quick checks, and questions that ask for reasoning" | `none` |
 | `--quick-check-forms LIST` | The kinds of the quick checks, written as for `--forms`. They count only with `--quick-checks`. See "Quick checks, and questions that ask for reasoning" | `open` |
 | `--kind auto\|expository\|narrative\|technical` | The kind of book. `auto` decides section by section | `auto` |
 | `--content prose\|text\|figures` | What Claude sees of tables, code, formulas and pictures (below) | `text` |
-| `--rounds N` | How often a question may be checked. 0 switches checking off | 3 |
+| `--rounds N` | How often a question may be checked, 0 to 5. 0 switches checking off | 3 |
 | `--model`, `--checker-model`, `--effort` | The model that drafts, the model that checks, and the reasoning effort. `ebook-processor models` lists the models your logins can use. See "Choosing the models" below | Claude Code's defaults |
-| `--jobs N` | Calls to Claude at the same time | 3 |
+| `--jobs N` | Calls to Claude at the same time, 1 to 8 | 3 |
+| `--part-words N` | About how many words go to the model in one part of the draft | 10,000 |
 | `--epubcheck` | Also run EPUBCheck on both books (needs Java; downloads EPUBCheck once) | off |
+| `--title-suffix TEXT` | What is added to the title of the book with visible checkpoints | ` (checkpoints)` |
 | `--preview-questions` | In the book with visible checkpoints, begin each section with a page that lists its questions (see "Previewing the questions") | off |
 | `--purpose TEXT`, `--about-me TEXT`, `--question-style TEXT` | What you want from the book, what matters to you in general, and how you like questions (see "What you want from a book"). Each takes text, or `@FILE` to read it from a file | none |
 | `--no-interests` | What Settings says about you does not apply to this book | it applies |
@@ -173,7 +177,7 @@ Any file a command takes can be among them, also a web address. Nobody is asked 
 | `ebook-processor library` | The books: id, state, title, number of questions. `--json` prints all the app knows of them |
 | `ebook-processor continue` | Go on with every book that was held back. With a book's name: go on with that one, whether it was stopped, waits for your word on a reading, or had a chapter tried |
 | `ebook-processor stop BOOK` | Stop a book that is being processed. What was done is saved |
-| `ebook-processor remove BOOK` | Remove a book with its questions, your place in it and its cards. It asks first; `--yes` does not |
+| `ebook-processor remove BOOK` | Remove a book with its questions, your place in it and its cards. It asks first at a terminal, and in a script it needs `--yes` |
 | `ebook-processor type BOOK book\|article` | Say what an entry is, where the guess made when it was added is wrong |
 | `ebook-processor add FOLDER` | Make a full book of the library from a finished run in a folder of its own (`-o`). Its questions can be changed like any book's |
 | `ebook-processor add Book.prepared.epub` | Add a prepared book as it is, to read and practise |
@@ -188,8 +192,8 @@ Any file a command takes can be among them, also a web address. Nobody is asked 
 | Command | What it does |
 | --- | --- |
 | `question show BOOK ID` | One question in full, with the paragraphs of its section |
-| `question edit BOOK ID` | Change its wording, its answer or the paragraphs it rests on: `--question`, `--answer`, `--passage REF ...`, and for the other kinds `--choice`, `--correct N`, `--true`, `--false`, `--accept` |
-| `question add BOOK SECTION` | A question of your own, of any kind (`--kind`). `--passage section`, the paragraphs themselves, `model` or `model-review` say what its answer rests on |
+| `question edit BOOK ID` | Change its wording, its answer or the paragraphs it rests on: `--question`, `--answer`, `--passage REF ...`, and for the other kinds `--choice`, `--correct N`, `--true`, `--false`, `--accept`; `--evidence TEXT ...` sets the evidence a good answer accounts for |
+| `question add BOOK SECTION` | A question of your own, of any kind (`--kind`). `--passage section`, the paragraphs themselves, `model` or `model-review` say what its answer rests on; with `model-review`, `--yes` takes the model's choice without asking |
 | `question delete BOOK ID` | Delete a question you added or kept |
 | `question restore BOOK ID` | Put back what the run wrote for a question you changed |
 | `question restart BOOK ID` | Start a question over: your answers to it are forgotten, and it is asked again at its checkpoint or is a new card in Practice |
@@ -197,7 +201,7 @@ Any file a command takes can be among them, also a web address. Nobody is asked 
 | `question rewrite BOOK ID --wish TEXT` | The model's rewrite to your wish. It is shown first; `--keep` keeps it at once |
 | `question keep BOOK QUICK-CHECK-ID` | Keep a quick check for Practice: `--as-written`, or `--wish TEXT` for a rewrite first. `--in-practice-kind` has it rewritten in one of the book's practice kinds |
 
-Each begins with `ebook-processor`. With options a change is made at once. Without them, `question edit`, `add` and `keep` open the question in your editor (the one named by `VISUAL` or `EDITOR`; Notepad on Windows when neither is set) as a short text with a line of help: save and close to apply it, and an empty file changes nothing. Here `BOOK` may also be the folder of a run made with `-o`.
+Each takes `--json` and prints the question, or the change, as data. Each begins with `ebook-processor`. With options a change is made at once. Without them, `question edit`, `add` and `keep` open the question in your editor (the one named by `VISUAL` or `EDITOR`; Notepad on Windows when neither is set) as a short text with a line of help: save and close to apply it, and an empty file changes nothing. Here `BOOK` may also be the folder of a run made with `-o`.
 
 **To take questions out** after reading them, without using a model again:
 
@@ -217,7 +221,7 @@ ebook-processor serve
 
 It opens `http://localhost:8765/` in your browser. Drop a file on the page (or type a web address, or the path of a file on the computer), choose the options and press **Process book**. Under **Advanced**, the two model fields list the models your Claude login can use, as Claude Code reports them when the app starts, and Codex's models when Codex is installed and signed in. The page shows the run's progress. When it is finished you can download each file and go through the questions: untick the ones you do not want and press **Rebuild files**. The app listens on your own computer only, runs one book at a time and keeps its runs in `~/ebook-processor-runs` (`--data` chooses another folder).
 
-`--port N` chooses another port (8765 by default), and `--no-open` does not open the browser. `--host ADDRESS` lets the app listen on another address, for example to reach it from another device on your network. **The app has no password**: with `--host`, everyone who can reach that address can use it, your books and notes included. The app then still answers only requests that name it by that address, by this computer's own names, or by a name you give with `--allow-host NAME` (it can be given more than once), so that a page of another site cannot reach it by a name of its own.
+Every program and every account on this computer can use the app while it runs: it has no password. `--port N` chooses another port (8765 by default), and `--no-open` does not open the browser. `--host ADDRESS` lets the app listen on another address, for example to reach it from another device on your network. **The app has no password**: with `--host`, everyone who can reach that address can use it, your books and notes included. The app then still answers only requests that name it by that address, by this computer's own names, or by a name you give with `--allow-host NAME` (it can be given more than once), so that a page of another site cannot reach it by a name of its own.
 
 The app opens on your **library**: every book with how far you have read and how many questions you recalled on the first try, and the book you were last reading on top. **Add book or article** processes a new file, or takes a `Book.prepared.epub` made elsewhere as it is.
 
@@ -229,7 +233,7 @@ Drop several EPUB files on the Add form, or choose several, and they are a **bat
 - **Unattended.** A batch runs from its first book to its last without waiting for you. So it has no "What do you want from this book?", no reading of your wishes to confirm, and no trial chapter. What Settings says about you and how you like questions still steers every book, in your own words.
 - **EPUB files only.** A Markdown, text, HTML or Word file, or a web address, is added by itself, where the form shows how it was read and you can correct that first.
 - **In the library.** Each book is in your library at once, as waiting. They run in the order of the list, and you stop, continue or delete each one as you do any book. Up to 50 files make one batch.
-- **When a book cannot finish.** A fault of one book (a model reply that cannot be used, a book the format cannot hold) stops that book, and the next one starts. When the model cannot be used at all, because your plan's usage limit is reached or Claude Code or Codex is not ready, the books that wait are not tried: each is stopped without asking the model anything, and says so. The library then shows how many were held back, and **Continue all** starts them again in order. Books that were under way when the app was closed are continued the same way.
+- **When a book cannot finish.** A fault of one book (a model reply that cannot be used, a book the format cannot hold) stops that book, and the next one starts. When the model cannot be used at all, because your plan's usage limit is reached or Claude Code or Codex is not ready, the books that wait are not tried: each is stopped without asking the model anything, and says so. The library then shows how many were held back, and **Continue all** starts them again in order. Books that were under way when the app was closed, or stopped by a closed terminal, are held back too, and **Continue all** goes on with them.
 
 Runs take their turn in the order they were started, whether they came as a batch or one by one.
 
@@ -304,7 +308,7 @@ A new book starts with open questions only, as before: recalling an answer from 
 - **Multiple choice** always has four choices, of which one is right, shown in a new order each time. A blank is one gap per statement, and the statement is the model's own sentence, written to stand alone, not a sentence of the book.
 - **The check** judges these questions on a sixth point besides the usual five: that the marked answer is the one right answer for a reader of the section. A wrong choice that is also defensible, a statement that is arguable, or a blank that a second answer would fill, fails it.
 - **Practice** asks a question in the form it has, and what the app decides (or you, for a typed answer you overrule) is what the schedule uses.
-- **Questions on highlights** take the kinds ticked in Settings, on the Add a book tab. With **Another** you can ask for a kind in words ("as true or false"). **Reword** on a proposal lets you change its choices and which one is right, whether a statement is true, or the missing words and the wordings that count. A question you write yourself is an open one.
+- **Questions on highlights** take the kinds ticked in Settings, on the Add a book tab. With **Another** you can ask for a kind in words ("as true or false"). **Reword** on a proposal lets you change its choices and which one is right, whether a statement is true, or the missing words and the wordings that count. A question you write yourself can be of any of the four kinds.
 - **In the files.** The book with visible checkpoints shows the choices on the question page and the right one on the answer page. The Anki deck and the cards text put the choices on the front; Anki does not grade them. `questions.json` has each question's `form` and its members.
 - **On the Picco.** The firmware today knows open questions only. In the firmware-format book every question is therefore also there as plain text that it can show: "True or false: ...", the statement with its gap, the multiple-choice question without its choices, each with the right answer at the start of its answer, to grade yourself. The form itself travels beside that text, ready for a firmware that supports it: `docs/question-forms.md` says exactly how.
 
@@ -335,7 +339,7 @@ By default a book's questions come together at the end of each section, and a re
 A book's questions are yours to change. **Edit question** is on the book's page beside every question, at a checkpoint and in Practice once you have seen the answer, and on a checkpoint answer in the notebook. It opens the same window everywhere:
 
 - **What you can change.** The question and its answer or explanation; the answer key of the kinds the app grades (the choices and which one is right, whether a statement is true, the missing words and the other wordings that count); and the **passage**, the paragraphs of the section the answer rests on. A question keeps its kind.
-- **Tell the model what to change.** A line such as "make it harder" or "ask about the cause instead", and **Rewrite**: the model's rewrite fills the form, in the same kind, for you to take or change. Nothing is kept until you save.
+- **Tell the model what to change.** A line such as "make it harder" or "ask about the cause instead", and **Rewrite**: the model's rewrite fills the form, in the same kind, for you to take or change. Nothing is kept until you save. A rewrite follows what you want from the book as it is now: when you change it on the book's page, the model is told the new words.
 - **It is yours once changed.** An edited question is marked "Edited by you" and is kept as you wrote it. **Save and check** runs the same independent check the run used and shows its verdict; nothing is removed because of it. **Put back the original** restores what the run wrote.
 - **A question the check left out** can be edited too. The window says what the check objected to; once you have changed the question it is kept.
 - **Your results stay.** Editing does not touch the grade or the practice schedule. When an edit changes what is asked, **Start this card over** makes the question count as never answered: it is asked again at its checkpoint, or is a new card in Practice if you are past it. What you answered before stays in the notebook.
@@ -529,6 +533,9 @@ A question becomes a **card** when you meet it at its checkpoint. From then on i
 - Due dates are varied slightly, so that cards learned together do not always come back together. The variation shows from intervals of about ten days on, and applies to a card remembered in re-review too.
 - A card you just forgot does not come back at once while another card waits: at least one other card comes between.
 - Meeting a card early, by rereading its section, changes its schedule only if it was due.
+- **Undo last answer** (key **u**, when the answer box does not have the keyboard) takes the last answer of the day back and shows that card again. A notice after each answer, with Undo in it, can be turned on in Settings, on the Practice tab.
+- **Practice N** on the library counts what Practice offers now, the day's limit on new cards included, and the tally says how many cards were learned today apart from those due.
+- What you type is kept with the three latest answers of a question; the day and the result of every answer are kept.
 
 A session shows the most overdue cards first (cards due the same day in random order), then re-reviews, then new cards, then the first reviews of cards learned that day. Questions of sections you have not read never appear. You can type your recall before revealing the answer, open the supporting passage from the book, and jump to reread the section.
 
@@ -553,10 +560,10 @@ Reading state lives in `reading.json` in the book's folder. It follows the saved
 ## How it works
 
 1. **Read.** The EPUB is read into numbered paragraphs (`d03-p011` is block 11 of the third document). Nothing is sent anywhere but to the models you chose, through your own Claude Code or Codex.
-2. **Draft.** The book goes to Claude in parts of about 10,000 words, several parts at a time. For each part Claude returns the sections, what it left out as front or back matter, and the questions with reference answers and the paragraphs that support each answer. A script checks every reply (every paragraph in exactly one section or excluded range, length limits, citations inside the section) and sends it back with a list of the problems when it fails.
+2. **Draft.** The book goes to Claude in parts of about 10,000 words (more when the sections are very long), several parts at a time. For each part Claude returns the sections, what it left out as front or back matter, and the questions with reference answers and the paragraphs that support each answer. A script checks every reply (every paragraph in exactly one section or excluded range, length limits, citations inside the section) and sends it back with a list of the problems when it fails.
 3. **Check.** A separate Claude session, which sees only the section's text and the questions, judges each question on five points: the answer says nothing its section does not say; the answer is clear enough to grade yourself against; the question can be answered from its section alone; the question does not give its answer away; the question can be understood weeks later without the page. It also judges each section's break, and another call reviews what was left out of the sections.
 4. **Revise.** A question that fails goes back to the drafter with the checker's finding, and then to the checker again, up to three checks. A question that still fails is **left out** of every output and listed in the report with the reason. The run always delivers a book.
-5. **Build.** Scripts write the two books, the JSON, the deck and the text file, and check the firmware-format book against the original (13 structure checks: the text is unchanged word for word, every marker sits between two words, the data file fits the firmware's limits, and so on).
+5. **Build.** Scripts write the two books, the JSON, the deck and the text file, and check the firmware-format book against the original (12 structure checks, and EPUBCheck with `--epubcheck`: the text is unchanged word for word, every marker sits between two words, the data file fits the firmware's limits, and so on).
 
 When you have said what you want from the book, a step comes first: the model reads your wishes beside a skim of the book and you confirm its reading (see "What you want from a book").
 
@@ -613,6 +620,8 @@ Codex is a coding agent and cannot be run with no tools at all, so a call to it 
 
 - **A lost connection.** While a book is processed, the tool checks every ten seconds whether the model's service can be reached. If the connection goes, the run says so ("No connection to Claude Code. Waiting for the network") and waits, for as long as it takes. When the connection is back it goes on by itself where it was; nothing done so far is lost, and the wait does not use up any of a call's retries. A call that was under way is given up after 45 seconds without a connection and made again afterwards. **Stop** ends a run at once, also while it waits or a call hangs, and **Continue** takes it up again. The check asks `api.anthropic.com` (or your `ANTHROPIC_BASE_URL`) for Claude Code and `chatgpt.com` for Codex, through the system's proxy settings. On a network where that check itself never gets through, it is not acted on, and a call is given up after 30 minutes as before.
 
+- **Other languages.** The questions are written for books in English. The Add form, `estimate` and `process` say when a book seems to be in another language or another script, from its metadata and its first pages; nothing is refused.
+
 - **Usage.** A run reads the book about twice (once to draft, once to check) and writes a few hundred words per section. The report gives the number of calls and tokens, and what they would have cost at API list prices, as a measure of size; a Claude plan is not billed per run. It also says how often a part or a check was asked again because its reply could not be used, and why, how long the longest call took, and what tries that failed cost. Calls outside a run (a rewrite, one check, a question on a highlight, the notes folder's help) are counted by day in `usage.json` in the library's folder.
 - **Card identities.** Importing a rebuilt deck of the same run updates the cards and keeps your review history. Processing the same book again from scratch writes new questions, so it makes new cards: delete the old deck first if you do not want both.
 - **Books too large for the e-reader.** The e-reader's checkpoint file holds at most 256 chapter files, 512 sections and 1,024 questions, and the names of the chapter files must fit in 16 KB together. A book that will not fit is stopped before the first call to the model, so nothing is spent on it, and the Add form says why. When only the number of sections is too high at this section length, a longer section length gives fewer sections, and the form offers to change it. A book with too many chapter files cannot fit at any length: a section does not cross a chapter file. **Go on without the e-reader edition** (or `--without-ereader` on the command line, or the tick of a batch) still makes the questions, the Anki deck, the cards' text file and the book with visible checkpoints. The app's own reader and Practice cannot open a book without an e-reader edition. A command with several files, and a batch, leave such a book out with the reason and go on with the others. The estimate (on the form and `ebook-processor estimate`) says it before anything starts, also when a book only may get too many sections.
@@ -626,9 +635,9 @@ Codex is a coding agent and cannot be run with no tools at all, so a call to it 
 python3 -m pip install -e '.[test]' && python3 -m pytest -q
 ```
 
-The tests never call a model: `tests/scripted.py` is a stand-in that answers from the task message alone, and small stand-in programs take the place of Claude Code and Codex. A test that needs the app starts it through `tests/webapp.py` (the fixtures `web_app` and `make_web_app` in `tests/conftest.py`), and the paths of the test data are in `tests/paths.py`.
+Run the tests in a git clone: one test of `update` looks at the clone itself. The tests never call a model, never reach the web and never touch your own library: a guard in `tests/conftest.py` (`tests/helpers.install_guard`, also in the processes a test starts) fails a test that would start Claude Code or Codex, download EPUBCheck without leave, or keep the computer awake, and every test has a library and a home folder of its own. The tests never call a model: `tests/scripted.py` is a stand-in that answers from the task message alone, and small stand-in programs take the place of Claude Code and Codex. A test that needs the app starts it through `tests/webapp.py` (the fixtures `web_app` and `make_web_app` in `tests/conftest.py`), and the paths of the test data are in `tests/paths.py`.
 
-About twenty of the tests start Java to run the real EPUBCheck, and take more than half of the time. Without Java, or without EPUBCheck (it is fetched from the web once, by `--epubcheck` or with `EBOOK_PROCESSOR_TESTS_MAY_DOWNLOAD=1`, and then kept), they are skipped and say so. For a quick run that leaves them out:
+Ten of the tests start Java to run the real EPUBCheck, and take more than half of the time. Without Java, or without EPUBCheck (it is fetched from the web once, by `--epubcheck` or with `EBOOK_PROCESSOR_TESTS_MAY_DOWNLOAD=1`, and then kept), they are skipped and say so. For a quick run that leaves them out:
 
 ```bash
 python3 -m pytest -q -m "not epubcheck"
@@ -660,6 +669,13 @@ After every push GitHub runs both (`.github/workflows/tests.yml`): the test suit
 | `ebook_processor/forms.py` | The kinds of question (open, multiple choice, true or false, fill in the blank): their members, their checks and their plain-text form |
 | `ebook_processor/pathway.py`, `instructions/pathway_drafter.md`, `pathway_checker.md` | The graduated pathway: quick checks inside a section and what a practice question carries for it, the rules a draft is held to, and what the app's reader is given |
 | `ebook_processor/editing.py` | Changes to a finished run's questions: edit, add, delete, restore, check, rewrite, and the promotion of a quick check |
+| `ebook_processor/run_editor.py` | The steps of every change to a finished run's questions, written once for the app's routes and for a folder of its own |
+| `ebook_processor/errors.py` | `UserError`, the one base of the errors a user can act on, with the status and the code a page decides on |
+| `ebook_processor/running.py` | Who works in a library: a command's mark, the app's record, a second app, a second computer, and the signals that end a command |
+| `ebook_processor/awake.py` | The computer stays awake while books are processed |
+| `ebook_processor/conversions.py` | One-time conversions of stored files when a stored shape changes (listed in `docs/STORED-FILES.md`) |
+| `ebook_processor/preferences.py` | The saved settings of the pages: every name of `reader-settings.json`, its default and the values it may take |
+| `ebook_processor/web/library_entry.py` | The entry of the library (`job.json`): its statuses, its members and the three makers of an entry |
 | `ebook_processor/content.py` | What of a section is sent to a model: its text, its pictures, its tables |
 | `ebook_processor/asking.py` | One question asked of a model, with one more try when the reply cannot be used, and the check of one question |
 | `ebook_processor/bookinfo.py` | A book's authors and the names of its chapters |

@@ -77,7 +77,9 @@ def test_a_highlight_with_a_note_is_removed_after_one_question_in_the_reader_and
     for first in (2, 12):
         highlight(reader, first, first + 5)
     page.wait_for_function("() => NB.highlights.length === 2")
-    page.evaluate("() => Promise.all(NB.highlights.map((x) => notesCall(`/item/${x.id}`, { method: 'PUT', json: { text: 'Mine.' } })))")
+    for n in (0, 1):                    # one after the other: the reader takes its lists from the last answer
+        page.evaluate("(n) => notesCall(`/item/${NB.highlights[n].id}`, { method: 'PUT', json: { text: 'Mine.' } })", n)
+    assert [h["note"] for h in book.notes()["highlights"]] == ["Mine.", "Mine."]
     asked: list[str] = []
     page.on("dialog", lambda d: (asked.append(d.message), d.accept()))
     page.evaluate("() => removeHighlight(NB.highlights[0])")

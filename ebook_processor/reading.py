@@ -21,7 +21,7 @@ import json
 import posixpath
 import re
 import urllib.parse
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from html import escape
 from pathlib import Path
 from typing import Any
@@ -62,6 +62,9 @@ class ReadingBook:
     book: Book
     data: dict[str, Any]  # rsvp/checkpoints.json
     job_file: str
+    # what a search looks through: each paragraph with words, its text, and the text case-folded (made at the first
+    # search and kept: about twice the book's text)
+    _texts: list[tuple[int, int, str, str]] | None = field(default=None, repr=False)
 
     # ---- what the reader asks for
 
@@ -113,22 +116,21 @@ class ReadingBook:
         out: list[dict[str, Any]] = []
         if len(needle) < 2:
             return out
-        for sd in self.book.spine:
-            for block in sd.blocks:
-                if block.placeholder is not None:
-                    continue
-                text = " ".join(block.words)
-                folded, where = _folded(text)
-                found = folded.find(needle)
-                if found < 0:
-                    continue
-                # one folding on both sides, and the place mapped back: "İ" folds to two characters
-                at, end = where[found], where[found + len(needle) - 1] + 1
-                lo, hi = max(0, at - 60), min(len(text), end + 80)
-                out.append({"chapter": sd.index, "word": block.start, "before": ("…" if lo else "") + text[lo:at],
-                            "match": text[at:end], "after": text[end:hi] + ("…" if hi < len(text) else "")})
-                if len(out) >= limit:
-                    return out
+        if self._texts is None:
+            self._texts = [(sd.index, block.start, text, text.casefold()) for sd in self.book.spine for block in sd.blocks
+                           if block.placeholder is None for text in (" ".join(block.words),)]
+        for chapter, word, text, plain in self._texts:
+            if needle not in plain:  # the same folding as below: the map back is made only for a paragraph that holds it
+                continue
+            folded, where = _folded(text)
+            found = folded.find(needle)
+            # one folding on both sides, and the place mapped back: "İ" folds to two characters
+            at, end = where[found], where[found + len(needle) - 1] + 1
+            lo, hi = max(0, at - 60), min(len(text), end + 80)
+            out.append({"chapter": chapter, "word": word, "before": ("…" if lo else "") + text[lo:at],
+                        "match": text[at:end], "after": text[end:hi] + ("…" if hi < len(text) else "")})
+            if len(out) >= limit:
+                return out
         return out
 
     def _doc(self, index: int) -> SpineDoc:

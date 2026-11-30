@@ -565,6 +565,9 @@ class NotesFolder:
 
     def notes_practice(self) -> dict[str, Any] | None:
         """The counts of the cards made from notes, for the library's Practice button; None when there are none."""
+        return self.counted("notes", (self.today(), self.notes_deck_stamp()), self._notes_practice)
+
+    def _notes_practice(self) -> dict[str, Any] | None:
         store = srs.load(self.data / assist.FOLDER)
         if not store["cards"]:
             return None

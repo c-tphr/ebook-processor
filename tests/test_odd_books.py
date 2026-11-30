@@ -147,6 +147,25 @@ def test_the_readers_search_marks_the_right_words_after_a_dotted_capital_i(tmp_p
     assert hit["match"] == "trims the wick" and hit["before"].endswith("The keeper ")
 
 
+def test_a_search_that_finds_nothing_in_a_long_book_is_quick(tmp_path):
+    """F15: the search mapped every character of every paragraph back to its place, also where nothing was found:
+    about 120 ms over 200,000 words. The map is made only for a paragraph that holds the words."""
+    import time
+
+    from ebook_processor.reading import ReadingBook
+    words = "the keeper lit the lamp at dusk and wrote the hour in the log while the fog came in from the sea".split()
+    chapters = [(f"c{n}.xhtml", xhtml("".join(f"<p>{' '.join(words[(n + p + i) % len(words)] for i in range(100))}.</p>"
+                                              for p in range(50)))) for n in range(40)]          # 200,000 words
+    book = ReadingBook(load_book(make_epub(tmp_path / "long.epub", chapters)), {}, "long.epub")
+    assert book.search("THE LAMP at")[0]["match"] == "the lamp at"
+    took = []
+    for _ in range(3):
+        began = time.perf_counter()
+        assert book.search("lighthouse") == []
+        took.append(time.perf_counter() - began)
+    assert min(took) < 0.010, took
+
+
 def test_a_chapter_that_declares_another_encoding_is_read_as_utf8_or_refused_plainly(tmp_path):
     """io-F8: a Latin-1 declaration over UTF-8 bytes gave "CafÃ©" in every card; Latin-1 bytes gave broken XML."""
     text = xhtml("<h1>Chapter 1</h1>" + "<p>Café naïve résumé. " + TEXT * 6 + "</p>" * 1).replace('encoding="UTF-8"', 'encoding="ISO-8859-1"')

@@ -25,6 +25,15 @@ from .common import ApiError
 # (``self.lock``) second and for moments only, never across a call to a model or while a book's files are built. The
 # whole rule is in ``Jobs.__init__`` (server.py).
 
+def _stamp(path: Any) -> tuple[int, int] | None:
+    """A file's time and size, by which a change is seen; None when it is not there."""
+    try:
+        at = path.stat()
+    except OSError:
+        return None
+    return at.st_mtime_ns, at.st_size
+
+
 ANSWERS_TRIMMED = "answers_trimmed"  # the name of the trim of typed answers in the library's steps done once
 
 
@@ -146,13 +155,45 @@ class Study:
         except ValueError:
             return srs.clean_settings(None)
 
+    def practised(self, only: str | None = None) -> list[str]:
+        """The books that can be practised, in the order they were added: done, with their prepared file."""
+        with self.lock:
+            return [j["id"] for j in sorted(self.jobs.values(), key=lambda j: j["created"])
+                    if j["status"] == "done" and self.prepared(j["id"]).is_file() and (only is None or j["id"] == only)]
+
+    def counted(self, key: Any, stamp: tuple[Any, ...], count: Any) -> Any:
+        """``count()``, kept under ``key`` until ``stamp`` (the times of the files it comes from, the day) changes:
+        the library page asks for the counts of Practice every few seconds."""
+        with self.lock:
+            kept = self.counts_kept.get(key)
+            if kept is not None and kept[0] == stamp:
+                return kept[1]
+        made = count()
+        with self.lock:
+            self.counts_kept[key] = (stamp, made)
+        return made
+
+    def notes_deck_stamp(self) -> tuple[Any, ...]:
+        """What the cards made from notes come from: their file, the questions' file, and the notes in the folder."""
+        deck = self.data / assist.FOLDER
+        stamp: tuple[Any, ...] = (_stamp(deck / srs.FILE), _stamp(deck / assist.FILE))
+        if (deck / srs.FILE).is_file():
+            vault = self.vault()
+            vault.refresh()
+            with vault.lock:
+                stamp += (frozenset(vault.by_id),)
+        return stamp
+
     def offered(self, only: str | None = None) -> int:
         """How many cards Practice offers now, across every book or in one: the number the Practice button
         shows. It is the length of the line Practice makes, worked out by the same functions, without a card."""
-        today, settings = self.today(), self.srs_settings()
-        with self.lock:
-            ids = [j["id"] for j in sorted(self.jobs.values(), key=lambda j: j["created"])
-                   if j["status"] == "done" and self.prepared(j["id"]).is_file()]
+        today, settings, ids = self.today(), self.srs_settings(), self.practised()
+        stamp = (today, sorted(settings.items()), tuple(
+            (job_id, *(_stamp(path) for path in (self.folder(job_id) / srs.FILE, self.folder(job_id) / notes.FILE,
+                                                 self.prepared(job_id)))) for job_id in ids), self.notes_deck_stamp())
+        return self.counted(("offered", only), stamp, lambda: self._offered(today, settings, ids, only))
+
+    def _offered(self, today: _dt.date, settings: dict[str, Any], ids: list[str], only: str | None) -> int:
         lines, elsewhere = [], 0
         for job_id in ids:
             store = srs.load(self.folder(job_id))
@@ -164,16 +205,15 @@ class Study:
             known = {p["id"] for c in self.book(job_id).data["checkpoints"] for p in c["prompts"]}
             known |= hq.ids(notes.load(self.folder(job_id)))
             lines.append((job_id, srs.deck_line(store, today, dict.fromkeys(known, 0), known)))
-        notes_deck = srs.load(self.data / assist.FOLDER)
-        if notes_deck["cards"]:
+        notes_cards = srs.load(self.data / assist.FOLDER)
+        if notes_cards["cards"]:
             if only is None:
                 vault = self.vault()
-                vault.refresh()
                 with vault.lock:
                     known = set(assist.practice_prompts(vault, assist.load(self.data)))
-                lines.append((assist.DECK, srs.deck_line(notes_deck, today, dict.fromkeys(known, 0), known)))
+                lines.append((assist.DECK, srs.deck_line(notes_cards, today, dict.fromkeys(known, 0), known)))
             else:
-                elsewhere += srs.new_today(notes_deck, today)
+                elsewhere += srs.new_today(notes_cards, today)
         return srs.join_lines(lines, today, settings["new_per_day"], elsewhere)["counts"]["offered"]
 
     def save_srs_settings(self, raw: Any) -> dict[str, Any]:
@@ -200,10 +240,7 @@ class Study:
     def practice(self, only: str | None = None, first: tuple[str, str] | None = None) -> dict[str, Any]:
         """What to practise now, across every book or in one: the counts and the next card. ``first``: a card to
         show next when it is in the line (the one an Undo put back)."""
-        today, settings = self.today(), self.srs_settings()
-        with self.lock:
-            ids = [j["id"] for j in sorted(self.jobs.values(), key=lambda j: j["created"])
-                   if j["status"] == "done" and self.prepared(j["id"]).is_file() and (only is None or j["id"] == only)]
+        today, settings, ids = self.today(), self.srs_settings(), self.practised(only)
         if only is not None and only not in ids:
             self.get(only)
             raise ApiError(HTTPStatus.CONFLICT, "this book cannot be practised yet")

@@ -123,6 +123,7 @@ class Jobs(Library, Runs, Study, Questions, NotesFolder):
         self.books: dict[str, tuple[list[int], reading.Outline]] = {}
         self.parsed: dict[str, tuple[list[int], reading.ReadingBook]] = {}
         self.studied: dict[str, tuple[tuple[Any, ...], dict[str, Any]]] = {}  # see _study
+        self.counts_kept: dict[Any, tuple[tuple[Any, ...], Any]] = {}  # see Study.counted
         self.backend_factory = backend_factory
         # questions being written from highlights: book id -> what is under way (see ``propose``)
         self.asks: dict[str, dict[str, Any]] = {}

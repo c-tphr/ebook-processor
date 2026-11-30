@@ -605,3 +605,25 @@ def test_a_card_that_is_damaged_is_still_mended_and_its_file_kept_aside(damage, 
     assert all(isinstance(r, dict) for c in store["cards"].values() for r in c["reviews"])
     copies = list(folder.glob("srs.unreadable-*"))
     assert len(copies) == 1 and app.call("GET", f"/api/jobs/{jid}").data["unreadable"][0]["copy"] == copies[0].name
+
+
+def test_the_count_on_the_practice_button_reads_each_deck_once_while_nothing_changes(app, monkeypatch):
+    """S1: the library page asks for the list every few seconds, and the count read every deck and every notes.json
+    at each request."""
+    call, clock = app
+    first, second = two_books(call)
+    for jid in (first, second):
+        met_at_its_checkpoint(call, jid, "c0001-p1", D)
+    offered = call("GET", "/api/jobs")[1]["practice_offered"]
+    read: list[str] = []
+    real = srs.load
+    monkeypatch.setattr(srs, "load", lambda folder: (read.append(folder.name), real(folder))[1])
+    for _ in range(10):
+        assert call("GET", "/api/jobs")[1]["practice_offered"] == offered
+    assert read == []
+    met_at_its_checkpoint(call, first, "c0002-p1", D)                       # a change is seen at once
+    assert call("GET", "/api/jobs")[1]["practice_offered"] == offered + 1 and first in read
+    clock["today"] = D + dt.timedelta(days=400)                              # and so is another day
+    read.clear()
+    call("GET", "/api/jobs")
+    assert {first, second} <= set(read)

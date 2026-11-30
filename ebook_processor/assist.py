@@ -298,11 +298,9 @@ def reword(store: dict[str, Any], note: Note, qid: str, question: Any, answer: A
 
 
 def system(settings: Settings) -> str:
-    form_rules, form_reply = prompts.highlight_forms(settings)
+    form_rules, form_reply = prompts.highlight_forms(settings, of="note")
     return _instructions("note_question.md", prompt_chars=PROMPT_MAX_CHARS, answer_chars=ANSWER_MAX_CHARS,
-                         form_rules=form_rules.replace("the highlight", "the note")
-                         .replace("The two parts above describe this form.", "The rules above describe this form."),
-                         form_reply=form_reply)
+                         form_rules=form_rules, form_reply=form_reply)
 
 
 def plain_note(vault: Vault, note: Note) -> str:

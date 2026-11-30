@@ -123,7 +123,7 @@ class Study:
         needs the words of the book (a highlight), which are read here before the library's lock is taken."""
         book = self.book(job_id)
         if text:
-            book.book  # noqa: B018  read now, without the lock; inside it the words are at hand
+            book.read_text()  # without the library's lock
         folder = self.folder(job_id)
         with self.lock:
             store = notes.load(folder)

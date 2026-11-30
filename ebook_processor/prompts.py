@@ -226,14 +226,16 @@ A question passes only when all six are true. Give `one_right_answer` in every e
 """
 
 
-def highlight_forms(settings: Settings) -> tuple[str, str]:
-    """For the instructions of a question on a highlight: the forms it may take, and what its reply has for them."""
+def highlight_forms(settings: Settings, of: str = "highlight") -> tuple[str, str]:
+    """For the instructions of a question on a highlight, or on a note (``of``): the forms it may take, and what its
+    reply has for them."""
     if settings.open_only:
         return "", ""
     graded = [f for f in settings.forms if f != "open"]
+    above = "The two parts above describe this form." if of == "highlight" else "The rules above describe this form."
     guide = [_FORM_GUIDE[f].replace("`prompt`", "`question`").replace("section", "text you were given")
              .replace("Over a part of the book about half of your statements are false.", "It may as well be false as true.")
-             .replace("Everything above describes this form.", "The two parts above describe this form.") for f in settings.forms]
+             .replace("Everything above describes this form.", above) for f in settings.forms]
     rules = ["## The form of the question", "",
              f"The reader has allowed these forms: **{_allowed(settings.forms)}**. You choose one, and say which in `form`.", "",
              *guide, "",
@@ -242,7 +244,7 @@ def highlight_forms(settings: Settings) -> tuple[str, str]:
              "the right answer is right (for a false statement: what is the case instead). The right answer is shown just "
              "before it, so do not open with \"True\", \"False\" or the right answer again. It follows the rules for a "
              "reference answer.", "",
-             "Take the form that tests the idea of the highlight best"
+             f"Take the form that tests the idea of the {of} best"
              + (": a why or a how stays an open question." if "open" in settings.forms else ".")
              + " When the reader asks for a form in `THE READER ASKS OF THIS QUESTION` and it is allowed, use it. When "
                "`ALREADY ASKED` shows a question of one form, another form is a good way to ask from a different side.", ""]

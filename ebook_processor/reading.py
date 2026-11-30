@@ -228,6 +228,10 @@ class Outline:
     def book(self) -> Book:
         return self._load().book
 
+    def read_text(self) -> None:
+        """Read the book's text now, so that what needs it later (under a lock) finds it at hand."""
+        self._load()
+
     def chapter(self, index: int) -> dict[str, Any]:
         return self._load().chapter(index)
 

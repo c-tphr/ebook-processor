@@ -90,7 +90,8 @@ class Runs:
         one book in their place."""
         given = given or {}
         about = given.get("about", str(ui.get("steer_about") or ""))
-        return {"about": about if interests else "", "style": given.get("style", str(ui.get("steer_style") or ""))}
+        # what was typed for this one book is used also when the interests of the settings do not apply (as -o does)
+        return {"about": about if interests or "about" in given else "", "style": given.get("style", str(ui.get("steer_style") or ""))}
 
     def steer_for(self, job_id: str) -> Steer | None:
         """What the writer of a question on a highlight is told: the reader's words as they are now. The reading

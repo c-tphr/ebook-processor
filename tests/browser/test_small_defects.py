@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import urllib.request
 from pathlib import Path
 
@@ -12,7 +13,9 @@ from tests.browser.helpers import App
 
 
 def test_a_bad_stored_setting_is_dropped_for_its_default(page: Page, book: App):
-    book.call("PUT", "/settings", json_body={"add_density": "tiny", "measure": "huge", "size": "large"})
+    stored = book.data / "reader-settings.json"           # written by hand: the app refuses such values (E15)
+    stored.write_text(json.dumps({**(json.loads(stored.read_text(encoding="utf-8")) if stored.is_file() else {}),
+                                  "add_density": "tiny", "measure": "huge", "size": "large"}), encoding="utf-8")
     page.goto(book.url + "/#/add")
     page.locator("#app form").wait_for()
     assert page.evaluate("() => [AppSettings.values.add_density, AppSettings.values.measure, AppSettings.values.size]") == [None, "medium", 19]

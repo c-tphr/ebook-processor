@@ -200,6 +200,7 @@ def test_pages_are_the_ones_the_app_started_with(tmp_path, monkeypatch):
     (static / "base.js").write_text("// base, first version", encoding="utf-8")
     (static / "graph.js").write_text("// graph, first version", encoding="utf-8")
     (static / "process.js").write_text("// process, first version", encoding="utf-8")
+    (static / "notebook.js").write_text("// notebook, first version", encoding="utf-8")
     (static / "settings.js").write_text("// settings, first version", encoding="utf-8")
     (static / "forms.js").write_text("// forms, first version", encoding="utf-8")
     (static / "notes.js").write_text("// notes, first version", encoding="utf-8")
@@ -228,9 +229,12 @@ def test_pages_are_the_ones_the_app_started_with(tmp_path, monkeypatch):
 def test_settings_are_merged_key_by_key_so_two_pages_do_not_undo_each_other(app):
     assert app("PUT", "/api/settings", json_body={"size": 21, "nb_side": "right"})[1] == {"size": 21, "nb_side": "right"}
     assert app("PUT", "/api/settings", json_body={"theme": "dark"})[1] == {"size": 21, "nb_side": "right", "theme": "dark"}
-    # null puts a default back by removing the key; what is not a plain value, or is too long, is left out
-    kept = app("PUT", "/api/settings", json_body={"size": None, "nb_beside": False, "add_model": "x" * 201, "list": [1]})[1]
+    # null puts a default back by removing the key; a name the app does not know is left out when it is not a plain value
+    kept = app("PUT", "/api/settings", json_body={"size": None, "nb_beside": False, "list": [1]})[1]
     assert kept == {"nb_side": "right", "theme": "dark", "nb_beside": False}
+    # a known name with a value it cannot take is refused with a sentence, and nothing of the change is kept (E15)
+    status, reply = app("PUT", "/api/settings", json_body={"add_model": "x" * 201, "theme": "light"})
+    assert status == 400 and reply["error"] == "The setting add_model is a text of at most 200 characters."
     assert app("GET", "/api/settings")[1] == kept
     status, reply = app("PUT", "/api/settings", json_body={f"k{n}": "v" * 200 for n in range(30)})
     assert status == 400 and app("GET", "/api/settings")[1] == kept

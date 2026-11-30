@@ -18,7 +18,7 @@ from http import HTTPStatus
 from pathlib import Path
 from typing import Any
 
-from .. import notes, reading, running, sources, srs
+from .. import notes, preferences, reading, running, sources, srs
 from .. import highlight_questions as hq
 from .. import steer as steering
 from ..outputs import load_report, stem_of
@@ -526,6 +526,9 @@ class Library:
                     stored.pop(key, None)
                 elif key == "notes_folder":
                     stored[key] = self._folder_setting(value)
+                elif key not in LONG_SETTINGS and preferences.problem(key, value):
+                    # each changed name is judged alone: a wrong value stored before stops nothing
+                    raise ApiError(HTTPStatus.BAD_REQUEST, preferences.problem(key, value))
                 elif isinstance(value, (bool, int, float)) or (isinstance(value, str) and len(value) <= 200):
                     stored[key] = value
                 elif key in LONG_SETTINGS and isinstance(value, str):

@@ -27,13 +27,13 @@ import urllib.request
 from pathlib import Path
 from typing import Any, Callable
 
-from . import running, update
+from . import preferences, running, update
 from .errors import UserError
 from .running import LOCK, lock_holder  # noqa: F401  their old names here: the tests and other modules use them
 from .running import take_lock as _take_lock
 
 DEFAULT_DATA = Path.home() / "ebook-processor-runs"
-SETTINGS_FILE = "reader-settings.json"  # what the app's settings window keeps (web/common.py has the same name)
+SETTINGS_FILE = preferences.FILE  # what the app's settings window keeps (preferences.py)
 
 
 # The library is on this computer: a request to it never goes through a proxy, whatever the system or the

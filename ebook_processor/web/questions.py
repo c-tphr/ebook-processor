@@ -12,7 +12,7 @@ import threading
 from http import HTTPStatus
 from typing import Any
 
-from .. import editing, notes, reading, srs, usage
+from .. import editing, notes, preferences, reading, srs, usage
 from .. import highlight_questions as hq
 from .. import steer as steering
 from ..llm import BackendCancelled, UsageLimitError
@@ -196,7 +196,7 @@ class Questions:
 
     def question_settings(self) -> Settings:
         """The models that write and check these questions: the Add a book defaults of the settings window."""
-        ui = self.ui_settings()
+        ui = preferences.usable(self.ui_settings())  # a wrong value stored by hand is ignored
         options = {k: ui.get("add_" + k) or None for k in ("model", "checker_model", "effort", "forms")}
         try:
             return from_options(**options)

@@ -6,6 +6,7 @@
 <title>ebook-processor</title>
 <style>
 /* Grey paper, black ink, one blue. A blue square always means the same thing: a question that is in the book. */
+#app:focus { outline: 0; }   /* the view's top takes the keyboard after a change of view; it is not a control */
 :root {
   --paper: #ebebeb; --sheet: #f6f6f6; --ink: #121212; --ghost: #d6d6d6; --mute: #686868; --blue: #2b36f5; --on-blue: #ffffff;
   --grot: "Neue Haas Grotesk Display Pro", "Helvetica Neue", Helvetica, "Inter Display", Inter, Arimo, "Liberation Sans", Arial, sans-serif;
@@ -340,7 +341,7 @@ body.dragging { cursor: col-resize; user-select: none; } body.dragging .side ifr
     <a class="brand" href="#/"><span class="mark" aria-hidden="true"><i></i><i></i><i></i></span>ebook-processor</a>
     <span class="row"><span class="m" id="claude">Checking the tools</span><a class="btn" href="#/notes" id="b-notes">Notes</a><button type="button" id="b-capture" title="Write a quick note (Ctrl or Cmd + .)">Quick note</button><button type="button" id="b-settings">Settings</button></span>
   </header>
-  <main id="app"></main>
+  <main id="app" tabindex="-1"></main>
 </div>
 <div class="sticky" id="sticky"><div><span class="m" id="sticky-text"></span>
   <span class="row"><button id="sticky-reset">Undo changes</button><button class="go" id="sticky-go">Rebuild files</button></span></div></div>
@@ -359,6 +360,8 @@ function lost(e, el) {
   return true;
 }
 const found = () => { const line = $("lost"); if (line) line.remove(); };
+// A plain click on a link the page follows itself; with a modifier key the browser follows its address.
+const plainClick = (e) => { if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button > 0) return false; e.preventDefault(); return true; };
 const put = (el, ...kids) => el.replaceChildren(...kids.flat(Infinity).filter((k) => k != null && k !== false));
 const fmt = (n) => Number(n).toLocaleString("en");
 const kv = (key, value) => h("div", { class: "kv" }, h("span", {}, key), h("i"), h("b", {}, value));
@@ -377,13 +380,20 @@ const FILES = [
 ];
 let info = null, timer = null, view = { removed: new Set(), saved: new Set(), filter: "all" };
 
-function route() {
+// Each view names itself in the tab's title; a book or a note puts its own title there once it has it.
+const TITLE = "ebook-processor";
+const titled = (name) => { document.title = name ? `${name} / ${TITLE}` : TITLE; };
+const VIEWS = { graph: "Graph", ask: "Ask", revisit: "Revisit", timeline: "Timeline", trash: "Trash", process: "Process", new: "New note" };
+function route(e) {
+  // a change of view moves the keyboard to the top of the page; a view that sets its own focus does so after this
+  if (e) $("app").focus({ preventScroll: true });
   clearTimeout(timer); $("sticky").classList.remove("on"); sideClose(); addForm = nbReload = practiceReload = notesReload = null; window.scrollTo(0, 0);
   if (noteView) { noteView.destroy(); noteView = null; }
   if (viewStop) { viewStop(); viewStop = null; }
   const notes = location.hash.match(/^#\/notes(?:\/([^?]*))?(?:\?(.*))?$/);
   if (notes) {
     const part = decodeURIComponent(notes[1] || ""), params = new URLSearchParams(notes[2] || "");
+    titled(VIEWS[part] || (part ? "Note" : "Notes"));
     if (part === "graph") return showGraph(params);
     if (part === "ask") return showAsk(params);
     if (part === "revisit") return showRevisit();
@@ -392,6 +402,7 @@ function route() {
   }
   const m = location.hash.match(/^#\/run\/([0-9a-z-]+)$/);
   const p = location.hash.match(/^#\/practice(?:\/([0-9a-z-]+))?$/), nb = location.hash.match(/^#\/notebook\/([0-9a-z-]+)$/);
+  titled(nb ? "Notebook" : m ? "Book" : p ? "Practice" : location.hash === "#/add" ? "Add a book or article" : "Library");
   if (nb) return showNotebook(nb[1]);
   if (m) showRun(m[1]); else if (p) showPractice(p[1] || null); else if (location.hash === "#/add") showAdd(); else showLibrary();
 }
@@ -924,6 +935,7 @@ async function showNotebook(id) {
     drawIt();
     for (const [key, el] of open) { const fresh = body.querySelector(`[data-key="${CSS.escape(key)}"]`); if (fresh) fresh.replaceWith(el); }
     if (had && had.isConnected && document.activeElement !== had) { had.focus(); if (caret) had.setSelectionRange(caret[0], caret[1]); }
+    else if (had && !had.isConnected && had.getAttribute("aria-label")) body.querySelector(`[aria-label="${CSS.escape(had.getAttribute("aria-label"))}"]`)?.focus();   // "Edit question" after the editor
   }
   // Save from an open form: the buttons wait while the request runs; a refusal is shown under the form, and the
   // field gets the focus back with what was typed.
@@ -1068,6 +1080,7 @@ async function showNotebook(id) {
     const bare = (c) => [...c.loose, ...c.sections.flatMap((s) => s.items)].filter((i) => i.type === "highlight" && !i.questions.length && !asks.pending.includes(i.id)).length;
     const all = data.chapters.reduce((sum, c) => sum + bare(c), 0), running = batch && batch.running;
     const propose = (count, json, label) => count && !running ? h("button", { class: "text", onclick: () => once(ask("/propose", { method: "POST", json })) }, label) : null;
+    titled(data.title);
     put(body,
       h("div", { class: "title" }, h("h1", {}, data.title),
         h("div", {}, kv("Highlights", fmt(n.highlights)), kv("Notes", fmt(n.notes)), kv("Checkpoint answers", fmt(n.answers)),
@@ -1260,9 +1273,9 @@ async function showNotes(params) {
         home.revisit.length ? part("Worth another look", null, h("div", { class: "nz-list", id: "nz-revisit" }, home.revisit.map((n) => noteRow({ ...n, snippet: (n.why === "unlinked" ? "Joined to no other note. " : "Not changed for a long time. ") + n.excerpt.slice(0, 140) }))),
           h("div", { style: "margin-top:12px" }, h("a", { class: "m", href: "#/notes/revisit" }, "All notes to come back to"))) : null),
       h("div", { class: "nz-side" },
-        part("Tags", null, home.tags.length ? h("div", { class: "nz-chips" }, home.tags.map((t) => h("a", { onclick: () => { state.tag = t.tag; go(); } }, "#" + t.tag, h("small", {}, String(t.count)))))
+        part("Tags", null, home.tags.length ? h("div", { class: "nz-chips" }, home.tags.map((t) => h("a", { href: notesAt({ ...state, tag: t.tag }), onclick: (e) => { if (plainClick(e)) { state.tag = t.tag; go(); } } }, "#" + t.tag, h("small", {}, String(t.count)))))
           : h("p", { class: "empty" }, "A #tag in a note, or in its properties, shows here.")),
-        part(home.books.some((b) => b.kind === "article") ? "Books and articles" : "Books", null, home.books.length ? home.books.map((b) => h("a", { class: "nz-book", onclick: () => { state.book = b.id; go(); } }, h("b", {}, b.title),
+        part(home.books.some((b) => b.kind === "article") ? "Books and articles" : "Books", null, home.books.length ? home.books.map((b) => h("a", { class: "nz-book", href: notesAt({ ...state, book: b.id }), onclick: (e) => { if (plainClick(e)) { state.book = b.id; go(); } } }, h("b", {}, b.title),
           h("small", {}, (b.kind === "article" ? "Article / " : "") + `${fmt(b.entries)} highlight${b.entries === 1 ? "" : "s"} and notes` + (b.in_library ? "" : " / no longer in the library"))))
           : h("p", { class: "empty" }, "Each book of your library gets a file here with what you marked in it.")),
         part("See the whole", null, h("div", { class: "row", id: "nz-views" }, h("a", { class: "btn", href: "#/notes/graph" }, "Graph"),
@@ -1416,6 +1429,7 @@ async function showNote(id, params) {
     onNew: (what) => { location.hash = "#/notes/new?" + new URLSearchParams(what); },
     onPlace: openPlace,
     onState: (note) => {                // a new note has its id now; a file without one was given one
+      if (note.title) titled(note.title);
       const want = "#/notes/" + encodeURIComponent(note.id);
       if (location.hash !== want && location.hash.startsWith("#/notes/")) history.replaceState(null, "", want);
     } });
@@ -1603,6 +1617,7 @@ async function showRun(id) {
   }
   function drawHead() {
     const active = job.status === "queued" || job.status === "running";
+    if (job.title) titled(job.title);
     const s = job.settings || {};
     put(head, h("div", { class: "title" },
       h("h1", {}, job.title),
@@ -1889,6 +1904,8 @@ async function showRun(id) {
     let now, list;
     try { now = await api("/jobs/" + id); list = await api(`/jobs/${id}/review`); } catch (e) { return; }
     if (mine !== changes) return;       // a later change is on its way, and draws what is newest
+    // the editor window gave the keyboard back to the button that opened it: it goes to that button as drawn anew
+    const at = document.activeElement && document.activeElement.getAttribute("aria-label");
     job = now; review = list;
     drawHead();
     view.saved = new Set(review.sections.flatMap((s) => s.questions.filter((q) => q.removed).map((q) => q.id)));
@@ -1897,6 +1914,7 @@ async function showRun(id) {
     for (const x of out) if (known.has(x)) view.removed.add(x);
     for (const x of back) view.removed.delete(x);
     drawDone();
+    if (at) document.querySelector(`#app [aria-label="${CSS.escape(at)}"]`)?.focus();
   }
   let changes = 0;
   function drawSticky() {

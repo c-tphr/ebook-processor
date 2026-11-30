@@ -21,6 +21,9 @@
 const KINDS = { idea: "Idea note", index: "Index note", quick: "Quick note", "project-note": "Project note", project: "Project", book: "Book", article: "Article" };
 // A book's or an article's file: what was read, kept by the app. Everything else is a note of the reader's.
 const isSource = (kind) => kind === "book" || kind === "article";
+// A plain click on a link that the page follows itself; with a modifier key, or the middle button, the browser
+// follows its address (a new tab).
+const plain = (e) => { if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button > 0) return false; e.preventDefault(); return true; };
 const HIDDEN = ["id", "kind", "created", "tags", "sources"];   // properties that have a place of their own on the page
 const hiddenFor = (kind) => [...HIDDEN, ...(kind === "project" ? ["status"] : kind === "project-note" ? ["project"] : [])];   // so have a project's state and a project note's project
 
@@ -334,10 +337,10 @@ function mount(root, options) {
     meta.replaceChildren(...[
       el("span", { class: "lab" + (kind === "quick" ? " blue" : "") }, KINDS[kind] || kind),
       kind === "project" ? el("span", { class: "lab" + (prop("status") === "finished" ? "" : " blue") }, prop("status") === "finished" ? "Finished" : "Active") : null,
-      note && note.of ? el("a", { class: "tag", onclick: () => go(note.of.id) }, "Project: " + note.of.title) : null,
-      ...(note && note.gathered_for ? note.gathered_for.filter((g) => !note.of || g.id !== note.of.id).map((g) => el("a", { class: "tag", title: "This note was gathered for the project", onclick: () => go(g.id) }, "In " + g.title)) : []),
+      note && note.of ? noteLink(note.of.id, { class: "tag" }, "Project: " + note.of.title) : null,
+      ...(note && note.gathered_for ? note.gathered_for.filter((g) => !note.of || g.id !== note.of.id).map((g) => noteLink(g.id, { class: "tag", title: "This note was gathered for the project" }, "In " + g.title)) : []),
       note && note.inbox ? el("span", { class: "mute" }, "In the inbox") : null,
-      ...tags.map((t) => el("a", { class: "tag", onclick: () => opts.onTag && leave().then(() => opts.onTag(t)) }, "#" + t)),
+      ...tags.map((t) => el("a", { class: "tag", href: "/#/notes?" + new URLSearchParams({ tag: t }), onclick: (e) => { if (opts.onTag && plain(e)) leave().then(() => opts.onTag(t)); } }, "#" + t)),
       note && note.created ? el("span", { class: "mute" }, "Made " + day(note.created)) : null,
       book && !note.in_library ? el("span", { class: "mute" }, "No longer in your library") : null].filter(Boolean));
   }
@@ -411,7 +414,7 @@ function mount(root, options) {
     parts.length = 0;
     if (note && (note.backlinks.length || !opts.compact)) {
       parts.push(el("section", { class: "nt-back" }, el("h3", {}, isSource(note.kind) ? `Notes that cite this ${note.kind}` : "Linked from"),
-        note.backlinks.length ? note.backlinks.map((b) => el("a", { class: "back", onclick: () => go(b.id) },
+        note.backlinks.length ? note.backlinks.map((b) => noteLink(b.id, { class: "back" },
           el("b", {}, b.untitled ? "A note without a title" : b.title), el("span", {}, b.context)))
           : el("p", { class: "none" }, isSource(note.kind) ? `No note cites this ${note.kind} yet.` : "No other note links here yet.")));
     }
@@ -419,7 +422,7 @@ function mount(root, options) {
       const shares = (r) => (r.shares.length ? "shares: " + r.shares.join(", ") : "shares a tag");
       parts.push(el("section", { class: "nt-related" }, el("h3", { title: "Found on this computer, by the uncommon words and the tags they share with this note. Nothing is sent anywhere." }, "Related"),
         related.notes.map((r) => el("div", { class: "rel" },
-          el("a", { class: "back", onclick: () => go(r.id) }, el("b", {}, r.untitled ? r.excerpt.split(/\s+/).slice(0, 10).join(" ") : r.title), el("span", {}, shares(r))),
+          noteLink(r.id, { class: "back" }, el("b", {}, r.untitled ? r.excerpt.split(/\s+/).slice(0, 10).join(" ") : r.title), el("span", {}, shares(r))),
           el("button", { type: "button", class: "quiet", title: "Put a link to this note where the cursor is", onclick: () => editor && editor.insert(`[[${r.link}]]`) }, "Link"))),
         related.passages.map((r) => el("div", { class: "rel passage" }, el("blockquote", {}, r.text),
           el("div", { class: "by" }, el("span", {}, r.book + (r.heading ? " / " + r.heading : "")),
@@ -434,7 +437,10 @@ function mount(root, options) {
   // is sent is told first. A proposal is a link to make in your own words: nothing is written into the note.
   function connectionsPart() {
     const row = (c) => el("div", { class: "rel conn" },
-      el("a", { class: "back", onclick: () => (c.kind === "note" ? go(c.id) : c.job && c.go && opts.onPlace ? opts.onPlace(c, null) : go(c.id)) },
+      c.kind !== "note" && c.job && c.go && opts.onPlace
+        ? el("a", { class: "back", href: `/read/${c.job}?go=${c.go.chapter}:${c.go.word}`, onclick: (e) => { if (plain(e)) opts.onPlace(c, null); } },
+          el("b", {}, c.title + " ¶"), el("span", { class: "why" }, c.reason), c.mine ? el("span", {}, "Here: “" + c.mine + "”") : null, c.theirs ? el("span", {}, "The passage: “" + c.theirs + "”") : null)
+        : noteLink(c.id, { class: "back" },
         el("b", {}, c.kind === "note" ? (c.untitled ? "A note without a title" : c.title) : c.title + " ¶"), el("span", { class: "why" }, c.reason),
         c.mine ? el("span", {}, "Here: “" + c.mine + "”") : null, c.theirs ? el("span", {}, (c.kind === "note" ? "There: “" : "The passage: “") + c.theirs + "”") : null),
       el("button", { type: "button", class: "quiet", title: "Put the link where the cursor is, to write the connection in your own words", onclick: () => editor && editor.insert(`[[${c.link}]]`) }, c.kind === "note" ? "Link" : "Cite"));
@@ -559,13 +565,13 @@ function mount(root, options) {
           el("button", { type: "button", title: "The outline as one Markdown file, with the text of the notes it names", onclick: async () => { await leave(); location.href = `/api/vault/notes/${encodeURIComponent(note.id)}/export.md`; } }, "Export the outline")),
         finished ? el("p", { class: "none" }, "A finished project is put away: it is not offered when a note is added to a project.") : null),
       el("section", { class: "nt-gathered" }, el("h3", {}, `Gathered${gathered.length ? " " + gathered.length : ""}`),
-        gathered.length ? gathered.map((g) => el("div", { class: "rel" }, el("a", { class: "back", onclick: () => follow({ target: g.raw.slice(2, -2).split(/[#|]/)[0], anchor: (g.raw.slice(2, -2).split("|")[0].split("#")[1] || "") }) }, el("b", {}, g.shown)),
+        gathered.length ? gathered.map((g) => el("div", { class: "rel" }, el("a", { class: "back", href: "/#/notes?" + new URLSearchParams({ q: g.raw.slice(2, -2).split(/[#|]/)[0] }), onclick: (e) => { if (plain(e)) follow({ target: g.raw.slice(2, -2).split(/[#|]/)[0], anchor: (g.raw.slice(2, -2).split("|")[0].split("#")[1] || "") }); } }, el("b", {}, g.shown)),
           inOutline.has(g.raw.toLowerCase()) ? el("small", { style: "padding:10px 0" }, "in the outline") : el("button", { type: "button", class: "quiet", onclick: () => put([...items, { depth: 0, text: g.raw }]) }, "To the outline")))
           : el("p", { class: "none" }, "Nothing yet. “Add to a project” on a note’s page gathers it here; a passage of a book is gathered by writing its link under Gathered.")),
       el("section", { class: "nt-outline" }, el("h3", {}, "Outline"), rows.length ? rows : el("p", { class: "none" }, "Put what you gathered in order, under headings of your own."),
         el("div", { class: "addline" }, line, el("button", { type: "button", onclick: add }, "Add"))),
       el("section", { class: "nt-pnotes" }, el("h3", {}, "Notes of this project"),
-        note.project && note.project.notes.length ? note.project.notes.map((n) => el("a", { class: "back", onclick: () => go(n.id) }, el("b", {}, n.title), el("span", {}, n.excerpt.slice(0, 120))))
+        note.project && note.project.notes.length ? note.project.notes.map((n) => noteLink(n.id, { class: "back" }, el("b", {}, n.title), el("span", {}, n.excerpt.slice(0, 120))))
           : el("p", { class: "none" }, "Drafts, lists and minutes that belong to this project only."),
         el("div", { style: "margin-top:10px" }, el("button", { type: "button", onclick: async () => { await leave(); if (opts.onNew) opts.onNew({ kind: "project-note", project: note.id }); } }, "New project note")))];
   }
@@ -739,6 +745,8 @@ function mount(root, options) {
 
   /* -- going elsewhere -- */
   async function go(id) { await leave(); if (opts.onOpen) opts.onOpen(id); else openNote(id); }
+  // A link the keyboard reaches: it has the note's address, and a plain click opens the note here (after a save).
+  function noteLink(id, attrs, ...kids) { return el("a", { ...attrs, href: "/#/notes/" + encodeURIComponent(id), onclick: (e) => { if (plain(e)) go(id); } }, ...kids); }
   async function follow(link) {
     let to;
     try { to = await call("/vault/peek?" + query({ target: link.target, anchor: link.anchor, from: note ? note.id : "" })); } catch (e) { return toast(e.message); }

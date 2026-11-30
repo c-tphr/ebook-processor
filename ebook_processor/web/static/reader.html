@@ -288,6 +288,8 @@ async function chapter(c) {
 }
 function fill(container, html) {
   container.innerHTML = html;
+  // the book's own links and footnote marks: an address, so that the keyboard reaches them (a click is wire()'s)
+  for (const a of container.querySelectorAll("a[data-go]:not([href])")) a.setAttribute("href", "#" + a.dataset.go);
   for (const img of container.querySelectorAll("img[data-src]")) img.src = `/api/jobs/${ID}/book/asset?path=${encodeURIComponent(img.dataset.src)}`;
 }
 
@@ -981,8 +983,8 @@ function drawCp() {
     h("div", { class: "two" }, h("div", {}, h("span", { class: "m" }, "Your recall"), h("p", {}, cp.text || "Nothing typed.")), h("div", {}, QForms.reference(p))),
     h("div", { class: "acts" },
       h("span", { class: "row" }, h("span", { class: "m" }, "Reread the section in"),
-        h("span", { class: "seg" }, MODES.map(([k, t]) => h("button", { class: k === (cp.review ? mode : cp.resume.mode) ? "primary" : "", onclick: () => startReread(s, k) }, t)))),
-      h("span", { class: "row" }, editLink(p), h("button", { class: "primary", onclick: () => next() }, "Continue")))];
+        h("span", { class: "seg" }, MODES.map(([k, t]) => h("button", { onclick: () => startReread(s, k) }, t)))),
+      h("span", { class: "row" }, editLink(p), h("button", { class: "primary", id: "cp-next", onclick: () => next() }, "Continue", h("kbd", {}, "↵"))))];
   else body = [
     h("div", { class: "two" }, h("div", {}, h("span", { class: "m" }, "Your recall"), h("p", {}, cp.text || "Nothing typed.")), h("div", {}, QForms.reference(p))),
     QForms.several(p),
@@ -996,7 +998,7 @@ function drawCp() {
     h("h1", {}, QForms.heading(p, graded && !!cp.given)), body)));
   if (cpAsk && QForms.form(p) === "cloze") cpAsk.focus();
   else if (graded) (stage.querySelector("#cp-next") || stage.querySelector(".cp"))?.focus?.();
-  else (stage.querySelector(".cp textarea") || stage.querySelector(".cp button.primary"))?.focus();
+  else (stage.querySelector(".cp textarea") || stage.querySelector("#cp-next") || stage.querySelector(".cp button.primary"))?.focus();
   function advance(grade) {
     const at = stamp();
     S.x_attempts.push({ id: p.id, at, grade, text: cp.text, where: cp.review ? "review" : "read" });
@@ -1381,8 +1383,9 @@ function marks() {                    // this chapter's highlights and notes, an
       h("button", { onclick: () => editTarget("Note on the book", { on: "book" }) }, "The book"),
       h("a", { class: "m", href: "/#/notebook/" + ID, style: "margin-left:auto" }, "Open the notebook"), h("a", { class: "m", href: "/#/notes" }, "All notes")),
     h("p", { class: "mute", style: "margin:0 0 6px" }, "Select text and press h to highlight it, n to add a note. With nothing selected, n notes the paragraph under the pointer."),
-    h("div", { class: "marks" }, rows.length ? rows.map(({ w, x, n }) => h("a", { onclick: () => { jump(pos.chapter, w).then(() => x ? editItem(x) : editTarget("Note on this paragraph", { on: "place", chapter: n.chapter, word: n.word })); } },
+    h("div", { class: "marks" }, rows.length ? rows.map(({ w, x, n }) => h("a", { ...place(pos.chapter, w, () => x ? editItem(x) : editTarget("Note on this paragraph", { on: "place", chapter: n.chapter, word: n.word })) },
       x ? h("q", {}, x.text.length > 220 ? x.text.slice(0, 220) + " …" : x.text) : null, h("small", {}, x ? x.note : n.text))) : h("p", { class: "empty" }, "Nothing marked in this chapter yet."))]);
+  ($("d-body").querySelector(".marks a") || $("d-body").querySelector("button"))?.focus();   // the keyboard goes into the panel
 }
 
 /* ---------- links, footnotes ---------- */
@@ -1420,30 +1423,43 @@ function wire(root) {
 
 /* ---------- drawer: contents, search, settings ---------- */
 function openDrawer(title, body) { panelFor = null; $("d-title").textContent = title; put($("d-body"), body); $("drawer").classList.add("on"); }
-function closeDrawer() { $("drawer").classList.remove("on"); panelFor = null; }
+function closeDrawer() {             // the keys of the reader work again once the panel is gone
+  if ($("drawer").contains(document.activeElement)) document.activeElement.blur();
+  $("drawer").classList.remove("on"); panelFor = null;
+}
+// A row that goes to a place in this book: a real address (a middle click opens a second reader there), and a plain
+// click or Enter jumps here, then does `then` if given.
+const place = (c, w, then) => ({ href: `/read/${ID}?go=${c}:${w}`, onclick: (e) => {
+  if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button > 0) return;
+  e.preventDefault(); jump(c, w).then(() => { if (then) then(); });
+} });
 $("d-close").onclick = closeDrawer;
 function contents() {
   const list = h("div", { class: "toc" });
   // A row: the title, which goes there, and for a section its questions as squares and its checkpoint: to go
   // through again, or to answer when it was skipped. Only for a section you have read.
-  const row = (cls, label, go, sec) => {
+  const row = (cls, label, at, sec) => {
     const again = !sec || PANE || !sec.prompts.length || !(completed(sec) || passed(sec)) ? null
       : h("button", { class: "link", title: completed(sec) ? "Go through this checkpoint again" : "Answer the questions you skipped",
           onclick: () => { closeDrawer(); openCheckpoint(sec, { all: completed(sec), resume: { chapter: pos.chapter, word: pos.word, mode } }); } }, completed(sec) ? "Again" : "Answer");
-    return h("div", { class: cls }, h("a", { onclick: go }, label),
+    return h("div", { class: cls }, h("a", place(at.chapter, at.word), label),
       sec ? h("span", { class: "sq" }, sec.prompts.map((p) => h("i", { class: S.grades[p.id] ? (S.grades[p.id].first === "correct" ? "ok" : "no") : "" }))) : null, again);
   };
   for (const c of book.chapters) {
     const sections = sectionsIn(c.index), only = sections.length === 1 && sections[0].label === c.title ? sections[0] : null;
-    list.append(row("ch", c.title, () => jump(c.index, 0), only));   // a chapter that is one section stands for it
+    list.append(row("ch", c.title, { chapter: c.index, word: 0 }, only));   // a chapter that is one section stands for it
     if (only) continue;
     for (const sec of sections) {
       const cur = c.index === pos.chapter && pos.word >= sec.start && pos.word < sec.end;
-      list.append(row("se" + (cur ? " cur" : ""), sec.label, () => jump(sec.chapter, sec.start), sec));
+      list.append(row("se" + (cur ? " cur" : ""), sec.label, { chapter: sec.chapter, word: sec.start }, sec));
     }
   }
   openDrawer("Contents", list);
-  list.querySelector(".cur")?.scrollIntoView({ block: "center" });
+  const here = list.querySelector(".cur") || list.querySelector(".ch");
+  here?.scrollIntoView({ block: "center" });
+  // The keyboard goes to the row of the place you are at: Tab and Enter choose another. Space, while the
+  // contents are open, no longer turns the page: the row has it, as a button has it.
+  here?.querySelector("a")?.focus({ preventScroll: true });
 }
 function search() {
   const hits = h("div", { class: "hits" });
@@ -1453,8 +1469,10 @@ function search() {
     timer = setTimeout(async () => {
       const q = input.value.trim();
       if (q.length < 2) return put(hits);
-      const { results } = await api(`/jobs/${ID}/book/search?q=${encodeURIComponent(q)}`);
-      put(hits, results.length ? results.map((r) => h("a", { onclick: () => jump(r.chapter, r.word) },
+      let results;
+      try { ({ results } = await api(`/jobs/${ID}/book/search?q=${encodeURIComponent(q)}`)); }
+      catch (e) { return put(hits, h("p", { class: "empty", role: "alert" }, "The search failed: " + e.message)); }
+      put(hits, results.length ? results.map((r) => h("a", place(r.chapter, r.word),
         h("span", { class: "m mute" }, chapterAt(r.chapter)?.title || ""), h("div", {}, r.before, h("b", {}, r.match), r.after))) : h("p", { class: "empty" }, "Nothing found."));
     }, 250);
   } });

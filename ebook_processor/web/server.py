@@ -80,6 +80,7 @@ def shown_settings(stored: dict[str, Any]) -> dict[str, Any]:
 PAGES = {"index.html": "text/html; charset=utf-8", "reader.html": "text/html; charset=utf-8",
          "base.js": "text/javascript; charset=utf-8",
          "graph.js": "text/javascript; charset=utf-8", "process.js": "text/javascript; charset=utf-8",
+         "notebook.js": "text/javascript; charset=utf-8",
          "settings.js": "text/javascript; charset=utf-8", "forms.js": "text/javascript; charset=utf-8",
          "notes.js": "text/javascript; charset=utf-8", "editor.js": "text/javascript; charset=utf-8"}   # the app's own files, by content type
 LOCAL_HOSTS = {"localhost", "127.0.0.1", "[::1]", "::1"}

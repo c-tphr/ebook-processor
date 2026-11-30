@@ -1,4 +1,4 @@
-"""The names the pages' scripts take from each other. ``graph.js`` and ``process.js`` are parts of the library page
+"""The names the pages' scripts take from each other. ``graph.js``, ``process.js`` and ``notebook.js`` are parts of the library page
 (``index.html``) in files of their own: each says in its ``/* global ... */`` line which names of the page it uses.
 A name taken out of the page, or spelt otherwise there, fails here without a browser. (The linter in
 ``tools/lint`` checks every other name; it runs on GitHub.)"""
@@ -13,7 +13,7 @@ from ebook_processor.web.server import PAGES
 from tests.paths import REPO
 
 STATIC = REPO / "ebook_processor" / "web" / "static"
-SCRIPTS = ("graph.js", "process.js", "notes.js", "forms.js", "settings.js")
+SCRIPTS = ("graph.js", "process.js", "notebook.js", "notes.js", "forms.js", "settings.js")
 
 
 def inline_script(page: str) -> str:
@@ -63,11 +63,12 @@ def test_the_page_declares_the_names_of_both_forms():
     names = declared(inline_script("index.html"))
     assert {"h", "api", "$"} <= names                                       # const { h, api } = App; const $ = ...
     assert {"notesReload", "noteView"} <= names                             # let notesReload = null, noteView = null;
-    assert {"showGraph", "showProcess"}.isdisjoint(names)                   # those come from graph.js and process.js
+    assert {"showGraph", "showProcess", "showNotebook"}.isdisjoint(names)   # those come from graph.js, process.js, notebook.js
 
 
 def test_graph_and_process_say_what_they_take():
     assert "viewStop" in taken("graph.js") and "notesReload" in taken("process.js") and "noteView" in taken("process.js")
+    assert {"timer", "info", "nbReload", "nbShow", "nbTidy", "md"} <= set(taken("notebook.js"))
 
 
 def test_every_script_is_served():

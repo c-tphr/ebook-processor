@@ -803,7 +803,10 @@ def test_an_editor_that_cannot_be_started_or_that_fails_changes_nothing(make_kit
     assert kit.state() == before and drafts(tmp_path) == []
     monkeypatch.delenv("VISUAL")
     monkeypatch.delenv("EDITOR")
-    assert cli_questions.editor_command() == (["notepad"] if os.name == "nt" else ["vi"])
+    if os.name == "nt":  # started by its full path there (D15, K100)
+        assert cli_questions.editor_command()[0].lower().endswith("notepad.exe")
+    else:
+        assert cli_questions.editor_command() == ["vi"]
     monkeypatch.setenv("EDITOR", "code --wait")
     assert cli_questions.editor_command() == ["code", "--wait"]
 

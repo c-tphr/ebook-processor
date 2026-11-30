@@ -107,7 +107,7 @@ def test_a_python_without_certificates_gets_certifis(monkeypatch):
     monkeypatch.setattr(ssl.SSLContext, "cert_store_stats", lambda self: {"x509_ca": 0})
     monkeypatch.setattr(ssl.SSLContext, "load_verify_locations", lambda self, path=None, *a, **k: loaded.append(path))
     fetch.tls_context()
-    assert loaded == [certifi.where()]
+    assert certifi.where() in loaded               # Windows also loads its own store this way, with no path
 
 
 def test_a_note_titled_in_decomposed_letters_is_found_by_its_composed_name(tmp_path):

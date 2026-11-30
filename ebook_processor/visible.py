@@ -174,11 +174,12 @@ def build_visible(book: Book, draft: dict[str, Any], plan: list[PlannedSection],
         replace[book.opf_path] = opf
     data = book.archive.rebuild(replace, []) if replace else book.archive.data
     # The checkpoints are only in the documents rewritten here: those are read again (without a word pass) to see
-    # that each one is there.
+    # that each one is there, and so is the package document when its title was changed.
     try:
-        ids = {i for path, doc in replace.items() if path != book.opf_path for i in parse(doc, path).ids}
-    except XmlError as exc:  # pragma: no cover - a fault of this tool
+        parsed = {path: parse(doc, path) for path, doc in replace.items()}
+    except XmlError as exc:  # a fault of this tool
         raise AssertionError(f"the book with visible checkpoints does not open: {exc}") from exc
+    ids = {i for path, doc in parsed.items() if path != book.opf_path for i in doc.ids}
     missing = [c for c in placed if f"ebp-{c}" not in ids] + [f"preview of {c}" for c in previews if f"ebp-preview-{c}" not in ids]
     assert not missing, f"checkpoints {missing} are not in the built book"
     return data, notes

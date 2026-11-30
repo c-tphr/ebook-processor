@@ -106,6 +106,15 @@ def test_previews_put_a_page_of_questions_before_each_section_and_can_be_switche
     assert any(b"ebp-preview" in sd.doc.data for sd in load_book(out / "fixture.checkpoints.epub").spine if sd.doc is not None)
 
 
+def test_the_check_of_the_visible_book_reads_the_package_document_it_rewrote(tmp_path, monkeypatch):
+    """S17: only the rewritten chapters were read again; a package document the tool broke went out unchecked."""
+    from ebook_processor import visible
+    epub = make_epub(tmp_path / "b.epub", [("text/a.xhtml", xhtml("<p>One two three.</p><p>Four five six.</p>"))])
+    monkeypatch.setattr(visible, "retitled_opf", lambda book, suffix: b"<package><metadata>")   # cut short
+    with pytest.raises(AssertionError, match="does not open"):
+        visible_of(epub, [("d01-p001", "d01-p001"), ("d01-p002", "d01-p002")])
+
+
 def test_text_is_escaped_and_multi_line_answers_become_paragraphs(tmp_path):
     epub = make_epub(tmp_path / "b.epub", [("text/a.xhtml", xhtml("<p>One two three.</p><p>Four five six.</p>"))])
     _, visible, _, notes = visible_of(epub, [("d01-p001", "d01-p001"), ("d01-p002", "d01-p002")])

@@ -183,7 +183,7 @@ Any file a command takes can be among them, also a web address. Nobody is asked 
 | `ebook-processor add Book.prepared.epub` | Add a prepared book as it is, to read and practise |
 | `ebook-processor defaults [NAME=VALUE ...]` | Show or set what a command and the Add form start from. `NAME=` takes a setting away |
 
-`BOOK` is the book's id, a part of its title, or the name of its file. The tool looks in this order: the whole id, the whole title, the name of the file the book was made from (with or without its ending, such as `fixture` or `fixture.epub`), the end of the id, and last a part of the title. When a name fits two books, the command lists both with their ids and does nothing.
+`BOOK` is the book's id, a part of its title, or the name of its file. The tool looks in this order: the whole id, the whole title, the name of the file the book was made from (with or without its ending, such as `fixture` or `fixture.epub`), and last a part of the title or the end of the id from a hyphen on (`of-war`), both at once. When a name fits two books, the command lists both with their ids and does nothing.
 
 **If a run stops** (your plan's usage limit, a closed laptop, Ctrl-C), `ebook-processor continue BOOK` goes on with it where it stopped; nothing already done is repeated. A run in a folder of its own (`-o`) is continued by giving the same command again.
 

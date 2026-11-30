@@ -179,16 +179,16 @@ def _folded(text: Any) -> str:
 
 def find_book(library: Library, name: str) -> dict[str, Any]:
     """The book a command names. The rules are tried in this order, and the first that fits any book decides: the
-    book's whole id; its whole title; the name of the file it was made from, with or without its ending; the end
-    of its id; a part of its title. When a rule fits more than one book, none is taken: the books are listed."""
+    book's whole id; its whole title; the name of the file it was made from, with or without its ending; last, a
+    part of its title or the end of its id from a hyphen on ("of-war", not "ar"), together. When a rule fits more
+    than one book, none is taken: the books are listed."""
     jobs = library.call("GET", "/jobs")["jobs"]
     wanted = _folded(name)
     rules = (
         lambda j: j["id"] == name,
         lambda j: _folded(j.get("title")) == wanted,
         lambda j: wanted in (_folded(j.get("file")), _folded(Path(str(j.get("file") or "")).stem)),
-        lambda j: j["id"].endswith(name.strip().casefold()),
-        lambda j: wanted in _folded(j.get("title")),
+        lambda j: wanted in _folded(j.get("title")) or j["id"].endswith("-" + name.strip().casefold()),
     )
     for fits in rules:
         found = [j for j in jobs if wanted and fits(j)]

@@ -798,3 +798,28 @@ def test_the_apps_server_does_not_ask_for_the_computers_full_name(tmp_path, monk
     monkeypatch.setattr(socket, "getfqdn", asked)
     with client.open_library(tmp_path / "data") as library:
         assert library.how == "own" and library.call("GET", "/jobs")["jobs"] == []
+
+
+class Shelf:
+    """A library with these entries, as find_book asks it."""
+
+    def __init__(self, *jobs: dict):
+        self.jobs = list(jobs)
+
+    def call(self, method: str, path: str) -> dict:
+        return {"jobs": self.jobs}
+
+
+WAR = {"id": "20261130-101500-war-and-peace", "title": "War and Peace", "file": "tolstoy.epub"}
+ART = {"id": "20261130-101600-the-art-of-war", "title": "The Art of War", "file": "sunzi.epub"}
+
+
+def test_a_word_that_fits_two_books_by_title_and_by_id_lists_both():
+    """F14: "war" took The Art of War without a word, since the end of an id was tried before a part of a title."""
+    with pytest.raises(client.LibraryError, match="'war' fits 2 books") as said:
+        client.find_book(Shelf(WAR, ART), "war")
+    assert WAR["id"] in str(said.value) and ART["id"] in str(said.value)
+    assert client.find_book(Shelf(WAR, ART), "of-war") is ART and client.find_book(Shelf(WAR, ART), "peace") is WAR
+    assert client.find_book(Shelf(WAR, ART), WAR["id"]) is WAR and client.find_book(Shelf(WAR, ART), "The Art of War") is ART
+    with pytest.raises(client.LibraryError, match="No book of the library is called 'f-war'"):
+        client.find_book(Shelf(WAR, ART), "f-war")                                # the end of an id counts from a hyphen

@@ -360,7 +360,7 @@ def test_beta_follows_its_branch_forward_and_written_anew(checkout):
     assert update.pull(clone, "beta")[1] == git(work, "rev-parse", "HEAD")          # moved forward
     old = git(clone, "rev-parse", "HEAD")
     anew = beta_branch(work, "beta written anew\n")                                  # rewritten: the old commit is not in it
-    before, after = update.pull(clone, "beta", old)
+    before, after = update.pull(clone, "beta")
     assert (before, after) == (old, anew) and (clone / "file.txt").read_text() == "beta written anew\n"
 
 
@@ -371,10 +371,9 @@ def test_beta_written_anew_leaves_a_copy_with_commits_of_its_own_alone(checkout)
     (clone / "mine.txt").write_text("my own\n")
     git(clone, "add", "mine.txt"), git(clone, "commit", "-q", "-m", "my own")
     mine = git(clone, "rev-parse", "HEAD")
-    old = git(clone, "rev-parse", "refs/remotes/origin/beta")
     beta_branch(work, "beta written anew\n")
     with pytest.raises(update.UpdateError, match="Your copy holds changes of its own. Keep them elsewhere, then run 'ebook-processor beta' again."):
-        update.pull(clone, "beta", old)
+        update.pull(clone, "beta")
     assert git(clone, "rev-parse", "HEAD") == mine and (clone / "mine.txt").is_file()
 
 
@@ -390,9 +389,46 @@ def test_beta_written_anew_is_taken_from_main_too(checkout):
     beta_branch(work, "beta one\n")
     update.pull(clone, "beta")
     update.pull(clone)                                                               # back to main
-    old = git(clone, "rev-parse", "refs/remotes/origin/beta")
     anew = beta_branch(work, "beta written anew\n")
-    assert update.pull(clone, "beta", old)[1] == anew and git(clone, "rev-parse", "--abbrev-ref", "HEAD") == "beta"
+    assert update.pull(clone, "beta")[1] == anew and git(clone, "rev-parse", "--abbrev-ref", "HEAD") == "beta"
+
+
+def test_beta_written_anew_tells_a_copy_with_commits_of_its_own_so_at_every_try(checkout):
+    """F6: the second try gave git's own text ("Diverging branches can't be fast-forwarded")."""
+    clone, work = checkout
+    beta_branch(work, "beta one\n")
+    update.pull(clone, "beta")
+    (clone / "mine.txt").write_text("my own\n")
+    git(clone, "add", "mine.txt"), git(clone, "commit", "-q", "-m", "my own")
+    mine = git(clone, "rev-parse", "HEAD")
+    beta_branch(work, "beta written anew\n")
+    for _ in range(2):
+        with pytest.raises(update.UpdateError, match="Your copy holds changes of its own. Keep them elsewhere, then run 'ebook-processor beta' again."):
+            update.pull(clone, "beta")
+    assert git(clone, "rev-parse", "HEAD") == mine and (clone / "mine.txt").is_file()
+
+
+def test_beta_written_anew_is_taken_after_a_try_that_ended_after_its_fetch(checkout):
+    """F6: a clean copy, and a first try that fetched and then ended (the app did not stop, the terminal was
+    closed, a git fetch by hand): every later try gave git's own text."""
+    clone, work = checkout
+    beta_branch(work, "beta one\n")
+    update.pull(clone, "beta")
+    anew = beta_branch(work, "beta written anew\n")
+    update.ready(clone, "beta")                                                       # the fetch of the first try
+    for _ in range(2):
+        assert update.pull(clone, "beta")[1] == anew and (clone / "file.txt").read_text() == "beta written anew\n"
+
+
+def test_beta_written_anew_is_taken_by_a_copy_whose_commits_are_all_on_main(checkout):
+    clone, work = checkout
+    git(clone, "fetch", "-q", "origin", "main")
+    git(clone, "checkout", "-q", "-b", "beta", "origin/main")                         # a beta of main's commits only
+    first = git(work, "rev-list", "--max-parents=0", "HEAD")
+    git(work, "checkout", "-q", "-B", "beta", first)                                 # the remote's beta, apart from it
+    (work / "file.txt").write_text("beta of the first\n")
+    git(work, "commit", "-q", "-am", "beta of the first"), git(work, "push", "-q", "--force", "origin", "beta")
+    assert update.pull(clone, "beta")[1] == git(work, "rev-parse", "HEAD")
 
 
 def test_an_update_installs_with_the_python_that_runs_it(checkout, monkeypatch):

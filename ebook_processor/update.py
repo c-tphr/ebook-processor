@@ -165,35 +165,33 @@ def remote_head(repo: Path, branch: str) -> str | None:
         return None
 
 
-def rewritten(repo: Path, old: str | None, new: str | None) -> bool:
-    """Whether the remote's branch was written anew between two fetches (the old commit is not in the new)."""
-    if not old or not new or old == new:
-        return False
-    try:
-        git(repo, "merge-base", "--is-ancestor", old, new)
-    except UpdateError:
-        return True
-    return False
+def own_commits(repo: Path, branch: str, local: str) -> bool:
+    """Whether the copy's ``local`` commit holds commits of its own: commits that are on neither the remote's main
+    nor its ``branch``, and never were the head of that branch (its reflog). The reflog forgets after 90 days; an
+    older copy is then taken to hold commits of its own, which is the safe side."""
+    kept = git(repo, "log", "-g", "--format=%H", f"refs/remotes/origin/{branch}").split()
+    known = [f"refs/remotes/origin/{name}" for name in (BRANCH, branch) if remote_head(repo, name)]
+    return bool(git(repo, "rev-list", "--max-count=1", local, "--not", *known, *kept))
 
 
-def pull(repo: Path, branch: str = BRANCH, old: str | None = None) -> tuple[str, str]:
+def pull(repo: Path, branch: str = BRANCH) -> tuple[str, str]:
     """Bring the checkout to the latest ``branch``, switching to that branch when it is on another. Returns the
     commit before and after. A branch is only left when nothing would be hidden by leaving it.
 
-    A branch other than main may be written anew (beta is): ``old`` is the commit it pointed to before the fetch
-    (``remote_head``). A copy that is clean and stands at that old commit takes the new one; a copy that holds
-    commits of its own is left as it is, with a sentence."""
-    if old is None:
-        old = remote_head(repo, branch)
+    A branch other than main may be written anew (beta is). When the copy's branch and the remote's have parted
+    after the fetch, the copy takes the remote's branch if it holds no commits of its own (``own_commits``); else it
+    is left as it is, with a sentence, at every try."""
     current = ready(repo, branch)
     before = git(repo, "rev-parse", "HEAD")
-    if branch != BRANCH and rewritten(repo, old, remote_head(repo, branch)):
-        mine = before if current == branch else (git(repo, "rev-parse", branch) if git(repo, "branch", "--list", branch) else old)
-        if mine != old and rewritten(repo, mine, old):  # commits of its own, not on the branch as it was: kept
-            raise UpdateError(f"Your copy holds changes of its own. Keep them elsewhere, then run 'ebook-processor "
-                              f"{'beta' if branch == BETA_BRANCH else 'beta --branch ' + branch}' again.")
-        git(repo, "checkout", "--quiet", "-B", branch, f"origin/{branch}")  # nothing of its own: the branch as it is now
-        return before, git(repo, "rev-parse", "HEAD")
+    if branch != BRANCH:
+        local = before if current == branch else (git(repo, "rev-parse", branch) if git(repo, "branch", "--list", branch) else None)
+        remote = remote_head(repo, branch)
+        if local and remote and not is_ancestor(repo, local, remote) and not is_ancestor(repo, remote, local):
+            if own_commits(repo, branch, local):  # kept
+                raise UpdateError(f"Your copy holds changes of its own. Keep them elsewhere, then run 'ebook-processor "
+                                  f"{'beta' if branch == BETA_BRANCH else 'beta --branch ' + branch}' again.")
+            git(repo, "checkout", "--quiet", "-B", branch, f"origin/{branch}")  # nothing of its own: the branch as it is now
+            return before, git(repo, "rev-parse", "HEAD")
     if current != branch:
         if git(repo, "branch", "--list", branch):
             git(repo, "checkout", "--quiet", branch)
@@ -201,6 +199,15 @@ def pull(repo: Path, branch: str = BRANCH, old: str | None = None) -> tuple[str,
             git(repo, "checkout", "--quiet", "-b", branch, "--track", f"origin/{branch}")
     git(repo, "pull", "--ff-only", "origin", branch)
     return before, git(repo, "rev-parse", "HEAD")
+
+
+def is_ancestor(repo: Path, commit: str, of: str) -> bool:
+    """Whether ``commit`` is in the history of ``of``."""
+    try:
+        git(repo, "merge-base", "--is-ancestor", commit, of)
+    except UpdateError:
+        return False
+    return True
 
 
 def install(repo: Path) -> None:
@@ -267,7 +274,6 @@ def update(serve: bool = True, force: bool = False, say: Callable[[str], None] =
                 f"The app on port {record['port']} is processing {', '.join(titles)}. Wait for it to finish, or "
                 "give --force to stop it now; the run can be continued afterwards with its Continue button.")
     say(f"Fetching the latest {branch} ...")
-    old = remote_head(repo, branch)  # before the fetch: a branch written anew is known by it
     ready(repo, branch)  # before the app is stopped: an update that cannot be made leaves it running
     for record in running:
         say(f"Stopping the app on port {record['port']} ...")
@@ -275,7 +281,7 @@ def update(serve: bool = True, force: bool = False, say: Callable[[str], None] =
             raise UpdateError(f"the app on port {record['port']} (process {record['pid']}) did not stop; stop it "
                               "by hand and give this command again. Nothing was updated.")
     try:
-        before, after = pull(repo, branch, old)
+        before, after = pull(repo, branch)
         if before == after:
             say(f"Already up to date with {branch} ({after[:7]}).")
         else:

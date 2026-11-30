@@ -523,7 +523,18 @@ def test_a_file_in_a_windows_code_page_comes_back_unchanged_and_says_how_it_was_
     text = sample * 30
     made = sources.convert("t.txt", text.encode(encoding))
     assert sample.split(".")[1].strip() in shown(made)
-    assert any(w.startswith("This file was read as ") and w.endswith("Check the title above.") for w in made.warnings)
+    assert made.read_as and made.read_as.startswith("Windows-")              # each surface says it in its own words
+
+
+def test_a_command_says_how_a_file_was_read_in_its_own_words(tmp_path, capsys) -> None:
+    """S24: the command printed the Add form's sentence, "Check the title above.", where no title stands above."""
+    from ebook_processor import cli
+    path = tmp_path / "t.txt"
+    path.write_bytes(("První kapitola. Byl teplý letní večer a všichni obyvatelé vesnice se shromáždili na náměstí. " * 30).encode("cp1250"))
+    assert cli.main(["estimate", str(path)]) == 0
+    said = capsys.readouterr().err
+    assert "This file was read as " in said and "Check the title above" not in said
+    assert "If its words look wrong, save the file as UTF-8 and give it again." in said
 
 
 def test_a_saved_viewer_gives_the_page_of_its_frame_and_a_script_page_file_says_why() -> None:

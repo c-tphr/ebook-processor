@@ -306,11 +306,12 @@ class Runs:
 
     def _seen(self, token: str, made: sources.Made, split_how: str) -> dict[str, Any]:
         origin = made.origin
+        read_as = [f"This file was read as {made.read_as}. Check the title above."] if made.read_as else []  # the form shows it
         with self.lock:
             same = [j for j in self.jobs.values() if isinstance(j.get("origin"), dict)
                     and (j["origin"].get("sha256") == origin["sha256"] or (origin["url"] and j["origin"].get("url") == origin["url"]))]
         return {**_looked(made.book, made.title), "type": made.type, "author": made.author, "origin": origin,
-                "found": made.found, "split": split_how, "pictures": made.pictures, "warnings": made.warnings + book_warnings(made.book), "held": token,
+                "found": made.found, "split": split_how, "pictures": made.pictures, "warnings": read_as + made.warnings + book_warnings(made.book), "held": token,
                 "page": made.page,
                 "seen_before": max((j["created"] for j in same), default=None)}
 

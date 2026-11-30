@@ -431,6 +431,9 @@ def is_address(text: str) -> bool:
 
 
 def _say(made: sources.Made) -> sources.Made:
+    if made.read_as:
+        print(f"This file was read as {made.read_as}. If its words look wrong, save the file as UTF-8 and give it again.",
+              file=sys.stderr)
     for warning in made.warnings:
         print(warning, file=sys.stderr)
     return made

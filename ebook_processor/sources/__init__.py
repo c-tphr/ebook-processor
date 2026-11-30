@@ -67,6 +67,7 @@ class Made:
     warnings: list[str] = field(default_factory=list)
     book: Any = None  # the made EPUB as the app reads it
     page: dict[str, bool] | None = None  # for HTML: whether it looks like a page of a site, and whether all of it was taken
+    read_as: str | None = None  # the encoding the text was read in, when it had to be guessed: each surface says it
 
 
 def format_of(name: str) -> str | None:
@@ -130,11 +131,11 @@ def fetch_page(url: str) -> Page:
     return Page(name, got.data, tidy(got.url), got.charset, now())
 
 
-def _read_text(data: bytes, declared: str | None, warnings: list[str]) -> str:
-    """The text of a file; when its encoding had to be guessed, a warning says which was taken."""
+def _read_text(data: bytes, declared: str | None, read_as: list[str]) -> str:
+    """The text of a file; when its encoding had to be guessed, its name is added to ``read_as``."""
     text, guessed = chars.decoded(data, declared)
     if guessed:
-        warnings.append(f"This file was read as {chars.encoding_name(guessed)}. Check the title above.")
+        read_as.append(chars.encoding_name(guessed))
     return text
 
 
@@ -227,13 +228,14 @@ def convert(name: str, data: bytes, *, url: str | None = None, folder: Path | No
     how: dict[str, bool] | None = None
     parts: dict[str, bytes] | None = None
     warnings: list[str] = []
+    read_as: list[str] = []
     signs: dict[str, Any] = {}
     if kind == "markdown":
         from . import from_markdown
-        html, facts = from_markdown.read(_read_text(data, charset, warnings))
+        html, facts = from_markdown.read(_read_text(data, charset, read_as))
     elif kind == "text":
         from . import from_text
-        html, facts, found = from_text.read(_read_text(data, charset, warnings))
+        html, facts, found = from_text.read(_read_text(data, charset, read_as))
     elif kind == "docx":
         from . import from_docx
         try:
@@ -251,9 +253,9 @@ def convert(name: str, data: bytes, *, url: str | None = None, folder: Path | No
             except saved.NotSaved as exc:
                 raise SourceError(str(exc)) from exc
             url = url or address_saved
-            text = _read_text(data_html, charset or declared_in_html(data_html), warnings)
+            text = _read_text(data_html, charset or declared_in_html(data_html), read_as)
         else:
-            text = _read_text(data, charset or declared_in_html(data), warnings)
+            text = _read_text(data, charset or declared_in_html(data), read_as)
         html, facts, how, written = from_html.read(text, whole, url)
         if written:
             parts = {**(parts or {}), **written}
@@ -337,4 +339,5 @@ def convert(name: str, data: bytes, *, url: str | None = None, folder: Path | No
     site = facts.get("site") or (urllib.parse.urlsplit(listed).hostname if listed else None)
     origin = {"format": "web" if from_web else kind, "url": listed, "site": site, "published": facts.get("published"),
               "fetched": fetched, "original": Path(name.replace("\\", "/")).name, "sha256": hashlib.sha256(data).hexdigest()}
-    return Made(epub, _file_name(final), final, by, guess, words, origin, found, counts, warnings, book, how)
+    return Made(epub, _file_name(final), final, by, guess, words, origin, found, counts, warnings, book, how,
+                read_as[0] if read_as else None)

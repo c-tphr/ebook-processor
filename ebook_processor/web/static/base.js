@@ -5,7 +5,9 @@
                                   out, among the attributes and among the children alike.
      App.api(path, options)       a request to /api, with the header that says it comes from the app's own page.
                                   `options.json` is sent as JSON. An answer that is an error is thrown, with the
-                                  app's message, its `status` and its `data`.
+                                  app's message, its `status` and its `data`. An answer that worked but cannot be
+                                  read is thrown too, and written to the console ("ebook-processor: an unreadable
+                                  answer to " and the path).
      App.put(el, ...kids)         put these children in place of the element's own; arrays are flattened, and null
                                   and false are left out.
      App.notice(text, options)    a quiet notice at the edge of the window, in place of an alert: what failed, or
@@ -36,8 +38,8 @@ window.App = (() => {
     let data;
     try { data = await response.json(); } catch {
       // An answer that worked but cannot be read was cut off on its way: a failure for the caller, as if the app
-      // had not answered, never an answer.
-      if (response.ok) throw new Error("The app gave an unreadable answer.");
+      // had not answered, never an answer. The console says so, with the path: the browser tests fail on that line.
+      if (response.ok) { console.warn("ebook-processor: an unreadable answer to /api" + path); throw new Error("The app gave an unreadable answer."); }
       data = { error: "The app gave an unreadable answer." };
     }
     if (!response.ok) throw Object.assign(new Error(data.error || response.statusText), { status: response.status, data });

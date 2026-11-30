@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import json
 
+import pytest
 from playwright.sync_api import Page, Route, expect
 
 from tests.browser.helpers import App, Reader, highlight, side
@@ -62,6 +63,7 @@ def test_a_full_disk_is_said_as_such_and_not_as_a_lost_app(page: Page, book: App
 CUT_SHORT = '{"version": 1, "highlights": [{"id": "h'   # an answer that worked, cut off on its way
 
 
+@pytest.mark.cuts_answers
 def test_an_answer_cut_short_keeps_the_readers_highlights_and_is_said(reader: Reader):
     """F16: an answer that worked but could not be read was taken for the book's notes. The reader lost its lists,
     and every draw after it was a script error."""
@@ -76,6 +78,7 @@ def test_an_answer_cut_short_keeps_the_readers_highlights_and_is_said(reader: Re
     assert page.evaluate("() => { paint(); return [NB.highlights.length, NB.notes.length]; }") == [1, 0]
 
 
+@pytest.mark.cuts_answers
 def test_the_reader_beside_the_notebook_keeps_its_highlights_when_an_answer_is_cut_short(reader: Reader, page: Page, book: App):
     reader.open("2:0", "scroll")
     highlight(reader, 2, 7)
@@ -89,11 +92,15 @@ def test_the_reader_beside_the_notebook_keeps_its_highlights_when_an_answer_is_c
     assert frame.evaluate("() => { paint(); return [NB.highlights.length, NB.notes.length]; }") == [1, 0]
 
 
+@pytest.mark.cuts_answers
 def test_a_list_of_the_library_cut_short_is_said_and_asked_again(page: Page, book: App):
     page.goto(f"{book.url}/#/")
     page.locator("#app h1").wait_for()
+    said: list[str] = []
+    page.on("console", lambda message: said.append(message.text))
     page.route("**/api/jobs", lambda route: route.fulfill(status=200, content_type="application/json", body='{"jobs": [{"id": "2'))
     page.evaluate("() => { location.hash = '#/x'; location.hash = '#/'; }")
     expect(page.locator("#lost")).to_contain_text("The app gave an unreadable answer.")
+    assert "ebook-processor: an unreadable answer to /api/jobs" in said     # the line the page fixture looks for
     page.unroute("**/api/jobs")
     expect(page.locator("#lost")).to_have_count(0, timeout=15000)                 # the page asked again, and was answered

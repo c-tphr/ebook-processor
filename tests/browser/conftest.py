@@ -43,11 +43,18 @@ def browser_context_args(browser_context_args: dict[str, Any]) -> dict[str, Any]
     return {**browser_context_args, "viewport": {"width": 1400, "height": 900}}
 
 
+UNREADABLE = "ebook-processor: an unreadable answer to "   # the start of the line App.api writes (base.js)
+
+
 @pytest.fixture
-def page(page: Page) -> Page:
-    """A page that fails its test on any script error, which a passing assertion could otherwise hide."""
+def page(page: Page, request: pytest.FixtureRequest) -> Page:
+    """A page that fails its test on any script error, which a passing assertion could otherwise hide, and on an
+    answer of the app that worked but could not be read (2J5): a test that cuts answers short on purpose is marked
+    ``cuts_answers``."""
     errors: list[str] = []
     page.on("pageerror", lambda exc: errors.append(str(exc)))
+    unreadable: list[str] = []
+    page.on("console", lambda message: unreadable.append(message.text) if message.text.startswith(UNREADABLE) else None)
     # No page says anything with an alert: a notice in place does it (App.notice). A listener on the dialog event
     # is not used, since it would hold every confirm() of the pages too.
     alerts: list[str] = []
@@ -63,6 +70,7 @@ def page(page: Page) -> Page:
         pass                                   # the page is gone already, or between two addresses
     assert not errors, f"script errors on the page: {errors}"
     assert not alerts, f"the page used alert(): {alerts}"
+    assert not unreadable or request.node.get_closest_marker("cuts_answers"), f"answers that could not be read: {unreadable}"
 
 
 @pytest.fixture

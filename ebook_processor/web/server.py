@@ -736,8 +736,13 @@ class AppServer(ThreadingHTTPServer):
     (``socket.getfqdn``). Nothing here uses that name, and on some computers, Macs above all, the question takes half
     a minute: the app would start that much later, and so would every command that works without the app.
 
-    On Windows a port may be shared by two servers that both ask to reuse it: there the port is asked for alone."""
+    On Windows a port may be shared by two servers that both ask to reuse it: there the port is asked for alone.
 
+    A page that loads asks for several files at once. Connections wait in a queue until the server takes them, and
+    Python's queue holds 5: past that, Windows refuses a connection, and Linux tries it again only after a second.
+    The queue holds 128 here."""
+
+    request_queue_size = 128
     if os.name == "nt":
         allow_reuse_address = False
 

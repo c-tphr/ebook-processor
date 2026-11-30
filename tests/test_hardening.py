@@ -221,3 +221,21 @@ def test_the_systems_own_words_go_to_the_log_not_the_sentence(capsys):
     assert str(caught.value).startswith("The address could not be reached") and "(" not in str(caught.value)
     assert "http://127.0.0.1:9/page:" in capsys.readouterr().err
 
+
+
+def test_a_burst_of_connections_waits_for_the_server_and_is_not_refused():
+    """Run 187 (Windows): a page that loads asks for several files at once. The server's queue of connections not
+    yet taken held 5, Python's default: on Windows the next ones were refused (net::ERR_CONNECTION_REFUSED, three of
+    a page's scripts), and on Linux they waited a second or more before the system tried them again."""
+    import socket
+
+    app = web.listen("127.0.0.1", 0)                       # not serving yet: no connection is taken from the queue
+    made = []
+    try:
+        for _ in range(24):
+            made.append(socket.create_connection(("127.0.0.1", app.server_address[1]), timeout=0.5))
+    finally:
+        for connection in made:
+            connection.close()
+        app.server_close()
+    assert len(made) == 24

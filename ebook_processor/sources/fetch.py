@@ -82,6 +82,13 @@ def is_private(host: str) -> bool:
     return any(private_address(entry[4][0]) for entry in found)
 
 
+def proxied(url: str) -> bool:
+    """Whether the system's settings send a request for this address through a proxy (and do not leave its host
+    out of it)."""
+    parts = urllib.parse.urlsplit(url)
+    return bool(urllib.request.getproxies().get(parts.scheme.lower())) and not urllib.request.proxy_bypass(parts.hostname or "")
+
+
 def _checked(sock: socket.socket) -> None:
     """The address a connection really reached: a name may lead elsewhere the second time it is looked up."""
     if private_address(sock.getpeername()[0]):
@@ -137,11 +144,12 @@ def get(url: str, limit: int = PAGE_LIMIT, seconds: float = PAGE_SECONDS, public
         accept: str = "text/html,application/xhtml+xml;q=0.9,*/*;q=0.5") -> Fetched:
     check(url, public_only)
     # after a first address on the web, the answer must stay there: no redirect, and no second look-up of a name,
-    # may lead to this computer or the local network
+    # may lead to this computer or the local network. Through a proxy, the connection reaches the proxy, which looks
+    # the name up: where the page comes from is then the proxy's to guard.
     public = public_only or not is_private(urllib.parse.urlsplit(url).hostname or "")
     request = urllib.request.Request(url, headers={"User-Agent": AGENT, "Accept": accept,
                                                    "Accept-Language": "en,*;q=0.5", "Accept-Encoding": "gzip, deflate"})
-    opener = urllib.request.build_opener(_Guard(public), *([_Public(), _PublicS()] if public else
+    opener = urllib.request.build_opener(_Guard(public), *([_Public(), _PublicS()] if public and not proxied(url) else
                                                             [urllib.request.HTTPSHandler(context=tls_context())]))
     until = time.monotonic() + seconds  # one limit of time for the whole answer, not for each read of it
     try:

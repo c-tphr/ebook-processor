@@ -5,6 +5,7 @@ from __future__ import annotations
 import base64
 import http.server
 import threading
+import urllib.request
 import zipfile
 from io import BytesIO
 from pathlib import Path
@@ -296,6 +297,43 @@ def test_a_web_picture_used_twice_is_counted_twice_and_not_as_missing() -> None:
     use: one web picture used twice left "1 missing"."""
     text = f"# Lamps\n\n![a](https://example.org/light.png)\n\n{body(150)}\n\n![again](https://example.org/light.png)\n\n{body(150)}"
     assert sources.convert("l.md", text.encode(), web=False).pictures == {"kept": 0, "missing": 0, "web": 2}
+
+
+class StandInProxy(http.server.BaseHTTPRequestHandler):
+    """A proxy on this computer, as a network that reaches the web only through one has: it fetches the address of
+    each request for the asker."""
+
+    def do_GET(self) -> None:
+        no_proxy = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+        with no_proxy.open(self.path, timeout=10) as answer:
+            data = answer.read()
+            self.send_response(answer.status)
+            self.send_header("Content-Type", answer.headers.get("Content-Type") or "text/html")
+        self.send_header("Content-Length", str(len(data)))
+        self.end_headers()
+        self.wfile.write(data)
+
+    def log_message(self, *args) -> None:
+        pass
+
+
+def test_a_fetch_through_a_proxy_on_this_computer_is_not_taken_for_the_local_network(site: str, monkeypatch) -> None:
+    """S7, J11: the connection's other end is the proxy, on this computer or the local network: every fetch of a
+    public page failed as "local network". With a proxy, the proxy looks the name up, and guards the network."""
+    for name in ("http_proxy", "HTTP_PROXY", "https_proxy", "HTTPS_PROXY", "no_proxy", "NO_PROXY"):
+        monkeypatch.delenv(name, raising=False)
+    monkeypatch.setattr(fetch, "is_private", lambda host: False)        # the tests' site stands for a public one
+    with pytest.raises(fetch.FetchError) as caught:                      # without a proxy the checks of D11 hold
+        fetch.get(site + "/light.png", public_only=True)
+    assert caught.value.reason == "private"
+    proxy = http.server.ThreadingHTTPServer(("127.0.0.1", 0), StandInProxy)
+    threading.Thread(target=proxy.serve_forever, daemon=True).start()
+    try:
+        monkeypatch.setenv("http_proxy", f"http://127.0.0.1:{proxy.server_address[1]}")
+        assert fetch.get(site + "/light.png", public_only=True).data[:4] == b"\x89PNG"
+    finally:
+        proxy.shutdown()
+        proxy.server_close()
 
 
 def test_fetch_refuses_what_is_not_the_web(site: str) -> None:

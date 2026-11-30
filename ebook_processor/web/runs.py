@@ -328,11 +328,13 @@ class Runs:
             self.held.pop(token, None)
         return job
 
-    def add(self, name: str, data: bytes, settings: Settings, plan: Any = None, folder: Path | None = None) -> dict[str, Any]:
+    def add(self, name: str, data: bytes, settings: Settings, plan: Any = None, folder: Path | None = None,
+            told: list[str] | None = None) -> dict[str, Any]:
         """Add a file of any kind the app takes, and start its run. A file of a batch (``plan`` has ``batch``) must
-        be an EPUB: how any other file was read is for its reader to see and correct before it runs."""
+        be an EPUB: how any other file was read is for its reader to see and correct before it runs. ``told``: a
+        list the sentences on an EPUB's language are added to, for a command to say (see ``create``)."""
         if _is_epub(name, data):
-            return self.create(name, data, settings, plan)
+            return self.create(name, data, settings, plan, told=told)
         if isinstance(plan, dict) and plan.get("batch") is True:
             raise ApiError(HTTPStatus.BAD_REQUEST, "A batch takes EPUB files only. Add this file by itself: the form then "
                                                    "shows how it was read, and you can correct that before it runs.")
@@ -342,7 +344,7 @@ class Runs:
     # ---- a run
 
     def create(self, name: str, data: bytes, settings: Settings, plan: Any = None, made: sources.Made | None = None,
-               original: dict[str, Any] | None = None) -> dict[str, Any]:
+               original: dict[str, Any] | None = None, told: list[str] | None = None) -> dict[str, Any]:
         """Add a book and start its run. ``plan`` holds what the reader wants from it: ``purpose``, whether their
         interests from the settings apply (``interests``), ``trial``, a chapter to try before the whole book, and
         ``type`` (book or article). ``made`` and ``original`` come with a file that was no EPUB: the EPUB made
@@ -350,7 +352,10 @@ class Runs:
 
         A book of a batch (``plan`` has ``batch``) runs unattended. It has no purpose of its own and no chapter to
         try. What the settings say about the reader and how they like questions steers it in the reader's own
-        words, and the run does not wait for the reader to confirm how those words were read."""
+        words, and the run does not wait for the reader to confirm how those words were read.
+
+        ``told``: a list the sentences on the language of an EPUB are added to (``sources.language``), from the
+        book read here, so that a command need not read the whole book itself to say them."""
         name = _safe_name(name)
         if made is not None:
             book = made.book
@@ -359,6 +364,8 @@ class Runs:
                 book = load_book_bytes(data, name)
             except EpubError as exc:
                 raise ApiError(HTTPStatus.BAD_REQUEST, f"This file cannot be read as an EPUB: {exc}") from exc
+            if told is not None:
+                told.extend(book_warnings(book))
         plan = plan if isinstance(plan, dict) else {}
         unattended = plan.get("batch") is True
         if unattended:

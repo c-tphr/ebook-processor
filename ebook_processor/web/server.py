@@ -398,8 +398,9 @@ class Handler(BaseHTTPRequestHandler):
                 request = self.json_body()
                 path = self.local_file(request)
                 settings = self.settings(request.get("settings") or {})
-                return self.send_json(jobs.summary(jobs.add(path.name, path.read_bytes(), settings, request.get("plan"),
-                                                            path.parent)), HTTPStatus.CREATED)
+                told: list[str] = []  # what the command says of the book (its language)
+                job = jobs.add(path.name, path.read_bytes(), settings, request.get("plan"), path.parent, told)
+                return self.send_json({**jobs.summary(job), "warnings": told}, HTTPStatus.CREATED)
             case ("POST", ["jobs", "url"]):
                 request = self.json_body()
                 settings = self.settings(request.get("settings") or {})

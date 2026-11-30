@@ -22,8 +22,6 @@ from .web import library_entry
 from .prompts import CRITERIA_WORDS
 from .runner import PipelineError
 from .settings import Settings, SettingsError, from_options
-from .prep.epub import EpubError, load_book
-from .sources.language import book_warnings
 
 EXIT_OK, EXIT_INPUT, EXIT_STOPPED = 0, 1, 3
 SETTLED = library_entry.ENDED
@@ -397,12 +395,6 @@ def add_one(library: Library, name: str, options: dict[str, Any], plan: dict[str
     path = Path(name).expanduser().resolve()
     if not path.is_file():
         raise PipelineError(f"{path} does not exist")
-    if path.suffix.lower() == ".epub":  # a book not in English is said before it is added (it is not refused)
-        try:
-            for said in book_warnings(load_book(path)):
-                note(f"{path.name}: {said}")
-        except EpubError:
-            pass  # the app says why it cannot be read
     again = [j for j in library.call("GET", "/jobs")["jobs"]
              if j["file"] == path.name and j["status"] != "done" and not getattr(args, "again", False)]
     if again and not sources.is_source(path.name):
@@ -415,7 +407,10 @@ def add_one(library: Library, name: str, options: dict[str, Any], plan: dict[str
         if wanted not in chapters:
             raise PipelineError(f"there is no chapter {args.try_chapter}; 'ebook-processor estimate' lists them")
         plan["trial"] = wanted
-    return library.call("POST", "/jobs/local", {"path": str(path), "settings": options, "plan": plan})
+    added = library.call("POST", "/jobs/local", {"path": str(path), "settings": options, "plan": plan})
+    for said in added.get("warnings") or []:  # a book not in English is said (it is not refused)
+        note(f"{path.name}: {said}")
+    return added
 
 
 # --------------------------------------------------------------------------

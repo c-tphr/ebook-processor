@@ -60,3 +60,15 @@ def test_a_text_that_is_not_english_is_said_whatever_its_metadata_says():
     assert said == [f"This book is in a language the tool does not know (ca). {RULES}"] and "is in ca." not in said[0]
     assert warnings_of("ru", RUSSIAN) == [f"This book is in Russian. {RULES}"]
     assert warnings_of("en", RUSSIAN) == [f"This book is in Russian. {RULES}"]
+
+
+def test_the_command_takes_the_language_warning_from_the_app_and_reads_the_book_once(tmp_path, capsys, monkeypatch):
+    """S21: the command parsed the whole EPUB only to print this warning, and the app parsed it again."""
+    from pathlib import Path
+    book = german(tmp_path)
+    read: list[str] = []
+    real = Path.read_bytes
+    monkeypatch.setattr(Path, "read_bytes", lambda self: (read.append(self.name) if self == book else None, real(self))[1])
+    assert cli.main([str(book), "--density", "short", "--data", str(tmp_path / "data")]) == 0
+    assert "Der Turm.epub: This book is in German." in capsys.readouterr().err
+    assert read == [book.name]                                            # by the app, which adds it

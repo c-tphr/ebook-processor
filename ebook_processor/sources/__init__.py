@@ -14,6 +14,7 @@ import hashlib
 import re
 import sys
 import urllib.parse
+from collections import Counter
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Callable
@@ -140,9 +141,11 @@ def _read_text(data: bytes, declared: str | None, warnings: list[str]) -> str:
 def _getter(base: str | None, folder: Path | None, web: bool, parts: dict[str, bytes] | None = None,
             skipped: set[str] | None = None) -> Callable[[str], bytes | None]:
     """How the bytes of a picture are had: written into the text, kept in a saved page, beside the file, or on
-    the web. A picture on the web that is not fetched (``web`` False) is noted in ``skipped``."""
+    the web. A picture on the web that is not fetched (``web`` False) is noted in ``skipped``, by the address the
+    text gives."""
 
     def get(address: str) -> bytes | None:
+        given = address
         if parts and address in parts:
             return parts[address]
         if address.startswith("data:"):
@@ -159,7 +162,7 @@ def _getter(base: str | None, folder: Path | None, web: bool, parts: dict[str, b
         if scheme in ("http", "https"):
             if not web:
                 if skipped is not None:
-                    skipped.add(address)
+                    skipped.add(given)
                 return None
             try:
                 return fetch.get(address, fetch.PICTURE_LIMIT, fetch.PICTURE_SECONDS, public_only=True,
@@ -286,10 +289,12 @@ def convert(name: str, data: bytes, *, url: str | None = None, folder: Path | No
             extra.getparent().remove(extra)
     skipped: set[str] = set()
     getter = _getter(address, folder, web, parts, skipped)
+    uses = Counter(image.get("src") or "" for image in root.iter("img"))  # as missing ones are counted: by use
     files, counts = pack.pictures(root, pictures(getter) if pictures else getter)
     # the pictures on the web that were not fetched are not missing: the reader may ask for them
     if skipped:
-        counts = {**counts, "missing": max(0, counts["missing"] - len(skipped)), "web": len(skipped)}
+        web_uses = sum(uses[a] for a in skipped)
+        counts = {**counts, "missing": max(0, counts["missing"] - web_uses), "web": web_uses}
     docs = split.split(root, final, "none" if split_how == "none" else "auto")
     if len(docs) > 1 and found is None:
         found = {"rule": "headings", "count": len(docs), "example": docs[-1].title}

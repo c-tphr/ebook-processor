@@ -291,6 +291,13 @@ def test_pictures_from_the_web(site: str, monkeypatch: pytest.MonkeyPatch) -> No
     assert sources.convert("l.md", text.encode(), web=False).pictures == {"kept": 0, "missing": 0, "web": 4}  # not asked for (D13)
 
 
+def test_a_web_picture_used_twice_is_counted_twice_and_not_as_missing() -> None:
+    """S15: the pictures not fetched were taken from the missing ones by address, and the missing ones counted by
+    use: one web picture used twice left "1 missing"."""
+    text = f"# Lamps\n\n![a](https://example.org/light.png)\n\n{body(150)}\n\n![again](https://example.org/light.png)\n\n{body(150)}"
+    assert sources.convert("l.md", text.encode(), web=False).pictures == {"kept": 0, "missing": 0, "web": 2}
+
+
 def test_fetch_refuses_what_is_not_the_web(site: str) -> None:
     for bad in ("file:///etc/passwd", "ftp://example.org/x", "notanaddress"):
         with pytest.raises(fetch.FetchError):

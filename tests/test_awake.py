@@ -102,7 +102,8 @@ def test_each_system_is_asked_its_own_way(monkeypatch):
     monkeypatch.setattr(awake.os, "name", "posix")
     awake.start()
     assert started[0][:3] == ["caffeinate", "-i", "-w"] and started[0][3].isdigit()
-    assert started[1][0] == "/usr/bin/systemd-inhibit" and "--what=sleep:idle" in started[1] and started[1][-2:] == ["sleep", "infinity"]
+    assert started[1][0] == "/usr/bin/systemd-inhibit" and "--what=sleep:idle" in started[1] and started[1][-3:-1] == ["sh", "-c"]
+    assert started[1][-1] == f"while kill -0 {awake.os.getpid()} 2>/dev/null; do sleep 5; done"  # ends with the app
     monkeypatch.setattr(awake.shutil, "which", lambda name: None)
     assert awake.start() is None                                  # Linux without systemd-inhibit: nothing
 
@@ -137,3 +138,56 @@ def test_a_keeper_and_the_program_it_started_both_end_at_the_release(tmp_path):
             break
         time.sleep(0.05)
     assert ended(child)
+
+
+STAND_IN = """#!/bin/sh
+# A stand-in for systemd-inhibit: it runs its command as a child and waits for it, as the real one does.
+while [ "${1#--}" != "$1" ]; do shift; done
+"$@" &
+echo "$$ $!" > "$AWAKE_PIDS"
+wait
+exit $?
+"""
+
+
+@pytest.mark.skipif(not sys.platform.startswith("linux"), reason="systemd-inhibit is Linux's; the test reads /proc")
+def test_the_helper_ends_by_itself_when_the_app_is_killed(tmp_path):
+    """2F2: the helper runs in a session of its own, so a process that ends without release() left it, and the
+    computer was held awake for ever."""
+    import os
+    import signal
+    import subprocess
+
+    from tests.helpers import REPO, child_environment
+
+    folder, pids = tmp_path / "bin", tmp_path / "pids"
+    folder.mkdir()
+    (folder / "systemd-inhibit").write_text(STAND_IN)
+    (folder / "systemd-inhibit").chmod(0o755)
+    env = {**child_environment(), "PATH": f"{folder}{os.pathsep}{os.environ.get('PATH', '')}", "AWAKE_PIDS": str(pids)}
+    app = subprocess.Popen([sys.executable, "-c", "import time\nfrom ebook_processor import awake\nawake.hold()\n"
+                            "time.sleep(600)\n"], cwd=REPO, env=env)
+    helper = child = 0
+    try:
+        for _ in range(200):
+            if pids.exists() and len(pids.read_text().split()) == 2:
+                break
+            time.sleep(0.05)
+        helper, child = (int(pid) for pid in pids.read_text().split())
+        assert not ended(helper) and not ended(child)
+        app.send_signal(signal.SIGKILL)
+        app.wait(10)
+        for _ in range(150):
+            if ended(helper) and ended(child):
+                break
+            time.sleep(0.1)
+        assert ended(helper) and ended(child)
+    finally:  # nothing of the test is left, also when it fails
+        if app.poll() is None:
+            app.kill()
+            app.wait(10)
+        if helper:
+            try:
+                os.killpg(helper, signal.SIGKILL)
+            except OSError:
+                pass

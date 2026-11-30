@@ -36,6 +36,43 @@ def test_under_host_the_host_and_origin_are_still_checked(tmp_path):
         server.server_close()
 
 
+def test_under_host_a_phone_reaches_the_app_by_the_computers_address(tmp_path):
+    """F4: a Host written in numbers is the app's own origin (DNS rebinding needs a name), so it is answered. A name
+    is refused with a sentence that says what to do."""
+    import http.client
+    import json
+    server = web.make_server(tmp_path / "data", "0.0.0.0", 0, claude={"ok": True, "version": "test"}, models=[])
+    threading.Thread(target=server.serve_forever, kwargs={"poll_interval": 0.05}, daemon=True).start()
+    port = server.server_address[1]
+
+    def ask(method: str, headers: dict[str, str]) -> tuple[int, dict]:
+        link = http.client.HTTPConnection("127.0.0.1", port, timeout=10)
+        link.putrequest(method, "/api/settings" if method == "PUT" else "/api/info", skip_host=True)
+        for name, value in headers.items():
+            link.putheader(name, value)
+        link.endheaders(b"{}" if method == "PUT" else None)
+        answer = link.getresponse()
+        body = json.loads(answer.read() or b"{}")
+        link.close()
+        return answer.status, body
+
+    try:
+        for host in ("192.168.1.20:8765", "192.168.1.20", "[fe80::1]:8765", "[2001:db8::7]"):
+            assert ask("GET", {"Host": host})[0] == 200, host
+        status, body = ask("GET", {"Host": "evil.example:8765"})
+        assert status == 403
+        assert body["error"] == "This app does not answer to the name evil.example. Start it with --allow-host evil.example."
+        ours = {"X-Ebook-Processor": "1", "Content-Type": "application/json", "Content-Length": "2"}
+        phone = {**ours, "Host": "192.168.1.20:8765"}
+        assert ask("PUT", {**phone, "Origin": "http://192.168.1.20:8765"})[0] == 200
+        assert ask("PUT", {**phone, "Origin": "http://192.168.1.50:8765"})[0] == 403   # a page of another computer
+        assert ask("PUT", {**phone, "Origin": "http://evil.example"})[0] == 403
+        assert ask("PUT", {**phone, "Origin": "null"})[0] == 403
+    finally:
+        server.shutdown()
+        server.server_close()
+
+
 def test_a_word_file_never_reads_a_file_of_this_computer_it_links_to(tmp_path):
     secret = tmp_path / "secret.png"
     secret.write_bytes(PNG + b"SECRET-BYTES")

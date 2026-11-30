@@ -18,6 +18,7 @@ Each run lives in its own folder under the data folder:
 from __future__ import annotations
 
 import datetime as _dt
+import ipaddress
 import json
 import mimetypes
 import os
@@ -282,15 +283,18 @@ class Handler(BaseHTTPRequestHandler):
         try:
             # A page of another site cannot send the app's header. It can, however, give its own name this
             # computer's address (DNS rebinding), and the browser then takes the app for that page's own site. Such
-            # a request still carries the other name, so only this computer's names are answered.
-            if self.hosts is not None and _host_name(self.headers.get("Host")) not in {*self.hosts, ""}:
-                raise self.refuse("this app answers only at localhost, on this computer")
+            # a request still carries the other name, so only this computer's names are answered, and any address
+            # written in numbers: that is the app's own origin, and the attack needs a name.
+            host = _host_name(self.headers.get("Host"))
+            if self.hosts is not None and host not in {*self.hosts, ""} and not _is_address(host):
+                raise self.refuse(f"This app does not answer to the name {host}. Start it with --allow-host {host}.")
             if method != "GET" and self.headers.get(CSRF_HEADER) != "1":
                 raise self.refuse("this request did not come from the app's own page")
             origin = self.headers.get("Origin")
-            if method != "GET" and origin and self.hosts is not None \
-                    and _host_name(urlparse(origin).netloc) not in self.hosts:
-                raise self.refuse("this request did not come from the app's own page")
+            if method != "GET" and origin and self.hosts is not None:
+                origin = _host_name(urlparse(origin).netloc)
+                if origin not in self.hosts and not (_is_address(origin) and origin == host):
+                    raise self.refuse("this request did not come from the app's own page")
             self.route(method, parts, parse_qs(url.query))
         except (BrokenPipeError, ConnectionResetError):
             pass
@@ -716,6 +720,15 @@ def _host_name(value: str | None) -> str:
     if value.startswith("["):  # an IPv6 address stands in brackets
         return value[:value.find("]") + 1]
     return value.rsplit(":", 1)[0] if ":" in value else value
+
+
+def _is_address(name: str) -> bool:
+    """Whether a name from ``_host_name`` is an address written in numbers (IPv4, or IPv6 in its brackets)."""
+    try:
+        ipaddress.ip_address(name[1:-1] if name.startswith("[") else name)
+    except ValueError:
+        return False
+    return True
 
 
 class AppServer(ThreadingHTTPServer):

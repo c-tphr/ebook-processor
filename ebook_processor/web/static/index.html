@@ -905,7 +905,7 @@ function runRow(j, labelled, repeated) {
   // An article says what it is and where it came from; books say so once the library holds both.
   const what = j.type === "article" ? ["Article", fromOf(j.origin)].filter(Boolean).join(" / ") : labelled ? "Book" : "";
   const sub = [what, j.elsewhere ? "In a terminal" : "", state].filter(Boolean).join(" / ");
-  const author = j.author || (j.origin && j.origin.author) || "";
+  const author = (j.origin && j.origin.author) || "";   // an article says who wrote it; a book has no author in its entry
   return h("div", { class: "run", "data-find": `${j.title || ""} ${author}`.toLowerCase() },
     h("span", { class: "m mute d" }, day(j.created)), h("a", { class: "t", href: "#/run/" + j.id }, j.title), repeated ? h("span", { class: "m mute added" }, added(j.created)) : null,
     j.can_read ? h("a", { class: "btn", href: "/read/" + j.id }, r ? "Continue" : "Read") : h("span", { class: STATUS_LAB[j.status] || "lab" }, STATUS[j.status] || j.status),

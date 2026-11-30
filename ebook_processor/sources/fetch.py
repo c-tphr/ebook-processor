@@ -16,6 +16,7 @@ import urllib.parse
 import urllib.request
 import zlib
 from dataclasses import dataclass
+from typing import Any
 
 # A site answers a browser. This is one request for one page the reader asked for.
 AGENT = "Mozilla/5.0 (X11; Linux x86_64; rv:128.0) Gecko/20100101 Firefox/128.0"
@@ -82,13 +83,6 @@ def is_private(host: str) -> bool:
     return any(private_address(entry[4][0]) for entry in found)
 
 
-def proxied(url: str) -> bool:
-    """Whether the system's settings send a request for this address through a proxy (and do not leave its host
-    out of it)."""
-    parts = urllib.parse.urlsplit(url)
-    return bool(urllib.request.getproxies().get(parts.scheme.lower())) and not urllib.request.proxy_bypass(parts.hostname or "")
-
-
 def _checked(sock: socket.socket) -> None:
     """The address a connection really reached: a name may lead elsewhere the second time it is looked up."""
     if private_address(sock.getpeername()[0]):
@@ -96,21 +90,37 @@ def _checked(sock: socket.socket) -> None:
         raise FetchError("an address on this computer or the local network is not fetched", reason="private")
 
 
+def _reached(create: Any) -> Any:
+    """``socket.create_connection`` with the address it reached checked, before anything is sent on it."""
+    def connect(*args: Any, **kwargs: Any) -> socket.socket:
+        sock = create(*args, **kwargs)
+        _checked(sock)
+        return sock
+    return connect
+
+
 class _HTTP(http.client.HTTPConnection):
-    def connect(self) -> None:
-        super().connect()
-        _checked(self.sock)
+    def __init__(self, *args: Any, **kwargs: Any) -> None:
+        super().__init__(*args, **kwargs)
+        self._create_connection = _reached(self._create_connection)
 
 
 class _HTTPS(http.client.HTTPSConnection):
-    def connect(self) -> None:
-        super().connect()
-        _checked(self.sock)
+    def __init__(self, *args: Any, **kwargs: Any) -> None:
+        super().__init__(*args, **kwargs)
+        self._create_connection = _reached(self._create_connection)
+
+
+def _through_proxy(req: urllib.request.Request) -> bool:
+    """Whether this request goes through a proxy (the system's settings, read by urllib's ProxyHandler for each
+    request and redirect): its connection then reaches the proxy, which looks the name up and guards the network,
+    so the other end of the connection is not checked."""
+    return req.has_proxy() or bool(getattr(req, "_tunnel_host", None))
 
 
 class _Public(urllib.request.HTTPHandler):
     def http_open(self, req):  # type: ignore[no-untyped-def]
-        return self.do_open(_HTTP, req)
+        return self.do_open(http.client.HTTPConnection if _through_proxy(req) else _HTTP, req)
 
 
 class _PublicS(urllib.request.HTTPSHandler):
@@ -118,7 +128,7 @@ class _PublicS(urllib.request.HTTPSHandler):
         super().__init__(context=tls_context())
 
     def https_open(self, req):  # type: ignore[no-untyped-def]
-        return self.do_open(_HTTPS, req, context=self._context)
+        return self.do_open(http.client.HTTPSConnection if _through_proxy(req) else _HTTPS, req, context=self._context)
 
 
 class _Guard(urllib.request.HTTPRedirectHandler):
@@ -144,12 +154,13 @@ def get(url: str, limit: int = PAGE_LIMIT, seconds: float = PAGE_SECONDS, public
         accept: str = "text/html,application/xhtml+xml;q=0.9,*/*;q=0.5") -> Fetched:
     check(url, public_only)
     # after a first address on the web, the answer must stay there: no redirect, and no second look-up of a name,
-    # may lead to this computer or the local network. Through a proxy, the connection reaches the proxy, which looks
-    # the name up: where the page comes from is then the proxy's to guard.
+    # may lead to this computer or the local network. A request through a proxy reaches the proxy, which looks the
+    # name up: where that page comes from is the proxy's to guard. This is decided for each request and redirect,
+    # as a proxy may be set for http or https only.
     public = public_only or not is_private(urllib.parse.urlsplit(url).hostname or "")
     request = urllib.request.Request(url, headers={"User-Agent": AGENT, "Accept": accept,
                                                    "Accept-Language": "en,*;q=0.5", "Accept-Encoding": "gzip, deflate"})
-    opener = urllib.request.build_opener(_Guard(public), *([_Public(), _PublicS()] if public and not proxied(url) else
+    opener = urllib.request.build_opener(_Guard(public), *([_Public(), _PublicS()] if public else
                                                             [urllib.request.HTTPSHandler(context=tls_context())]))
     until = time.monotonic() + seconds  # one limit of time for the whole answer, not for each read of it
     try:

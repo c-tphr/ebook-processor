@@ -5,6 +5,7 @@ from __future__ import annotations
 import base64
 import http.server
 import threading
+import urllib.error
 import urllib.request
 import zipfile
 from io import BytesIO
@@ -334,6 +335,53 @@ def test_a_fetch_through_a_proxy_on_this_computer_is_not_taken_for_the_local_net
     finally:
         proxy.shutdown()
         proxy.server_close()
+
+
+
+def test_a_redirect_that_needs_no_proxy_is_still_checked_where_it_connects(site: str, monkeypatch) -> None:
+    """2S3: whether a proxy was used was decided once, from the first address. With a proxy for http only, a
+    redirect to an https address went straight to it, and where its connection ended was not checked."""
+    for name in ("http_proxy", "HTTP_PROXY", "https_proxy", "HTTPS_PROXY", "no_proxy", "NO_PROXY"):
+        monkeypatch.delenv(name, raising=False)
+    monkeypatch.setattr(fetch, "is_private", lambda host: False)        # every name looks public, as a name can
+    port = site.rsplit(":", 1)[1]
+
+    class Away(http.server.BaseHTTPRequestHandler):
+        def do_GET(self) -> None:                                       # a public page that sends the reader on
+            self.send_response(302)
+            self.send_header("Location", f"https://127.0.0.1:{port}/light.png")
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+
+        def log_message(self, *args) -> None:
+            pass
+
+    class Kept(urllib.request.HTTPRedirectHandler):
+        def redirect_request(self, *args, **kwargs):  # type: ignore[no-untyped-def]
+            return None                                                 # a redirect is handed on, not followed
+
+    class Passing(Away):                                                # the proxy, for http only
+        def do_GET(self) -> None:
+            try:
+                urllib.request.build_opener(urllib.request.ProxyHandler({}), Kept()).open(self.path, timeout=10)
+            except urllib.error.HTTPError as moved:
+                self.send_response(moved.code)
+                self.send_header("Location", moved.headers["Location"])
+                self.send_header("Content-Length", "0")
+                self.end_headers()
+
+    servers = [http.server.ThreadingHTTPServer(("127.0.0.1", 0), handler) for handler in (Away, Passing)]
+    for server in servers:
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+    try:
+        monkeypatch.setenv("http_proxy", f"http://127.0.0.1:{servers[1].server_address[1]}")
+        with pytest.raises(fetch.FetchError) as caught:
+            fetch.get(f"http://127.0.0.1:{servers[0].server_address[1]}/page", public_only=True)
+        assert caught.value.reason == "private"
+    finally:
+        for server in servers:
+            server.shutdown()
+            server.server_close()
 
 
 def test_fetch_refuses_what_is_not_the_web(site: str) -> None:

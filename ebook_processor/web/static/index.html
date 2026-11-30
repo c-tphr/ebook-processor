@@ -592,7 +592,12 @@ function showAdd() {
         h("span", { class: "t" }, b.title || b.file.name),
         h("span", { class: "m mute" }, b.state === "looking" ? "Looking" : b.state === "added" ? "Added" : b.state === "bad" ? "Left out" : `${fmt(b.words)} words`),
         b.state === "added" || adding ? h("span") : h("button", { class: "text", type: "button", "aria-label": "Take " + b.file.name + " out of the batch",
-          onclick: () => { batch = batch.filter((x) => x !== b); drawBatch(); estimate(); } }, "Remove"),
+          onclick: () => {
+            batch = batch.filter((x) => x !== b);
+            // one book left: the form is the form of a single book again, with the settings already chosen
+            if (batch.length === 1 && batch[0].state === "ok" && !adding) { const last = batch[0].file; leaveBatch(); return choose([last]); }
+            drawBatch(); estimate();
+          } }, "Remove"),
         b.note ? h("small", { class: b.state === "bad" ? "bad" : "" }, b.note) : null))));
     const v = AppSettings.values;
     put(batchNote, h("span", { class: "m" }, "What you want from these books"),

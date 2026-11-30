@@ -465,7 +465,7 @@ const helpFor = (p) => { const linked = (p.help || []).map(checkById).filter(Boo
 function openCheck(check, section, how = {}) {
   if (view && view.stop) view.stop();
   const back = revisit && revisit.check.id === check.id ? revisit : null;   // a second try, after a look at the passage
-  qc = { check, section, revealed: false, given: null, order: null, onward: !!how.onward, revisits: back ? back.revisits : 0,
+  qc = { check, section, revealed: false, given: null, order: null, onward: !!how.onward, place: how.place || null, revisits: back ? back.revisits : 0,
     resume: back ? back.resume : { chapter: pos.chapter, word: mode === "rsvp" ? check.at : pos.word, mode } };
   drawCheck();
 }
@@ -497,7 +497,7 @@ function drawCheck() {
       h("span", { class: "row" }, promoteLink(c)))];
   const now = settings.read_checks || "all";
   stage.append(h("div", { class: "cp qc", role: "dialog", "aria-label": "Quick check" }, h("div", { class: "in" },
-    h("div", { class: "head" }, h("span", { class: "m" }, "Quick check / " + s.label), h("span", { class: "m" }, c.promoted ? "Kept for Practice" : "Not graded, not kept")),
+    h("div", { class: "head" }, h("span", { class: "m" }, "Quick check" + (qc.place ? ` ${qc.place[0]} of ${qc.place[1]}` : "") + " / " + s.label), h("span", { class: "m" }, c.promoted ? "Kept for Practice" : "Not graded, not kept")),
     graded ? h("span", { class: "m kind" }, QForms.label(c) + (QForms.form(c) === "truefalse" ? "?" : "")) : null,
     h("h1", {}, QForms.heading(c, graded && !!qc.given)), body,
     h("div", { class: "freq" }, h("span", { class: "m" }, "Questions while you read"),
@@ -611,6 +611,7 @@ function pageView() {
   fill(cols, data.html);
   addPreviews(cols);
   let screen = 0, screens = 1, step = 1, blocks = [], ends = new Map(), quick = new Map(), n = 1, colStep = 1;
+  let turn = null;                      // the quick checks met at one turn of the page, for "Quick check 1 of 3"
   const gap = 56;
   function layout(keep) {
     const W = pv.clientWidth, H = pv.clientHeight;
@@ -649,7 +650,14 @@ function pageView() {
     const here = sectionsIn(pos.chapter);
     const stops = [...here.flatMap((s) => pending(s).filter((c) => quick.get(c.id) === screen).map((c) => ({ w: c.at, c, s }))),
       ...here.filter((s) => ends.get(s.id) === screen && due(s)).map((s) => ({ w: s.end, s }))].sort((a, b) => a.w - b.w);
-    if (stops.length) return stops[0].c ? openCheck(stops[0].c, stops[0].s, { onward: true }) : openCheckpoint(stops[0].s);
+    const checks = stops.filter((x) => x.c).map((x) => x.c.id);
+    if (!turn || turn.screen !== screen || turn.chapter !== pos.chapter) turn = { screen, chapter: pos.chapter, ids: checks };
+    else for (const id of checks) if (!turn.ids.includes(id)) turn.ids.push(id);
+    if (stops.length && stops[0].c) {
+      const of = turn.ids.length;
+      return openCheck(stops[0].c, stops[0].s, { onward: true, place: of > 1 ? [turn.ids.indexOf(stops[0].c.id) + 1, of] : null });
+    }
+    if (stops.length) return openCheckpoint(stops[0].s);
     if (screen < screens - 1) { screen++; show(); settle(true); } else await nextChapter(1);
   }
   async function prev() {

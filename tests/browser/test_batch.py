@@ -73,6 +73,30 @@ def test_several_epub_files_are_processed_as_a_batch_with_the_same_settings(page
         app.close()
 
 
+def test_a_batch_left_with_one_file_is_the_form_of_a_single_book_again(page: Page, tmp_path, files):
+    app = started(tmp_path)
+    try:
+        almanac, letter, notes, _ = files
+        page.goto(app.url + "/#/add")
+        page.locator("#app form").wait_for()
+        page.locator("#app form .drop input[type=file]").set_input_files([str(almanac), str(letter), str(notes)])
+        expect(page.locator("#batch li.looking")).to_have_count(0)
+        page.locator("#app form .st-seg label", has_text="long").first.click()      # a setting chosen for the batch
+        expect(page.locator("#purpose")).to_be_hidden()
+        page.get_by_role("button", name="Take notes.md out of the batch").click()
+        page.get_by_role("button", name="Take The Forged Letter.epub out of the batch").click()
+        # one book is left: its form is back, with what you want from it and a chapter to try, and the length kept
+        expect(page.locator("#batch")).to_be_hidden()
+        expect(page.locator("#purpose")).to_be_visible()
+        expect(page.locator("#seen")).to_be_visible()
+        page.locator("#purpose").fill("I want to understand how the lamp is kept burning.")
+        expect(page.locator("#try")).to_be_visible()
+        expect(page.locator("#app form .st-seg input[value=long]")).to_be_checked()
+        expect(page.locator("#go")).not_to_have_text("Process 1 book")
+    finally:
+        app.close()
+
+
 def test_one_file_is_still_the_single_book_of_the_form_and_start_over_leaves_the_batch(page: Page, tmp_path, files):
     app = started(tmp_path)
     try:

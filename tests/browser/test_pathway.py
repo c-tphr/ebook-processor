@@ -130,6 +130,17 @@ def test_a_question_is_asked_after_the_passage_it_is_about_and_completing_it_giv
     assert stored["x_checks"][ROAD]["outcome"] == "done" and stored["grades"] == {} and stored["x_attempts"] == []
 
 
+def test_several_questions_at_one_turn_of_the_page_say_their_place(page: Page, prepared):
+    reading = Reading(page, prepared("attention"))
+    head = page.locator(".cp.qc .head")
+    for n, check in enumerate((ROAD, FORGERY, GATE), 1):
+        stop = reading.on() if n == 1 else reading.state()
+        assert stop["check"]["id"] == check
+        expect(head).to_contain_text(f"Quick check {n} of 3 / ")
+        reading.key("Enter")
+        reading.key("Enter")
+
+
 def test_the_reader_chooses_how_many_questions_are_asked_while_reading(page: Page, prepared):
     app = prepared("attention")
     reading = Reading(page, app)

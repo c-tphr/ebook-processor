@@ -269,9 +269,10 @@ def test_two_servers_cannot_share_one_port(tmp_path, make_web_app):
 
 @pytest.fixture
 def quick(monkeypatch):
-    """The mark is renewed every 0.05 s and watched for 0.3 s, in place of 15 and 60."""
+    """The mark is renewed every 0.05 s, watched for 0.3 s and forgotten after 1 s, in place of 15, 60 and 300."""
     monkeypatch.setattr(running, "RENEW", 0.05)
     monkeypatch.setattr(running, "WATCH", 0.3)
+    monkeypatch.setattr(running, "FORGET", 1.0)
     monkeypatch.setenv("EBOOK_PROCESSOR_COMPUTER", "c-here:Here")
 
 
@@ -321,6 +322,7 @@ def test_a_library_open_on_another_computer_is_refused_by_the_app_and_a_command(
 def quick_again(monkeypatch) -> None:
     monkeypatch.setattr(running, "RENEW", 0.05)
     monkeypatch.setattr(running, "WATCH", 0.3)
+    monkeypatch.setattr(running, "FORGET", 1.0)
     monkeypatch.setenv("EBOOK_PROCESSOR_COMPUTER", "c-here:Here")
 
 
@@ -399,6 +401,38 @@ def test_a_mark_of_the_other_computer_caught_while_it_is_written_is_not_taken_fo
     assert presence.other == {"name": "Kitchen"} and told == [{"name": "Kitchen"}]
 
 
+def test_the_other_computer_is_forgotten_at_once_when_its_mark_goes(quick, tmp_path):
+    data, told = tmp_path / "data", []
+    presence = running.Presence(data, "app", lambda text: None, told.append)
+    mark = foreign(data, beat=1)
+    presence.renew()
+    mark.write_text(json.dumps({"id": "c-there", "name": "Kitchen", "what": "app", "beat": 2}), encoding="utf-8")
+    presence.renew()
+    assert told == [{"name": "Kitchen"}]
+    mark.unlink()                                                        # a clean stop there removes its mark
+    presence.renew()
+    assert told == [{"name": "Kitchen"}, None] and presence.other is None
+
+
+def test_a_mark_that_stays_and_does_not_move_is_forgotten_only_after_a_longer_time(quick, tmp_path):
+    """2S1: a slow sync program brings the marks after minutes. A mark that stopped moving for one watch was taken
+    for a computer that left, while it was still at work there."""
+    data, told = tmp_path / "data", []
+    presence = running.Presence(data, "app", lambda text: None, told.append)
+    mark = foreign(data, beat=1)
+    presence.renew()
+    mark.write_text(json.dumps({"id": "c-there", "name": "Kitchen", "what": "app", "beat": 2}), encoding="utf-8")
+    presence.renew()
+    moved = time.monotonic()
+    assert running.FORGET > 2 * running.WATCH
+    time.sleep(running.WATCH * 1.5)
+    presence.renew()
+    assert presence.other == {"name": "Kitchen"} and told == [{"name": "Kitchen"}]   # past one watch: still named
+    time.sleep(max(0.0, running.FORGET - (time.monotonic() - moved)) + 0.1)
+    presence.renew()
+    assert presence.other is None and told == [{"name": "Kitchen"}, None]
+
+
 @pytest.mark.parametrize("leaves", ["its mark goes", "its mark stops moving"])
 def test_the_other_computer_is_forgotten_when_it_leaves_and_continue_starts_the_held_book(leaves, quick, tmp_path, make_web_app):
     """F8: once seen, the other computer was never forgotten. Every new run was held back and Continue did nothing,
@@ -421,7 +455,7 @@ def test_the_other_computer_is_forgotten_when_it_leaves_and_continue_starts_the_
         stop.set()
         if leaves == "its mark goes":
             mark.unlink()
-        until = time.monotonic() + 10                                # one watch is 0.3 s here
+        until = time.monotonic() + 10                                # forgotten after 1 s here
         while app.call("GET", "/api/jobs").data["other_computer"] is not None:
             assert time.monotonic() < until, "the other computer is still named"
             time.sleep(0.05)

@@ -256,6 +256,9 @@ def _write_new(path: Path, text: str, replace: bool = False) -> None:
 OPEN_ON = "open-on.json"
 RENEW = 15.0  # seconds between two renewals of the mark
 WATCH = 60.0  # seconds a mark of another computer is watched before it is taken for one left by a crash
+# Seconds without a move of its mark before a computer seen at work is forgotten: longer than WATCH, since a slow
+# sync program can bring a mark minutes late, and two computers that write one library can damage it.
+FORGET = 300.0
 
 
 class OpenElsewhere(UserError):
@@ -290,8 +293,9 @@ class Presence:
     ``claim`` at the start: a mark of another computer whose counter moves stops the start; one that does not move
     in ``WATCH`` seconds was left by a crash or a closed laptop, and is taken over. ``start`` renews the mark from
     a thread; a mark of another computer that appears and moves meanwhile is told to ``on_other`` (both computers
-    were started close together, before the sync program brought the marks). When that mark is gone, or has not
-    moved for ``WATCH`` seconds, the other computer is forgotten and ``on_other`` is told ``None``. ``stop``
+    were started close together, before the sync program brought the marks). When no mark of another computer is in
+    the folder (a clean stop removes it), or none has moved for ``FORGET`` seconds, the other computer is forgotten
+    and ``on_other`` is told ``None``. ``stop``
     removes the mark. Only whether a counter moves is compared: the clocks of two computers never are."""
 
     def __init__(self, data: Path, what: str, say: Callable[[str], None] = print,
@@ -355,8 +359,8 @@ class Presence:
         self._seen = now
         if moved and self.other is None:
             self._tell({"name": moved[0].get("name") or "another computer"})
-        elif self.other is not None and not any(at - since < WATCH for since in self._moved.values()):
-            self._tell(None)  # its mark is gone, or has not moved for a watch: that computer has left
+        elif self.other is not None and not any(at - since < FORGET for since in self._moved.values()):
+            self._tell(None)  # its mark is gone, or has not moved for a long time: that computer has left
         self.write()
 
     def _tell(self, other: dict[str, Any] | None) -> None:

@@ -163,16 +163,27 @@ def keep_aside(path: Path) -> Path | None:
     return copy
 
 
+# The files found unusable, by their time and size: not read (and hashed for their copy) again while unchanged.
+_UNUSABLE: dict[Path, tuple[int, int]] = {}
+
+
 def load_json(path: Path, version: int, empty: Callable[[], dict[str, Any]],
               valid: Callable[[dict[str, Any]], bool] | None = None) -> dict[str, Any]:
     """A stored JSON object of this version, or ``empty()`` when the file is not there, is not JSON, is of
     another version or does not pass ``valid``. A file that is there but cannot be used is kept aside first."""
-    if path.is_file():
-        try:
-            data = json.loads(path.read_text(encoding="utf-8"))
-        except (ValueError, OSError):
-            data = None
-        if isinstance(data, dict) and data.get("version") == version and (valid is None or valid(data)):
-            return data
-        keep_aside(path)
+    try:
+        at = path.stat()
+    except OSError:
+        return empty()
+    stamp = (at.st_mtime_ns, at.st_size)
+    if _UNUSABLE.get(path) == stamp:
+        return empty()
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (ValueError, OSError):
+        data = None
+    if isinstance(data, dict) and data.get("version") == version and (valid is None or valid(data)):
+        return data
+    keep_aside(path)
+    _UNUSABLE[path] = stamp
     return empty()

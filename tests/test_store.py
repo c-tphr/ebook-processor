@@ -238,3 +238,20 @@ def test_old_temporary_files_are_removed_while_a_folder_goes_away(tmp_path, monk
             shutil.rmtree(tmp_path / book, ignore_errors=True)
     monkeypatch.setattr(Path, "unlink", unlink)
     assert store.remove_old_temporary(tmp_path) == 1
+
+
+def test_a_file_that_cannot_be_used_is_not_read_again_while_it_is_unchanged(tmp_path, monkeypatch):
+    """S18: a bad file was read and hashed again at every load, only to see that its copy was there."""
+    path = tmp_path / "notes.json"
+    path.write_text('{"version": 1, "highlights": [', encoding="utf-8")
+    empty = lambda: {"version": 1, "highlights": [], "notes": []}           # noqa: E731
+    assert store.load_json(path, 1, empty) == empty()
+    read: list[str] = []
+    for name in ("read_text", "read_bytes"):
+        real = getattr(Path, name)
+        monkeypatch.setattr(Path, name, lambda self, *a, real=real, **k: (read.append(self.name), real(self, *a, **k))[1])
+    for _ in range(3):
+        assert store.load_json(path, 1, empty) == empty()
+    assert read == []
+    path.write_text('{"version": 1, "highlights": [], "notes": [1]}', encoding="utf-8")   # changed: read again
+    assert store.load_json(path, 1, empty)["notes"] == [1] and read

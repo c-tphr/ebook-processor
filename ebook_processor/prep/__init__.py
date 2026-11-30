@@ -33,7 +33,8 @@ were. Paths in the docstrings below are those of the other repository: its ``too
   has no certificates); ``find_java`` knows ``java.exe`` under ``JAVA_HOME`` and macOS's ``/usr/bin/java`` stub
   without a Java, each with a sentence.
 - ``epub.py``, ``_parse_member``: a chapter of the spine is read as UTF-8, as EPUB requires. One that declares
-  another encoding over UTF-8 bytes is read as UTF-8 with a warning (``Book.warnings``); one that is not UTF-8 is
+  another encoding over UTF-8 bytes is read as UTF-8, with a warning (``Book.warnings``) unless its bytes are plain
+  ASCII. One in ISO-8859-1 that says so goes to the parser unchanged, as before. Any other that is not UTF-8 is
   refused with a sentence.
 - ``limits.py``, ``book_limits``, ``stops`` and ``WITHOUT`` (new): the limits a book will exceed, known before
   any model call, each with a sentence for the reader. It asks the tool's ``steer.estimate`` for the sections.

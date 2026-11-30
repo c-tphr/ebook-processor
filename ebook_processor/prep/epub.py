@@ -521,11 +521,13 @@ def _parse_member(archive: Archive, name: str, warnings: list[str] | None = None
 
 
 _DECLARED = re.compile(rb"^(\xef\xbb\xbf)?(<\?xml[^>]*?encoding\s*=\s*[\"'])([A-Za-z0-9._-]+)([\"'])")
+_LATIN_1 = ("iso-8859-1", "latin-1", "latin1")  # what the parser reads besides UTF-8 (every byte is a character)
 
 
 def _in_utf8(data: bytes, name: str, warnings: list[str]) -> bytes:
-    """A chapter read as UTF-8, as EPUB requires. One that declares another encoding but is valid UTF-8 is read
-    as UTF-8, with a warning; one that is not UTF-8 at all is refused with a sentence."""
+    """A chapter as the parser should read it. EPUB requires UTF-8. A chapter in ISO-8859-1 that says so is read
+    in it, as the parser always did. One that declares another encoding over UTF-8 bytes is read as UTF-8, with a
+    warning unless its bytes are plain ASCII (the same in both). Anything else is refused with a sentence."""
     if data.startswith((b"\xff\xfe", b"\xfe\xff")):
         return data  # UTF-16: the parser says what it says
     m = _DECLARED.match(data)
@@ -533,11 +535,14 @@ def _in_utf8(data: bytes, name: str, warnings: list[str]) -> bytes:
     try:
         data.decode("utf-8")
     except UnicodeDecodeError:
+        if declared in _LATIN_1:
+            return data
         raise EpubError(f"{name} is not in UTF-8, as EPUB requires"
                         + (f" (it says {m.group(3).decode('ascii')})" if m and declared not in ("utf-8", "utf8") else "")
                         + ". Convert the book with Calibre, or save the chapter as UTF-8.") from None
     if declared not in ("utf-8", "utf8"):
-        warnings.append(f"{name} says it is in {m.group(3).decode('ascii')}, but its text is UTF-8: it was read as UTF-8.")
+        if not data.isascii():
+            warnings.append(f"{name} says it is in {m.group(3).decode('ascii')}, but its text is UTF-8: it was read as UTF-8.")
         data = data[:m.start(3)] + b"UTF-8" + data[m.end(3):]
     return data
 

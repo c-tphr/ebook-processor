@@ -83,10 +83,14 @@ def make_epub(
 
 
 def rewritten(path: Path, name: str, change) -> Path:
-    """The EPUB at ``path`` with one member changed by ``change(text)``, or added when ``change`` is a string."""
+    """The EPUB at ``path`` with one member changed by ``change(text)``, or put in its place when ``change`` is a
+    string or bytes."""
     with zipfile.ZipFile(path) as given:
         members = {i.filename: given.read(i) for i in given.infolist()}
-    members[name] = change.encode("utf-8") if isinstance(change, str) else change(members[name].decode("utf-8")).encode("utf-8")
+    if isinstance(change, bytes):
+        members[name] = change
+    else:
+        members[name] = change.encode("utf-8") if isinstance(change, str) else change(members[name].decode("utf-8")).encode("utf-8")
     with zipfile.ZipFile(path, "w") as out:
         out.writestr(zipfile.ZipInfo("mimetype"), members.pop("mimetype"), compress_type=zipfile.ZIP_STORED)
         for member, data in members.items():

@@ -168,6 +168,24 @@ def test_a_chapter_that_declares_another_encoding_is_read_as_utf8_or_refused_pla
         load_book(latin)
 
 
+def test_a_chapter_in_iso_8859_1_that_says_so_is_read_in_it_as_before(tmp_path):
+    """F3: the parser always read a chapter in ISO-8859-1 that declares it; D14 refused it."""
+    latin = xhtml("<h1>Chapter 1</h1><p>Café naïve résumé. " + TEXT * 6 + "</p>").replace('encoding="UTF-8"', 'encoding="ISO-8859-1"')
+    epub = make_epub(tmp_path / "latin.epub", [("c1.xhtml", chapter(1)), ("c2.xhtml", chapter(2))])
+    rewritten(epub, "OEBPS/c1.xhtml", latin.encode("latin-1"))
+    book = load_book(epub)
+    assert "Café naïve résumé." in " ".join(book.spine[0].words) and book.warnings == []
+    report = run_book(epub, tmp_path / "out", SHORT, backend=Script().backend())
+    assert report["counts"]["questions"] > 0
+
+
+def test_a_chapter_of_plain_ascii_that_declares_iso_8859_1_gives_no_warning(tmp_path):
+    """F3: ASCII reads the same in both encodings, so a warning would say nothing."""
+    plain = chapter(1).replace('encoding="UTF-8"', 'encoding="ISO-8859-1"')
+    book = load_book(make_epub(tmp_path / "plain.epub", [("c1.xhtml", plain), ("c2.xhtml", chapter(2))]))
+    assert book.warnings == [] and "keeper" in book.spine[0].words
+
+
 def test_a_chapter_of_loose_words_is_said_before_the_run_and_the_reader_can_place_a_mark_in_it(tmp_path, make_web_app):
     """io-F1: loose words in a chapter's body make it one paragraph; nobody was told, and the reader lost its place."""
     from ebook_processor.reading import ReadingBook, render_chapter

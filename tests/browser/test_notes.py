@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from playwright.sync_api import Page, expect
 
-from tests.browser.helpers import READY, App, Reader, highlight
+from tests.browser.helpers import READY, App, Reader, highlight, side
 
 
 def test_selected_text_is_highlighted_and_kept(reader: Reader):
@@ -32,18 +32,6 @@ def test_a_note_on_a_paragraph_leaves_a_mark_that_opens_it(reader: Reader):
     expect(pin).to_have_count(1)
     pin.click()
     expect(reader.page.locator(".ed textarea")).to_have_value("A first note.")
-
-
-def side(page: Page):
-    """The reader beside the notebook, once it has drawn."""
-    for _ in range(100):                       # the frame is there before it has its address
-        frame = next((f for f in page.frames if "pane=1" in f.url), None)
-        if frame:
-            break
-        page.wait_for_timeout(100)
-    assert frame, f"the reader beside the notebook did not load: {[f.url for f in page.frames]}"
-    frame.wait_for_function(READY)
-    return frame
 
 
 def test_the_notebook_shows_what_was_marked_and_opens_its_place_beside_itself(reader: Reader, page: Page, book: App):

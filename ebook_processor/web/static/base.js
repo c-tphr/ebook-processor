@@ -33,7 +33,13 @@ window.App = (() => {
     if (options.json !== undefined) { options.body = JSON.stringify(options.json); headers["Content-Type"] = "application/json"; }
     if (options.keepalive && options.body && options.body.length > 60000) options.keepalive = false;   // browsers refuse more on a page that is closing
     const response = await fetch("/api" + path, { ...options, headers });
-    const data = await response.json().catch(() => ({ error: "The app gave an unreadable answer." }));
+    let data;
+    try { data = await response.json(); } catch {
+      // An answer that worked but cannot be read was cut off on its way: a failure for the caller, as if the app
+      // had not answered, never an answer.
+      if (response.ok) throw new Error("The app gave an unreadable answer.");
+      data = { error: "The app gave an unreadable answer." };
+    }
     if (!response.ok) throw Object.assign(new Error(data.error || response.statusText), { status: response.status, data });
     return data;
   }

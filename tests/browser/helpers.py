@@ -154,6 +154,18 @@ def highlight(reader: Reader, first: int = 2, last: int = 7) -> dict:
     return chosen
 
 
+def side(page: Page):
+    """The reader beside the notebook, once it has drawn."""
+    for _ in range(100):                       # the frame is there before it has its address
+        frame = next((f for f in page.frames if "pane=1" in f.url), None)
+        if frame:
+            break
+        page.wait_for_timeout(100)
+    assert frame, f"the reader beside the notebook did not load: {[f.url for f in page.frames]}"
+    frame.wait_for_function(READY)
+    return frame
+
+
 def next_checkpoint(reader: Reader) -> dict:
     reader.dismiss_offer()
     reader.read_to_checkpoint()

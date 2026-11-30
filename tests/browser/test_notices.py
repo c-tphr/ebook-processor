@@ -7,7 +7,7 @@ import json
 
 from playwright.sync_api import Page, Route, expect
 
-from tests.browser.helpers import App, Reader, highlight
+from tests.browser.helpers import App, Reader, highlight, side
 
 
 def test_a_refused_change_in_the_reader_is_said_in_a_notice(reader: Reader):
@@ -57,3 +57,43 @@ def test_a_full_disk_is_said_as_such_and_not_as_a_lost_app(page: Page, book: App
     line = page.locator("#lost")
     expect(line).to_contain_text("The disk is full. Free some space")
     expect(line).not_to_contain_text("does not answer")
+
+
+CUT_SHORT = '{"version": 1, "highlights": [{"id": "h'   # an answer that worked, cut off on its way
+
+
+def test_an_answer_cut_short_keeps_the_readers_highlights_and_is_said(reader: Reader):
+    """F16: an answer that worked but could not be read was taken for the book's notes. The reader lost its lists,
+    and every draw after it was a script error."""
+    reader.open("2:0", "scroll")
+    highlight(reader, 2, 7)
+    page = reader.page
+    page.route("**/api/jobs/*/notes/item/*", lambda route: route.fulfill(status=200, content_type="application/json", body=CUT_SHORT))
+    page.evaluate("() => editItem(NB.highlights[0])")
+    page.locator(".ed textarea").fill("A note.")
+    page.locator(".ed button.primary").click()
+    expect(page.locator(".toast[role=alert]")).to_contain_text("The app gave an unreadable answer.")
+    assert page.evaluate("() => { paint(); return [NB.highlights.length, NB.notes.length]; }") == [1, 0]
+
+
+def test_the_reader_beside_the_notebook_keeps_its_highlights_when_an_answer_is_cut_short(reader: Reader, page: Page, book: App):
+    reader.open("2:0", "scroll")
+    highlight(reader, 2, 7)
+    page.goto(f"{book.url}/#/notebook/{book.id}")
+    page.locator(".nb .quote a").first.click()
+    frame = side(page)
+    page.route("**/api/jobs/*/notes", lambda route: route.fulfill(status=200, content_type="application/json", body=CUT_SHORT))
+    with page.expect_response("**/api/jobs/*/notes"):
+        page.evaluate("() => sideTell({ ep: 'notes' })")                    # as the notebook says that a note changed
+    page.wait_for_timeout(300)   # the answer is read; on the code before F16's change, NB was replaced by now
+    assert frame.evaluate("() => { paint(); return [NB.highlights.length, NB.notes.length]; }") == [1, 0]
+
+
+def test_a_list_of_the_library_cut_short_is_said_and_asked_again(page: Page, book: App):
+    page.goto(f"{book.url}/#/")
+    page.locator("#app h1").wait_for()
+    page.route("**/api/jobs", lambda route: route.fulfill(status=200, content_type="application/json", body='{"jobs": [{"id": "2'))
+    page.evaluate("() => { location.hash = '#/x'; location.hash = '#/'; }")
+    expect(page.locator("#lost")).to_contain_text("The app gave an unreadable answer.")
+    page.unroute("**/api/jobs")
+    expect(page.locator("#lost")).to_have_count(0, timeout=15000)                 # the page asked again, and was answered

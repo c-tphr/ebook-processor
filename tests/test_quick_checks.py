@@ -27,7 +27,7 @@ def test_no_page_message_or_name_of_the_tool_holds_the_old_word():
     for path in sorted((REPO / "ebook_processor").rglob("*")):
         if path.suffix not in (".py", ".js", ".html", ".md", ".json") or "__pycache__" in path.parts or path.name == "editor.js":
             continue
-        rel = str(path.relative_to(REPO))
+        rel = path.relative_to(REPO).as_posix()
         if rel in ALLOWED:
             continue
         for n, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):

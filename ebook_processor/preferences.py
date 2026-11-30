@@ -56,6 +56,8 @@ TABLE: dict[str, tuple[Any, tuple[Any, ...]]] = {
     # the passage of a question the reader adds, and an ephemeral question kept in a kind the practice questions do not take
     "own_passage": ("section", ("one of", ("section", "pick", "model_review", "model"))),
     "promote_kind": ("keep", ("one of", ("keep", "rewrite", "ask"))),
+    # the computer stays awake while books are processed (awake.py)
+    "keep_awake": (True, ("yes or no",)),
     # the Notes area
     "notes_folder": (None, ("text", 1000)),
     "process_order": (None, ("one of", ("book", "oldest"))),

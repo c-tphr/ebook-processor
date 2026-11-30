@@ -23,6 +23,7 @@ const DEFAULTS = {
   steer_about: "", steer_style: "", steer_confirm: true,                         // what the question writers are told about you
   own_passage: "section",                                                        // the passage of a question you add yourself
   promote_kind: "keep",                     // an ephemeral question kept for Practice in a kind the book's practice questions do not take: keep, rewrite, ask
+  keep_awake: true,                         // the computer stays awake while books are processed
 };
 const RUN_KEYS = ["density", "max_questions", "kind", "content", "rounds", "model", "checker_model", "effort", "jobs", "epubcheck", "preview", "forms", "ephemeral", "ephemeral_forms"];
 // What should guide the questions asked inside a section (the graduated pathway). The words of the two choices are the reader's own.
@@ -82,7 +83,7 @@ const ONE_OF = {
   add_density: ["short", "medium", "long"], add_ephemeral: EPHEMERAL.map(([k]) => k),
 };
 const BETWEEN = { size: [14, 30], leading: [1, 3], nb_split: [0.05, 0.95], add_max_questions: [1, 8], add_jobs: [1, 8], add_rounds: [0, 3] };
-const YES_NO = ["read_preview", "nb_beside", "steer_confirm", "add_epubcheck", "add_preview"];
+const YES_NO = ["read_preview", "nb_beside", "steer_confirm", "add_epubcheck", "add_preview", "keep_awake"];
 const TEXTS = ["steer_about", "steer_style", "add_kind", "add_content", "add_model", "add_checker_model", "add_effort", "add_forms", "add_ephemeral_forms"];
 function fits(key, value) {
   if (key in ONE_OF) return ONE_OF[key].includes(value);
@@ -350,6 +351,8 @@ const DRAW = {
         : i.codex.version.replace(/^codex-cli\s*/, "") + " / ready" + (i.codex.models_note ? " / its models could not be listed" : ""))), () => {});
     return [el("h3", {}, "General"),
       row("Colours", choice("theme", [["system", "As the system"], ["light", "Light"], ["dark", "Dark"]]), "For every page of the app."),
+      row("Keep the computer awake while books are processed", choice("keep_awake", [[true, "On"], [false, "Off"]]),
+        "While a book is being processed the computer does not go to sleep, on battery too, so that a batch started in the evening is done by morning. The screen may still turn off."),
       el("h4", {}, "About"), about];
   },
   async add() {

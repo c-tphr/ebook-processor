@@ -79,6 +79,8 @@ def install_guard(setattr: Callable[[Any, str, Any], None] = setattr, data: Path
     from ebook_processor.prep import epubcheck
 
     setattr(subprocess, "Popen", guarded(subprocess.Popen, real_tools()))
+    from ebook_processor import awake
+    setattr(awake, "STARTER", lambda: None)  # no test keeps the machine it runs on awake (tests/test_awake.py)
     if os.environ.get(MAY_DOWNLOAD) != "1":
         def refuse(url: str, target: Path) -> None:
             raise epubcheck.EpubcheckUnavailable(f"the tests do not download {url}: set {MAY_DOWNLOAD}=1 to allow it")

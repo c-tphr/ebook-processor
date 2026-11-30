@@ -15,7 +15,7 @@ from http import HTTPStatus
 from pathlib import Path
 from typing import Any
 
-from .. import sources
+from .. import awake, sources
 from .. import steer as steering
 from ..llm import BackendCancelled, BackendError, BackendUnavailable, Completion, UsageLimitError, split_model
 from ..outputs import stem_of
@@ -516,6 +516,19 @@ class Runs:
         job = self.jobs[job_id]
         cancel = self.cancels[job_id]
         folder = self.folder(job_id)
+        # The computer is kept awake from the moment the book is in line until its run ends (awake.py, the setting
+        # keep_awake): the books of a batch hold it one after another, so it is not let go between two of them.
+        awake_held = self.ui_settings().get("keep_awake") is not False
+        if awake_held:
+            awake.hold()
+        try:
+            self._take_turn(job_id, ticket, job, cancel, folder)
+        finally:
+            if awake_held:
+                awake.release()
+
+    def _take_turn(self, job_id: str, ticket: threading.Event, job: dict[str, Any], cancel: threading.Event,
+                   folder: Path) -> None:
         ended: dict[str, Any] = {}  # what the run's entry says when this is over; nothing when it only waits for its reader
         with self.turn.taking(ticket):  # one book at a time, in the order they were started
             try:

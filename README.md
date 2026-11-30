@@ -233,6 +233,8 @@ Drop several EPUB files on the Add form, or choose several, and they are a **bat
 
 Runs take their turn in the order they were started, whether they came as a batch or one by one.
 
+While books are processed, the computer does not go to sleep, on battery too, so that a batch started in the evening is done by morning; the screen may still turn off. On a Mac the tool asks `caffeinate`, on Windows the system itself, and on Linux `systemd-inhibit` where it is there. Settings, General, **Keep the computer awake while books are processed** turns it off.
+
 ### One library on two computers
 
 A library may lie in a folder that two computers see: a folder that a sync program keeps the same on both, or a network drive. Only one computer may work in it at a time. While the app, or a command that works in the library by itself, runs on one computer, it leaves a small file in the library's folder (`open-on.json`) that names that computer, and renews it every 15 seconds.

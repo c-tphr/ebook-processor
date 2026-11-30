@@ -28,6 +28,7 @@ from ..errors import UserError
 from ..llm import BackendError, UsageLimitError
 from ..steer import SteerError
 from ..vault import Missing
+from .library_entry import WAITING  # noqa: F401  a run that waits for its reader (kept here as a name)
 
 BATCH_MAX = 50  # the most files the Add form sends as one batch
 
@@ -70,7 +71,6 @@ JOB_ID_RE = re.compile(r"^[0-9]{8}-[0-9]{6}-[a-z0-9-]{1,40}$")
 EVENTS_KEPT = 300
 SETTINGS_FILE = "reader-settings.json"  # what the settings window keeps, for every page of the app
 LONG_SETTINGS = ("steer_about", "steer_style")  # the reader's own texts: longer than any other setting
-WAITING = ("asking", "tried")  # a run that waits for its reader: to confirm a reading, or after a trial chapter
 NOTES_FOLDER = "ebook-processor-notes"  # the notes folder's name where none was chosen: beside the data folder
 CITED = ("id", "title", "block", "text", "found", "job", "go", "in_library")  # what a page is told of a cited passage
 

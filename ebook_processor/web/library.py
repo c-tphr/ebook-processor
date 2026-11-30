@@ -27,6 +27,7 @@ from ..prep.epub import EpubError, load_book_bytes
 from ..runner import PipelineError, forget_run, review_data, trial_dir, work_dir
 from ..settings import Settings, SettingsError
 from ..store import UNREADABLE, copy_file, keep_aside, now, private_tree, write_bytes, write_json
+from . import library_entry
 from .common import JOB_ID_RE, LONG_SETTINGS, SETTINGS_FILE, WAITING, ApiError, _safe_name, _slug, estimate
 
 # The locks, as in every part of ``Jobs``: a book's lock (``self.booked(id)``) is taken first, the library's lock
@@ -106,6 +107,24 @@ class Library:
         job["updated"] = now()
         write_json(self.folder(job["id"]) / "job.json", {k: v for k, v in job.items() if k != "report"})
 
+    def _reserve(self, stem: str) -> Path:
+        """A new entry's folder, made under the library's lock: the folder holds its id while the slow work of an
+        add (writing an upload, copying a folder, reading a book) is done without the lock."""
+        with self.lock:
+            folder = self.folder(self._new_id(stem))
+            folder.mkdir(parents=True, mode=0o700)
+        return folder
+
+    @staticmethod
+    @contextmanager
+    def _or_remove(folder: Path):
+        """An add that fails leaves no folder behind."""
+        try:
+            yield
+        except BaseException:
+            shutil.rmtree(folder, ignore_errors=True)
+            raise
+
     def _new_id(self, stem: str) -> str:
         """An id that no entry has: the time to the second and the name, with a counter when both are taken
         (the caller holds the lock)."""
@@ -157,12 +176,12 @@ class Library:
                 job = self._read_entry(path)
                 if job is None:
                     continue
-                under_way = job["status"] in ("queued", "running", *WAITING)
+                under_way = job["status"] in (*library_entry.GOING, *WAITING)
                 if foreign and under_way:
                     self.elsewhere.add(job_id)
                 else:
                     self.elsewhere.discard(job_id)
-                    if under_way and job["status"] in ("queued", "running"):
+                    if under_way and job["status"] in library_entry.GOING:
                         job.update(status="stopped", held=True, message="The command that was processing this book ended. Press Continue.")
                     self.books.pop(job_id, None), self.studied.pop(job_id, None)
                 self.jobs[job_id] = job
@@ -194,23 +213,21 @@ class Library:
         except EpubError as exc:
             raise ApiError(HTTPStatus.BAD_REQUEST, f"The book of this run cannot be read: {exc}") from exc
         steer = steering.Steer.from_json(state.get("steer"))
-        with self.lock:
-            job_id = self._new_id(stem_of(name))
-            folder = self.folder(job_id)
+        folder = self._reserve(stem_of(name))
+        with self._or_remove(folder):          # the copy is made without the library's lock
             # symlinks=True: a link made after the check above is copied as a link, never followed
-            shutil.copytree(path, folder, ignore=shutil.ignore_patterns("input"), symlinks=True)
+            shutil.copytree(path, folder, ignore=shutil.ignore_patterns("input"), symlinks=True, dirs_exist_ok=True)
             (folder / "input").mkdir()
             copy_file(source, folder / "input" / name)
             private_tree(folder)  # the copies keep the modes of the folder they came from
-            job = {"id": job_id, "file": name, "title": book.title or stem_of(name), "created": now(), "type": "book",
-                   "origin": None, "status": "done", "message": "Added from a folder", "stage": "done", "done": None, "total": None,
-                   "words": sum(len(sd.words) for sd in book.spine), "settings": state["settings"], "events": [],
-                   "counts": report["counts"] if report is not None else None,
-                   "steer": {"purpose": steer.purpose, "interests": True, "about": steer.about, "style": steer.style},
-                   "chapters": steering.chapter_list(book), "read_as": None, "confirmed": steer.reading, "spent": [],
-                   "reading_state": "confirmed" if steer.reading is not None else "none", "trial": None}
+        job_id = folder.name
+        job = library_entry.adopted(job_id, name, book.title or stem_of(name), sum(len(sd.words) for sd in book.spine),
+                                    state["settings"], report["counts"] if report is not None else None,
+                                    {"purpose": steer.purpose, "interests": True, "about": steer.about, "style": steer.style},
+                                    steering.chapter_list(book), steer.reading)
+        with self.lock, self._or_remove(folder):
+            self._store(job)  # first: an entry that could not be stored is not listed
             self.jobs[job_id] = job
-            self._store(job)
         self.file_book(job_id, quiet=True)
         return job
 
@@ -218,26 +235,23 @@ class Library:
         """Add a prepared EPUB made elsewhere. It can be read; it has no run to rebuild from."""
         name = _safe_name(name)
         stem = name[:-len(".prepared.epub")] if name.lower().endswith(".prepared.epub") else stem_of(name)
-        with self.lock:
-            job_id = self._new_id(stem)
-            folder = self.folder(job_id)
-            folder.mkdir(parents=True, mode=0o700)
+        folder = self._reserve(stem)
+        with self._or_remove(folder):          # written and read without the library's lock
             path = folder / f"{stem}.prepared.epub"
             write_bytes(path, data)
             try:
                 book = reading.open_reading_book(path)
             except reading.ReadingError as exc:
-                shutil.rmtree(folder, ignore_errors=True)
                 raise ApiError(HTTPStatus.BAD_REQUEST, str(exc)) from exc
-            manifest = book.manifest()
-            questions = sum(len(s["prompts"]) for s in manifest["sections"])
-            job = {"id": job_id, "file": f"{stem}.epub", "title": manifest["title"], "created": now(), "status": "done",
-                   "message": "Added as a prepared book", "stage": "done", "done": None, "total": None,
-                   "words": manifest["words"], "settings": {}, "events": [], "kind": "imported",
-                   "counts": {"questions": questions, "sections": len(manifest["sections"]), "left_out": 0,
-                              "checkpoints": sum(bool(s["prompts"]) for s in manifest["sections"])}}
+        job_id = folder.name
+        manifest = book.manifest()
+        questions = sum(len(s["prompts"]) for s in manifest["sections"])
+        job = library_entry.imported_book(job_id, stem, manifest["title"], manifest["words"],
+                                          {"questions": questions, "sections": len(manifest["sections"]), "left_out": 0,
+                                           "checkpoints": sum(bool(s["prompts"]) for s in manifest["sections"])})
+        with self.lock, self._or_remove(folder):
+            self._store(job)  # first: an entry that could not be stored is not listed
             self.jobs[job_id] = job
-            self._store(job)
         return job
 
     def set_type(self, job_id: str, kind: Any) -> dict[str, Any]:
@@ -273,7 +287,7 @@ class Library:
     def summary(self, job: dict[str, Any]) -> dict[str, Any]:
         out = {k: job.get(k) for k in ("id", "file", "title", "created", "updated", "status", "message", "stage",
                                        "done", "total", "counts", "words", "kind", "origin")}
-        out["held"] = bool(job.get("held")) and job["status"] in ("stopped", "failed")  # waits to be continued with the others
+        out["held"] = bool(job.get("held")) and library_entry.can_continue(job)  # waits to be continued with the others
         out["unreadable"] = self.kept_aside(self.folder(job["id"]))
         out["elsewhere"] = job["id"] in self.elsewhere  # a command in a terminal is processing it
         out["type"] = self.type_of(job)

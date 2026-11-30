@@ -66,6 +66,17 @@ def _words(book: ReadingBook, chapter: Any) -> list[str]:
     return doc.words
 
 
+def _length(book: ReadingBook, chapter: Any) -> int:
+    """The number of words of a chapter, from the book's outline: no EPUB is read. A chapter without words is not
+    in the outline, and takes no note."""
+    if not isinstance(chapter, int) or isinstance(chapter, bool):
+        raise NotesError("chapter must be a number")
+    words = next((c["words"] for c in book.manifest()["chapters"] if c["index"] == chapter), None)
+    if words is None:
+        raise NotesError(f"the book has no chapter {chapter} with words")
+    return words
+
+
 def add_highlight(store: dict[str, Any], book: ReadingBook, chapter: Any, start: Any, end: Any,
                   note: Any = None) -> dict[str, Any]:
     """Highlight words ``[start, end)`` of a chapter, joining any highlight it touches. Returns the highlight."""
@@ -97,13 +108,13 @@ def set_note(store: dict[str, Any], book: ReadingBook, target: dict[str, Any], t
         raise NotesError("a note goes on a place, a section, a chapter or the book")
     key: dict[str, Any] = {"on": on}
     if on == "place":
-        words = _words(book, target.get("chapter"))
+        length = _length(book, target.get("chapter"))
         word = target.get("word")
-        if not isinstance(word, int) or isinstance(word, bool) or not 0 <= word <= len(words):
+        if not isinstance(word, int) or isinstance(word, bool) or not 0 <= word <= length:
             raise NotesError("a note at a place needs a word inside the chapter")
         key.update(chapter=target["chapter"], word=word)
     elif on == "chapter":
-        _words(book, target.get("chapter"))
+        _length(book, target.get("chapter"))
         key.update(chapter=target["chapter"])
     elif on == "section":
         if target.get("section") not in {s["id"] for s in book.data["sections"]}:

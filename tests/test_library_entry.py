@@ -1,0 +1,120 @@
+"""The entry of the library (E9): its members are those ``web/library_entry.py`` lists, and an add does its slow work
+(writing the upload, copying a folder, reading the book) without the library's lock, leaving no folder when it
+fails."""
+
+from __future__ import annotations
+
+import json
+import shutil
+import threading
+from pathlib import Path
+
+import pytest
+
+from ebook_processor.runner import run_book
+from ebook_processor.settings import from_options
+from ebook_processor.web import library as library_module
+from ebook_processor.web import library_entry
+from ebook_processor.web import server as web
+from tests.paths import FIXTURE, PREPARED
+from tests.scripted import Script
+
+
+def members(app, job_id: str) -> list[str]:
+    return list(json.loads((app.data / job_id / "job.json").read_text(encoding="utf-8")))
+
+
+def test_each_maker_makes_the_members_the_module_lists(web_app, tmp_path):
+    made = web_app.process_fixture(density="short")
+    imported = web_app.import_fixture()
+    folder = tmp_path / "run"
+    run_book(FIXTURE, folder, from_options(density="short"), backend=Script().backend())
+    adopted = web_app.call("POST", "/api/books/adopt", json={"path": str(folder)}).data["id"]
+    assert members(web_app, imported) == [*library_entry.IMPORTED, "updated"]
+    assert members(web_app, adopted) == [*library_entry.ADOPTED, "updated"]
+    stored = members(web_app, made["id"])
+    assert stored[:len(library_entry.RUN)] == list(library_entry.RUN)
+    assert set(stored) <= library_entry.MEMBERS, set(stored) - library_entry.MEMBERS
+    assert made["status"] in library_entry.STATUSES
+
+
+def test_the_groups_of_statuses_are_the_names_the_code_used():
+    assert web.ACTIVE == library_entry.GOING == ("queued", "running")
+    assert library_entry.WAITING == ("asking", "tried") and library_entry.CONTINUABLE == ("stopped", "failed")
+    assert set(library_entry.GOING + library_entry.WAITING + library_entry.ENDED) == set(library_entry.STATUSES)
+
+
+@pytest.fixture
+def jobs(tmp_path) -> web.Jobs:
+    return web.Jobs(tmp_path / "data", backend_factory=lambda s: Script().backend())
+
+
+def test_a_listing_is_answered_while_a_folder_is_being_copied(jobs, tmp_path, monkeypatch):
+    folder = tmp_path / "run"
+    run_book(FIXTURE, folder, from_options(density="short"), backend=Script().backend())
+    copying, listed = threading.Event(), threading.Event()
+    real = shutil.copytree
+
+    def slow(*args, **kwargs):
+        copying.set()
+        assert listed.wait(10), "the listing waited for the copy"
+        return real(*args, **kwargs)
+
+    monkeypatch.setattr(library_module.shutil, "copytree", slow)
+    added: list = []
+    worker = threading.Thread(target=lambda: added.append(jobs.adopt(folder)))
+    worker.start()
+    assert copying.wait(10)
+    assert jobs.listing() == []                    # answered during the copy; the entry is not there yet
+    listed.set()
+    worker.join(10)
+    assert [j["id"] for j in jobs.listing()] == [added[0]["id"]]
+
+
+def test_a_listing_is_answered_while_an_import_reads_its_book(jobs, monkeypatch):
+    reading_it, listed = threading.Event(), threading.Event()
+    real = library_module.reading.open_reading_book
+
+    def slow(path: Path):
+        reading_it.set()
+        assert listed.wait(10), "the listing waited for the reading of the book"
+        return real(path)
+
+    monkeypatch.setattr(library_module.reading, "open_reading_book", slow)
+    added: list = []
+    worker = threading.Thread(target=lambda: added.append(jobs.import_prepared("fixture.prepared.epub", PREPARED.read_bytes())))
+    worker.start()
+    assert reading_it.wait(10)
+    assert jobs.listing() == []
+    listed.set()
+    worker.join(10)
+    assert len(jobs.listing()) == 1
+
+
+def test_a_refused_import_or_add_leaves_no_folder(jobs, monkeypatch):
+    with pytest.raises(web.ApiError):
+        jobs.import_prepared("fixture.prepared.epub", FIXTURE.read_bytes())    # not a prepared book
+    assert [p.name for p in jobs.data.iterdir() if p.is_dir() and p.name[:1].isdigit()] == []
+
+    def full(*args, **kwargs):
+        raise OSError(28, "No space left on device")
+
+    monkeypatch.setattr(library_module, "write_json", full)               # the entry cannot be stored
+    with pytest.raises(OSError):
+        jobs.import_prepared("fixture.prepared.epub", PREPARED.read_bytes())
+    assert [p.name for p in jobs.data.iterdir() if p.is_dir() and p.name[:1].isdigit()] == [] and jobs.listing() == []
+
+
+def test_a_note_on_a_chapter_reads_no_book_and_one_without_words_is_refused(jobs, monkeypatch):
+    job = jobs.import_prepared("fixture.prepared.epub", PREPARED.read_bytes())
+    chapters = jobs.book(job["id"]).manifest()["chapters"]
+    opened: list = []
+    real = library_module.reading.open_reading_book
+    monkeypatch.setattr(library_module.reading, "open_reading_book", lambda path: opened.append(path) or real(path))
+    from ebook_processor import notes
+    jobs.notes_do(job["id"], lambda st, bk: notes.set_note(st, bk, {"on": "chapter", "chapter": chapters[0]["index"]}, "A note."))
+    jobs.notes_do(job["id"], lambda st, bk: notes.set_note(st, bk, {"on": "place", "chapter": chapters[0]["index"], "word": 3}, "Here."))
+    assert opened == []
+    without = next(i for i in range(200) if i not in {c["index"] for c in chapters})
+    with pytest.raises(web.ApiError, match="no chapter"):
+        jobs.notes_do(job["id"], lambda st, bk: notes.set_note(st, bk, {"on": "chapter", "chapter": without}, "A note."))

@@ -18,6 +18,7 @@ from typing import Any
 
 from . import client, running, sources
 from .client import Library, LibraryError
+from .web import library_entry
 from .prompts import CRITERIA_WORDS
 from .runner import PipelineError
 from .settings import DENSITIES, Settings, SettingsError, from_options
@@ -25,7 +26,7 @@ from .prep.epub import EpubError, load_book
 from .sources.language import book_warnings
 
 EXIT_OK, EXIT_INPUT, EXIT_STOPPED = 0, 1, 3
-SETTLED = ("done", "stopped", "failed")
+SETTLED = library_entry.ENDED
 
 # The options of a run that the app's settings keep as what a new book starts with (``add_<name>``), and the
 # other things the settings hold that a command reads: name on the command line -> key in the settings file.
@@ -189,7 +190,7 @@ class Follower:
         while pending and time.monotonic() < until:
             for job_id in list(pending):
                 try:
-                    if self.library.call("GET", f"/jobs/{job_id}")["status"] not in ("queued", "running"):
+                    if self.library.call("GET", f"/jobs/{job_id}")["status"] not in library_entry.GOING:
                         pending.remove(job_id)
                 except LibraryError:
                     return
@@ -454,7 +455,7 @@ def cmd_continue(args: argparse.Namespace) -> int:
             ids = []
             for name in args.book:
                 job = client.find_book(library, name)
-                if job["status"] in ("stopped", "failed"):
+                if job["status"] in library_entry.CONTINUABLE:
                     library.call("POST", f"/jobs/{job['id']}/continue")
                 elif job["status"] == "done":
                     raise PipelineError(f"{job['title']} is finished: there is nothing to continue.")

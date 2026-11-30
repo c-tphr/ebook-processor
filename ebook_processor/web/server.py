@@ -47,6 +47,7 @@ from ..runner import default_backend  # noqa: F401  kept for the tests, which lo
 from ..runner import PipelineError, review_data
 from ..settings import DENSITIES, MAX_QUESTIONS, Settings, SettingsError, from_options
 from ..vault import Conflict, Vault
+from . import library_entry
 from .common import JOB_ID_RE  # noqa: F401  (the tests take it from here)
 from ..errors import UserError
 from .common import DISK_FULL, INSUFFICIENT_STORAGE, NOTES_FOLDER, WAITING, ApiError, Turn, answer_for, disk_full, fault, _is_epub, _looked, _safe_name, _split_how, estimate, home_path
@@ -61,7 +62,7 @@ NOTHING_HERE = ('<!doctype html><meta charset="utf-8"><title>Nothing here / eboo
                 '<body style="font:16px/1.5 system-ui,sans-serif;margin:40px">'
                 '<p>There is nothing at this address.</p><p><a href="/">Back to the library</a></p>')
 MAX_UPLOAD = 300 * 1024 * 1024
-ACTIVE = ("queued", "running")
+ACTIVE = library_entry.GOING
 # The settings of a run that a request may give: the Add form's (the same list as RUN_KEYS in settings.js and in
 # cli_library.py; tests/test_contract.py compares them), then what the command line also has.
 RUN_SETTINGS = ("density", "max_questions", "kind", "content", "rounds", "model", "checker_model", "effort", "jobs",
@@ -455,7 +456,7 @@ class Handler(BaseHTTPRequestHandler):
             case ("POST", ["jobs", job_id, "continue"]):
                 jobs.get(job_id)
                 jobs._ours(job_id)
-                if jobs.get(job_id)["status"] not in ("stopped", "failed"):
+                if jobs.get(job_id)["status"] not in library_entry.CONTINUABLE:
                     raise ApiError(HTTPStatus.CONFLICT, "this run cannot be continued")
                 jobs.start(job_id)
                 return self.send_json({"ok": True})
@@ -543,7 +544,7 @@ class Handler(BaseHTTPRequestHandler):
                 r = self.json_body()
                 made: dict[str, Any] = {}
                 store = jobs.notes_do(job_id, lambda st, bk: made.update(
-                    notes.add_highlight(st, bk, r.get("chapter"), r.get("start"), r.get("end"), r.get("note"))))
+                    notes.add_highlight(st, bk, r.get("chapter"), r.get("start"), r.get("end"), r.get("note"))), text=True)
                 return self.send_json({**store, "made": made.get("id")})
             case ("PUT", ["jobs", job_id, "notes", "target"]):
                 r = self.json_body()

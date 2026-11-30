@@ -27,6 +27,7 @@ from ..settings import Settings
 from ..steer import Steer, SteerError
 from ..store import now, write_bytes
 from ..errors import UserError
+from . import library_entry
 from .common import DISK_FULL, EVENTS_KEPT, WAITING, ApiError, _is_epub, disk_full, fault, _looked, _plain_name, _safe_name, _split_how, _text, _whole
 
 # The locks, as in every part of ``Jobs``: a book's lock (``self.booked(id)``) is taken first, the library's lock
@@ -355,25 +356,21 @@ class Runs:
         limits = book_limits(book, settings)
         if stops(limits) and not without_ereader:  # before anything is kept or asked: the Add form asks the reader
             raise too_large(limits)
-        with self.lock:
-            job_id = self._new_id(stem_of(name))
-            folder = self.folder(job_id)
-            folder.mkdir(parents=True, mode=0o700)
+        folder = self._reserve(stem_of(name))
+        with self._or_remove(folder):          # the upload is written without the library's lock
             write_bytes(folder / "input" / name, data)
             if made is not None and original is not None:
                 write_bytes(folder / "input" / "original" / _plain_name(original["name"]), original["data"])
-            kind = plan.get("type") if plan.get("type") in sources.TYPES else made.type if made is not None else "book"
-            job = {"id": job_id, "file": name, "title": book.title or stem_of(name), "created": now(), "type": kind,
-                   "origin": made.origin if made is not None else None,
-                   "status": "queued", "message": "Waiting to start", "stage": None, "done": None, "total": None,
-                   "words": sum(len(sd.words) for sd in book.spine), "settings": settings.as_json(), "events": [],
-                   "counts": None, "steer": mine, "chapters": chapters, "read_as": None, "confirmed": None, "spent": [],
-                   "reading_state": "wanted" if steered and confirm and not unattended else "none",
-                   "trial": {"doc": trial, "state": "wanted"} if trial is not None else None}
-            if without_ereader:
-                job["without_ereader"] = True
+        job_id = folder.name
+        kind = plan.get("type") if plan.get("type") in sources.TYPES else made.type if made is not None else "book"
+        job = library_entry.new_run(job_id, name, book.title or stem_of(name), kind, made.origin if made is not None else None,
+                                    sum(len(sd.words) for sd in book.spine), settings.as_json(), mine, chapters,
+                                    "wanted" if steered and confirm and not unattended else "none", trial)
+        if without_ereader:
+            job["without_ereader"] = True
+        with self.lock, self._or_remove(folder):
+            self._store(job)  # first: an entry that could not be stored is not listed
             self.jobs[job_id] = job
-            self._store(job)
         self.start(job_id)
         return job
 
@@ -423,7 +420,7 @@ class Runs:
         """Start again every run that was held back, in the order the books were added. Returns their ids."""
         with self.lock:
             ids = [j["id"] for j in sorted(self.jobs.values(), key=lambda j: j["created"])
-                   if j.get("held") and j["status"] in ("stopped", "failed") and j["id"] not in self.cancels]
+                   if j.get("held") and library_entry.can_continue(j) and j["id"] not in self.cancels]
             for job_id in ids:
                 self.start(job_id)
         return ids

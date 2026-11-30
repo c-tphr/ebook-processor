@@ -95,9 +95,12 @@ class Study:
 
     # ---- highlights and notes
 
-    def notes_do(self, job_id: str, change: Any = None) -> dict[str, Any]:
-        """The book's highlights and notes, after ``change(store, book)`` when one is given."""
+    def notes_do(self, job_id: str, change: Any = None, text: bool = False) -> dict[str, Any]:
+        """The book's highlights and notes, after ``change(store, book)`` when one is given. ``text``: the change
+        needs the words of the book (a highlight), which are read here before the library's lock is taken."""
         book = self.book(job_id)
+        if text:
+            book.book  # noqa: B018  read now, without the lock; inside it the words are at hand
         folder = self.folder(job_id)
         with self.lock:
             store = notes.load(folder)

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from ebook_processor import cli
 from ebook_processor.prep.epub import load_book
-from ebook_processor.sources.language import book_warnings, script_of
+from ebook_processor.sources.language import book_warnings, script_of, warnings_of
 from tests.paths import FIXTURE
 from tests.prep.bookmaker import make_epub, rewritten, xhtml
 
@@ -39,3 +39,24 @@ def test_the_look_the_estimate_and_the_form_say_it(tmp_path, make_web_app, capsy
     assert plain["warnings"] == []
     assert cli.main(["estimate", str(japanese(tmp_path))]) == 0
     assert "Its words cannot be counted yet" in capsys.readouterr().out
+
+
+ENGLISH = "The keeper climbs the tower at dusk and trims the wick of the great lamp, so that the ships can see the coast. " * 10
+CATALAN = "El guarda puja a la torre al capvespre i talla el ble de la gran llum perquè els vaixells vegin la costa. " * 10
+RUSSIAN = "Смотритель поднимается на башню в сумерках и подрезает фитиль большой лампы, чтобы корабли видели берег. " * 10
+RULES = "The tool's rules were written for English books: section lengths and questions may be wrong."
+
+
+def test_an_english_text_gives_no_warning_whatever_its_metadata_says():
+    """F13, J12: "eng" gave "This book is in eng.", and an English text marked "de" got the German warning."""
+    for code in ("eng", "en-GB", "de", "", None, "und"):
+        assert warnings_of(code, ENGLISH) == [], code
+
+
+def test_a_text_that_is_not_english_is_said_whatever_its_metadata_says():
+    assert warnings_of("en", GERMAN * 2) == [f"This book does not look English. {RULES}"]
+    assert warnings_of("deu", GERMAN * 2) == [f"This book is in German. {RULES}"]
+    said = warnings_of("ca", CATALAN)
+    assert said == [f"This book is in a language the tool does not know (ca). {RULES}"] and "is in ca." not in said[0]
+    assert warnings_of("ru", RUSSIAN) == [f"This book is in Russian. {RULES}"]
+    assert warnings_of("en", RUSSIAN) == [f"This book is in Russian. {RULES}"]

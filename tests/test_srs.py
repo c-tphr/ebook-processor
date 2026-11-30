@@ -562,3 +562,46 @@ def test_a_card_of_a_note_is_taken_back_too(make_web_app, tmp_path):
     assert deck.read_bytes() != before
     assert app.call("POST", "/api/practice/undo", json={}).status == 200
     assert json.loads(deck.read_bytes())["cards"] == json.loads(before)["cards"]
+
+
+FIRST_VERSION_CARD = {"state": "learned", "interval": 3.0, "due": "2026-12-04", "again": False,   # no "last"
+                      "reviews": [{"at": "2026-12-01T10:00:00", "remembered": True, "kind": "review", "interval": 3.0,
+                                   "due": "2026-12-04"}]}
+
+
+def test_a_card_of_the_first_version_is_read_without_a_word(make_web_app):
+    """F9: a card of the first version has no "last", as the module's docstring says. It was counted as mended:
+    the file was copied aside and the book's page said its cards could not be read, for ever."""
+    app = make_web_app(model=None)
+    jid = app.import_fixture()
+    folder = app.data / jid
+    (folder / srs.FILE).write_text(json.dumps({"version": 1, "taken": {}, "cards": {"c0001-p1": FIRST_VERSION_CARD}}),
+                                   encoding="utf-8")
+    card = srs.load(folder)["cards"]["c0001-p1"]
+    assert card["last"] is None and {k: card[k] for k in FIRST_VERSION_CARD} == FIRST_VERSION_CARD
+    assert not list(folder.glob("srs.unreadable-*")) and not app.call("GET", f"/api/jobs/{jid}").data["unreadable"]
+
+
+def test_a_file_that_counted_answers_is_left_for_its_conversion(tmp_path):
+    """A file written before "taken" was kept holds "seen" (``srs._taken`` converts it). It was taken for a
+    damaged one: copied aside, and given an empty "taken", so that every answer was taken in again."""
+    (tmp_path / srs.FILE).write_text(json.dumps({"version": 1, "seen": 2, "cards": {"c0001-p1": FIRST_VERSION_CARD}}),
+                                     encoding="utf-8")
+    store = srs.load(tmp_path)
+    assert "taken" not in store and store["seen"] == 2 and not list(tmp_path.glob("srs.unreadable-*"))
+
+
+@pytest.mark.parametrize("damage", [
+    {"c0001-p1": "not a card"},
+    {"c0001-p1": {**FIRST_VERSION_CARD, "reviews": "not a list"}},
+    {"c0001-p1": {**FIRST_VERSION_CARD, "reviews": ["not a review"]}},
+])
+def test_a_card_that_is_damaged_is_still_mended_and_its_file_kept_aside(damage, make_web_app):
+    app = make_web_app(model=None)
+    jid = app.import_fixture()
+    folder = app.data / jid
+    (folder / srs.FILE).write_text(json.dumps({"version": 1, "taken": {}, "cards": damage}), encoding="utf-8")
+    store = srs.load(folder)
+    assert all(isinstance(r, dict) for c in store["cards"].values() for r in c["reviews"])
+    copies = list(folder.glob("srs.unreadable-*"))
+    assert len(copies) == 1 and app.call("GET", f"/api/jobs/{jid}").data["unreadable"][0]["copy"] == copies[0].name

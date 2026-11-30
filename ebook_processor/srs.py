@@ -180,26 +180,29 @@ def preview(card: dict[str, Any], today: _dt.date, settings: dict[str, Any]) -> 
 
 
 def load(folder: Path) -> dict[str, Any]:
-    """One deck's cards. A card that is not a card is dropped, and one that lacks members gets them as a new card
-    has them, so that one bad entry leaves Practice working; the file is kept aside first (``store.keep_aside``)."""
+    """One deck's cards. A member that a card of an older version lacks is filled as a new card has it, without a
+    word. A card that is not a card is dropped and reviews that are not reviews are left out, so that one bad entry
+    leaves Practice working; then the file is kept aside first (``store.keep_aside``). A file without ``taken`` is
+    of an older version too, which ``_taken`` converts."""
     store = load_json(folder / FILE, VERSION, lambda: {"version": VERSION, "taken": {}, "cards": {}},
                       lambda d: isinstance(d.get("cards"), dict))
-    cards, mended = {}, False
+    cards, damaged = {}, False
     for pid, card in store["cards"].items():
         if not isinstance(card, dict):
-            mended = True
+            damaged = True
             continue
         whole = {**new_card(), **card}
-        if not isinstance(whole["reviews"], list) or not all(isinstance(r, dict) for r in whole["reviews"]):
-            whole["reviews"] = [r for r in whole["reviews"] if isinstance(r, dict)] if isinstance(whole["reviews"], list) else []
-        if whole != card:
-            mended = True
+        if not isinstance(whole["reviews"], list):
+            whole["reviews"], damaged = [], True
+        elif not all(isinstance(r, dict) for r in whole["reviews"]):
+            whole["reviews"], damaged = [r for r in whole["reviews"] if isinstance(r, dict)], True
         cards[pid] = whole
-    if not isinstance(store.get("taken"), dict):
-        store["taken"], mended = {}, True
-    if mended:
+    if "taken" in store and not isinstance(store["taken"], dict):
+        del store["taken"]  # as in a file of before: what was taken in is worked out again
+        damaged = True
+    if damaged:
         keep_aside(folder / FILE)
-        store["cards"] = cards
+    store["cards"] = cards
     return store
 
 

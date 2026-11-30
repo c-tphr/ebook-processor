@@ -372,13 +372,13 @@ def test_a_mark_that_appears_while_the_app_runs_holds_back_the_waiting_books(qui
         while app.call("GET", "/api/info").data["other_computer"] is None:
             assert time.monotonic() < until
             time.sleep(0.05)
-        stop.set()
         assert app.call("GET", "/api/info").data["other_computer"] == {"name": "Kitchen"}
         assert app.call("GET", "/api/jobs").data["other_computer"] == {"name": "Kitchen"}
         gate.set()
         assert app.wait(first)["status"] == "done"                 # a run under way is not cut off
-        held = app.wait(waiting)
+        held = app.wait(waiting)                                    # the other computer is still at work (R7)
         assert held["status"] == "stopped" and held["held"] and "also open on the computer 'Kitchen'" in held["message"]
+        stop.set()
     finally:
         gate.set()
         presence.stop()

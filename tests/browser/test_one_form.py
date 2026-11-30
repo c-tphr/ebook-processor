@@ -61,7 +61,12 @@ def test_a_highlights_question_reworded_in_practice_keeps_its_card(reader: Reade
     page.get_by_role("button", name="Reveal answer").click()
     page.get_by_role("button", name="Forgot").click()          # the card has an answer and an interval now
     expect(page.locator(".pr h1")).to_have_text("Asked later, in practice?")   # forgotten: it comes back today
+    for _ in range(100):                                       # the answer is stored: wait for it, not for a time
+        if (card(book, qid) or {}).get("reviews"):
+            break
+        page.wait_for_timeout(50)
     before = card(book, qid)
+    assert before["reviews"]
     page.get_by_role("button", name="Reveal answer").click()
     page.get_by_role("button", name="Edit question").click()
     page.locator(".pr").get_by_label("Question").fill("Asked later, and reworded?")

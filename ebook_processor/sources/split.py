@@ -55,15 +55,24 @@ def split(root: Any, title: str, how: str = "auto") -> list[Doc]:
 
 
 def _joined(docs: list[Doc]) -> list[Doc]:
-    """Chapters under ``SHORT`` words joined to the one after them (the last to the one before), keeping the
-    first one's title."""
+    """Chapters under ``SHORT`` words joined to the one after them (the last to the one before)."""
     out: list[Doc] = []
     for doc in docs:
-        if out and sum(C.words(e) for e in out[-1].elements) < SHORT:
-            out[-1].elements.extend(doc.elements)
+        if out and _words(out[-1]) < SHORT:
+            out[-1] = _join(out[-1], doc)
         else:
             out.append(doc)
-    if len(out) > 1 and sum(C.words(e) for e in out[-1].elements) < SHORT:
+    if len(out) > 1 and _words(out[-1]) < SHORT:
         last = out.pop()
-        out[-1].elements.extend(last.elements)
+        out[-1] = _join(out[-1], last)
     return out
+
+
+def _words(doc: Doc) -> int:
+    return sum(C.words(e) for e in doc.elements)
+
+
+def _join(first: Doc, second: Doc) -> Doc:
+    """Two pieces as one chapter, with the title of the longer: a dedication before "Chapter One" does not name
+    the chapter."""
+    return Doc(first.title if _words(first) >= _words(second) else second.title, first.elements + second.elements)

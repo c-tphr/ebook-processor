@@ -124,6 +124,14 @@ def test_title_and_author_can_be_overruled() -> None:
     assert shown(made).count("Lamps</h1>") == 1 and "On Keeping Lamps" not in shown(made)
 
 
+def test_a_short_piece_joined_to_the_next_chapter_takes_the_longer_ones_title() -> None:
+    """F11: a dedication of 30 words before "Chapter One" gave a chapter of 8,000 words called "Dedication"."""
+    dedication = "For my mother, who kept the lamp lit through every storm of every winter on the rock, and for all the keepers who came before her and after."
+    text = f"# The Book\n\n## Dedication\n\n{dedication}\n\n## Chapter One\n\n{body(8000)}\n\n## Chapter Two\n\n{body(3000)}"
+    made = sources.convert("book.md", text.encode())
+    assert [sd.title for sd in made.book.spine] == ["Chapter One", "Chapter Two"] and dedication in shown(made)
+
+
 def test_a_title_is_put_in_front_when_the_text_has_none() -> None:
     made = sources.convert("my_essay.md", body(300).encode())
     assert made.title == "my essay" and kinds(made)[0] == "heading" and ">my essay</h1>" in shown(made)
@@ -136,7 +144,7 @@ def test_a_long_file_is_cut_at_its_headings_and_a_short_one_is_not() -> None:
     assert made.found == {"rule": "headings", "count": 4, "example": "Part 3"} and made.words > 5000
     # a piece under 300 words is joined to the next: each is a file, and the e-reader's checkpoint file names 256
     joined = sources.convert("long.md", f"# The Book\n\nA few words before.\n\n{chapters}".encode())
-    assert [sd.title for sd in joined.book.spine] == ["The Book", "Part 2", "Part 3"]
+    assert [sd.title for sd in joined.book.spine] == ["Part 1", "Part 2", "Part 3"]   # the longer piece's title (J19)
     assert "A few words before." in shown(joined) and ">Part 1<" in shown(joined)
     whole = sources.convert("long.md", f"# The Book\n\n{chapters}".encode(), split_how="none")
     assert len(whole.book.spine) == 1 and whole.found is None

@@ -97,3 +97,36 @@ def test_a_run_in_a_folder_of_its_own_is_converted_when_it_is_opened(library, tm
     assert '"ephemeral"' not in (folder / "work" / "state.json").read_text(encoding="utf-8")       # written once
     book, again = runner.open_run(folder)
     assert again["quick_checks"] == state["quick_checks"]
+
+
+def test_a_second_start_of_a_converted_library_reads_no_run(library, monkeypatch):
+    """F7: the conversion walked every run's state at every start, about 12 ms for each megabyte, for ever, and the
+    trim of typed answers read every reader's file. Done once, each is marked in the library's folder
+    (conversions.json)."""
+    settled(web.Jobs(library, backend_factory=lambda s: Script().backend()))
+    assert json.loads((library / conversions.DONE_FILE).read_text(encoding="utf-8"))["done"] == ["quick_checks", "answers_trimmed"]
+    read: list[str] = []
+    real = Path.read_text
+
+    def counted(self, *args, **kwargs):
+        if self.name in ("state.json", "pathway.json", "reading.json", "srs.json") or self.name.endswith(".report.json"):
+            read.append(self.name)
+        return real(self, *args, **kwargs)
+    monkeypatch.setattr(Path, "read_text", counted)
+    settled(web.Jobs(library, backend_factory=lambda s: Script().backend()))
+    assert read == []
+
+
+def test_a_book_put_back_from_before_the_rename_is_converted_when_it_is_read(library, tmp_path):
+    """A library marked as converted can still be given a book from a backup of before: its entry says so."""
+    letter = next(library.glob("*the-forged-letter"))
+    backup = tmp_path / "backup"
+    shutil.copytree(letter, backup)
+    settled(web.Jobs(library, backend_factory=lambda s: Script().backend()))
+    shutil.rmtree(letter)
+    shutil.copytree(backup, letter)                                    # the book as it was before the rename
+    jobs = web.Jobs(library, backend_factory=lambda s: Script().backend())
+    assert jobs.jobs[letter.name]["settings"]["quick_checks"] and "ephemeral" not in jobs.jobs[letter.name]["settings"]
+    for path in (letter / "job.json", letter / "work" / "state.json", letter / "pathway.json", *letter.glob("*.report.json")):
+        assert not conversions.renamed(json.loads(path.read_text(encoding="utf-8")))[1], path.name   # no old name left
+    assert load_state(letter / "work")["quick_checks"]

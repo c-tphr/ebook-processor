@@ -18,7 +18,7 @@ from http import HTTPStatus
 from pathlib import Path
 from typing import Any
 
-from .. import notes, preferences, reading, running, sources, srs
+from .. import conversions, notes, preferences, reading, running, sources, srs
 from .. import highlight_questions as hq
 from .. import steer as steering
 from ..outputs import load_report, stem_of
@@ -144,7 +144,10 @@ class Library:
                 if job is None or job.get("sha256") or job_id in self.elsewhere:
                     continue
                 job["sha256"] = found
-                self._store(job)
+                try:
+                    self._store(job)
+                except OSError:
+                    continue  # the book is gone meanwhile, or its folder cannot be written: tried at the next start
 
     def _reserve(self, stem: str) -> Path:
         """A new entry's folder, made under the library's lock: the folder holds its id while the slow work of an
@@ -178,7 +181,7 @@ class Library:
 
     def _terminal(self) -> dict[str, Any] | None:
         """The command that is working in this library by itself, when there is one and it is not this process."""
-        holder = running.lock_holder(self.data)
+        holder = running.lock_holder(self.data, believe=os.getpid())  # a command builds its library under its mark
         return holder if holder is not None and holder.get("pid") not in (None, os.getpid()) else None
 
     def _read_entry(self, path: Path, say: bool = False) -> dict[str, Any] | None:
@@ -195,7 +198,15 @@ class Library:
             if say:
                 print(f"Skipped {path}: it is not an entry of the library as the app writes one.", flush=True)
             return None
-        return job if JOB_ID_RE.match(job["id"]) and job["id"] == path.parent.name else None
+        if not (JOB_ID_RE.match(job["id"]) and job["id"] == path.parent.name):
+            return None
+        if conversions.is_old(job):  # a book put back from before the rename, after the library was converted
+            try:
+                conversions.book(path.parent)
+            except OSError:
+                pass  # its files are converted at the next read; the entry is used with its new names now
+            job = conversions.renamed(job)[0]
+        return job
 
     def _look_elsewhere(self) -> None:
         """Bring the entries a command in a terminal is working on up to date with what it has written.

@@ -85,8 +85,8 @@ def test_a_mark_being_written_is_left_alone(tmp_path):
 
 def test_a_second_command_does_not_take_a_mark_that_is_there(tmp_path):
     data = tmp_path / "data"
-    assert client._take_lock(data, 1234)
-    assert not client._take_lock(data, 5678)                    # the same moment: the second waits
+    assert running.take_lock(data, 1234)
+    assert not running.take_lock(data, 5678)                    # the same moment: the second waits
     said = json.loads((data / client.LOCK).read_text(encoding="utf-8"))
     assert said["pid"] == os.getpid() and said["port"] == 1234
     assert not [p.name for p in data.iterdir() if p.name != client.LOCK]   # nothing else is left in the library
@@ -94,7 +94,9 @@ def test_a_second_command_does_not_take_a_mark_that_is_there(tmp_path):
         assert (data / client.LOCK).stat().st_mode & 0o777 == 0o600
 
 
-def test_two_commands_started_in_the_same_instant_take_turns(tmp_path):
+def two_commands_take_turns(tmp_path: Path) -> None:
+    """Two commands that run books, started in the same instant on a new library: one waits for the other, and
+    both end well."""
     data = tmp_path / "data"
     (tmp_path / "one").mkdir(), (tmp_path / "two").mkdir()
     first, gate = command(tmp_path / "one", FIXTURE, *SHORT, "--data", data)
@@ -115,6 +117,39 @@ def test_two_commands_started_in_the_same_instant_take_turns(tmp_path):
         for p in (first, second):
             p.kill()
             p.wait(10)
+
+
+def test_two_commands_started_in_the_same_instant_take_turns(tmp_path):
+    two_commands_take_turns(tmp_path)
+
+
+@pytest.mark.repeated
+def test_two_commands_started_in_the_same_instant_take_turns_200_times(tmp_path):
+    """F5 failed about once in ten CI runs. Run by hand (-m repeated) and by CI once a day."""
+    for n in range(200):
+        (tmp_path / str(n)).mkdir()
+        two_commands_take_turns(tmp_path / str(n))
+
+
+def test_a_command_takes_the_mark_before_it_builds_the_library(tmp_path, monkeypatch):
+    """F5: a command built the whole library, with the passes of a start (the conversions, the trim of answers, the
+    rights of the files), before it took the mark. Two commands started in the same instant ran them at once in one
+    folder. A command that does not get the mark now builds nothing."""
+    from ebook_processor import conversions
+    seen: list[str] = []
+    real_take, real_passes = running.take_lock, conversions.run_all
+
+    def take(data: Path, port: int) -> bool:
+        if "lost" not in seen:                                  # another command left its mark in the same moment
+            seen.append("lost")
+            return False
+        seen.append("took")
+        return real_take(data, port)
+    monkeypatch.setattr(running, "take_lock", take)
+    monkeypatch.setattr(conversions, "run_all", lambda data: (seen.append("passes"), real_passes(data))[1])
+    with client.open_library(tmp_path / "data", own=True) as library:
+        assert library.how == "own" and library.call("GET", "/jobs")["jobs"] == []
+    assert seen == ["lost", "took", "passes"]
 
 
 def test_a_record_is_removed_only_when_its_app_is_shown_to_be_gone(tmp_path, monkeypatch, make_web_app):

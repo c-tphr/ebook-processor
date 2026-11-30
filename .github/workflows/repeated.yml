@@ -1,0 +1,49 @@
+# A race repeated many times: two commands started in the same instant on one library, 200 times
+# (tests/test_running.py, the tests marked "repeated"). It once failed about one CI run in ten. It takes minutes, so
+# it runs once a day, when started by hand, and after a push that changes the code of a start.
+name: Repeated
+
+on:
+  schedule:
+    - cron: "17 4 * * *"
+  workflow_dispatch:
+  push:
+    branches: [main, "claude/**"]
+    paths:
+      - ebook_processor/client.py
+      - ebook_processor/conversions.py
+      - ebook_processor/running.py
+      - ebook_processor/store.py
+      - ebook_processor/web/library.py
+      - ebook_processor/web/server.py
+      - ebook_processor/web/study.py
+      - tests/test_running.py
+      - .github/workflows/repeated.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: repeated-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  repeated:
+    name: two commands started together, 200 times, on ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: pyproject.toml
+      - name: Install
+        run: python -m pip install -e ".[test]"
+      - name: Test
+        run: python -m pytest -q -m repeated tests/test_running.py

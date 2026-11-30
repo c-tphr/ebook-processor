@@ -26,6 +26,17 @@ from tests.scripted import Script  # noqa: E402
 from tests.webapp import WebApp, start_web_app  # noqa: E402
 
 
+def pytest_collection_modifyitems(config, items):
+    """A test marked ``repeated`` runs for minutes. It runs only when ``-m`` names it (``-m repeated``); CI runs it
+    once a day."""
+    if "repeated" in (config.option.markexpr or ""):
+        return
+    kept = [item for item in items if item.get_closest_marker("repeated") is None]
+    if len(kept) < len(items):
+        config.hook.pytest_deselected(items=[item for item in items if item not in kept])
+        items[:] = kept
+
+
 @pytest.fixture(autouse=True)
 def no_web(monkeypatch):
     """No test fetches a page or a picture from the web: only from this computer (a server the test starts).

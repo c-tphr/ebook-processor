@@ -1,13 +1,18 @@
 """One-time conversions of the files a library keeps, when a stored shape changes.
 
 A conversion is a step with a name: a function ``(data_folder) -> bool`` that is true when it changed something.
-Every step can be run again and then changes nothing. ``Jobs.__init__`` runs them all before it reads any setting
-or entry, and so does a command that works in a library through its own app (``client.open_library``). A command
-and an app that open one library at the same moment both run them; a step writes each file whole
-(``store.write_bytes``), so the second finds nothing to do. A file that cannot be read is left for
-``store.keep_aside`` (the reader of that file copies it aside) and is not converted.
+Every step can be run again and then changes nothing. ``Jobs.__init__`` runs the steps before it reads any setting
+or entry, and so does a command that works in a library through its own app (``client.open_library``), after it
+has taken the library's mark. A step that has run to its end is named in the library's ``conversions.json``
+(``DONE_FILE``) and is not run again: a start then reads one small file, not every run of the library. A book put
+into the library afterwards, from a backup of before, is converted when its entry is read (``is_old`` and
+``book``), and a run's state when it is loaded (``pipeline.load_state``). An app and a command that open one
+library at the same moment may both run a step; a step writes each file whole (``store.write_bytes``), so the
+second finds nothing to do. A file that cannot be read is left for ``store.keep_aside`` (the reader of that file
+copies it aside) and is not converted.
 
-``docs/STORED-FILES.md`` lists every step, under "Conversions", with the date it was made.
+``docs/STORED-FILES.md`` lists every step, under "Conversions", with the date it was made. Another one-time pass
+of a start keeps its mark in the same file: the trim of typed answers (``web/study.py``, ``answers_trimmed``).
 
 The steps:
 
@@ -25,6 +30,8 @@ from pathlib import Path
 from typing import Any, Callable
 
 from .store import write_json
+
+DONE_FILE = "conversions.json"  # in the library's folder: {"done": [the names of the steps done there]}
 
 # the names of the files before the rename, and after it
 RENAMES = {"ephemeral": "quick_checks", "ephemeral_forms": "quick_check_forms",
@@ -67,28 +74,62 @@ def convert_file(path: Path) -> bool:
     return changed
 
 
+def is_old(stored: Any) -> bool:
+    """Whether an entry or a run's state was written before the quick checks had their name. Such a file has an old
+    name at its top, in its settings or in its counts; a test of three keys, where ``renamed`` walks the whole."""
+    return isinstance(stored, dict) and any(
+        isinstance(part, dict) and any(old in part for old in RENAMES)
+        for part in (stored, stored.get("settings"), stored.get("counts")))
+
+
+def book(folder: Path) -> bool:
+    """Convert the files of one book of the library: its entry, run, trial, reader's file of the pathway and
+    reports."""
+    changed = False
+    for path in [folder / "job.json", folder / "work" / "state.json", folder / "trial" / "work" / "state.json",
+                 folder / "pathway.json", *folder.glob("*.report.json")]:
+        changed = convert_file(path) or changed
+    return changed
+
+
 def quick_checks(data: Path) -> bool:
     """The step of 30 November 2026: see the module's docstring."""
     changed = convert_file(data / "reader-settings.json")
     for entry in sorted(data.glob("*/job.json")):
-        folder = entry.parent
-        changed = convert_file(entry) or changed
-        for path in [folder / "work" / "state.json", folder / "trial" / "work" / "state.json", folder / "pathway.json",
-                     *folder.glob("*.report.json")]:
-            changed = convert_file(path) or changed
+        changed = book(entry.parent) or changed
     return changed
 
 
 STEPS: list[tuple[str, Callable[[Path], bool]]] = [("quick_checks", quick_checks)]
 
 
+def done(data: Path) -> list[str]:
+    """The names of the one-time steps done in the library in ``data``. None when its file cannot be read: the
+    steps are then run again, and change nothing where they were done."""
+    try:
+        said = json.loads((data / DONE_FILE).read_text(encoding="utf-8")).get("done")
+    except (OSError, ValueError, AttributeError):
+        return []
+    return [n for n in said if isinstance(n, str)] if isinstance(said, list) else []
+
+
+def mark_done(data: Path, name: str) -> None:
+    """Name a step in the library's file of the steps done. The file is written whole."""
+    names = done(data)
+    if name not in names:
+        write_json(data / DONE_FILE, {"done": names + [name]})
+
+
 def run_all(data: Path) -> list[str]:
-    """Run every step on the library in ``data``; gives the names of those that changed something."""
-    done = []
+    """Run every step that is not done in the library in ``data``; gives the names of those that changed something."""
+    finished, changed = done(data), []
     for name, step in STEPS:
+        if name in finished:
+            continue
         try:
             if step(data):
-                done.append(name)
+                changed.append(name)
+            mark_done(data, name)
         except OSError:
             continue  # a library that cannot be written now is converted at the next start
-    return done
+    return changed

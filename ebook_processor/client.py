@@ -30,7 +30,6 @@ from typing import Any, Callable
 from . import preferences, running, update
 from .errors import UserError
 from .running import LOCK, lock_holder  # noqa: F401  their old names here: the tests and other modules use them
-from .running import take_lock as _take_lock
 
 DEFAULT_DATA = Path.home() / "ebook-processor-runs"
 SETTINGS_FILE = preferences.FILE  # what the app's settings window keeps (preferences.py)
@@ -146,23 +145,28 @@ def open_library(data: Path | None = None, own: bool = False, say: Callable[[str
         if holder is not None and holder.get("pid") is not None and not own:
             return Library(f"http://127.0.0.1:{holder['port']}", data, "terminal")
         if holder is None:
-            from .web.server import make_server  # the app's own server, without a browser and on a port of its own
-            server = make_server(data, "127.0.0.1", 0, claude={"ok": True, "version": ""}, models=[])
-            if _take_lock(data, server.server_address[1]):
-                jobs = server.jobs
-                presence = running.Presence(data, "command", say or _note, jobs.seen_elsewhere)
-                try:
-                    presence.claim()  # the library may be open on another computer
-                except running.OpenElsewhere:
-                    server.server_close()
-                    (data / LOCK).unlink(missing_ok=True)
-                    raise
-                presence.start()
-                # a short poll: the command ends as soon as its work does, not half a second later
-                threading.Thread(target=server.serve_forever, kwargs={"poll_interval": 0.05}, name="library", daemon=True).start()
-                return Library(f"http://127.0.0.1:{server.server_address[1]}", data, "own", server, presence)
-            server.server_close()  # another command took the library in the same moment
-            continue
+            # The app's own server, without a browser and on a port of its own. First the port, then the library's
+            # mark with that port, then the library: a command that does not get the mark has read nothing and run
+            # none of the passes of a start (Jobs.__init__), which would meet the other command's files.
+            from .web.server import listen, make_server
+            server = listen("127.0.0.1", 0)
+            if not running.take_lock(data, server.server_address[1]):
+                server.server_close()  # another command took the library in the same moment
+                continue
+            presence = running.Presence(data, "command", say or _note)
+            try:
+                presence.claim()  # the library may be open on another computer
+                make_server(data, "127.0.0.1", 0, claude={"ok": True, "version": ""}, models=[], server=server)
+            except BaseException:
+                presence.stop()
+                server.server_close()
+                (data / LOCK).unlink(missing_ok=True)
+                raise
+            presence.on_other = server.jobs.seen_elsewhere
+            presence.start()
+            # a short poll: the command ends as soon as its work does, not half a second later
+            threading.Thread(target=server.serve_forever, kwargs={"poll_interval": 0.05}, name="library", daemon=True).start()
+            return Library(f"http://127.0.0.1:{server.server_address[1]}", data, "own", server, presence)
         if not told and say is not None and holder.get("pid") is not None:
             say("Another command is working in this library. This one starts when it has finished.")
             told = True

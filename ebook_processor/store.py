@@ -63,17 +63,24 @@ def private(path: str | Path) -> None:
 
 def private_tree(folder: Path, but: Path | None = None) -> None:
     """Make every file under ``folder`` private, and every folder under it ``0700``, except what is under ``but``.
-    Links are left as they are."""
+    Links are left as they are, and so is a file that is gone by the time it is reached (another process's
+    temporary file)."""
     if os.name == "nt":
         return
+
+    def chmod(path: str, mode: int) -> None:
+        try:
+            os.chmod(path, mode)
+        except FileNotFoundError:
+            pass
     for top, dirs, files in os.walk(folder):
         if but is not None and Path(top).resolve() == but.resolve():
             dirs[:] = []
             continue
-        os.chmod(top, 0o700)
+        chmod(top, 0o700)
         for name in files:
             if not os.path.islink(os.path.join(top, name)):
-                os.chmod(os.path.join(top, name), 0o600)
+                chmod(os.path.join(top, name), 0o600)
         dirs[:] = [d for d in dirs if not os.path.islink(os.path.join(top, d))]
 
 
@@ -115,13 +122,15 @@ def remove_old_temporary(folder: Path, days: float = 1.0) -> int:
     """Remove the temporary files under ``folder`` older than ``days``: what a write cut off by a stop left. A
     younger one may belong to a write under way. Gives how many were removed."""
     until, gone = time.time() - days * 86400, 0
-    for path in folder.rglob(TEMPORARY + "*"):
-        try:
-            if path.is_file() and not path.is_symlink() and path.stat().st_mtime < until:
-                path.unlink()
-                gone += 1
-        except OSError:
-            pass  # gone meanwhile, or not ours to remove
+    for top, _, files in os.walk(folder):  # a folder removed during the walk is passed by (rglob raised before 3.12)
+        for name in files:
+            path = Path(top) / name
+            try:
+                if name.startswith(TEMPORARY) and not path.is_symlink() and path.stat().st_mtime < until:
+                    path.unlink()
+                    gone += 1
+            except OSError:
+                pass  # gone meanwhile, or not ours to remove
     return gone
 
 

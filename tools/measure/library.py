@@ -90,7 +90,9 @@ def main() -> int:
         for label in ("the first start (the outlines are made)", "every later start"):
             print(f"\nA library of {args.books} books, {label}")
             opened.clear()
-            jobs = web.Jobs(data, backend_factory=lambda settings: None)
+            made: list[web.Jobs] = []
+            timed("the start (Jobs: the one-time passes, the entries)", lambda: made.append(web.Jobs(data, backend_factory=lambda settings: None)))
+            jobs = made[0]
             jobs.ui_settings({"notes_folder": str(root / "notes-of-the-library")})
             timed("Practice", jobs.practice)
             timed("the library", jobs.listing)

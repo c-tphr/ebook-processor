@@ -769,12 +769,23 @@ def hosts_for(host: str, allow: list[str] | None = None) -> set[str]:
     return {n for n in names if n and n not in ("0.0.0.0", "::")}
 
 
+def listen(host: str, port: int, handler: type[Handler] = Handler) -> AppServer:
+    """The app's server on its port. Without a handler of a library it answers nothing until ``make_server`` gives
+    it one and ``serve_forever`` runs; a connection meanwhile waits. A command takes the library's mark with this
+    port before it reads the library (``client.open_library``)."""
+    server = AppServer((host, port), handler)
+    server.daemon_threads = True
+    return server
+
+
 def make_server(data: Path, host: str = "127.0.0.1", port: int = 8765, backend_factory: Any = None,
                 claude: dict[str, Any] | None = None, models: list[dict[str, Any]] | None = None,
                 shutdown_token: str | None = None, codex: dict[str, Any] | None = None,
-                allow_hosts: list[str] | None = None) -> ThreadingHTTPServer:
+                allow_hosts: list[str] | None = None, server: AppServer | None = None) -> AppServer:
     """``claude``, ``codex`` and ``models`` are asked of the two tools once, when the app starts, unless given.
-    Without ``backend_factory`` the runs use ``runner.BACKEND_FACTORY``: Claude Code and Codex, or the tests' stand-in."""
+    Without ``backend_factory`` the runs use ``runner.BACKEND_FACTORY``: Claude Code and Codex, or the tests' stand-in.
+    ``server``: one that ``listen`` made, which is given the library; else a server is made on ``host`` and ``port``
+    once the library is read."""
     claude = claude if claude is not None else claude_status()
     if codex is None:  # a caller that gives the models has said what there is: Codex is not looked for
         codex = codex_status() if models is None else {"ok": False, "installed": False, "error": "not looked for"}
@@ -790,8 +801,9 @@ def make_server(data: Path, host: str = "127.0.0.1", port: int = 8765, backend_f
     handler = type("BoundHandler", (Handler,), {"jobs": Jobs(data, backend_factory or runner.BACKEND_FACTORY), "claude": claude, "codex": codex,
                                                 "models": models, "pages": pages, "shutdown_token": shutdown_token,
                                                 "hosts": hosts_for(host, allow_hosts)})
-    server = AppServer((host, port), handler)
-    server.daemon_threads = True
+    if server is None:
+        return listen(host, port, handler)
+    server.RequestHandlerClass = handler
     return server
 
 

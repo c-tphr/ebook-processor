@@ -197,9 +197,10 @@ def servers() -> list[dict[str, Any]]:
 LOCK = "terminal.json"
 
 
-def lock_holder(data: Path) -> dict[str, Any] | None:
+def lock_holder(data: Path, believe: int | None = None) -> dict[str, Any] | None:
     """The command that works in this library by itself right now: ``{"pid", "port"}``. None when there is none.
-    A mark left by a command that is gone is removed. ``{"pid": None}`` stands for a mark that is being written."""
+    A mark left by a command that is gone is removed. ``{"pid": None}`` stands for a mark that is being written.
+    ``believe``: a process whose mark is taken without proof, the caller's own (its server may not answer yet)."""
     path = data / LOCK
     try:
         said = json.loads(path.read_text(encoding="utf-8"))
@@ -211,7 +212,7 @@ def lock_holder(data: Path) -> dict[str, Any] | None:
         if not unreadable_and_old(path):  # made a moment ago: its writer has not finished
             return {"pid": None, "port": None}
         said = {}
-    if said and not gone(said.get("pid"), said.get("port"), data):
+    if said and (said.get("pid") == believe or not gone(said.get("pid"), said.get("port"), data)):
         return said
     try:
         path.unlink()

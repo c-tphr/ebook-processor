@@ -13,7 +13,7 @@ import json
 from http import HTTPStatus
 from typing import Any
 
-from .. import assist, notes, pathway, reading, srs
+from .. import assist, conversions, notes, pathway, reading, srs
 from .. import forms as qforms
 from .. import highlight_questions as hq
 from ..errors import UserError
@@ -24,6 +24,8 @@ from .common import ApiError
 # The locks, as in every part of ``Jobs``: a book's lock (``self.booked(id)``) is taken first, the library's lock
 # (``self.lock``) second and for moments only, never across a call to a model or while a book's files are built. The
 # whole rule is in ``Jobs.__init__`` (server.py).
+
+ANSWERS_TRIMMED = "answers_trimmed"  # the name of the trim of typed answers in the library's steps done once
 
 
 class Study:
@@ -77,21 +79,33 @@ class Study:
     def trim_answers_once(self) -> None:
         """What was typed is kept for three answers of a question (``reading.trim_texts``). The files of a library
         made before that rule are trimmed once, at the first start after it, and marked so (``trimmed``); a book a
-        command is processing is left to that command."""
-        decks = [self.folder(i) for i in self.jobs if i not in self.elsewhere] + [self.data / assist.FOLDER]
-        for folder in decks:
-            state = reading.load_state(folder)
-            if state is not None and state.get("trimmed") != 1:
-                state["x_attempts"] = reading.trim_texts(state.get("x_attempts") or [])
-                state["trimmed"] = 1
-                write_json(folder / reading.STATE_FILE, state)
-            if (folder / srs.FILE).is_file():
-                cards = srs.load(folder)
-                if cards.get("trimmed") != 1:
-                    for card in cards["cards"].values():
-                        reading.trim_reviews(card)
-                    cards["trimmed"] = 1
-                    write_json(folder / srs.FILE, cards, sync=True)
+        command is processing is left to that command. When every book was trimmed, the library is marked so
+        (``ANSWERS_TRIMMED`` in ``conversions.DONE_FILE``), and later starts read none of these files. A book that
+        is gone meanwhile is passed by."""
+        if ANSWERS_TRIMMED in conversions.done(self.data):
+            return
+        whole = not self.elsewhere
+        for folder in [self.folder(i) for i in self.jobs if i not in self.elsewhere] + [self.data / assist.FOLDER]:
+            try:
+                state = reading.load_state(folder)
+                if state is not None and state.get("trimmed") != 1:
+                    state["x_attempts"] = reading.trim_texts(state.get("x_attempts") or [])
+                    state["trimmed"] = 1
+                    write_json(folder / reading.STATE_FILE, state)
+                if (folder / srs.FILE).is_file():
+                    cards = srs.load(folder)
+                    if cards.get("trimmed") != 1:
+                        for card in cards["cards"].values():
+                            reading.trim_reviews(card)
+                        cards["trimmed"] = 1
+                        write_json(folder / srs.FILE, cards, sync=True)
+            except OSError:
+                whole = False  # tried again at the next start
+        if whole:
+            try:
+                conversions.mark_done(self.data, ANSWERS_TRIMMED)
+            except OSError:
+                pass  # a library that cannot be written now: the files are looked at again at the next start
 
     # ---- highlights and notes
 

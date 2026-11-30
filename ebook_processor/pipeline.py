@@ -464,8 +464,8 @@ def load_state(work: Path) -> dict[str, Any] | None:
         raise PipelineError(f"The run's file {path} was not written by this version of the tool. The run cannot be "
                             "continued or changed: process the book again, into a new folder or as a new book of the "
                             "library.")
-    state, old = conversions.renamed(state)  # written before the quick checks had their name: converted once
-    if old:
+    if conversions.is_old(state):  # written before the quick checks had their name: converted once
+        state = conversions.renamed(state)[0]
         write_json(path, state, sync=True)
     return state
 

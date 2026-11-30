@@ -4,8 +4,10 @@ from __future__ import annotations
 
 import json
 import os
+import shutil
 import sys
 import threading
+from pathlib import Path
 
 import pytest
 
@@ -196,3 +198,43 @@ def test_temporary_files_older_than_a_day_are_removed(tmp_path):
     os.utime(old, (day_and_more, day_and_more))
     assert store.remove_old_temporary(tmp_path) == 1
     assert not old.exists() and young.exists() and other.exists()   # a young one may belong to a write under way
+
+
+@pytest.mark.skipif(os.name == "nt", reason="Windows keeps the rights of a file's folder: nothing is changed there")
+def test_a_folder_is_made_private_past_a_file_removed_under_it(tmp_path, monkeypatch):
+    """F5: a command walked the library while another command's temporary file was there, and the file was gone
+    before os.chmod: the command ended with a traceback."""
+    book = tmp_path / "book"
+    (book / "work").mkdir(parents=True)
+    for path in (book / "job.json", book / ".tmp-of-another-command.json", book / "work" / "state.json"):
+        path.write_text("{}", encoding="utf-8")
+    real = os.chmod
+
+    def chmod(path, mode, *args, **kwargs):
+        if os.path.basename(path).startswith(".tmp-"):
+            os.unlink(path)                                       # the other command's file, gone at this moment
+        elif os.path.basename(path) == "work":
+            shutil.rmtree(path)                                   # a folder removed after it was listed
+        return real(path, mode, *args, **kwargs)
+    monkeypatch.setattr(os, "chmod", chmod)
+    store.private_tree(tmp_path)
+    monkeypatch.undo()
+    assert (book / "job.json").stat().st_mode & 0o777 == 0o600 and book.stat().st_mode & 0o777 == 0o700
+
+
+def test_old_temporary_files_are_removed_while_a_folder_goes_away(tmp_path, monkeypatch):
+    """F5: on Python 3.10 and 3.11 a walk that meets a folder removed under it raised."""
+    for book in ("a", "b", "c"):
+        path = tmp_path / book / "work" / "deep" / ".tmp-1234.json"
+        path.parent.mkdir(parents=True)
+        path.write_text("{}", encoding="utf-8")
+        day_and_more = os.path.getmtime(path) - 90_000
+        os.utime(path, (day_and_more, day_and_more))
+    real = Path.unlink
+
+    def unlink(self, missing_ok=False):
+        real(self, missing_ok)
+        for book in ("a", "b", "c"):                               # the other books are removed meanwhile
+            shutil.rmtree(tmp_path / book, ignore_errors=True)
+    monkeypatch.setattr(Path, "unlink", unlink)
+    assert store.remove_old_temporary(tmp_path) == 1

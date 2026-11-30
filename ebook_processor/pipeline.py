@@ -222,8 +222,6 @@ def normal_question(raw: Any) -> dict[str, Any]:
             **qforms.from_model(raw, prompt, one_line)}
 
 
-
-
 def auto_label(blocks: list[Block]) -> str:
     heading = next((b for b in blocks if b.kind == "heading" and b.words), None)
     words = heading.words if heading else next((b.words for b in blocks if b.words), ["Section"])
@@ -1195,7 +1193,7 @@ class Run:
             self.state["without_cue"] = pathway.without_help(self.state, kept)
 
     def cue_batch(self, items: list[dict[str, Any]]) -> None:
-        system = prompts.cue_system(self.settings)
+        system = prompts.cue_system()
         wanted = {q["id"]: q for item in items for q in item["questions"]}
         feedback, why, got = None, "", {}
         for attempt in range(2):

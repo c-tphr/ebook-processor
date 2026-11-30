@@ -217,6 +217,14 @@ function sending(buttons, line, focus, work) {
     if (failed) focus();
   };
 }
+// Whether a highlight is removed, and whether its accepted questions stay for practice: "keep" or "remove", or null
+// when the reader says no. The reader and the notebook ask it alike.
+function confirmRemoveHighlight(note, kept) {
+  if ((note || kept) && !confirm(note ? "Remove this highlight and its note?" : "Remove this highlight?")) return null;
+  const them = kept === 1 ? "it" : "them";
+  return kept > 0 && confirm(`It has ${kept} question${kept === 1 ? "" : "s"} you accepted. Keep ${them} for practice?\n\nOK keeps ${them}. Cancel removes ${them} with the highlight.`)
+    ? "keep" : "remove";
+}
 function ownForm({ question = null, onSave, onCancel, css = {}, stopKeys = false }) {
   const fields = question ? edit(question) : compose();
   const line = el("p", { class: css.error || "msg err", role: "alert", hidden: true });
@@ -526,6 +534,6 @@ document.head.append(el("style", {}, `
 @media (max-width: 560px) { .qf-verdict p { grid-template-columns: minmax(0, 1fr); gap: 0; } }
 `));
 
-window.QForms = { form, label, key, plain, heading, matches, ask, verdict, choices, edit, compose, ownForm, wish, openEditor, openAdder, openPromoter, reference, several, GAP,
+window.QForms = { form, label, key, plain, heading, matches, ask, verdict, choices, edit, compose, ownForm, wish, confirmRemoveHighlight, openEditor, openAdder, openPromoter, reference, several, GAP,
   get isOpen() { return !!open; } };
 })();

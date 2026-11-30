@@ -105,7 +105,7 @@ class Study:
                     cards = srs.load(folder)
                     if cards.get("trimmed") != 1:
                         for card in cards["cards"].values():
-                            reading.trim_reviews(card)
+                            srs.trim_reviews(card)
                         cards["trimmed"] = 1
                         write_json(folder / srs.FILE, cards, sync=True)
             except OSError:
@@ -331,7 +331,7 @@ class Study:
 
     def can_undo(self) -> bool:
         """Whether there is an answer to take back: the last one, of today, since the app started."""
-        last = getattr(self, "last_answer", None)
+        last = self.last_answer
         return last is not None and last["day"] == srs.day(self.today())
 
     def practice_undo(self) -> tuple[str, str]:

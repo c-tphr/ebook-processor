@@ -33,7 +33,7 @@ from .prep import words as W
 from .prep.build import CHECKPOINTS_ID
 from .prep.epub import Book, EpubError, SpineDoc, is_footnote_container, is_invisible, is_noteref, load_book_bytes
 from .prep.xmltree import Element
-from .store import keep_aside, write_json
+from .store import keep_aside, trim_typed, write_json
 from .errors import UserError
 
 STATE_FILE = "reading.json"
@@ -540,26 +540,8 @@ def merge_state(old: dict[str, Any] | None, new: dict[str, Any], known: set[str]
 
 
 def trim_texts(attempts: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    """Every answer's result is kept; what was typed only for three answers of each question: the first, the one
-    before the latest and the latest (the owner's rule). Another answer loses its text and says ``trimmed``."""
-    return _trim(attempts, "id")
-
-
-def _trim(entries: list[dict[str, Any]], by: str | None) -> list[dict[str, Any]]:
-    times: dict[Any, list[tuple[str, int]]] = {}
-    for n, entry in enumerate(entries):
-        times.setdefault(entry.get(by) if by else None, []).append((str(entry.get("at", "")), n))
-    keep: set[int] = set()
-    for rows in times.values():
-        rows.sort()
-        keep |= {rows[0][1], *(n for _, n in rows[-2:])}
-    return [{**{k: v for k, v in e.items() if k != "text"}, "trimmed": True} if n not in keep and e.get("text") else e
-            for n, e in enumerate(entries)]
-
-
-def trim_reviews(card: dict[str, Any]) -> None:
-    """The same rule over the reviews of one card in Practice."""
-    card["reviews"] = _trim(card.get("reviews") or [], None)
+    """What was typed is kept for three answers of each question (``store.trim_typed``)."""
+    return trim_typed(attempts, "id")
 
 
 def local_now() -> str:

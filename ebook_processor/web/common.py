@@ -19,10 +19,10 @@ from typing import Any
 
 from .. import sources
 from .. import steer as steering
+from ..content import one_paragraph_warnings
 from ..prep.limits import MAX_PROMPTS, chapter_names, limits_of
 from ..store import safe_stem
 from ..sources.language import book_warnings
-from ..content import one_paragraph_warnings
 from ..settings import Settings
 from ..errors import UserError
 from ..llm import BackendError, UsageLimitError

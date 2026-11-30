@@ -1244,10 +1244,8 @@ async function ideaFrom(from, words) {
 }
 addEventListener("pagehide", () => { if (notePane) notePane.destroy(true); });
 function removeHighlight(x) {         // its accepted questions may stay without it: asked each time
-  const kept = questionsOf(x.id).filter((q) => q.status === "accepted").length;
-  if ((x.note || kept) && !confirm(x.note ? "Remove this highlight and its note?" : "Remove this highlight?")) return null;
-  const keep = kept > 0 && confirm(`It has ${kept} question${kept === 1 ? "" : "s"} you accepted. Keep ${kept === 1 ? "it" : "them"} for practice?\n\nOK keeps ${kept === 1 ? "it" : "them"}. Cancel removes ${kept === 1 ? "it" : "them"} with the highlight.`);
-  return notesCall(`/item/${x.id}?questions=${keep ? "keep" : "remove"}`, { method: "DELETE" });
+  const questions = QForms.confirmRemoveHighlight(x.note, questionsOf(x.id).filter((q) => q.status === "accepted").length);
+  return questions ? notesCall(`/item/${x.id}?questions=${questions}`, { method: "DELETE" }) : null;
 }
 
 /* ---------- questions from highlights ---------- */

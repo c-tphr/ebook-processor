@@ -249,9 +249,9 @@ def update(serve: bool = True, force: bool = False, say: Callable[[str], None] =
             f"An app started before this command existed is running on port {DEFAULT_PORT}, and it cannot be "
             "stopped from here. Stop it with Ctrl-C in its terminal, then give this command again. (--force "
             "updates without stopping it; it must then be restarted by hand.)")
-    for working in commands_at_work(running):
-        if not force:
-            raise UpdateError(f"A command in a terminal is processing books ({working}). Wait for it, or use --force.")
+    working = commands_at_work(running)
+    if working and not force:
+        raise UpdateError(f"A command in a terminal is working in a library ({working[0]}). Wait for it, or use --force.")
     for record in running:
         titles = busy(record)
         if titles is None and not force:

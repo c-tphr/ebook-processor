@@ -19,11 +19,10 @@ from .. import awake, sources
 from .. import steer as steering
 from ..llm import BackendCancelled, BackendError, BackendUnavailable, Completion, UsageLimitError, split_model
 from ..outputs import stem_of
-from ..pipeline import STATE_FILE, too_large
+from ..pipeline import STATE_FILE, Cancelled, PipelineError, too_large
 from ..prep.epub import EpubError, load_book_bytes
 from ..prep.limits import book_limits, stops
 from ..sources.language import book_warnings
-from ..pipeline import Cancelled, PipelineError
 from ..runner import default_backend, models_for, rebuild, run_book, trial_dir, try_chapter, work_dir
 from ..settings import Settings
 from ..steer import Steer, SteerError

@@ -59,8 +59,6 @@ def find_quick_check(state: dict[str, Any], eid: Any) -> dict[str, Any]:
     raise EditError("There is no quick check with this id in the book.")
 
 
-
-
 def section_of(state: dict[str, Any], sid: Any) -> dict[str, Any]:
     for s in state["sections"]:
         if s["id"] == sid:

@@ -163,6 +163,21 @@ def keep_aside(path: Path) -> Path | None:
     return copy
 
 
+def trim_typed(entries: list[dict[str, Any]], by: str | None) -> list[dict[str, Any]]:
+    """Every answer's result is kept; what was typed only for three answers of each question (``by`` names the
+    member that tells the questions apart; None: one question): the first, the one before the latest and the latest
+    (the owner's rule). Another answer loses its text and says ``trimmed``."""
+    times: dict[Any, list[tuple[str, int]]] = {}
+    for n, entry in enumerate(entries):
+        times.setdefault(entry.get(by) if by else None, []).append((str(entry.get("at", "")), n))
+    keep: set[int] = set()
+    for rows in times.values():
+        rows.sort()
+        keep |= {rows[0][1], *(n for _, n in rows[-2:])}
+    return [{**{k: v for k, v in e.items() if k != "text"}, "trimmed": True} if n not in keep and e.get("text") else e
+            for n, e in enumerate(entries)]
+
+
 # The files found unusable, by their time and size: not read (and hashed for their copy) again while unchanged.
 _UNUSABLE: dict[Path, tuple[int, int]] = {}
 

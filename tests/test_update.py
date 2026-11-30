@@ -309,7 +309,7 @@ def test_update_will_not_change_the_files_under_a_command_at_work(tmp_path, chec
     monkeypatch.setattr(update, "repo_root", lambda: clone)
     server = make_web_app(client.DEFAULT_DATA)                             # stands for the command's own server
     (client.DEFAULT_DATA / running.LOCK).write_text(json.dumps({"pid": os.getpid(), "port": server.port}), encoding="utf-8")
-    with pytest.raises(update.UpdateError, match=f"A command in a terminal is processing books \\(process {os.getpid()}\\)"):
+    with pytest.raises(update.UpdateError, match=f"A command in a terminal is working in a library \\(process {os.getpid()}\\)"):
         update.update(serve=False, say=lambda s: None, installer=lambda r: None, launch=lambda c: None)
     assert (clone / "file.txt").read_text() == "one\n"                     # nothing was changed
     assert update.update(serve=False, force=True, say=lambda s: None, installer=lambda r: None, launch=lambda c: None) == 0

@@ -61,7 +61,7 @@ TABLE: dict[str, tuple[Any, tuple[Any, ...]]] = {
     # the computer stays awake while books are processed (awake.py)
     "keep_awake": (True, ("yes or no",)),
     # the Notes area
-    "notes_folder": (None, ("text", 1000)),
+    "notes_folder": (None, ("text", 400)),
     "process_order": (None, ("one of", ("book", "oldest"))),
     # the defaults of the Add a book form
     "add_density": (None, ("one of", tuple(DENSITIES))),

@@ -569,7 +569,7 @@ def section_view(sd: SpineDoc, section: dict[str, Any], blocks: list[Block], fir
 CUE_SCHEMA = _obj(cues={"type": "array", "items": _obj(id=_STR, cue_prompt=_STR, cue_answer=_STR)})
 
 
-def cue_system(settings: Settings) -> str:
+def cue_system() -> str:
     """The instructions for the recall prompts of higher-order questions that have no help (``pathway_cue.md``)."""
     return _template("pathway_cue.md").substitute(version=INSTRUCTIONS_VERSION, prompt_chars=pathway.CHECK_PROMPT_MAX,
                                                   answer_chars=pathway.CHECK_ANSWER_MAX)

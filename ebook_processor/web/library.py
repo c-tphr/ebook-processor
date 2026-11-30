@@ -22,10 +22,9 @@ from .. import conversions, notes, preferences, reading, running, sources, srs
 from .. import highlight_questions as hq
 from .. import steer as steering
 from ..outputs import load_report, stem_of
-from ..pipeline import load_state
+from ..pipeline import PipelineError, load_state
 from ..errors import UserError
 from ..prep.epub import EpubError, load_book_bytes
-from ..pipeline import PipelineError
 from ..runner import forget_run, review_data, trial_dir, work_dir
 from ..settings import Settings, SettingsError
 from ..store import UNREADABLE, copy_file, keep_aside, now, private_tree, write_bytes, write_json
@@ -567,11 +566,11 @@ class Library:
                     continue
                 if value is None:
                     stored.pop(key, None)
+                elif key not in LONG_SETTINGS and (wrong := preferences.problem(key, value)):
+                    # each changed name is judged alone: a wrong value stored before stops nothing
+                    raise ApiError(HTTPStatus.BAD_REQUEST, wrong)
                 elif key == "notes_folder":
                     stored[key] = self._folder_setting(value)
-                elif key not in LONG_SETTINGS and preferences.problem(key, value):
-                    # each changed name is judged alone: a wrong value stored before stops nothing
-                    raise ApiError(HTTPStatus.BAD_REQUEST, preferences.problem(key, value))
                 elif key not in KNOWN_SETTINGS and (refused := preferences.unknown_problem(stored, KNOWN_SETTINGS, key, value)):
                     raise ApiError(HTTPStatus.BAD_REQUEST, refused)
                 elif isinstance(value, (bool, int, float)) or (isinstance(value, str) and len(value) <= 200):

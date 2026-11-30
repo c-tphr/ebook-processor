@@ -69,3 +69,20 @@ def test_in_a_narrow_window_open_goes_to_the_full_reader(reader: Reader, page: P
     page.wait_for_url("**/read/**")
     page.wait_for_function(READY)
     assert page.evaluate("() => PANE") is False
+
+
+def test_a_highlight_with_a_note_is_removed_after_one_question_in_the_reader_and_the_notebook(reader: Reader, page: Page, book: App):
+    """The reader and the notebook ask the same question before a highlight goes (QForms.confirmRemoveHighlight)."""
+    reader.open("2:0", "scroll")
+    for first in (2, 12):
+        highlight(reader, first, first + 5)
+    page.wait_for_function("() => NB.highlights.length === 2")
+    page.evaluate("() => Promise.all(NB.highlights.map((x) => notesCall(`/item/${x.id}`, { method: 'PUT', json: { text: 'Mine.' } })))")
+    asked: list[str] = []
+    page.on("dialog", lambda d: (asked.append(d.message), d.accept()))
+    page.evaluate("() => removeHighlight(NB.highlights[0])")
+    page.wait_for_function("() => NB.highlights.length === 1")
+    page.goto(f"{book.url}/#/notebook/{book.id}")
+    page.get_by_role("button", name="Remove highlight").click()
+    expect(page.locator(".nb .quote")).to_have_count(0)
+    assert asked == ["Remove this highlight and its note?"] * 2 and book.notes()["highlights"] == []

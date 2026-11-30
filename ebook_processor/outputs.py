@@ -20,8 +20,8 @@ from typing import Any
 from . import __version__, exports, pathway, reading
 from . import forms as qforms
 from . import highlight_questions as hq
-from .content import one_paragraph_warnings
 from . import notes as notes_mod
+from .content import one_paragraph_warnings
 from .pipeline import DRAFT_ATTEMPTS, KEPT, PipelineError, draft_bytes, kept
 from .store import now, write_bytes, write_json, write_text
 from .prompts import CRITERIA_WORDS
@@ -268,9 +268,9 @@ def make_report(state: dict[str, Any], doc: dict[str, Any], files: dict[str, str
         "structure_checks": [{"name": c["name"], "title": c["title"], "status": c["status"],
                               "failures": c["failures"]} for c in checks],
         "left_out": doc["left_out"],
-        # questions the drafter did not correct in three tries: never questions of the run (D6, M17)
         "without_cue": [{"id": q["id"], "section": q["section"], "question": q["prompt"]}
                         for q in state["questions"] if q["id"] in set(state.get("without_cue") or [])],
+        # questions the drafter did not correct in three tries: never questions of the run (D6, M17)
         "dropped": [{"section_label": next((s["label"] for s in state["sections"] if s["id"] == d["section"]), ""),
                      "question": d["prompt"], "fault": d["fault"]} for d in state.get("dropped", [])],
         "minor_notes": [{"id": q["id"], "section": q["section"], "question": q["prompt"], "note": q["minor_note"]}

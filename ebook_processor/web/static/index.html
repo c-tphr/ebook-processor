@@ -404,6 +404,7 @@ function route(e) {
   clearTimeout(timer); viewRefresh = null; $("sticky").classList.remove("on"); sideClose(); addForm = nbReload = practiceReload = notesReload = null; window.scrollTo(0, 0);
   if (noteView) { noteView.destroy(); noteView = null; }
   if (viewStop) { viewStop(); viewStop = null; }
+  document.querySelector('.notice[data-at="practice"]')?.remove();   // what an answer did, with Undo: of Practice only
   const notes = location.hash.match(/^#\/notes(?:\/([^?]*))?(?:\?(.*))?$/);
   if (notes) {
     const part = decodeURIComponent(notes[1] || ""), params = new URLSearchParams(notes[2] || "");
@@ -544,8 +545,8 @@ function showAdd() {
   // A batch: several EPUB files, processed with the same settings one after another and without waiting for the
   // reader. Each file is looked at first, for its length and to see that it can be read. There is no text of what
   // you want from each book, no reading to confirm and no trial chapter: what Settings says about you applies.
-  let batch = [], lookLine = Promise.resolve(), adding = false;
-  const webPictures = h("input", { type: "checkbox" });   // unticked for every file that is looked at   // batch: { file, state: "looking" | "ok" | "bad" | "added", title, words, chapters, note }
+  let batch = [], lookLine = Promise.resolve(), adding = false;   // batch: { file, state: "looking" | "ok" | "bad" | "added", title, words, chapters, note }
+  const webPictures = h("input", { type: "checkbox" });   // unticked for every file that is looked at
   const batchBox = h("div", { class: "batch", id: "batch", hidden: true });
   const batchNote = h("div", { class: "want", id: "batch-note", hidden: true, style: "margin-top:26px;border-top:1px solid var(--ghost);padding-top:18px" });
   const batchTooLarge = h("label", { class: "check", id: "batch-too-large", hidden: true, style: "margin-top:14px" },

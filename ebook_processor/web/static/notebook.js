@@ -150,10 +150,8 @@ async function showNotebook(id) {
     return made.el;
   }
   function removeHighlight(i) {         // its accepted questions may stay without it: asked each time
-    const kept = i.questions.filter((q) => q.status === "accepted").length;
-    if ((i.note || kept) && !confirm(i.note ? "Remove this highlight and its note?" : "Remove this highlight?")) return;
-    const keep = kept > 0 && confirm(`It has ${kept} question${kept === 1 ? "" : "s"} you accepted. Keep ${kept === 1 ? "it" : "them"} for practice?\n\nOK keeps ${kept === 1 ? "it" : "them"}. Cancel removes ${kept === 1 ? "it" : "them"} with the highlight.`);
-    once(call(`/item/${i.id}?questions=${keep ? "keep" : "remove"}`, { method: "DELETE" }));
+    const questions = QForms.confirmRemoveHighlight(i.note, i.questions.filter((q) => q.status === "accepted").length);
+    if (questions) once(call(`/item/${i.id}?questions=${questions}`, { method: "DELETE" }));
   }
   function item(i) {
     if (i.type === "question") return h("div", { id: "nb-kept-" + i.id }, h("div", { class: "quote" }, h("a", { ...openAt(i.chapter, i.word), title: "Open in the reader" }, i.text)), asked(i, null));

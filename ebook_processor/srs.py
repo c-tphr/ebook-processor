@@ -45,8 +45,7 @@ from typing import Any
 
 from . import preferences
 from .errors import UserError
-from .reading import trim_reviews
-from .store import keep_aside, load_json
+from .store import keep_aside, load_json, trim_typed
 
 FILE = "srs.json"
 VERSION = 1
@@ -110,7 +109,12 @@ def _log(card: dict[str, Any], at: str, remembered: bool, kind: str, text: str =
     if text:
         entry["text"] = text[:4000]
     card["reviews"].append(entry)
-    trim_reviews(card)  # what was typed is kept for three reviews; every result is kept
+    trim_reviews(card)
+
+
+def trim_reviews(card: dict[str, Any]) -> None:
+    """What was typed is kept for three reviews of a card; every result is kept (``store.trim_typed``)."""
+    card["reviews"] = trim_typed(card.get("reviews") or [], None)
 
 
 def new_card() -> dict[str, Any]:

@@ -31,8 +31,7 @@ import socketserver
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any
-import urllib.parse
-from urllib.parse import parse_qs, unquote, urlparse
+from urllib.parse import parse_qs, quote, unquote, urlparse
 
 from .. import __version__, conversions, notes, reading, runner, running
 from .. import steer as steering
@@ -758,7 +757,7 @@ def attachment(name: str) -> str:
     """The Content-Disposition of a download: printable ASCII in ``filename`` (a line break or a quote in a name
     must not break the header), and the name as it is in ``filename*``."""
     plain = "".join(c if 32 <= ord(c) < 127 and c not in '"\\' else "_" for c in name)
-    return f"attachment; filename=\"{plain}\"; filename*=UTF-8''{urllib.parse.quote(name, safe='')}"
+    return f"attachment; filename=\"{plain}\"; filename*=UTF-8''{quote(name, safe='')}"
 
 
 def hosts_for(host: str, allow: list[str] | None = None) -> set[str]:

@@ -20,6 +20,7 @@ WORDS = {w: n for n, w in enumerate("one two three four five six seven eight nin
 TENS = {"twenty": 20, "thirty": 30, "forty": 40, "fifty": 50}
 ORDINALS = {w: n for n, w in enumerate("first second third fourth fifth sixth seventh eighth ninth tenth".split(), 1)}
 ROMAN = {"I": 1, "V": 5, "X": 10, "L": 50, "C": 100, "D": 500, "M": 1000}
+USUAL_ROMAN = re.compile(r"(?=[IVXLCDM])M{0,3}(CM|CD|D?C{0,3})(XC|XL|L?X{0,3})(IX|IV|V?I{0,3})")  # 1 to 3999
 ALONE = re.compile(r"^(prologue|epilogue|introduction|preface|foreword|afterword|conclusion|appendix|interlude|"
                    r"postscript|contents)\.?$", re.I)
 NUMERAL = re.compile(r"^(?:[IVXLC]{1,7}|\d{1,3})\.?$")
@@ -67,7 +68,7 @@ def _number(said: str) -> int | None:
     said = said.lower()
     if said.isdigit():
         return int(said)
-    if said.upper().strip("IVXLCDM") == "":
+    if USUAL_ROMAN.fullmatch(said.upper()):  # "did" and "civil" are words, not numbers
         values = [ROMAN[c] for c in said.upper()]
         return sum(-v if v < after else v for v, after in zip(values, values[1:] + [0]))
     if said.startswith("the "):
@@ -80,15 +81,23 @@ def _number(said: str) -> int | None:
 
 def _in_order(blocks: list[list[str]]) -> set[int]:
     """The blocks "Chapter N" whose number follows the number of an earlier one of the same name (1 and 2, or
-    II and III), and that earlier one. They are headings whatever follows the number."""
-    seen: dict[tuple[str, int], int] = {}
-    out: set[int] = set()
+    II and III), and that earlier one. They are headings whatever follows the number.
+
+    When two blocks claim the same name and number, one that reads as a sentence (``_sentence``) is left out:
+    "Chapter 3 explains why." is a paragraph where a heading "Chapter 3" stands too. A book whose headings all read
+    as sentences ("chapter 3 the long night") keeps them, since no other block claims their numbers."""
+    named: list[tuple[int, tuple[str, int], bool]] = []
     for n, block in enumerate(blocks):
         m = NAMED.match(block[0].strip()) if len(block) <= 2 else None
         value = _number(m["number"]) if m else None
-        if m is None or value is None:
+        if m is not None and value is not None:
+            named.append((n, (m["name"].lower(), value), _sentence(m)))
+    plain = {key for _, key, sentence in named if not sentence}
+    seen: dict[tuple[str, int], int] = {}
+    out: set[int] = set()
+    for n, (name, value), sentence in named:
+        if sentence and (name, value) in plain:
             continue
-        name = m["name"].lower()
         if (name, value - 1) in seen:
             out.update((seen[name, value - 1], n))
         seen[name, value] = n

@@ -626,6 +626,28 @@ def test_headings_in_plain_text_that_are_not_chapters() -> None:
     assert len(sources.convert("c.txt", caps.encode()).book.spine) == 1
 
 
+
+@pytest.mark.parametrize("heads, paragraph, after", [
+    (["Chapter 1", "Chapter 2", "Chapter 3", "Chapter 4"], "Chapter 3 explains why this matters.", 1),
+    (["Chapter 1", "Chapter 2", "Chapter 3", "Chapter 4"], "Chapter 2 of the report was missing, he said.", 1),
+    (["PART I", "PART II", "PART III"], "Part I played in this was small.", 0),
+], ids=["the-next-number", "its-own-number", "a-part"])
+def test_a_paragraph_that_claims_the_number_of_a_heading_is_no_heading(heads: list[str], paragraph: str,
+                                                                       after: int) -> None:
+    """2F3: a short paragraph that starts "Chapter N" and reads as a sentence, where a real heading has the same
+    number, became a heading of its own."""
+    parts = [f"{h}\n\n{body(2000)}" for h in heads]
+    parts[after] += f"\n\n{paragraph}\n\n{body(500)}"
+    made = sources.convert("book.txt", "\n\n".join(parts).encode())
+    assert [sd.title for sd in made.book.spine] == heads
+    assert paragraph in shown(made, after)
+
+
+def test_a_roman_numeral_is_read_only_in_its_usual_form() -> None:
+    from ebook_processor.sources import from_text
+    assert [from_text._number(n) for n in ("XIV", "iv", "MCMXCIX", "MMMCMXCIX", "XL")] == [14, 4, 1999, 3999, 40]
+    assert [from_text._number(n) for n in ("did", "civil", "IIII", "VX", "MMMM", "IC")] == [None] * 6
+
 @pytest.mark.parametrize("heads", [
     ["CHAPTER 1. Loomings.", "CHAPTER 2. The Carpet-Bag.", "CHAPTER 3. The Spouter-Inn.", "CHAPTER 4. The Counterpane."],
     ["Chapter 1: A Long-Expected Party.", "Chapter 2: The Shadow of the Past.", "Chapter 3: Three is Company."],

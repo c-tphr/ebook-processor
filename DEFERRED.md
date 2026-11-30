@@ -247,6 +247,14 @@ The review of the implementation and its plan are in `docs/implementation/REMEDI
 - **The engine's imports from the tool** (`prep/` in five places, each listed in `prep/__init__.py`). It matters on the day the engine is brought up to date from the other repository.
 - **The command line in layers** (K18, the optional part of E16). Its two faults were mended by A12 and A13.
 
+### The second remediation of November 2026
+
+The review of the remediation and its plan are in `docs/implementation/REMEDIATION-2.md`. Left as they are, each with what would change it:
+
+- **A false warning "This book does not look English."** (2S4). A book whose metadata says English is also judged by its words: ten common English words must make up 3 in 100 of its first 5,000 words. English text with almost none of them (a long list of names, program code, a page of one-word speech) gets the warning. It is a warning only, and real English prose is far above the limit (about one word in six). If the owner ever sees it on an English book: under metadata "en", warn only below 1 in 100.
+- **Disks that keep times to a second or two** (2S6). The app remembers a file by its time and size (`store.stamp`): an unusable file is not read again, and the count on the Practice button is kept, while they are the same. On such a disk, a file written twice within that time with the same size is not seen as changed. A changed deck nearly always changes its size. If it is ever seen: add a hash of the file to the stamp of the files that are small.
+- **Messages with no test** (item 16 of the follow-up of part A). Twelve are tested (`tests/test_messages.py`). Not tested: the wishes of a running book; "questions are already being written"; the settings of a library; a body over 300 MB; a port taken; the command's own sentences (`cli_library`); git missing; the lines of `outputs.py` and `pipeline.py`. None of them can lose data. A test is written for one when its code is changed.
+
 ### Several books at one time (the batch)
 
 Built on 2026-11-29. Considered and left for later:

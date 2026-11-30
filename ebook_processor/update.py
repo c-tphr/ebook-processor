@@ -45,7 +45,7 @@ from .running import (  # noqa: F401  their old names here: the tests and other 
 )
 
 BRANCH = "main"
-BETA_BRANCH = "claude/dreamy-allen-6un3tt"  # where work goes before it reaches main; ``beta --branch`` names another
+BETA_BRANCH = "beta"  # where work goes before it reaches main; ``beta --branch`` names another
 DEFAULT_PORT = 8765
 
 
@@ -149,16 +149,51 @@ def ready(repo: Path, branch: str = BRANCH) -> str:
     try:  # by its full name, so that a clone made for one branch only can fetch it too
         git(repo, "fetch", "origin", f"+refs/heads/{branch}:refs/remotes/origin/{branch}")
     except UpdateError as exc:
+        if branch == BETA_BRANCH and "couldn't find remote ref" in str(exc).lower():
+            raise UpdateError("There is no version to try at the moment. 'ebook-processor update' goes back to the "
+                              "main version.") from exc
         raise UpdateError(f"the branch '{branch}' could not be fetched. Is there such a branch, and is the network "
                           f"there? Nothing was changed.\n{exc}") from exc
     return current
 
 
-def pull(repo: Path, branch: str = BRANCH) -> tuple[str, str]:
+def remote_head(repo: Path, branch: str) -> str | None:
+    """The commit the remote's ``branch`` pointed to when it was last fetched, or None."""
+    try:
+        return git(repo, "rev-parse", "--verify", "--quiet", f"refs/remotes/origin/{branch}") or None
+    except UpdateError:
+        return None
+
+
+def rewritten(repo: Path, old: str | None, new: str | None) -> bool:
+    """Whether the remote's branch was written anew between two fetches (the old commit is not in the new)."""
+    if not old or not new or old == new:
+        return False
+    try:
+        git(repo, "merge-base", "--is-ancestor", old, new)
+    except UpdateError:
+        return True
+    return False
+
+
+def pull(repo: Path, branch: str = BRANCH, old: str | None = None) -> tuple[str, str]:
     """Bring the checkout to the latest ``branch``, switching to that branch when it is on another. Returns the
-    commit before and after. A branch is only left when nothing would be hidden by leaving it."""
+    commit before and after. A branch is only left when nothing would be hidden by leaving it.
+
+    A branch other than main may be written anew (beta is): ``old`` is the commit it pointed to before the fetch
+    (``remote_head``). A copy that is clean and stands at that old commit takes the new one; a copy that holds
+    commits of its own is left as it is, with a sentence."""
+    if old is None:
+        old = remote_head(repo, branch)
     current = ready(repo, branch)
     before = git(repo, "rev-parse", "HEAD")
+    if branch != BRANCH and rewritten(repo, old, remote_head(repo, branch)):
+        mine = before if current == branch else (git(repo, "rev-parse", branch) if git(repo, "branch", "--list", branch) else old)
+        if mine != old and rewritten(repo, mine, old):  # commits of its own, not on the branch as it was: kept
+            raise UpdateError(f"Your copy holds changes of its own. Keep them elsewhere, then run 'ebook-processor "
+                              f"{'beta' if branch == BETA_BRANCH else 'beta --branch ' + branch}' again.")
+        git(repo, "checkout", "--quiet", "-B", branch, f"origin/{branch}")  # nothing of its own: the branch as it is now
+        return before, git(repo, "rev-parse", "HEAD")
     if current != branch:
         if git(repo, "branch", "--list", branch):
             git(repo, "checkout", "--quiet", branch)
@@ -232,6 +267,7 @@ def update(serve: bool = True, force: bool = False, say: Callable[[str], None] =
                 f"The app on port {record['port']} is processing {', '.join(titles)}. Wait for it to finish, or "
                 "give --force to stop it now; the run can be continued afterwards with its Continue button.")
     say(f"Fetching the latest {branch} ...")
+    old = remote_head(repo, branch)  # before the fetch: a branch written anew is known by it
     ready(repo, branch)  # before the app is stopped: an update that cannot be made leaves it running
     for record in running:
         say(f"Stopping the app on port {record['port']} ...")
@@ -239,7 +275,7 @@ def update(serve: bool = True, force: bool = False, say: Callable[[str], None] =
             raise UpdateError(f"the app on port {record['port']} (process {record['pid']}) did not stop; stop it "
                               "by hand and give this command again. Nothing was updated.")
     try:
-        before, after = pull(repo, branch)
+        before, after = pull(repo, branch, old)
         if before == after:
             say(f"Already up to date with {branch} ({after[:7]}).")
         else:

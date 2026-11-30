@@ -338,3 +338,58 @@ def test_a_run_keeps_the_instructions_it_started_with(tmp_path, monkeypatch):
         return script.reply(role, system, prompt, schema)
     run_book(FIXTURE, tmp_path / "out", SHORT, backend=ScriptedBackend(reply))
     assert len(shown) > 2 and not any("NEW WORDING" in system for _, system in shown)
+
+
+def beta_branch(work: Path, text: str) -> str:
+    """Put a commit on the remote's beta branch, made from main, and return it."""
+    git(work, "checkout", "-q", "main")
+    git(work, "checkout", "-q", "-B", "beta")
+    (work / "file.txt").write_text(text)
+    git(work, "commit", "-q", "-am", text.strip())
+    git(work, "push", "-q", "--force", "origin", "beta")
+    return git(work, "rev-parse", "HEAD")
+
+
+def test_beta_follows_its_branch_forward_and_written_anew(checkout):
+    clone, work = checkout
+    first = beta_branch(work, "beta one\n")
+    assert update.BETA_BRANCH == "beta"
+    assert update.pull(clone, "beta")[1] == first                                   # the branch, first taken
+    (work / "file.txt").write_text("beta two\n")
+    git(work, "commit", "-q", "-am", "beta two"), git(work, "push", "-q", "origin", "beta")
+    assert update.pull(clone, "beta")[1] == git(work, "rev-parse", "HEAD")          # moved forward
+    old = git(clone, "rev-parse", "HEAD")
+    anew = beta_branch(work, "beta written anew\n")                                  # rewritten: the old commit is not in it
+    before, after = update.pull(clone, "beta", old)
+    assert (before, after) == (old, anew) and (clone / "file.txt").read_text() == "beta written anew\n"
+
+
+def test_beta_written_anew_leaves_a_copy_with_commits_of_its_own_alone(checkout):
+    clone, work = checkout
+    beta_branch(work, "beta one\n")
+    update.pull(clone, "beta")
+    (clone / "mine.txt").write_text("my own\n")
+    git(clone, "add", "mine.txt"), git(clone, "commit", "-q", "-m", "my own")
+    mine = git(clone, "rev-parse", "HEAD")
+    old = git(clone, "rev-parse", "refs/remotes/origin/beta")
+    beta_branch(work, "beta written anew\n")
+    with pytest.raises(update.UpdateError, match="Your copy holds changes of its own. Keep them elsewhere, then run 'ebook-processor beta' again."):
+        update.pull(clone, "beta", old)
+    assert git(clone, "rev-parse", "HEAD") == mine and (clone / "mine.txt").is_file()
+
+
+def test_beta_says_when_there_is_no_version_to_try(checkout):
+    clone, _ = checkout
+    with pytest.raises(update.UpdateError, match="There is no version to try at the moment. 'ebook-processor update' goes back to the main version."):
+        update.pull(clone, "beta")
+    assert git(clone, "rev-parse", "--abbrev-ref", "HEAD") == "main"
+
+
+def test_beta_written_anew_is_taken_from_main_too(checkout):
+    clone, work = checkout
+    beta_branch(work, "beta one\n")
+    update.pull(clone, "beta")
+    update.pull(clone)                                                               # back to main
+    old = git(clone, "rev-parse", "refs/remotes/origin/beta")
+    anew = beta_branch(work, "beta written anew\n")
+    assert update.pull(clone, "beta", old)[1] == anew and git(clone, "rev-parse", "--abbrev-ref", "HEAD") == "beta"

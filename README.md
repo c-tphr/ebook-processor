@@ -78,7 +78,7 @@ To try what is being worked on before it reaches `main`:
 ebook-processor beta
 ```
 
-This is the same command with the development branch in place of `main`: it stops the app, switches the checkout to that branch, brings it up to date, installs it and starts the app again. The development branch is newer and less tested. `ebook-processor update` switches back to `main`; when the version you leave was ahead, the command says by how many commits, because what a newer version wrote in your data folder is not guaranteed to be read by an older one. `--no-serve` and `--force` work as for `update`, and `--branch NAME` takes another branch than the usual one (`claude/dreamy-allen-6un3tt` at present).
+This is the same command with the development branch in place of `main`: it stops the app, switches the checkout to that branch, brings it up to date, installs it and starts the app again. The development branch is newer and less tested. `ebook-processor update` switches back to `main`; when the version you leave was ahead, the command says by how many commits, because what a newer version wrote in your data folder is not guaranteed to be read by an older one. `--no-serve` and `--force` work as for `update`, and `--branch NAME` takes another branch than the usual one, `beta`. When `beta` was written anew, a copy with nothing of its own takes the new version; a copy with commits of its own is left alone, with a sentence. When there is no `beta` at the moment, the command says so.
 
 The first time, the command itself has to arrive by hand: stop the app, then
 

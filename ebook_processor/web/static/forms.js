@@ -19,6 +19,11 @@
      QForms.edit(q)                  fields to change a question of any form: { el, read() }; read() gives
                                      { question, answer } and, for a question that is not open, `form` with its members
      QForms.compose()                the same fields for a new question, with a choice of its kind: { el, read() }
+     QForms.ownForm(options)         the form for a question the reader writes (question null) or rewords, with Save
+                                     and Cancel and a line for a refusal: { el, fields, focus() }. onSave(read) returns
+                                     a promise of null (kept) or of the app's sentence (refused: the form stays as it is)
+     QForms.wish(options)            the field for what should be different in another question, with Write it and
+                                     Cancel, Enter and Escape: { el, field, focus() }; onSend(text) as onSave
      QForms.openEditor({ job, id, onChange })      a window to change one of a book's own questions: its wording,
                                      its answer key and its passage, with the model's rewrite to a wish, a check on
                                      request, the original put back, and the card started over
@@ -191,6 +196,47 @@ function compose() {
   };
   draw();
   return { el: box, read: () => fields.read() };
+}
+
+/* ---------- one form for a question the reader writes or rewords, and one field for a wish ---------- */
+// Each page keeps its own frame and its own classes: `css` names the classes of the box (`box`), the row of buttons
+// (`row`), the two buttons (`save`, `cancel`) and the line of a refusal (`error`). A refused save leaves the form as
+// it is, says the sentence under it, and gives the keyboard back to the field (the rule of E1).
+function sending(buttons, line, focus, work) {
+  return async (...args) => {
+    for (const b of buttons) b.disabled = true;
+    const failed = await work(...args);
+    if (!buttons[0].isConnected) return;
+    for (const b of buttons) b.disabled = false;
+    line.textContent = failed || ""; line.hidden = !failed;
+    if (failed) focus();
+  };
+}
+function ownForm({ question = null, onSave, onCancel, css = {}, stopKeys = false }) {
+  const fields = question ? edit(question) : compose();
+  const line = el("p", { class: css.error || "msg err", role: "alert", hidden: true });
+  const focus = () => fields.el.querySelector("textarea, input")?.focus();
+  const save = el("button", { type: "button", class: css.save || "primary" }, "Save");
+  const cancel = el("button", { type: "button", class: css.cancel || "text", onclick: () => onCancel() }, "Cancel");
+  save.onclick = sending([save, cancel], line, focus, () => onSave(fields.read()));
+  const box = el("div", { class: css.box || "" }, fields.el, el("div", { class: css.row || "row", style: css.rowStyle || null }, save, cancel), line);
+  if (stopKeys) box.addEventListener("keydown", (e) => e.stopPropagation());   // typing here is not a key of the page
+  return { el: box, fields, focus };
+}
+function wish({ onSend, onCancel, placeholder, limit = 300, rowId = null, fieldId = null, css = {}, stopKeys = false }) {
+  const field = el("input", { type: "text", id: fieldId, "aria-label": "What should be different", maxlength: limit, placeholder, style: css.fieldStyle || null });
+  const line = el("p", { class: css.error || "msg err", role: "alert", hidden: true });
+  const write = el("button", { type: "button", class: css.save || null }, "Write it");
+  const cancel = el("button", { type: "button", class: css.cancel || "text", onclick: () => onCancel() }, "Cancel");
+  const send = sending([write, cancel], line, () => field.focus(), () => onSend(field.value));
+  write.onclick = send;
+  field.addEventListener("keydown", (e) => {
+    if (stopKeys) e.stopPropagation();
+    if (e.key === "Enter") { e.preventDefault(); send(); }
+    if (e.key === "Escape") onCancel();
+  });
+  const box = el("div", { id: rowId, class: css.box || null }, el("div", { class: css.row || "row", style: css.rowStyle || null }, field, write, cancel), line);
+  return { el: box, field, focus: () => field.focus() };
 }
 
 /* ---------- the graduated pathway: an answer with more than one defensible reading ---------- */
@@ -475,6 +521,6 @@ document.head.append(el("style", {}, `
 @media (max-width: 560px) { .qf-verdict p { grid-template-columns: minmax(0, 1fr); gap: 0; } }
 `));
 
-window.QForms = { form, label, key, plain, heading, matches, ask, verdict, choices, edit, compose, openEditor, openAdder, openPromoter, reference, several, GAP,
+window.QForms = { form, label, key, plain, heading, matches, ask, verdict, choices, edit, compose, ownForm, wish, openEditor, openAdder, openPromoter, reference, several, GAP,
   get isOpen() { return !!open; } };
 })();

@@ -252,7 +252,8 @@ class Study:
             else:
                 chapter = next((c["title"] for c in manifest["chapters"] if c["index"] == section["chapter"]), "")
                 card = shown(manifest["title"], chapter, section["label"], f"{section['chapter']}:{section['start']}",
-                             editable=not prompt.get("hq") and self.editable(job_id), passage=self.passage(job_id, pid, kept_notes[job_id]))
+                             editable=not prompt.get("hq") and self.editable(job_id), from_highlight=bool(prompt.get("hq")),
+                             passage=self.passage(job_id, pid, kept_notes[job_id]))
         return {"counts": total, "left": len(line), "card": card, "settings": settings, "today": srs.day(today),
                 "undo": self.can_undo()}
 

@@ -1067,20 +1067,27 @@ async function showNotebook(id) {
     document.getElementById("nb-wish")?.remove();
     const under = body.querySelector(`[data-key="own-${CSS.escape(hid)}"]`);
     if (!under) return;
-    const wish = h("input", { type: "text", "aria-label": "What should be different", maxlength: (info.limits || {}).instruction || 300,
+    const close = () => { delete under.dataset.open; put(under); };
+    const form = QForms.wish({ rowId: "nb-wish", limit: (info.limits || {}).instruction || 300,
       placeholder: "What should be different? For example: ask about the cause instead. (You can leave this empty.)",
-      style: "flex:1;min-width:240px;font:15px/1.3 var(--grot);color:var(--ink);background:var(--sheet);border:1px solid var(--ink);padding:9px 11px" });
-    const line = errLine(), close = () => { delete under.dataset.open; put(under); };
-    const sendIt = () => submit(under, () => ask("/propose", { method: "POST", json: { highlight: hid, instruction: wish.value } }), line, wish);
-    wish.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); sendIt(); } if (e.key === "Escape") close(); });
-    const form = h("div", { id: "nb-wish" }, h("div", { class: "row", style: "margin:8px 0 4px" }, wish, h("button", { type: "button", onclick: sendIt }, "Write it"), h("button", { class: "text", type: "button", onclick: close }, "Cancel")), line);
-    under.dataset.open = "1"; put(under, form); wish.focus();
+      css: { rowStyle: "margin:8px 0 4px", fieldStyle: "flex:1;min-width:240px;font:15px/1.3 var(--grot);color:var(--ink);background:var(--sheet);border:1px solid var(--ink);padding:9px 11px" },
+      onCancel: close, onSend: async (instruction) => {
+        under.dataset.sending = "1";
+        const failed = await ask("/propose", { method: "POST", json: { highlight: hid, instruction } });
+        delete under.dataset.sending;
+        return failed;
+      } });
+    under.dataset.open = "1"; put(under, form.el); form.focus();
   }
-  function wording(q, save, cancel) {   // the fields of a question, to reword one of any form or to write your own (an open one)
-    const fields = q ? QForms.edit(q) : QForms.compose(), line = errLine();
-    const box = h("div", { class: "slot short" }, fields.el, line, h("div", { class: "row" },
-      h("button", { class: "primary", onclick: () => submit(box.parentElement || box, () => save(fields.read()), line, fields.el.querySelector("textarea, input")) }, "Save"), h("button", { class: "text", onclick: cancel }, "Cancel")));
-    return box;
+  function wording(q, save, cancel) {   // a question to reword, of any form, or to write your own (QForms.ownForm)
+    const made = QForms.ownForm({ question: q, css: { box: "slot short" }, onCancel: cancel, onSave: async (read) => {
+      const holder = made.el.parentElement || made.el;
+      holder.dataset.sending = "1";     // a form whose save works is drawn anew from what the app holds, not kept
+      const failed = await save(read);
+      delete holder.dataset.sending;
+      return failed;
+    } });
+    return made.el;
   }
   function removeHighlight(i) {         // its accepted questions may stay without it: asked each time
     const kept = i.questions.filter((q) => q.status === "accepted").length;
@@ -1538,7 +1545,9 @@ async function showPractice(only) {
   }
   // The card's question can be changed where its flaw is noticed. The card stays on show as it was; one that was
   // started over or deleted is gone from today's line.
-  const editCard = (c) => (c.editable ? h("button", { class: "text", id: "pr-edit", type: "button", onclick: () => QForms.openEditor({ job: c.job, id: c.id, onChange: async (change) => {
+  let rewording = null;                // a card from a highlight whose question is being reworded here
+  const editCard = (c) => (c.from_highlight ? h("button", { class: "text", id: "pr-edit", type: "button", onclick: () => { rewording = c.id; draw(); } }, "Edit question")
+    : c.editable ? h("button", { class: "text", id: "pr-edit", type: "button", onclick: () => QForms.openEditor({ job: c.job, id: c.id, onChange: async (change) => {
     const same = data.card && data.card.id;
     try { data = await api("/practice" + q); } catch (e) { return; }
     if (change.restarted || change.deleted || !data.card || data.card.id !== same) { revealed = false; text = ""; given = null; order = null; }
@@ -1564,6 +1573,19 @@ async function showPractice(only) {
     area.value = text;
     const head = h("div", { class: "head" }, h("span", { class: "m" }, [c.book, c.chapter, c.section !== c.chapter ? c.section : null].filter(Boolean).join(" / ")),
       h("span", { class: "m" }, tally, data.undo ? h("button", { class: "text", id: "pr-undo", type: "button", style: "margin-left:12px", onclick: undo }, "Undo last answer", h("kbd", {}, "u")) : null));
+    if (rewording === c.id) {           // the form of the notebook; the card's grade, interval and due day stay
+      const made = QForms.ownForm({ question: c, css: { box: "slot short" }, onCancel: () => { rewording = null; draw(); },
+        onSave: async (read) => {
+          try { await api(`/jobs/${c.job}/questions/${encodeURIComponent(c.id)}`, { method: "PUT", json: read }); } catch (e) { return e.message; }
+          rewording = null;
+          try { data = await api("/practice" + q); } catch (e) { /* the card as it was stays on show */ }
+          draw();
+          return null;
+        } });
+      put(box, head, made.el);
+      made.focus();
+      return;
+    }
     const standing = h("span", { class: "m mute" }, c.state === "new" ? "New card" : c.again ? "Forgotten earlier today" : c.first ? "Learned today" : `Interval ${c.interval} days`);
     const passage = c.passage.length ? h("details", {}, h("summary", { class: "m", style: "margin-top:16px;cursor:pointer" }, c.note ? "From your note" : "From the book"), h("div", { class: "passage" }, c.passage.map((runs) => h("p", {}, runs.flatMap((r, n) => [n ? " " : null, r.h ? h("mark", {}, r.t) : r.t]))))) : null;
     asking = null;

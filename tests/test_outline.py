@@ -7,6 +7,7 @@ import json
 import pytest
 
 from ebook_processor import reading
+from ebook_processor import srs
 from ebook_processor.content import passage_text
 from ebook_processor.prep.epub import load_book
 from ebook_processor.web import server as web
@@ -111,8 +112,8 @@ def test_a_books_place_in_the_library_is_worked_out_again_only_when_its_files_ch
     jobs, jid = processed(tmp_path)
     first = jobs.manifest(jid)["sections"][0]
     loads: list[int] = []
-    real = web.srs.load
-    monkeypatch.setattr(web.srs, "load", lambda folder: (loads.append(1), real(folder))[1])
+    real = srs.load
+    monkeypatch.setattr(srs, "load", lambda folder: (loads.append(1), real(folder))[1])
     shown = jobs.listing()[0]
     seen = len(loads)
     assert jobs.listing()[0] == shown and jobs.listing()[0] == shown and len(loads) == seen   # nothing is read again

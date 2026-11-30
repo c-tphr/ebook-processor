@@ -8,6 +8,7 @@ import time
 import pytest
 from playwright.sync_api import Page, Route, expect
 
+from ebook_processor import highlight_questions as hq
 from ebook_processor.web import server
 from tests.browser.helpers import SELECT, App, Reader, highlight
 
@@ -127,7 +128,7 @@ def test_a_question_written_while_the_notebook_loads_is_still_shown(reader: Read
     make = entry.get_by_role("button", name="Make a question")
     make.wait_for()
     entries_read = threading.Event()
-    read_entries, write_question = server.Jobs.notebook, server.hq.propose
+    read_entries, write_question = server.Jobs.notebook, hq.propose
 
     def notebook(jobs: server.Jobs, job_id: str) -> dict:
         try:
@@ -147,7 +148,7 @@ def test_a_question_written_while_the_notebook_loads_is_still_shown(reader: Read
         route.continue_()
 
     monkeypatch.setattr(server.Jobs, "notebook", notebook)
-    monkeypatch.setattr(server.hq, "propose", propose)
+    monkeypatch.setattr(hq, "propose", propose)
     page.route("**/api/jobs/*/questions", after_the_question)
     make.click()
     expect(entry.locator(".ans[data-status=proposed]")).to_have_count(1, timeout=10000)
@@ -165,13 +166,13 @@ def test_a_wish_being_typed_is_not_lost_when_another_question_arrives(reader: Re
     first.get_by_role("button", name="Make a question").click()
     expect(first.locator(".ans[data-status=proposed]")).to_have_count(1, timeout=15000)
     answered = threading.Event()
-    write_question = server.hq.propose
+    write_question = hq.propose
 
     def propose(*args, **kwargs) -> dict:
         answered.wait(20)                        # the model takes its time over the second highlight
         return write_question(*args, **kwargs)
 
-    monkeypatch.setattr(server.hq, "propose", propose)
+    monkeypatch.setattr(hq, "propose", propose)
     try:
         second.get_by_role("button", name="Make a question").click()
         expect(second).to_contain_text("Writing a question")

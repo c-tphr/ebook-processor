@@ -16,16 +16,13 @@ from .bookinfo import chapter_titles
 from .exports import CARD_CHOICES
 from .llm import PROVIDERS, Backend, Backends, ClaudeCodeBackend, CodexBackend, Completion, Connection, service_urls
 from .outputs import build_outputs, try_build
-from .pipeline import KEPT, SOURCE_COPY, STATE_FILE, Cancelled, PipelineError, Progress, kept, load_state, process, steer_key
+from .pipeline import KEPT, SOURCE_COPY, STATE_FILE, Cancelled, PipelineError, Progress, kept, load_state, process, steer_key  # noqa: F401  Cancelled and PipelineError are taken from here too
 from .prep.build import BuildResult
 from .prep.epub import EpubError, load_book_bytes
 from .prep.limits import MAX_PROMPTS, MAX_PROMPTS_PER_CHECKPOINT
 from .settings import Settings
 from .steer import Steer
 from .store import now, write_json
-
-__all__ = ["Cancelled", "PipelineError", "change_run", "default_out_dir", "run_book", "try_chapter", "rebuild", "review_data", "work_dir",
-           "trial_dir"]
 
 
 def default_out_dir(epub: Path) -> Path:
@@ -44,7 +41,7 @@ def trial_dir(out_dir: Path) -> Path:
 
 # A call the reader waits for at the screen (a check, a rewrite, a question on a highlight, the model's help in the
 # notes folder) is given up much sooner than a call of a run, which may take half an hour and is tried four times.
-WAITING = {"timeout": 300.0, "retries": 1, "backoff": (5.0,)}
+WAITING_LIMITS = {"timeout": 300.0, "retries": 1, "backoff": (5.0,)}
 
 # The one place where a stand-in for the model is put: the tests set a function from settings to a backend here,
 # and every backend of the tool (a run, the app, a command, a question command) is then made by it. None in the
@@ -57,7 +54,7 @@ def default_backend(settings: Settings, progress: Progress | None = None,
     """Claude Code and Codex, each with a watch on its connection. When a call is lost to the network the run
     says so, waits, and says when it goes on; a set ``cancel`` gives up calls that are running or waiting. With
     ``waiting`` the calls have the short limits of a request the reader waits for."""
-    limits: dict[str, Any] = WAITING if waiting else {}
+    limits: dict[str, Any] = WAITING_LIMITS if waiting else {}
     def watch(provider: str) -> Connection:
         name = PROVIDERS[provider]
 

@@ -294,6 +294,36 @@ class Library:
             self.jobs[job_id] = job
         return job
 
+    def continue_run(self, job_id: str) -> None:
+        """Start a stopped or failed run again (Continue on its page)."""
+        self._ours(job_id)
+        if not library_entry.can_continue(self.get(job_id)):
+            raise ApiError(HTTPStatus.CONFLICT, "this run cannot be continued")
+        self.start(job_id)
+
+    def review(self, job_id: str) -> dict[str, Any]:
+        """Every section with its questions and the checker's verdicts, for the book's page."""
+        job = self.get(job_id)
+        if job["status"] != "done" or self.imported(job):
+            raise ApiError(HTTPStatus.CONFLICT, "this book has no finished run to review")
+        try:
+            return review_data(self.folder(job_id))
+        except PipelineError as exc:
+            raise ApiError(HTTPStatus.BAD_REQUEST, str(exc)) from exc
+
+    def file_for(self, job_id: str, name: str) -> Path:
+        """One of the book's output files, to download; the exports are built again first when questions from
+        highlights changed since they were written. Nothing outside the book's own files is given."""
+        job = self.get(job_id)
+        folder = self.folder(job_id)
+        path = folder / name
+        if Path(name).name != name or not name.startswith(stem_of(job["file"]) + ".") or path.parent != folder \
+                or path.is_symlink() or not path.is_file():
+            raise ApiError(HTTPStatus.NOT_FOUND, "no such file")
+        if job.get("exports_stale") and name.endswith((".anki.apkg", ".cards.tsv", ".questions.json")):
+            self.fresh_exports(job_id)
+        return path
+
     def set_type(self, job_id: str, kind: Any) -> dict[str, Any]:
         """Say that an entry is a book, or an article. Its file in the notes folder moves with it."""
         if kind not in sources.TYPES:

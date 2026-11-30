@@ -102,7 +102,7 @@ class Library:
         if server is None:
             return
         try:
-            server.RequestHandlerClass.jobs.stop_all(wait=5.0)  # a run still going saves itself as stopped
+            server.jobs.stop_all(wait=5.0)  # a run still going saves itself as stopped
             server.shutdown()
             server.server_close()
         finally:
@@ -149,7 +149,7 @@ def open_library(data: Path | None = None, own: bool = False, say: Callable[[str
             from .web.server import make_server  # the app's own server, without a browser and on a port of its own
             server = make_server(data, "127.0.0.1", 0, claude={"ok": True, "version": ""}, models=[])
             if _take_lock(data, server.server_address[1]):
-                jobs = server.RequestHandlerClass.jobs
+                jobs = server.jobs
                 presence = running.Presence(data, "command", say or _note, jobs.seen_elsewhere)
                 try:
                     presence.claim()  # the library may be open on another computer

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -308,7 +309,7 @@ def test_the_graph_a_neighbourhood_what_to_revisit_and_the_timeline(app):
     cut = app("GET", "/api/timeline")[1]["days"][0]
     assert len(cut["edited"]) + len(cut["written"]) <= 4 and cut["counts"]["written"] + cut["counts"]["edited"] == 3
     # a file looked at in the Add form and left is dropped after its time, also when the form is not used again
-    app.jobs.held["left"] = {"time": web.time.monotonic() - app.jobs.HELD_SECONDS - 1}
+    app.jobs.held["left"] = {"time": time.monotonic() - app.jobs.HELD_SECONDS - 1}
     app("GET", "/api/jobs")
     assert "left" not in app.jobs.held
 

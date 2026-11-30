@@ -144,3 +144,13 @@ def test_a_question_accepted_while_the_files_are_built_leaves_them_marked_as_old
     monkeypatch.setattr(runs, "rebuild", real)
     jobs.fresh_exports(jid)
     assert "exports_stale" not in jobs.get(jid)
+
+
+def test_no_model_is_asked_while_the_librarys_lock_is_held(tmp_path):
+    from ebook_processor.settings import from_options
+    jobs = web.Jobs(tmp_path / "data", backend_factory=lambda s: Script().backend())
+    backend = jobs._backend(from_options(), ["draft"])
+    with jobs.lock:
+        with pytest.raises(RuntimeError, match="the library's lock is held"):
+            backend.complete(role="draft", system="s", prompt="p", schema={})
+    assert backend.complete is not None and hasattr(backend, "backend")   # everything else is the backend's

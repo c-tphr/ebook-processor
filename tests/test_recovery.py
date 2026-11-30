@@ -19,6 +19,7 @@ from ebook_processor import llm, prompts
 from ebook_processor.llm import (BackendCancelled, BackendError, Backends, ClaudeCodeBackend, CodexBackend, Connection,
                                  ScriptedBackend, _Halted, _transient, _with_retries, run_process)
 from ebook_processor.pipeline import Cancelled
+from ebook_processor.web import runs
 from ebook_processor.runner import default_backend, run_book
 from ebook_processor.settings import from_options
 from ebook_processor.web.server import Jobs
@@ -352,7 +353,6 @@ def test_the_app_ending_stops_its_runs_and_they_save_themselves_as_stopped(tmp_p
 def test_a_call_the_reader_waits_for_has_short_limits_and_the_look_at_the_tools_is_kept_a_minute(tmp_path, monkeypatch):
     """A check or a rewrite went through the backend of a run: half an hour for a call, and three more tries."""
     from ebook_processor import runner
-    from ebook_processor.web import server as web
     waiting, run = default_backend(from_options(), waiting=True), default_backend(from_options())
     assert (waiting.claude.timeout, waiting.claude.retries, waiting.codex.timeout, waiting.codex.retries) == (300.0, 1, 300.0, 1)
     assert (run.claude.timeout, run.claude.retries) == (1800.0, 3)
@@ -368,4 +368,4 @@ def test_a_call_the_reader_waits_for_has_short_limits_and_the_look_at_the_tools_
     assert first.claude.cancel is jobs.stopping and first.claude.timeout == 300.0
     jobs.looked.clear()
     assert jobs._backend(settings, ["draft"], waiting=False).claude.timeout == 1800.0 and looks[-1] == ("claude-a",)
-    assert web.default_backend is runner.default_backend
+    assert runs.default_backend is runner.default_backend   # the one the app asks for its backends

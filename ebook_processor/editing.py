@@ -27,7 +27,7 @@ from . import forms as qforms
 from . import pathway, prompts
 from .asking import Unusable, ask_with_retry, check_one
 from .llm import Backend, BackendError, Completion
-from .pipeline import (BookIndex, clean_text, kept, new_question, next_checkpoint, normal_question, question_problems,
+from .pipeline import (BookIndex, clean_text, kept, one_line, new_question, next_checkpoint, normal_question, question_problems,
                        sort_questions)
 from .store import now
 from .prep.checkpoints import plain_text_problem
@@ -59,8 +59,6 @@ def find_ephemeral(state: dict[str, Any], eid: Any) -> dict[str, Any]:
     raise EditError("no such ephemeral question")
 
 
-def _one_line(text: Any) -> str:
-    return clean_text(text).replace("\n", " ")
 
 
 def section_of(state: dict[str, Any], sid: Any) -> dict[str, Any]:
@@ -97,9 +95,9 @@ def _wording(raw: dict[str, Any], inside: set[str], supporting: list[str]) -> di
     is not open, ``form`` with its members."""
     members = raw.get("form") if isinstance(raw.get("form"), dict) else {}
     if isinstance(members.get("choices"), list):
-        members = {**members, "choices": [clean_text(c).replace("\n", " ") for c in members["choices"]]}
+        members = {**members, "choices": [one_line(c) for c in members["choices"]]}
     if isinstance(members.get("accept"), list):
-        members = {**members, "accept": [a for a in (clean_text(a).replace("\n", " ") for a in members["accept"]) if a]}
+        members = {**members, "accept": [a for a in (one_line(a) for a in members["accept"]) if a]}
     q = {"prompt": clean_text(raw.get("question")), "answer": clean_text(raw.get("answer")),
          "supporting_paragraphs": supporting, **qforms.members(members)}
     wrong = question_problems(q, inside)
@@ -176,7 +174,7 @@ def edit(state: dict[str, Any], book: Book, qid: str, raw: dict[str, Any]) -> di
                      "form": {**qforms.members(q), **members}}, {b.ref for b in blocks},
                     _passage(raw.get("supporting_paragraphs"), inside, q["supporting_paragraphs"]))
     if "accounts_for" in raw or "cue" in raw:  # the pathway: the evidence a good answer accounts for, and the cue
-        more = pathway.extras({"accounts_for": raw.get("accounts_for", q.get("accounts_for")), "cue": raw.get("cue", q.get("cue"))}, _one_line)
+        more = pathway.extras({"accounts_for": raw.get("accounts_for", q.get("accounts_for")), "cue": raw.get("cue", q.get("cue"))}, one_line)
         more.update(reasoning=q.get("reasoning", ""), earlier_paragraphs=list(q.get("earlier_paragraphs") or []))
         wrong = pathway.extras_problems({**made, **more}, set(more["earlier_paragraphs"]), plain_text_problem)
         if wrong:
@@ -353,7 +351,7 @@ def rewrite(backend: Backend, book: Book, state: dict[str, Any], qid: str, wish:
     the result also has ``accounts_for`` and ``cue``, as the rewrite needs them."""
     check = next((c for c in pathway.ephemeral(state) if c["id"] == qid), None)
     q = check or find(state, qid)
-    wish = clean_text(wish).replace("\n", " ")
+    wish = one_line(wish)
     if convert and check is None:
         raise EditError("Only a question asked while reading is rewritten in another kind.")
     if not wish and not convert:
@@ -386,7 +384,7 @@ def rewrite(backend: Backend, book: Book, state: dict[str, Any], qid: str, wish:
         wrong = question_problems(made, inside, only.forms)
         more: dict[str, Any] = {}
         if only.pathway:  # its reasoning and the earlier paragraphs it draws on stay as they are
-            given = pathway.extras(entry, _one_line)
+            given = pathway.extras(entry, one_line)
             given.update(reasoning=q.get("reasoning", ""), earlier_paragraphs=list(q.get("earlier_paragraphs") or []))
             if not given["reasoning"]:
                 given["cue"] = None

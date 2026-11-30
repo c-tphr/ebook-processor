@@ -83,6 +83,11 @@ def clean_text(value: Any) -> str:
     return "\n".join(line for line in lines if line)
 
 
+def one_line(value: Any) -> str:
+    """``clean_text`` on one line: a label, a reason, a choice."""
+    return clean_text(value).replace("\n", " ")
+
+
 # --------------------------------------------------------------------------
 # The book, indexed
 
@@ -214,11 +219,9 @@ def normal_question(raw: Any) -> dict[str, Any]:
             seen.append(r.strip())
     prompt = clean_text(raw.get("prompt"))
     return {"prompt": prompt, "answer": clean_text(raw.get("answer")), "supporting_paragraphs": seen,
-            **qforms.from_model(raw, prompt, lambda text: clean_text(text).replace("\n", " "))}
+            **qforms.from_model(raw, prompt, one_line)}
 
 
-def _one_line(text: Any) -> str:
-    return clean_text(text).replace("\n", " ")
 
 
 def auto_label(blocks: list[Block]) -> str:
@@ -280,7 +283,7 @@ def check_part(data: Any, groups: list[tuple[SpineDoc, list[Block]]], may_stop_e
         span = blocks[f[1] : last[1] + 1]
         entry: dict[str, Any] = {"chapter_href": sd.href, "first_paragraph": first_ref, "last_paragraph": last_ref}
         if r.get("kind") == "excluded":
-            reason = clean_text(r.get("reason")).replace("\n", " ")
+            reason = one_line(r.get("reason"))
             if exclusion_category(reason) is None:
                 structural.append(f"{name}: the reason of an excluded range must start with 'Front matter:', "
                                   "'Back matter:' or 'Editorial matter:' (text of any other kind gets a section)")
@@ -293,13 +296,13 @@ def check_part(data: Any, groups: list[tuple[SpineDoc, list[Block]]], may_stop_e
                 if block.placement == "none":
                     structural.append(f"{name}: a section cannot {side} at {block.ref} (a <{block.element.local}> "
                                       "that takes no marker); move the boundary by one paragraph")
-            label = clean_text(r.get("label")).replace("\n", " ") or auto_label(span)
+            label = one_line(r.get("label")) or auto_label(span)
             inside = {b.ref for b in span}
             given = r.get("prompts") if isinstance(r.get("prompts"), list) else []
             questions = [normal_question(q) for q in given]
             if settings.pathway:
                 for k, q in enumerate(questions):
-                    q.update(pathway.extras(given[k], _one_line), key=f"{first_ref}#{k + 1}")
+                    q.update(pathway.extras(given[k], one_line), key=f"{first_ref}#{k + 1}")
             # over the limit are the last ones, and of the graduated pathway the recall questions before a higher-order one
             over = set(sorted(range(len(questions)), key=lambda k: not questions[k].get("reasoning"))[settings.max_questions:])
             for k, q in enumerate(questions):
@@ -308,7 +311,7 @@ def check_part(data: Any, groups: list[tuple[SpineDoc, list[Block]]], may_stop_e
                                                f"{settings.max_questions} are allowed"))
                 more: list[str] = []
                 if settings.pathway:
-                    local = _one_line(given[k].get("key")) if isinstance(given[k], dict) else ""
+                    local = one_line(given[k].get("key")) if isinstance(given[k], dict) else ""
                     if local in local_keys:
                         more.append(f"the key {local!r} is used by another question; give each practice question its own")
                     elif local:
@@ -1282,7 +1285,7 @@ def read_revisions(reply: Any, wanted: dict[str, tuple[dict[str, Any], set[str]]
         if ephemeral:
             flaws += pathway.brief_problems(q)
         elif with_pathway:  # of the earlier paragraphs, a revision can keep those the question had: it was shown no others
-            q.update(pathway.extras(entry, _one_line))
+            q.update(pathway.extras(entry, one_line))
             flaws += pathway.extras_problems(q, set(old.get("earlier_paragraphs") or []), cp.plain_text_problem)
         if flaws:
             problems += [f"{qid}: {f}" for f in flaws]

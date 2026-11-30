@@ -85,7 +85,7 @@ class WebApp:
         self.server, self.data, self.script = server, data, script
         self.port: int = server.server_address[1]
         self.url = f"http://127.0.0.1:{self.port}"
-        self.jobs: web.Jobs = server.RequestHandlerClass.jobs
+        self.jobs: web.Jobs = server.jobs
         self.notes_folder = data.parent / web.NOTES_FOLDER
         self._closed = False
         # A short poll: shutdown() waits for it, and the tests close an app many times

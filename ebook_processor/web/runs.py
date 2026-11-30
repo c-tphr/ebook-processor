@@ -36,6 +36,23 @@ from .common import DISK_FULL, EVENTS_KEPT, WAITING, ApiError, _is_epub, disk_fu
 # whole rule is in ``Jobs.__init__`` (server.py).
 
 
+class Unlocked:
+    """A backend that refuses to be asked while the calling thread holds the library's lock: the second half of the
+    lock rule (no model under the library's lock), held as ``booked`` holds the first. Everything else is the
+    backend's."""
+
+    def __init__(self, backend: Any, lock: Any):
+        self.backend, self.lock = backend, lock
+
+    def complete(self, *args: Any, **kwargs: Any) -> Any:
+        if self.lock.held():
+            raise RuntimeError("a model was asked while the library's lock is held: the lock is for moments only")
+        return self.backend.complete(*args, **kwargs)
+
+    def __getattr__(self, name: str) -> Any:
+        return getattr(self.backend, name)
+
+
 class Runs:
     """What ``Jobs`` does to add a book and to run it (see runner.py, steer.py and sources/)."""
 
@@ -48,13 +65,13 @@ class Runs:
         the calls the short limits of a request the reader waits for; a set ``cancel``, or the end of the app,
         gives them up."""
         if self.backend_factory:
-            return self.backend_factory(settings)
+            return Unlocked(self.backend_factory(settings), self.lock)
         models = tuple(sorted(set(models_for(settings, roles))))
         backend = default_backend(settings, progress, cancel or self.stopping, waiting)
         if time.monotonic() - self.looked.get(models, float("-inf")) > 60:
             backend.check_available(list(models))
             self.looked[models] = time.monotonic()
-        return backend
+        return Unlocked(backend, self.lock)
 
     def _asked(self, call: Any) -> Any:
         try:
@@ -272,6 +289,15 @@ class Runs:
                     del self.held[token]
                 raise ApiError(HTTPStatus.GONE, "the app no longer holds this file; choose it again", code="held_gone")
             return entry
+
+    def look_epub(self, name: str, data: bytes) -> dict[str, Any]:
+        """What the Add form shows of an EPUB before anything is run: its length and its chapters, and when the
+        same file was added before."""
+        try:
+            book = load_book_bytes(data, _safe_name(name))
+        except EpubError as exc:
+            raise ApiError(HTTPStatus.BAD_REQUEST, f"This file cannot be read as an EPUB: {exc}") from exc
+        return {**_looked(book, book.title or stem_of(name)), "type": "book", "seen_before": self.added_before(data)}
 
     def look_held(self, token: Any, split_how: str, whole: Any = None) -> dict[str, Any]:
         """A held file converted again, with another choice for its chapters or for how much of a page is taken."""

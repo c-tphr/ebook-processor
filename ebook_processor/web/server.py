@@ -22,7 +22,6 @@ import json
 import mimetypes
 import os
 import threading
-import time  # noqa: F401  kept for the tests, which reach the module as server.time
 import webbrowser
 from http import HTTPStatus
 from concurrent.futures import ThreadPoolExecutor
@@ -35,22 +34,17 @@ import urllib.parse
 from urllib.parse import parse_qs, unquote, urlparse
 
 from .. import __version__, notes, reading, runner, running
-from .. import highlight_questions as hq  # noqa: F401  kept for the tests, which reach the module as server.hq
-from .. import srs  # noqa: F401  kept for the tests, which reach the module as server.srs
 from .. import steer as steering
 from ..llm import BackendError, ClaudeCodeBackend, CodexBackend, available_models
 from ..outputs import BUILDING, stem_of
 from ..store import remove_old_temporary
 from ..prompts import CRITERIA_WORDS
-from ..prep.epub import EpubError, load_book_bytes
-from ..runner import default_backend  # noqa: F401  kept for the tests, which look for it here
-from ..runner import PipelineError, review_data
+from ..runner import PipelineError
 from ..settings import DENSITIES, MAX_QUESTIONS, Settings, SettingsError, from_options
 from ..vault import Conflict, Vault
 from . import library_entry
-from .common import JOB_ID_RE  # noqa: F401  (the tests take it from here)
 from ..errors import UserError
-from .common import DISK_FULL, INSUFFICIENT_STORAGE, NOTES_FOLDER, WAITING, ApiError, Turn, answer_for, disk_full, fault, _is_epub, _looked, _safe_name, _split_how, estimate, home_path
+from .common import DISK_FULL, INSUFFICIENT_STORAGE, NOTES_FOLDER, WAITING, ApiError, Turn, answer_for, disk_full, fault, _is_epub, _split_how, estimate, home_path
 from .library import Library, LibraryLock
 from .notes_folder import NotesFolder
 from .questions import Questions
@@ -87,15 +81,6 @@ LOCAL_HOSTS = {"localhost", "127.0.0.1", "[::1]", "::1"}
 CSRF_HEADER = "X-Ebook-Processor"  # a page of another site cannot send this header, so it cannot start runs
 
 
-def look(name: str, data: bytes) -> dict[str, Any]:
-    """What the Add form shows of an EPUB before anything is run: its length and its chapters."""
-    try:
-        book = load_book_bytes(data, _safe_name(name))
-    except EpubError as exc:
-        raise ApiError(HTTPStatus.BAD_REQUEST, f"This file cannot be read as an EPUB: {exc}") from exc
-    return {**_looked(book, book.title or stem_of(name)), "type": "book"}
-
-
 class Jobs(Library, Runs, Study, Questions, NotesFolder):
     """The runs on disk, and the one worker thread that processes them in turn.
 
@@ -116,7 +101,9 @@ class Jobs(Library, Runs, Study, Questions, NotesFolder):
         # (``self.booked(id)``) guards its run and its built files: an edit, a rebuild and a download that must
         # rebuild first follow one another. THE ORDER: a book's lock is taken first, the library's lock second. A
         # thread that holds the library's lock must not ask for a book's lock; ``booked`` refuses it, so a wrong
-        # order fails at once and cannot become a deadlock that shows once a year.
+        # order fails at once and cannot become a deadlock that shows once a year. No model is asked under the
+        # library's lock either: a backend of ``_backend`` refuses to be (``runs.Unlocked``). The notes folder's lock
+        # (``Vault.lock``) is taken last: nothing of the library is asked for under it, and no model is asked under it.
         self.lock = LibraryLock()
         self.book_locks: dict[str, threading.RLock] = {}
         self._book_locks = threading.Lock()   # guards the dictionary above
@@ -424,14 +411,14 @@ class Handler(BaseHTTPRequestHandler):
                 data = self.upload()
                 name = (query.get("name") or ["book.epub"])[0]
                 if _is_epub(name, data):
-                    return self.send_json({**look(name, data), "seen_before": jobs.added_before(data)})
+                    return self.send_json(jobs.look_epub(name, data))
                 return self.send_json(jobs.look_source(name, data, _split_how((query.get("split") or [""])[0])))
             case ("POST", ["look", "local"]):
                 request = self.json_body()
                 path = self.local_file(request)
                 data = path.read_bytes()
                 if _is_epub(path.name, data):
-                    return self.send_json({**look(path.name, data), "seen_before": jobs.added_before(data)})
+                    return self.send_json(jobs.look_epub(path.name, data))
                 return self.send_json(jobs.look_source(path.name, data, _split_how(request.get("split")), folder=path.parent))
             case ("POST", ["look", "held"]):
                 request = self.json_body()
@@ -457,11 +444,7 @@ class Handler(BaseHTTPRequestHandler):
                 jobs.cancel(job_id)
                 return self.send_json({"ok": True})
             case ("POST", ["jobs", job_id, "continue"]):
-                jobs.get(job_id)
-                jobs._ours(job_id)
-                if jobs.get(job_id)["status"] not in library_entry.CONTINUABLE:
-                    raise ApiError(HTTPStatus.CONFLICT, "this run cannot be continued")
-                jobs.start(job_id)
+                jobs.continue_run(job_id)
                 return self.send_json({"ok": True})
             # The path ``reading`` has two meanings, and they differ. POST, here, answers the model's reading of
             # what the reader wants from the book, while its run waits. GET and PUT, under "reading" below, are the
@@ -475,26 +458,12 @@ class Handler(BaseHTTPRequestHandler):
             case ("PUT", ["jobs", job_id, "steer"]):
                 return self.send_json(jobs.set_steer(job_id, self.json_body()))
             case ("GET", ["jobs", job_id, "review"]):
-                if jobs.get(job_id)["status"] != "done" or jobs.imported(jobs.get(job_id)):
-                    raise ApiError(HTTPStatus.CONFLICT, "this book has no finished run to review")
-                try:
-                    return self.send_json(review_data(jobs.folder(job_id)))
-                except PipelineError as exc:
-                    raise ApiError(HTTPStatus.BAD_REQUEST, str(exc)) from exc
+                return self.send_json(jobs.review(job_id))
             case ("POST", ["jobs", job_id, "rebuild"]):
                 request = self.json_body()
                 return self.send_json(jobs.rebuild(job_id, request.get("removed"), request.get("cards"), request.get("preview")))
             case ("GET", ["jobs", job_id, "files", name]):
-                job = jobs.get(job_id)
-                folder = jobs.folder(job_id)
-                stem = stem_of(job["file"])
-                path = folder / name
-                if Path(name).name != name or not name.startswith(stem + ".") or path.parent != folder \
-                        or path.is_symlink() or not path.is_file():
-                    raise ApiError(HTTPStatus.NOT_FOUND, "no such file")
-                if job.get("exports_stale") and name.endswith((".anki.apkg", ".cards.tsv", ".questions.json")):
-                    jobs.fresh_exports(job_id)  # questions from highlights changed since the files were written
-                return self.send_file(path, download=True)
+                return self.send_file(jobs.file_for(job_id, name), download=True)
 
             # ---- a book's questions (the editor)
 
@@ -758,6 +727,11 @@ class AppServer(ThreadingHTTPServer):
     if os.name == "nt":
         allow_reuse_address = False
 
+    @property
+    def jobs(self) -> "Jobs":
+        """The library this server answers for."""
+        return self.RequestHandlerClass.jobs
+
     def server_bind(self) -> None:
         if os.name == "nt":
             self.socket.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
@@ -829,7 +803,7 @@ def serve(data: Path, host: str, port: int, open_browser: bool, notes_folder: Pa
         presence.stop()
         raise
     port = server.server_address[1]
-    library: Jobs = server.RequestHandlerClass.jobs
+    library: Jobs = server.jobs
     presence.on_other = library.seen_elsewhere
     presence.start()
     if notes_folder is not None:

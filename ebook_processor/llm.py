@@ -42,7 +42,14 @@ from .errors import UserError
 
 
 class BackendError(UserError, RuntimeError):
-    """A call to a model failed for good (after retries)."""
+    """A call to a model failed for good (after retries), or one try of it failed. ``transient``: the try may be
+    made again, at most ``most`` more times (None: as many as the caller allows). ``spent``: what the failed try
+    cost, as far as the tool said. ``failed``: what every failed try of a call given up cost."""
+
+    transient: bool = False
+    most: int | None = None
+    spent: "Completion | None" = None
+    failed: "list[Completion]" = []  # never changed in place: a call given up is given a list of its own
 
 
 class UsageLimitError(BackendError):
@@ -346,25 +353,26 @@ def _with_retries(tool: str, role: str, retries: int, backoff: tuple[float, ...]
         except (UsageLimitError, BackendUnavailable, BackendCancelled):
             raise
         except BackendError as exc:
-            if getattr(exc, "spent", None) is not None:
+            if exc.spent is not None:
                 failed.append(exc.spent)
-            if not getattr(exc, "transient", False):
-                exc.failed = failed  # type: ignore[attr-defined]
+            if not exc.transient:
+                exc.failed = failed
                 raise
-            last, most = str(exc), getattr(exc, "most", retries)
+            last, most = str(exc), exc.most if exc.most is not None else retries
         if link is not None and link.down():
             link.wait(cancel, None if sleep is time.sleep else sleep)
             continue
         attempt += 1
         if attempt > min(retries, most):
             gave_up = BackendError(f"{tool} did not answer the {role} request after {attempt} attempts: {last}")
-            gave_up.failed = failed  # type: ignore[attr-defined]
+            gave_up.failed = failed
             raise gave_up
         pause(backoff[min(attempt - 1, len(backoff) - 1)])
 
 
 _LIMIT_RE = re.compile(r"usage limit|hit your limit|limit reached|out of extra usage|quota", re.I)
 _RATE_RE = re.compile(r"\brate\b|rate.?limit|too many requests", re.I)  # a short limit of requests: not the plan's
+_RATE_LIMIT_RE = re.compile(r"rate.?limit\w*(?: (?:was |is |has been )?reached)?", re.I)  # "Rate limit reached"
 _STRUCTURED_RE = re.compile(r"structured.?output", re.I)  # its reply did not fit the schema: one more try at most
 _OLD_RE = re.compile(r"unknown option|unrecognized option|unexpected argument", re.I)
 _TRANSIENT_RE = re.compile(r"overloaded|rate.?limit|timed? ?out|timeout|connection|temporarily|\b5\d\d\b|ECONNRESET|socket", re.I)
@@ -546,14 +554,14 @@ class ClaudeCodeBackend:
         if result.get("is_error") or proc.returncode != 0:
             exc = self._classify(str(result.get("result") or result.get("subtype") or proc.stderr.strip()[-600:]),
                                  result.get("api_error_status"), self.version)
-            exc.spent = made  # type: ignore[attr-defined]  # a failed try is paid for too
+            exc.spent = made  # a failed try is paid for too
             raise exc
         data = result.get("structured_output")
         if not isinstance(data, dict):
             data = extract_json(str(result.get("result") or ""))
         if data is None:
             exc = _transient("the reply held no JSON object")
-            exc.spent = made  # type: ignore[attr-defined]
+            exc.spent = made
             raise exc
         made.data = data
         return made
@@ -566,10 +574,10 @@ class ClaudeCodeBackend:
         if _OLD_RE.search(message):
             return BackendUnavailable(f"Claude Code{' ' + version if version else ''} is too old for this tool. Update it "
                                       f"(`claude update`, or `brew upgrade claude-code`) and try again. ({message})")
-        if _RATE_RE.search(message):  # before the plan's own words: "Rate limit reached" is a short wait
-            return _transient(message)
-        if _LIMIT_RE.search(message):
+        if _plan_limit(message):
             return UsageLimitError(f"Claude's usage limit is reached ({message}).")
+        if _RATE_RE.search(message):
+            return _transient(message)
         if _STRUCTURED_RE.search(message):
             return _transient(message, most=1)
         if _TRANSIENT_RE.search(message) or status in (429, 500, 502, 503, 529):
@@ -580,10 +588,14 @@ class ClaudeCodeBackend:
 def _transient(message: str, most: int | None = None) -> BackendError:
     """A failure that may pass: the call is made again. ``most``: how many more tries this kind is worth."""
     exc = BackendError(message)
-    exc.transient = True  # type: ignore[attr-defined]
-    if most is not None:
-        exc.most = most  # type: ignore[attr-defined]
+    exc.transient, exc.most = True, most
     return exc
+
+
+def _plan_limit(message: str) -> bool:
+    """Whether a message of Claude Code says that the plan's limit is reached, whatever else it holds. Only the
+    words of a rate limit ("Rate limit reached", a short wait) are not the plan's."""
+    return bool(_LIMIT_RE.search(_RATE_LIMIT_RE.sub(" ", message)))
 
 
 _CODEX_LIMIT_RE = re.compile(r"usage limit|usage_limit|out of credits|purchase more credits|quota", re.I)
@@ -827,16 +839,23 @@ class CodexBackend:
                 noticed = str(event.get("message") or "")
             elif event.get("type") == "item.completed" and item.get("type") == "agent_message" and not answer.strip():
                 answer = str(item.get("text") or "")
+        # Codex says no price: a try is counted with the tokens it reported, and its cost is not known (priced).
+        made = Completion(data={}, model=f"codex:{model}" if model else "codex (its default model)",
+                          input_tokens=int(usage.get("input_tokens") or 0), output_tokens=int(usage.get("output_tokens") or 0),
+                          seconds=seconds, priced=False)
         if failed or proc.returncode != 0 or not answer.strip():
             message = failed or noticed or (proc.stderr or "").strip()[-600:] \
                 or f"Codex exited with status {proc.returncode} and no answer"
-            raise self._classify(message)
+            exc = self._classify(message)
+            exc.spent = made
+            raise exc
         data = extract_json(answer)
         if data is None:
-            raise _transient("the reply held no JSON object")
-        return Completion(data=data, model=f"codex:{model}" if model else "codex (its default model)",
-                          input_tokens=int(usage.get("input_tokens") or 0), output_tokens=int(usage.get("output_tokens") or 0),
-                          seconds=seconds, priced=False)
+            exc = _transient("the reply held no JSON object")
+            exc.spent = made
+            raise exc
+        made.data = data
+        return made
 
     @staticmethod
     def _classify(message: str) -> BackendError:

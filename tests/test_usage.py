@@ -81,7 +81,35 @@ def test_the_cost_of_a_failed_try_is_kept_when_the_call_is_made_again_or_given_u
     except BackendError:
         pass
     kept = json.loads((tmp_path / usage.FILE).read_text(encoding="utf-8"))["days"][dt.date.today().isoformat()]["rewrite"]
-    assert kept["calls"] == 1 and kept["failed"] == 1 and kept["cost_usd"] == 0.1
+    assert kept["calls"] == 0 and kept["cost_usd"] == 0.0                     # no answer came: the totals are of answers
+    assert kept["failed"] == {"calls": 1, "cost_usd": 0.1, "input_tokens": 0, "output_tokens": 0}
+
+
+def test_a_failed_try_is_counted_in_one_way_in_a_run_and_in_the_library(tmp_path):
+    """S4, J9: the totals are the calls that gave an answer; the failed tries are apart, in the run's state and in
+    the library's usage.json alike."""
+    tried = Completion(data={}, cost_usd=0.25, input_tokens=40, output_tokens=2)
+    first = {"left": 1}
+
+    class Failing(ScriptedBackend):
+        def complete(self, **asked):
+            got = super().complete(**asked)
+            if first["left"]:
+                first["left"] -= 1
+                got.failed = [tried]
+            return got
+    script = Script()
+    run_book(FIXTURE, tmp_path / "out", SHORT, backend=Failing(script.reply))
+    run = state_of(tmp_path / "out")["usage"]
+
+
+    class Answering:
+        def complete(self, **asked):
+            return Completion(data={"ok": True}, cost_usd=0.02, input_tokens=10, output_tokens=1, failed=[tried])
+    usage.Counted(Answering(), tmp_path).complete(role="draft", system="", prompt="", schema={})
+    kept = json.loads((tmp_path / usage.FILE).read_text(encoding="utf-8"))["days"][dt.date.today().isoformat()]["draft"]
+    assert kept["failed"] == run["failed"] == {"calls": 1, "cost_usd": 0.25, "input_tokens": 40, "output_tokens": 2}
+    assert (kept["calls"], kept["cost_usd"], kept["input_tokens"]) == (1, 0.02, 10)   # the failed try is not in the totals
 
 
 def test_a_call_outside_a_run_is_counted_in_the_library_by_day_and_role(tmp_path):

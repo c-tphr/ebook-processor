@@ -34,6 +34,8 @@ CLAUDE = [  # (message, the status Claude Code reports, what it must give)
     ("API Error: 429 rate_limit_error", None, TRANSIENT),
     ("You've hit your limit · resets 5pm (Europe/Budapest)", 429, LIMIT),
     ("Claude AI usage limit reached|1764432000", None, LIMIT),
+    ("You've hit your usage limit. At this rate it resets at 5pm.", None, LIMIT),        # "rate" is not a rate limit
+    ("Claude usage limit reached; upgrade for a higher rate", 429, LIMIT),
     ("You're out of extra usage", None, LIMIT),
     ("error_max_structured_output_retries", None, TRANSIENT),
     ("API Error: 529 Overloaded", 529, TRANSIENT),

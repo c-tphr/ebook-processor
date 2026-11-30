@@ -22,7 +22,7 @@ The library is the folder `--data` names (by default `~/ebook-processor-runs`).
 | --- | --- | --- | --- |
 | `reader-settings.json` | The saved settings: the Add form's choices (`add_...`), the reader's wishes (`steer_about`, `steer_style`, `steer_confirm`), the notes folder, the look of the pages and the other choices of Settings | The app (`Library.ui_settings`), the command `defaults` | None: one object of names and values. A name the tool does not know is kept |
 | `terminal.json` | The mark of a command that works in the library by itself: its process number and the port of its own server | A command (`client.open_library`) | None. Removed when the command ends |
-| `usage.json` | The calls to the models made outside a run (a rewrite, one check, a question on a highlight, the notes folder's help), by day and role, with the tries that failed | The app (`usage.py`) | 1 |
+| `usage.json` | The calls to the models made outside a run (a rewrite, one check, a question on a highlight, the notes folder's help), by day and role; the tries that failed apart from the totals | The app (`usage.py`) | 2 |
 | `notes-practice/questions.json` | The questions made from notes of the notes folder | The app (`assist.py`) | 1 |
 | `notes-practice/srs.json` | The Practice cards of those questions | The app (`srs.py`) | 1 |
 | `<book id>/` | One folder per book of the library: see below | | |

@@ -447,7 +447,7 @@ def new_state(book: Book, settings: Settings, steer: Steer | None = None,
         "next": {"section": 1, "checkpoint": 1},
         "exclusions_reviewed": False,
         "warnings": [],
-        "usage": {**_totals(), "by_role": {}, "models": {}, "again": [], "longest_seconds": 0.0, "failed": _failed()},
+        "usage": {**_totals(), "by_role": {}, "models": {}, "again": [], "longest_seconds": 0.0, "failed": failed_totals()},
     }
 
 
@@ -470,21 +470,25 @@ def load_state(work: Path) -> dict[str, Any] | None:
     return state
 
 
-def _failed() -> dict[str, Any]:
+def failed_totals() -> dict[str, Any]:
     """The tries of calls that failed and were made again, or given up: what they cost as far as the tool said."""
     return {"calls": 0, "cost_usd": 0.0, "input_tokens": 0, "output_tokens": 0}
 
 
 def count_failed(usage: dict[str, Any], tries: list[Completion]) -> None:
-    """Add failed tries of a call to a run's ``failed`` (a run of an older version has none yet)."""
+    """Add failed tries of a call to a run's ``failed`` (a run of an older version has none yet), or to a day's
+    counts of ``usage.json``. A try whose cost the tool did not say (Codex) is counted in ``unpriced``, which is
+    there only once there is one."""
     if not tries:
         return
-    failed = usage.setdefault("failed", _failed())
+    failed = usage.setdefault("failed", failed_totals())
     for t in tries:
         failed["calls"] += 1
         failed["cost_usd"] = round(failed["cost_usd"] + t.cost_usd, 6)
         failed["input_tokens"] += t.input_tokens
         failed["output_tokens"] += t.output_tokens
+        if not t.priced:
+            failed["unpriced"] = failed.get("unpriced", 0) + 1
 
 
 def count_call(usage: dict[str, Any], role: str, completion: Completion) -> None:
@@ -518,9 +522,11 @@ def add_usage(usage: dict[str, Any], other: dict[str, Any]) -> None:
         seen = usage.setdefault("instructions", {})
         seen[version] = seen.get(version, 0) + n
     usage.setdefault("again", []).extend(other.get("again", []))
-    failed = usage.setdefault("failed", _failed())
+    failed = usage.setdefault("failed", failed_totals())
     for key in ("calls", "input_tokens", "output_tokens"):
         failed[key] += other.get("failed", {}).get(key, 0)
+    if other.get("failed", {}).get("unpriced"):
+        failed["unpriced"] = failed.get("unpriced", 0) + other["failed"]["unpriced"]
     failed["cost_usd"] = round(failed["cost_usd"] + other.get("failed", {}).get("cost_usd", 0.0), 6)
     for role, per in other.get("by_role", {}).items():
         add(usage["by_role"].setdefault(role, _totals()), per)
@@ -648,7 +654,7 @@ class Run:
             raise Cancelled() from None
         except BackendError as exc:  # given up: what its tries cost is still the run's
             with self.lock:
-                count_failed(self.state["usage"], getattr(exc, "failed", []))
+                count_failed(self.state["usage"], exc.failed)
             raise
         with self.lock:
             count_call(self.state["usage"], role, completion)

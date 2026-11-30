@@ -464,8 +464,17 @@ def _retry_rows(u: dict[str, Any]) -> list[tuple[str, str]]:
     if "failed" in u:
         f = u["failed"]
         rows.append(("Tries that failed and were made again", "none" if not f["calls"] else
-                     f"{f['calls']} ({f['input_tokens']:,} tokens in, {f['output_tokens']:,} out; about ${f['cost_usd']:.2f} at API list prices)"))
+                     f"{f['calls']} ({f['input_tokens']:,} tokens in, {f['output_tokens']:,} out; {_failed_cost(f)})"))
     return rows
+
+
+def _failed_cost(f: dict[str, Any]) -> str:
+    """What failed tries cost. A tool that says no price (Codex) leaves it not known for its tries."""
+    unknown = f.get("unpriced", 0)
+    if unknown >= f["calls"]:
+        return "what they cost is not known"
+    said = f"about ${f['cost_usd']:.2f} at API list prices"
+    return said + (f"; the cost of {unknown} of them is not known" if unknown else "")
 
 
 def load_report(out_dir: Path, source_file: str) -> dict[str, Any] | None:

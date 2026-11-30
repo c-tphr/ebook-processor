@@ -202,10 +202,15 @@ function compose() {
 // Each page keeps its own frame and its own classes: `css` names the classes of the box (`box`), the row of buttons
 // (`row`), the two buttons (`save`, `cancel`) and the line of a refusal (`error`). A refused save leaves the form as
 // it is, says the sentence under it, and gives the keyboard back to the field (the rule of E1).
+// One send at a time (Enter in a field sends too), and the buttons come back also when the work throws.
 function sending(buttons, line, focus, work) {
+  let busy = false;
   return async (...args) => {
+    if (busy) return;
+    busy = true;
     for (const b of buttons) b.disabled = true;
-    const failed = await work(...args);
+    let failed;
+    try { failed = await work(...args); } catch (e) { failed = e.message || String(e); } finally { busy = false; }
     if (!buttons[0].isConnected) return;
     for (const b of buttons) b.disabled = false;
     line.textContent = failed || ""; line.hidden = !failed;

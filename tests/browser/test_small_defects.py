@@ -114,3 +114,29 @@ def test_a_placeholder_is_as_readable_as_the_other_quiet_text(page: Page, book: 
 def test_each_word_count_says_what_it_counts(page: Page, book: App):
     page.goto(f"{book.url}/#/run/{book.id}")
     expect(page.locator(".kv", has_text="Words in the whole file")).to_have_count(1)
+
+
+def test_a_wish_is_sent_once_and_a_send_that_throws_gives_the_buttons_back(page: Page, book: App):
+    """S11: Enter in the wish field sent again while a send was under way, and a send that threw left Save and
+    Cancel disabled."""
+    page.goto(f"{book.url}/#/")
+    page.locator("#app h1").wait_for()
+    page.evaluate("""() => {
+        window.sent = 0;
+        let release;
+        window.held = new Promise((r) => { release = r; });
+        window.release = release;
+        const w = QForms.wish({ onSend: async () => { window.sent += 1; await window.held; throw new Error("The model could not be asked."); },
+                                onCancel: () => {}, placeholder: "a wish", fieldId: "w-field" });
+        document.body.append(w.el);
+    }""")
+    field = page.locator("#w-field")
+    field.fill("Shorter, please")
+    field.press("Enter")
+    field.press("Enter")                                                     # while the first is under way
+    page.evaluate("() => window.release()")
+    row = field.locator("..")
+    expect(row.get_by_role("button", name="Write it")).to_be_enabled()
+    expect(row.get_by_role("button", name="Cancel")).to_be_enabled()
+    assert page.evaluate("() => window.sent") == 1
+    expect(row.locator("xpath=../p[@role='alert']")).to_have_text("The model could not be asked.")

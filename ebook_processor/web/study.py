@@ -324,7 +324,7 @@ class Study:
             at = f"{srs.day(today)}T{_dt.datetime.now().strftime('%H:%M:%S')}"
             srs.answer(card, remembered, today, self.srs_settings(), at, "review", text)
             write_json(folder / srs.FILE, store, sync=True)
-            self.last_answer = {"job": job_id, "pid": pid, "card": before, "day": srs.day(today)}
+            self.last_answer = {"job": job_id, "pid": pid, "card": before, "after": copy.deepcopy(card), "day": srs.day(today)}
             again = card["again"] or card["state"] == "new" or card["due"] == srs.day(today)
             return {"remembered": remembered, "interval": None if again else round(card["interval"], 1),
                     "due": None if again else card["due"], "again": again}
@@ -336,7 +336,8 @@ class Study:
 
     def practice_undo(self) -> tuple[str, str]:
         """Put the card of the last answer back as it was before it. Once only, and only on the day it was given:
-        the schedule's day would no longer fit."""
+        the schedule's day would no longer fit. Not when the card changed since (an answer at a checkpoint was
+        taken into it): that answer would be lost."""
         with self.lock:
             if not self.can_undo():
                 self.last_answer = None
@@ -344,6 +345,8 @@ class Study:
             last, self.last_answer = self.last_answer, None
             folder = self.data / assist.FOLDER if last["job"] == assist.DECK else self.folder(last["job"])
             store = srs.load(folder)
+            if store["cards"].get(last["pid"]) != last["after"]:
+                raise UserError("This card changed since. Nothing was taken back.", status=409)
             store["cards"][last["pid"]] = last["card"]
             write_json(folder / srs.FILE, store, sync=True)
         return last["job"], last["pid"]

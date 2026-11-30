@@ -522,6 +522,25 @@ def test_an_answer_is_taken_back_and_the_card_is_as_it_was(app):
     assert status == 409 and said["error"] == "There is nothing to take back."
 
 
+def test_an_answer_is_not_taken_back_when_the_card_changed_since(app):
+    """S5, J13: Undo put back a copy of the whole card, so an answer taken into the card in between (a checkpoint
+    met in the reader's tab) was lost without a word."""
+    call, clock = app
+    jid, _ = two_books(call)
+    met_at_its_checkpoint(call, jid, "c0001-p1", D)
+    practise_all(call, only=jid)
+    clock["today"] = D + dt.timedelta(days=60)
+    assert call("GET", f"/api/practice?job={jid}")[1]["card"]["id"] == "c0001-p1"
+    call("POST", "/api/practice/answer", json_body={"job": jid, "id": "c0001-p1", "remembered": False, "only": jid})
+    met_at_its_checkpoint(call, jid, "c0001-p1", D + dt.timedelta(days=60), grade="correct")   # in the reader's tab
+    call("GET", f"/api/practice?job={jid}")                                                   # taken into the card
+    cards = call.app.data / jid / "srs.json"
+    changed = json.loads(cards.read_text(encoding="utf-8"))["cards"]["c0001-p1"]
+    status, said = call("POST", "/api/practice/undo", json_body={"only": jid})
+    assert status == 409 and said["error"] == "This card changed since. Nothing was taken back."
+    assert json.loads(cards.read_text(encoding="utf-8"))["cards"]["c0001-p1"] == changed
+
+
 def test_undoing_a_new_card_gives_back_its_place_under_the_days_limit(app):
     call, _ = app
     jid, _ = two_books(call)

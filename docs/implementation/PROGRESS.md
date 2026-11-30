@@ -93,11 +93,12 @@ The two points of the first report are settled in D2's follow-up (f02a561). The 
 
 ## Tests that failed once in CI
 
-Each failed in one job of one run, in a test the package of that run did not touch, and passed in the runs before and after.
+Each failed in one job of one run, in a test the package of that run did not touch. The test of runs 149 and 157 has now failed twice in about ten runs; its cause is not known.
 
 | Run | Job | Test |
 | --- | --- | --- |
 | 149 (46315268429) | ubuntu-latest, Python 3.13 | `tests/test_running.py::test_two_commands_started_in_the_same_instant_take_turns` (one of the two commands ended with status 1) |
+| 157 (46326311321) | ubuntu-latest, Python 3.13 | `tests/test_running.py::test_two_commands_started_in_the_same_instant_take_turns` again: the second command ended with status 1 (the same test as run 149; nine other jobs of the run passed) |
 | 150 (46317137293) | webkit on macos-latest | `tests/browser/test_app.py::test_a_book_is_added_through_the_form_and_ends_up_with_its_files` (timed out waiting for the run's page) |
 
 Run 151 failed in Firefox on Windows on a test written in D2's follow-up; that test was mended (261a87e).

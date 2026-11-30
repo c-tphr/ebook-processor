@@ -7,3 +7,4 @@ dist/
 .venv/
 *-processed/
 node_modules/
+test-results/

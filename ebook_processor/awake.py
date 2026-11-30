@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import os
 import shutil
+import signal
 import subprocess
 import sys
 import threading
@@ -32,17 +33,27 @@ class Keeper:
 
 
 def _process(cmd: list[str]) -> Keeper | None:
+    """A program that holds the system awake while it runs (macOS, Linux). It is started in a process group of its
+    own, and the whole group is ended: ``systemd-inhibit`` runs its command (``sleep infinity``) as a child, which
+    would otherwise go on."""
     try:
-        proc = subprocess.Popen(cmd, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        proc = subprocess.Popen(cmd, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                                start_new_session=True)
     except OSError:
         return None
 
+    def end(how: int) -> None:
+        try:
+            os.killpg(proc.pid, how)
+        except OSError:
+            pass  # the group is gone already
+
     def stop() -> None:
-        proc.terminate()
+        end(signal.SIGTERM)
         try:
             proc.wait(timeout=5)
         except subprocess.TimeoutExpired:
-            proc.kill()
+            end(signal.SIGKILL)
     return Keeper(stop)
 
 

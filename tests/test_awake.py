@@ -3,7 +3,9 @@ replaced by a recorder: no test keeps the machine it runs on awake."""
 
 from __future__ import annotations
 
+import sys
 import threading
+import time
 
 import pytest
 
@@ -104,3 +106,34 @@ def test_each_system_is_asked_its_own_way(monkeypatch):
     monkeypatch.setattr(awake.shutil, "which", lambda name: None)
     assert awake.start() is None                                  # Linux without systemd-inhibit: nothing
 
+
+
+def ended(pid: int) -> bool:
+    """Whether a process is gone, or is a zombie that only waits to be reaped (Linux)."""
+    try:
+        with open(f"/proc/{pid}/stat", encoding="utf-8") as stat:
+            return stat.read().rsplit(")", 1)[1].split()[0] == "Z"
+    except OSError:
+        return True
+
+
+@pytest.mark.skipif(not sys.platform.startswith("linux"), reason="systemd-inhibit is Linux's; the test reads /proc")
+def test_a_keeper_and_the_program_it_started_both_end_at_the_release(tmp_path):
+    """S10: terminate() of systemd-inhibit could leave its child "sleep infinity" running."""
+    told = tmp_path / "child"
+    program = ("import pathlib, subprocess, sys, time\n"
+               "child = subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(600)'])\n"
+               f"pathlib.Path({str(told)!r}).write_text(str(child.pid))\n"
+               "time.sleep(600)\n")
+    keeper = awake._process([sys.executable, "-c", program])
+    for _ in range(200):
+        if told.exists() and told.read_text():
+            break
+        time.sleep(0.05)
+    child = int(told.read_text())
+    keeper.stop()
+    for _ in range(100):
+        if ended(child):
+            break
+        time.sleep(0.05)
+    assert ended(child)

@@ -182,31 +182,9 @@ class Study:
         today, settings, ids = self.today(), self.srs_settings(), self.practised()
         stamp = (today, sorted(settings.items()), tuple(
             (job_id, *(stamp_of(path) for path in (self.folder(job_id) / srs.FILE, self.folder(job_id) / notes.FILE,
-                                                 self.prepared(job_id)))) for job_id in ids), self.notes_deck_stamp())
-        return self.counted(("offered", only), stamp, lambda: self._offered(today, settings, ids, only))
-
-    def _offered(self, today: _dt.date, settings: dict[str, Any], ids: list[str], only: str | None) -> int:
-        lines, elsewhere = [], 0
-        for job_id in ids:
-            store = srs.load(self.folder(job_id))
-            if not store["cards"]:
-                continue
-            if only is not None and job_id != only:
-                elsewhere += srs.new_today(store, today)
-                continue
-            known = {p["id"] for c in self.book(job_id).data["checkpoints"] for p in c["prompts"]}
-            known |= hq.ids(notes.load(self.folder(job_id)))
-            lines.append((job_id, srs.deck_line(store, today, dict.fromkeys(known, 0), known)))
-        notes_cards = srs.load(self.data / assist.FOLDER)
-        if notes_cards["cards"]:
-            if only is None:
-                vault = self.vault()
-                with vault.lock:
-                    known = set(assist.practice_prompts(vault, assist.load(self.data)))
-                lines.append((assist.DECK, srs.deck_line(notes_cards, today, dict.fromkeys(known, 0), known)))
-            else:
-                elsewhere += srs.new_today(notes_cards, today)
-        return srs.join_lines(lines, today, settings["new_per_day"], elsewhere)["counts"]["offered"]
+                                                   self.folder(job_id) / reading.STATE_FILE, self.prepared(job_id))))
+            for job_id in ids), self.notes_deck_stamp())
+        return self.counted(("offered", only), stamp, lambda: self._decks(only, today, settings)[1]["counts"]["offered"])
 
     def save_srs_settings(self, raw: Any) -> dict[str, Any]:
         """Keep the practice settings a page sent, and give them back as they are kept."""
@@ -229,45 +207,52 @@ class Study:
                 write_json(folder / srs.FILE, store, sync=True)
         return store
 
-    def practice(self, only: str | None = None, first: tuple[str, str] | None = None) -> dict[str, Any]:
-        """What to practise now, across every book or in one: the counts and the next card. ``first``: a card to
-        show next when it is in the line (the one an Undo put back)."""
-        today, settings, ids = self.today(), self.srs_settings(), self.practised(only)
-        if only is not None and only not in ids:
-            self.get(only)
-            raise ApiError(HTTPStatus.CONFLICT, "this book cannot be practised yet")
-        stores = {}
-        decks: list[tuple[str, dict[str, Any], Any, dict[str, Any]]] = []
-        kept_notes = {}  # each book's notes.json, read once in a request
-        for job_id in ids:
+    def _decks(self, only: str | None, today: _dt.date,
+               settings: dict[str, Any]) -> tuple[list[tuple[str, dict[str, Any], Any, dict[str, Any], Any]], dict[str, Any]]:
+        """The decks Practice takes its cards from now, across every book or in one, and their line joined
+        (``srs.join_lines``): both the Practice page and the number on its button (``offered``) come from here.
+        Each deck is (its id, its cards, the book's manifest, its questions by id, the book's notes.json, read
+        once in a request); the cards made from notes have no manifest and no notes.json. The cards first take in
+        what the reader answered (``cards``), and the notes folder is read again for the cards made from notes."""
+        decks: list[tuple[str, dict[str, Any], Any, dict[str, Any], Any]] = []
+        for job_id in self.practised(only):
             store = self.cards(job_id)
             if not store["cards"]:
                 continue
-            kept_notes[job_id] = notes.load(self.folder(job_id))
+            marked = notes.load(self.folder(job_id))
             try:
-                manifest = self.manifest(job_id, kept_notes[job_id])
+                manifest = self.manifest(job_id, marked)
             except ApiError:
                 continue
             prompts = {p["id"]: (s, p) for s in manifest["sections"] for p in s["prompts"]}
-            prompts.update(hq.practice_prompts(manifest, kept_notes[job_id]))  # cards from highlights
-            decks.append((job_id, store, manifest, prompts))
+            prompts.update(hq.practice_prompts(manifest, marked))  # cards from highlights
+            decks.append((job_id, store, manifest, prompts, marked))
         if only is None:  # the cards made from notes are practised with those of the books
             store = srs.load(self.data / assist.FOLDER)
             if store["cards"]:
                 vault = self.vault()
                 vault.refresh()
                 with vault.lock:
-                    decks.append((assist.DECK, store, None, assist.practice_prompts(vault, assist.load(self.data))))
-        lines = []
-        for job_id, store, manifest, prompts in decks:
-            stores[job_id] = (store, manifest, prompts)
-            lines.append((job_id, srs.deck_line(store, today, {pid: n for n, pid in enumerate(prompts)}, set(prompts))))
+                    decks.append((assist.DECK, store, None, assist.practice_prompts(vault, assist.load(self.data)), None))
+        lines = [(job_id, srs.deck_line(store, today, {pid: n for n, pid in enumerate(prompts)}, set(prompts)))
+                 for job_id, store, _, prompts, _ in decks]
         elsewhere = 0  # Practice of one book: the new cards shown today in the others count against the limit too
         if only is not None and settings["new_per_day"] is not None:
             with self.lock:
                 others = [self.folder(j) for j in self.jobs if j != only] + [self.data / assist.FOLDER]
             elsewhere = sum(srs.new_today(srs.load(folder), today) for folder in others if (folder / srs.FILE).is_file())
-        joined = srs.join_lines(lines, today, settings["new_per_day"], elsewhere)
+        return decks, srs.join_lines(lines, today, settings["new_per_day"], elsewhere)
+
+    def practice(self, only: str | None = None, first: tuple[str, str] | None = None) -> dict[str, Any]:
+        """What to practise now, across every book or in one: the counts and the next card. ``first``: a card to
+        show next when it is in the line (the one an Undo put back)."""
+        if only is not None and only not in self.practised(only):
+            self.get(only)
+            raise ApiError(HTTPStatus.CONFLICT, "this book cannot be practised yet")
+        today, settings = self.today(), self.srs_settings()
+        decks, joined = self._decks(only, today, settings)
+        stores = {job_id: (store, manifest, prompts) for job_id, store, manifest, prompts, _ in decks}
+        kept_notes = {job_id: marked for job_id, _, _, _, marked in decks}
         total, line = joined["counts"], joined["line"]
         if first in line:
             line.remove(first)

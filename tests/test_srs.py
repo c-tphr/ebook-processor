@@ -646,3 +646,34 @@ def test_the_count_on_the_practice_button_reads_each_deck_once_while_nothing_cha
     read.clear()
     call("GET", "/api/jobs")
     assert {first, second} <= set(read)
+
+
+def test_the_number_on_the_button_is_the_number_practice_counts_before_and_after_an_answer(make_web_app, tmp_path):
+    """2N4: the button's number and the Practice page made the line of each deck in two ways. The button's did not
+    take in what the reader had answered at a checkpoint since, as Practice does first."""
+    import shutil
+
+    from ebook_processor import assist
+    from tests.paths import LIBRARY
+
+    shutil.copytree(LIBRARY, tmp_path / "library")
+    clock = {"today": D + dt.timedelta(days=400)}                     # every card of the kept library is due
+    app = make_web_app(data=tmp_path / "library" / "books", model=None, today=lambda: clock["today"])
+    call = app.function()
+    jobs = [j for j in call("GET", "/api/jobs")[1]["jobs"] if j.get("practice")]
+    assert len(jobs) >= 2
+    marked = next(j["id"] for j in jobs if (app.data / j["id"] / "notes.json").is_file())
+    met_at_its_checkpoint(call, marked, "hqbf06810f", clock["today"])     # a highlight's question, met in the reader
+
+    def both() -> tuple[int, int]:
+        return call("GET", "/api/jobs")[1]["practice_offered"], call("GET", "/api/practice")[1]["left"]
+    button, page = both()
+    assert button == page and button >= 3
+    shown = call("GET", "/api/practice")[1]["card"]
+    every = {job for job, _ in practise_all(call)}
+    assert {marked, assist.DECK} <= every and len(every) >= 3           # two books or more, and the notes' cards
+    assert "hqbf06810f" in srs.load(app.data / marked)["cards"]         # ... and a highlight's card
+    clock["today"] += dt.timedelta(days=400)
+    assert call("POST", "/api/practice/answer", json_body={"job": shown["job"], "id": shown["id"], "remembered": False})[0] == 200
+    button, page = both()
+    assert button == page and button > 0

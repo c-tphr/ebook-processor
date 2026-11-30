@@ -428,7 +428,9 @@ function rearm(w) {
   behind = new Set(sectionsIn(pos.chapter).flatMap((s) => (s.checks || []).filter((c) => c.at < w).map((c) => c.id)));
 }
 async function render() {
-  await chapter(pos.chapter);
+  // the place can move while its chapter is being fetched (a key pressed meanwhile): the view is drawn for the
+  // chapter the place is in once that chapter is at hand
+  for (let c = pos.chapter; ; c = pos.chapter) { await chapter(c); if (c === pos.chapter) break; }
   closeNote();
   hideTip(); stage.querySelector(".offer")?.remove();
   view = { page: pageView, scroll: scrollView, rsvp: rsvpView }[mode]();

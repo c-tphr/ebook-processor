@@ -1054,7 +1054,8 @@ def add_commands(sub: Any) -> None:
 
     p = action("edit", "change a question's wording, answer key or passage",
                "Change a question. With options the change is made at once. Without them the question opens in your editor (VISUAL or "
-               "EDITOR) as a short text; save and close to apply it. A question keeps its kind.")
+               "EDITOR) as a short text; save and close to apply it. A question keeps its kind. An editor that closes within a second "
+               "with the text unchanged changes nothing: a script used as the editor must take longer, or change the text.")
     add_wording_options(p, evidence=True)
     p.add_argument("--passage", metavar="REF", action="extend", nargs="+",
                    help="the paragraphs of the section the answer rests on (d02-p005), as 'question show' lists them")

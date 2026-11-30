@@ -235,6 +235,19 @@ Three reviews of the code and a plan for what they found are in `docs/reviews/`.
 - **One shared card for a highlight's questions, one style sheet for both pages, the side panels of a note's page as functions of their own** (`structure/P4`, `P3`, `P6`). No fault depends on them; they are for when those parts are next worked on. The other views of the library page stay in its one script until they are reworked; the graph and the Process view have moved to files of their own.
 - **Not reviewed by anyone:** Windows and macOS in real use; the real tools and real web pages; the logic of the EPUB engine beyond the word pass and the zip reader; how a typed answer is matched (`forms.js`); a hostile Word file beyond its size.
 
+### The remediation of November 2026
+
+The review of the implementation and its plan are in `docs/implementation/REMEDIATION.md`. Its points of judgment were taken as it recommended. Put off by those recommendations, each to be done when what it waits for is seen:
+
+- **Kept books dropped after a time of no use** (J8 c). The app keeps the last two parsed books for its whole life (up to about 200 MB for two very long books). A timer that drops one after 15 minutes would give the memory back while the app idles: when the owner sees the memory.
+- **EPUB chapters in Windows-1252 and other declared encodings** (J4 b). They are refused with a sentence. Reading them means carrying a changed chapter into the e-reader book, and a check on the device: only if the owner meets such a book.
+- **The tool's own record of the commit `beta` took** (J6 b). A copy holds nothing of its own when its commits are on main or beta or in beta's reflog, which forgets after 90 days; an older copy is told that it holds changes of its own (the safe side): only if the 90 days matter.
+- **A browser test run once more after it failed** (J15 b). Not done: a failure now keeps a trace and a picture, so that its cause can be found. If ever wanted, then only for the browser jobs, and with each rerun counted.
+- **Two clocks** (S6). The tab that read last is found across two zones; two computers whose clocks differ can still choose the wrong tab. That would need the app to know which tab moved last.
+- **A library folder in a path with ")" or a space, in figures mode** (S16). Whether Claude Code reads the rule `Read(<path>/**)` as meant waits with the owner's check of D12.
+- **The engine's imports from the tool** (`prep/` in five places, each listed in `prep/__init__.py`). It matters on the day the engine is brought up to date from the other repository.
+- **The command line in layers** (K18, the optional part of E16). Its two faults were mended by A12 and A13.
+
 ### Several books at one time (the batch)
 
 Built on 2026-11-29. Considered and left for later:

@@ -673,7 +673,7 @@ After every push GitHub runs both (`.github/workflows/tests.yml`): the test suit
 | `ebook_processor/errors.py` | `UserError`, the one base of the errors a user can act on, with the status and the code a page decides on |
 | `ebook_processor/running.py` | Who works in a library: a command's mark, the app's record, a second app, a second computer, and the signals that end a command |
 | `ebook_processor/awake.py` | The computer stays awake while books are processed |
-| `ebook_processor/conversions.py` | One-time conversions of stored files when a stored shape changes (listed in `docs/STORED-FILES.md`) |
+| `ebook_processor/conversions.py` | One-time conversions of stored files when a stored shape changes (listed in `docs/STORED-FILES.md`), and the file `conversions.json` of a library, which names the one-time steps done in it |
 | `ebook_processor/preferences.py` | The saved settings of the pages: every name of `reader-settings.json`, its default and the values it may take |
 | `ebook_processor/web/library_entry.py` | The entry of the library (`job.json`): its statuses, its members and the three makers of an entry |
 | `ebook_processor/content.py` | What of a section is sent to a model: its text, its pictures, its tables |

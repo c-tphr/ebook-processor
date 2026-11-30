@@ -89,9 +89,13 @@ def find_java() -> str:
         for name in ("java", "java.exe"):  # Windows names its program java.exe
             if (Path(java_home) / "bin" / name).is_file():
                 return str(Path(java_home) / "bin" / name)
+    java = shutil.which("java")
+    if java_home and java:  # an old JAVA_HOME, left after a Java update: the java on PATH, as before
+        print(f"JAVA_HOME is {java_home}, and there is no bin/java in it: the java on PATH is used ({java}).",
+              file=sys.stderr, flush=True)
+    elif java_home:
         raise EpubcheckUnavailable(f"JAVA_HOME is {java_home}, and there is no bin/java in it. Set JAVA_HOME to the "
                                    "folder of a Java installation, or unset it to use the java on PATH.")
-    java = shutil.which("java")
     if not java:
         raise EpubcheckUnavailable("Java not found: set JAVA_HOME or put 'java' on PATH")
     if sys.platform == "darwin" and Path(java).resolve() == STUB_JAVA:  # macOS's stub, with or without a Java behind it

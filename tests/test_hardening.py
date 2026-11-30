@@ -174,11 +174,23 @@ def test_java_that_is_not_there_is_said_plainly(case, tmp_path, monkeypatch):
             epubcheck.find_java()
     else:
         monkeypatch.setenv("JAVA_HOME", str(tmp_path / "jdk"))
+        monkeypatch.setattr(epubcheck.shutil, "which", lambda name: None)       # and no java on PATH either
         with pytest.raises(epubcheck.EpubcheckUnavailable, match="there is no bin/java in it"):
             epubcheck.find_java()
         (tmp_path / "jdk" / "bin").mkdir(parents=True)
         (tmp_path / "jdk" / "bin" / "java.exe").write_text("", encoding="utf-8")
         assert epubcheck.find_java().endswith("java.exe")                          # Windows names it so
+
+
+def test_a_java_home_without_java_falls_back_to_the_java_on_the_path_and_says_so(tmp_path, monkeypatch, capsys):
+    """S12, J10: an old JAVA_HOME after a Java update stopped EPUBCheck, where the java on PATH was used before."""
+    from ebook_processor.prep import epubcheck
+    monkeypatch.setenv("JAVA_HOME", str(tmp_path / "old-jdk"))
+    on_path = str(tmp_path / "bin" / "java")
+    monkeypatch.setattr(epubcheck.shutil, "which", lambda name: on_path)
+    assert epubcheck.find_java() == on_path
+    said = capsys.readouterr().err
+    assert f"JAVA_HOME is {tmp_path / 'old-jdk'}, and there is no bin/java in it" in said and on_path in said
 
 
 def test_the_systems_own_words_go_to_the_log_not_the_sentence(capsys):

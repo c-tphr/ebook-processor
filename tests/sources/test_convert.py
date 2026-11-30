@@ -546,6 +546,25 @@ def test_a_saved_viewer_gives_the_page_of_its_frame_and_a_script_page_file_says_
         sources.convert("app.html", script.encode())
 
 
+def test_a_saved_viewer_gives_the_frame_with_the_most_words() -> None:
+    """S23: the first frame the saved file held was taken, though an advertisement's frame may come first."""
+    import email
+    from email.mime.text import MIMEText
+
+    from tests.sources.makers import make_mhtml
+    viewer = ('<html><head><title>Viewer</title></head><body><iframe src="https://ads.example.org/a.html"></iframe>'
+              '<iframe src="https://example.org/inner.html"></iframe></body></html>')
+    message = email.message_from_bytes(make_mhtml(viewer, "https://example.org/viewer.html"))
+    for where, html in (("https://ads.example.org/a.html", "<html><body><p>Buy a lamp today.</p></body></html>"),
+                        ("https://example.org/inner.html", f"<html><head><title>On Keeping Lamps</title></head><body>"
+                                                            f"<h1>On Keeping Lamps</h1><p>{body(800)}</p></body></html>")):
+        part = MIMEText(html, "html", "utf-8")
+        part["Content-Location"] = where
+        message.attach(part)
+    made = sources.convert("viewer.mhtml", message.as_bytes())
+    assert made.words > 700 and "Buy a lamp" not in shown(made)
+
+
 def test_headings_in_plain_text_that_are_not_chapters() -> None:
     """io-F10: a contents list, a sentence that starts like a heading, and lines in capitals that are speech."""
     heads = [f"Chapter {i}" for i in range(1, 6)]

@@ -55,13 +55,16 @@ def read(data: bytes) -> tuple[bytes, str | None, str | None, dict[str, bytes]]:
 IFRAME = re.compile(rb"<iframe[^>]*\bsrc\s*=\s*[\"']([^\"']+)[\"']", re.I)
 
 
+def _words(page: bytes) -> int:
+    """About how many words of text a page shows: its tags, scripts and styles left out."""
+    return len(re.sub(rb"<[^>]*>", b" ", re.sub(rb"(?is)<(script|style)\b.*?</\1>", b" ", page)).split())
+
+
 def _framed(page: bytes, parts: dict[str, bytes]) -> bytes | None:
-    """The page in a frame of ``page`` that the saved file holds, when ``page`` itself has almost no text."""
-    words = len(re.sub(rb"<[^>]*>", b" ", re.sub(rb"(?is)<(script|style)\b.*?</\1>", b" ", page)).split())
-    if words >= 50:
+    """The page in a frame of ``page`` that the saved file holds, when ``page`` itself has almost no text: of
+    several, the one with the most words (an advertisement's frame may come first)."""
+    if _words(page) >= 50:
         return None
-    for m in IFRAME.finditer(page):
-        inner = parts.get(m.group(1).decode("utf-8", "replace").strip())
-        if inner is not None and b"<" in inner[:2048]:
-            return inner
-    return None
+    framed = [inner for m in IFRAME.finditer(page)
+              if (inner := parts.get(m.group(1).decode("utf-8", "replace").strip())) is not None and b"<" in inner[:2048]]
+    return max(framed, key=_words, default=None)

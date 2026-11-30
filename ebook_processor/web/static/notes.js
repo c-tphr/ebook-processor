@@ -298,6 +298,7 @@ function mount(root, options) {
   let related = null, relatedTurn = 0, outlineTimer = null;
   let found = null, finding = "", told = null;                // connections a model found; "ask" while what is sent is shown, "busy" during the call
   let quest = null, writing = false, wording = null;          // the note's questions; a call under way; the question being reworded ("new": one's own)
+  let wordingFields = null, wordingError = "";                // the open form's fields, kept until it closes, and its refusal
   const buttons = el("span", { class: "row" });
   const shell = el("div", { class: "nt" + (opts.compact ? " compact" : "") },
     el("div", { class: "nt-head" }, status, buttons), title, meta, notice, propsBox,
@@ -388,6 +389,9 @@ function mount(root, options) {
   }
   function drawAside() {
     const parts = [];
+    // the field being typed in keeps the focus and the caret across the draw (the note's own save draws this again)
+    const had = more.contains(document.activeElement) ? document.activeElement : null;
+    const caret = had && typeof had.selectionStart === "number" ? [had.selectionStart, had.selectionEnd] : null;
     const sources = note ? note.sources : (draft && draft.cited) || [];
     if (sources.length) {
       parts.push(el("section", { class: "nt-sources" }, el("h3", {}, sources.length === 1 ? "Source" : "Sources"), sources.map((s) => el("div", { class: "src" },
@@ -424,6 +428,7 @@ function mount(root, options) {
     }
     if (note && !readOnly() && note.kind !== "project" && opts.model !== false) parts.push(connectionsPart(), questionsPart());
     more.replaceChildren(...parts);
+    if (had && had.isConnected && document.activeElement !== had) { had.focus(); if (caret) had.setSelectionRange(caret[0], caret[1]); }
   }
   // "Find connections": a model reads this note beside the others and says which belong together, and why. What
   // is sent is told first. A proposal is a link to make in your own words: nothing is written into the note.
@@ -463,12 +468,20 @@ function mount(root, options) {
   }
   function questionsPart() {
     const rows = quest ? quest.questions : [], forms = window.QForms;
-    const run = async (work) => { try { quest = await work(); } catch (e) { toast(e.message); } writing = false; wording = null; if (!closed) drawAside(); };
-    const change = (q, json) => run(() => call("/assist/questions/" + q.id, { method: "PUT", json }));
-    const fields = wording && forms ? (wording === "new" ? forms.compose() : forms.edit(rows.find((q) => q.id === wording) || { question: "", answer: "" })) : null;
+    // A refused save from the open form keeps the form and what was typed, with the refusal under it.
+    const run = async (work, fromForm) => {
+      try { quest = await work(); if (fromForm) { wording = wordingFields = null; wordingError = ""; } }
+      catch (e) { if (fromForm && wording) wordingError = e.message; else toast(e.message); }
+      writing = false; if (!closed) drawAside();
+      if (fromForm && wording && wordingFields) wordingFields.el.querySelector("textarea, input")?.focus();
+    };
+    const change = (q, json, fromForm) => run(() => call("/assist/questions/" + q.id, { method: "PUT", json }), fromForm);
+    const open = (which, fields) => { wording = which; wordingFields = fields; wordingError = ""; drawAside(); fields.el.querySelector("textarea, input")?.focus(); };
+    const fields = wording && forms ? wordingFields : null;
     const form = fields ? el("div", { class: "nq-form" }, fields.el, el("div", { class: "rowline", style: "margin-top:8px" },
-      el("button", { type: "button", class: "primary", onclick: () => (wording === "new" ? run(() => call("/assist/questions", { method: "POST", json: { note: note.id, ...fields.read() } }))
-        : change({ id: wording }, fields.read())) }, "Save"), el("button", { type: "button", onclick: () => { wording = null; drawAside(); } }, "Cancel"))) : null;
+      el("button", { type: "button", class: "primary", onclick: () => (wording === "new" ? run(() => call("/assist/questions", { method: "POST", json: { note: note.id, ...fields.read() } }), true)
+        : change({ id: wording }, fields.read(), true)) }, "Save"), el("button", { type: "button", onclick: () => { wording = wordingFields = null; wordingError = ""; drawAside(); } }, "Cancel")),
+      wordingError ? el("p", { class: "nt-err", role: "alert" }, wordingError) : null) : null;
     const act = (label, fn, title) => el("button", { type: "button", class: "quiet", title, onclick: fn }, label);
     const row = (q) => {
       if (wording === q.id) return el("div", { class: "nq" }, form);
@@ -479,7 +492,7 @@ function mount(root, options) {
         q.stale ? el("small", { class: "stale" }, "Made before this note was changed.") : null,
         el("div", { class: "rowline" }, q.status !== "accepted" ? act("Accept", () => change(q, { accept: true }), "Practise this question") : null,
           q.stale ? act("Check it again", () => { writing = true; drawAside(); change(q, { check: true }); }, "One short call: is the question still right for the note as it now is?") : null,
-          act("Reword", () => { wording = q.id; drawAside(); }), act(q.status === "accepted" ? "Remove" : "Discard", () => run(() => call("/assist/questions/" + q.id, { method: "DELETE" })))));
+          forms ? act("Reword", () => open(q.id, forms.edit(q))) : null, act(q.status === "accepted" ? "Remove" : "Discard", () => run(() => call("/assist/questions/" + q.id, { method: "DELETE" })))));
     };
     const make = async () => {
       await leave();
@@ -491,7 +504,7 @@ function mount(root, options) {
       wording === "new" ? form : null,
       writing ? el("p", { class: "none", role: "status" }, "The model is at work")
         : wording ? null : el("div", { class: "rowline", style: "margin-top:10px" }, el("button", { type: "button", onclick: make, title: "A model writes a question about this note's idea, and it is checked against the note" }, "Make a question"),
-          forms ? el("button", { type: "button", class: "quiet", onclick: () => { wording = "new"; drawAside(); } }, "Write my own") : null),
+          forms ? el("button", { type: "button", class: "quiet", onclick: () => open("new", forms.compose()) }, "Write my own") : null),
       rows.length || writing || wording ? null : el("small", { style: "display:block;margin-top:6px" }, "To remember the idea: a question from this note joins your cards in Practice."),
       writing || wording ? null : el("small", { class: "nt-sends", style: "display:block;margin-top:6px" },
         "Make a question sends the model this note's title and text (up to 8,000 characters) and the questions it already has."));

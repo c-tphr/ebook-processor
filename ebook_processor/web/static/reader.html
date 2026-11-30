@@ -1174,9 +1174,14 @@ function editItem(x) {                // a highlight and its note
     () => removeHighlight(x), "Remove highlight");
   if (PANE) return;                   // beside the notebook, questions are asked for in the notebook
   const mine = questionsOf(x.id).length;
+  const keepNote = async () => {      // a note typed here is saved before the panel changes; a refusal keeps it open
+    const area = $("d-body").querySelector("textarea");
+    if (!area || area.value.trim() === (x.note || "").trim()) return true;
+    return (await notesCall(`/item/${x.id}`, { method: "PUT", json: { text: area.value } })) !== null;
+  };
   $("d-body").append(h("div", { class: "hq" }, h("div", { class: "more", style: "margin-top:18px" },
-    h("button", { onclick: () => { closeDrawer(); askQuestion(x); } }, "Make a question"),
-    h("button", { class: "link", onclick: () => questionPanel(x.id) }, mine ? `Its questions (${mine})` : "Write my own")),
+    h("button", { onclick: async () => { if (!await keepNote()) return; closeDrawer(); askQuestion(x); } }, "Make a question"),
+    h("button", { class: "link", onclick: async () => { if (await keepNote()) questionPanel(x.id); } }, mine ? `Its questions (${mine})` : "Write my own")),
     h("div", { class: "more", style: "margin-top:12px" }, h("button", { onclick: () => ideaFrom(x) }, "Idea note"))));
 }
 

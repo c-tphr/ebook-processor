@@ -52,7 +52,8 @@ def _text(value: Any) -> str:
         raise NotesError("a note is text")
     text = value.replace("\r\n", "\n").replace("\r", "\n").strip()
     if len(text) > MAX_NOTE:
-        raise NotesError(f"a note can hold {MAX_NOTE:,} characters; this one has {len(text):,}")
+        raise NotesError(f"a note can hold {MAX_NOTE:,} characters; this one has {len(text):,}. "
+                         f"Remove {len(text) - MAX_NOTE:,} characters to save it.")
     return text
 
 

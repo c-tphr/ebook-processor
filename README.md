@@ -27,15 +27,29 @@ The deck holds text of the book (the supporting passages). That is fine for your
 
 ## Set up
 
-You need Python 3.10 or later and [Claude Code](https://code.claude.com/docs/en/setup), signed in. It works on macOS, Linux and Windows through WSL.
+You need Python 3.10 or later, git, and [Claude Code](https://code.claude.com/docs/en/setup), signed in. It works on macOS, Linux, Windows through WSL, and Windows itself.
 
 ```bash
 git clone https://github.com/c-tphr/ebook-processor.git
 ```
 
+On macOS, Linux and WSL, run the install script:
+
 ```bash
-cd ebook-processor && python3 -m pip install -e .
+cd ebook-processor && sh install.sh
 ```
+
+It finds a Python of 3.10 or later, makes an environment of the tool's own in `~/.ebook-processor/venv`, installs the tool there, and puts the command `ebook-processor` in `~/.local/bin`. When that folder is not on your `PATH`, it prints the one line to add to your shell's start file. Removing `~/.ebook-processor` removes the installation and the tool's records, not your library. The script can be run again at any time; `ebook-processor update` (below) keeps the installation up to date.
+
+On Windows itself, in PowerShell:
+
+```powershell
+cd ebook-processor; powershell -ExecutionPolicy Bypass -File install.ps1
+```
+
+It does the same with `%LOCALAPPDATA%\ebook-processor\venv`, and puts the command in `%LOCALAPPDATA%\ebook-processor\bin`, which it adds to your own `PATH` (open a new terminal after it). Install Python from python.org first, and git.
+
+On a Mac, the Python of python.org may come without the certificates it needs to fetch web pages; the tool then uses the certificates of the package `certifi`, which it installs with itself, so the "Install Certificates" step of python.org is not needed.
 
 Check that Claude Code is ready (run `claude` once and sign in with `/login` if it is not):
 

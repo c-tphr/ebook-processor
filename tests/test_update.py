@@ -393,3 +393,14 @@ def test_beta_written_anew_is_taken_from_main_too(checkout):
     old = git(clone, "rev-parse", "refs/remotes/origin/beta")
     anew = beta_branch(work, "beta written anew\n")
     assert update.pull(clone, "beta", old)[1] == anew and git(clone, "rev-parse", "--abbrev-ref", "HEAD") == "beta"
+
+
+def test_an_update_installs_with_the_python_that_runs_it(checkout, monkeypatch):
+    """After the install script, the running Python is the one of the tool's own environment: the reinstall of an
+    update or of beta goes there, and not to another Python of the system."""
+    import sys
+    clone, _ = checkout
+    ran: list[list[str]] = []
+    monkeypatch.setattr(update.subprocess, "run", lambda cmd, **kw: ran.append(cmd) or subprocess.CompletedProcess(cmd, 0, "", ""))
+    update.install(clone)
+    assert ran == [[sys.executable, "-m", "pip", "install", "--quiet", "-e", str(clone)]]

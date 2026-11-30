@@ -127,6 +127,7 @@ details.adv > summary { cursor: pointer; font: 12px/1.5 var(--mono); letter-spac
 .run { display: grid; grid-template-columns: 92px minmax(0, 1fr) auto; gap: 4px 18px; align-items: baseline; padding: 14px 0; border-bottom: 1px solid var(--ghost); }
 .run .t { font: 500 21px/1.2 var(--grot); letter-spacing: -0.025em; text-decoration: none; }
 .run .t:hover { color: var(--blue); }
+.run .added { grid-column: 2; font-size: 12px; letter-spacing: 0.02em; } .run[hidden] { display: none; }
 .run .sub { grid-column: 2; color: var(--mute); font-size: 14px; }
 .run .btn, .run .lab { grid-row: 1 / span 2; grid-column: 3; align-self: center; }
 .run .prog { grid-column: 2 / -1; height: 4px; margin-top: 6px; background: linear-gradient(to right, var(--ink) calc(var(--p) * 100%), var(--ghost) 0); }
@@ -793,8 +794,23 @@ function showLibrary() {
   const tools = h("div", { class: "row", style: "justify-content:flex-end;margin-bottom:16px" }, h("a", { class: "btn", href: "#/add" }, "Add book or article"));
   let only = "";                        // the library narrowed to books or to articles
   try { only = localStorage.getItem("library-kind") || ""; } catch (e) { /* no storage: every entry is shown */ }
+  // A filter by title or author (shown for more than eight entries) and an order, kept in this browser.
+  let order = "added";
+  try { order = localStorage.getItem("ep-library-order") || "added"; } catch (e) { /* no storage: newest first */ }
+  if (!["added", "read", "title"].includes(order)) order = "added";
+  const filter = h("input", { type: "search", id: "lib-filter", "aria-label": "Filter by title", placeholder: "Filter by title", autocomplete: "off" });
+  const orderBy = h("select", { id: "lib-order", "aria-label": "Order" }, [["added", "Added"], ["read", "Last read"], ["title", "Title"]].map(([v, t]) => h("option", { value: v }, t)));
+  orderBy.value = order;
+  const narrow = h("div", { class: "row", id: "lib-controls", style: "margin-bottom:14px" }, filter, h("label", { class: "m mute" }, "Order ", orderBy));
+  const sift = () => {                  // hide the rows whose title and author do not hold every typed word
+    const words = filter.value.toLowerCase().split(/\s+/).filter(Boolean);
+    for (const row of runs.querySelectorAll(".run")) row.hidden = words.length > 0 && !words.every((w) => row.dataset.find.includes(w));
+  };
+  filter.addEventListener("input", sift);
+  filter.addEventListener("keydown", (e) => { if (e.key === "Escape" && filter.value) { e.preventDefault(); filter.value = ""; sift(); } });
+  orderBy.addEventListener("change", () => { order = orderBy.value; try { localStorage.setItem("ep-library-order", order); } catch (e) { /* not kept */ } clearTimeout(timer); refresh(); });
   put(app, hero, band("Library",
-    tools, twice, heldBox,
+    tools, twice, heldBox, narrow,
     runs, info.data ? h("div", { style: "margin-top:14px" }, kv("Kept in", info.data)) : null));
   // Without a book in progress, the hero's picture is the product: stretches of text, and a stop after each.
   const widths = [9, 15, 7, 12, 18, 8, 13];
@@ -846,14 +862,24 @@ function showLibrary() {
         try { await api("/jobs/continue", { method: "POST", json: {} }); } catch (err) { failed(err); }
         clearTimeout(timer); refresh();
       } }, `Continue all ${held.length}`)) : null);
-    const shown = jobs.filter((j) => !only || j.type === only);
+    narrow.hidden = jobs.length <= 8 && !filter.value;
+    narrow.querySelector("label").hidden = jobs.length < 2;
+    filter.hidden = jobs.length <= 8 && !filter.value;
+    const readAt = (j) => (j.reading && j.reading.last_read) || "";
+    const ordered = order === "title" ? jobs.slice().sort((a, b) => (a.title || "").localeCompare(b.title || ""))
+      : order === "read" ? jobs.slice().sort((a, b) => (readAt(a) && readAt(b) ? readAt(b).localeCompare(readAt(a)) : readAt(a) ? -1 : readAt(b) ? 1 : 0))
+        : jobs;                         // as the app gives them: newest first
+    const titles = new Map();
+    for (const j of jobs) titles.set(j.title, (titles.get(j.title) || 0) + 1);
+    const shown = ordered.filter((j) => !only || j.type === only);
     // While a run goes on the list is asked for every 2.5 seconds. Only the rows whose data changed are replaced:
     // a row that has the keyboard's place keeps it, where the whole list used to be drawn anew.
-    const rows = shown.map((j) => ({ key: j.id, sig: JSON.stringify([j, mixed]), make: () => runRow(j, mixed) }));
+    const rows = shown.map((j) => ({ key: j.id, sig: JSON.stringify([j, mixed, titles.get(j.title) > 1]), make: () => runRow(j, mixed, titles.get(j.title) > 1) }));
     const old = [...runs.children].filter((el) => el.dataset.key);
     if (rows.length && old.length === rows.length && old.length === runs.children.length && rows.every((r, i) => old[i].dataset.key === r.key)) {
       rows.forEach((r, i) => { if (old[i].dataset.sig !== r.sig) old[i].replaceWith(keyed(r)); });
     } else put(runs, rows.length ? rows.map(keyed) : h("p", { class: "empty" }, "No books yet."));
+    sift();
     if (jobs.some((j) => j.status === "queued" || j.status === "running")) timer = setTimeout(refresh, 2500);
   }
   window.libraryLook = refresh;           // for the tests: one more look at the list, as the page takes during a run
@@ -862,7 +888,10 @@ function showLibrary() {
 }
 const fromOf = (o) => (!o ? "" : o.site || (o.url ? new URL(o.url).hostname : SOURCE_NAMES[o.format] || ""));   // where an article came from, in a word or two
 const keyed = (r) => { const el = r.make(); el.dataset.key = r.key; el.dataset.sig = r.sig; return el; };   // a row of the library that knows what it shows
-function runRow(j, labelled) {
+// "29 November, 09:16" in the local time: under a title the library holds more than once, it tells the entries apart.
+const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+const added = (iso) => { const d = new Date(iso); return `added ${d.getDate()} ${MONTHS[d.getMonth()]}, ${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`; };
+function runRow(j, labelled, repeated) {
   const r = j.reading, c = j.counts;
   const share = j.status === "running" && j.total ? ` (${Math.round(100 * (j.done || 0) / j.total)}%)` : "";
   const state = j.status !== "done" ? (j.message || "") + share
@@ -871,8 +900,9 @@ function runRow(j, labelled) {
   // An article says what it is and where it came from; books say so once the library holds both.
   const what = j.type === "article" ? ["Article", fromOf(j.origin)].filter(Boolean).join(" / ") : labelled ? "Book" : "";
   const sub = [what, j.elsewhere ? "In a terminal" : "", state].filter(Boolean).join(" / ");
-  return h("div", { class: "run" },
-    h("span", { class: "m mute d" }, day(j.created)), h("a", { class: "t", href: "#/run/" + j.id }, j.title),
+  const author = j.author || (j.origin && j.origin.author) || "";
+  return h("div", { class: "run", "data-find": `${j.title || ""} ${author}`.toLowerCase() },
+    h("span", { class: "m mute d" }, day(j.created)), h("a", { class: "t", href: "#/run/" + j.id }, j.title), repeated ? h("span", { class: "m mute added" }, added(j.created)) : null,
     j.can_read ? h("a", { class: "btn", href: "/read/" + j.id }, r ? "Continue" : "Read") : h("span", { class: STATUS_LAB[j.status] || "lab" }, STATUS[j.status] || j.status),
     h("span", { class: "sub" }, sub), r ? h("div", { class: "prog", style: `--p:${r.progress}` }) : null);
 }

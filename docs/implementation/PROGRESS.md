@@ -79,6 +79,40 @@ One row per work package, in the order of the plan's parts. The state is one of:
 | E17 | One word for one thing, and "Quick check" everywhere | done | 8cf3ad9 | run 165 (46343505712), but for one test of E17 on Windows (mended)
 | E18 | The documents say what is so | done | 8f98766 | run 166 (46345486436)
 
+## The remediation
+
+The plan is `docs/implementation/REMEDIATION.md` (25 packages, R1 to R25), made after the review of the work above. The owner overruled none of its points of judgment, so the recommendation of each point J1 to J19 is taken as decided. The order is that of its section 8: R1 to R6 and R25 first, then R7 to R19, then R20 to R24. A commit's hash is written into its row by the commit after it.
+
+For each fault F1 to F16 the test is written first and run on the code before the change. The package's row says whether it was seen to fail there for the right reason, or why it could not be.
+
+| Package | What | State | Commits | CI | Notes |
+| --- | --- | --- | --- | --- | --- |
+| R1 | Codex's own flag (F1, G9) | done | (this commit) | | `--ephemeral` again in the command line of `codex exec`. `tests/test_command_lines.py` (new) writes out the whole command line of Claude Code (with no tools, and in figures mode) and of Codex (with and without a folder to read) as literal lists; the two Codex tests were seen to fail on the old code at index 5 ('--quick-checks' != '--ephemeral'). `tests/test_codex.py` names the flag again, and `tests/test_quick_checks.py` allows that one line of `llm.py` by name, beside the line `RENAMED_OPTIONS` of `cli.py` (the entry `cli.py:RENAMED_OPTIONS` in its set of whole files matched no file and is gone). |
+| R2 | Headings of a text file (F2, J3) | not started | | | |
+| R3 | Chapters that are not UTF-8 (F3, J4) | not started | | | |
+| R4 | The app's own address under `--host` (F4, J5) | not started | | | |
+| R5 | The start of a command (F5, F7, J1, J2) | not started | | | |
+| R6 | A rewritten `beta` (F6, J6) | not started | | | |
+| R25 | An answer the page cannot read (F16) | not started | | | |
+| R7 | The other computer is forgotten when it leaves (F8) | not started | | | |
+| R8 | The model tools' failures (F10, S4, N12, J9) | not started | | | |
+| R9 | A card of an older version (F9) | not started | | | |
+| R10 | The name of a joined chapter (F11, J19) | not started | | | |
+| R11 | An answer saved as a note (F12) | not started | | | |
+| R12 | The language warning (F13, J12) | not started | | | |
+| R13 | A book named by a word (F14, J18) | not started | | | |
+| R14 | The reader's search, and the count on the Practice button (F15, S1, N5) | not started | | | |
+| R15 | A revision that could not be used (S2, S3, J17) | not started | | | |
+| R16 | Small faults, one commit each | not started | | | |
+| R17 | A fetch behind a proxy (S7, J11) | not started | | | |
+| R18 | Keep-awake on Linux (S10) | not started | | | |
+| R19 | Kept books and the lock guard (S8, S9, J7, J8) | not started | | | |
+| R20 | Tidiness (N1 to N20, J16) | not started | | | |
+| R21 | Missing tests (G1, G2, G5, G6) | not started | | | |
+| R22 | Evidence from a failed browser test (G7, G8, J15) | not started | | | |
+| R23 | The causes of the failures of G7 | not started | | | |
+| R24 | The documents | not started | | | |
+
 ## Where the work stopped
 
 Every package of the plan is done: parts A to E and B1 to B13, in the order of work of `00-START-HERE.md`, section 5 (steps 15 to 20 were done in the second session: E1 to E7, E8 to E11, E12 to E16, B11 to B13, E17, E18). What is left waits for the owner (the last section). The optional part of E16 (K18, the command line in layers) is not done, with the reason in its row.

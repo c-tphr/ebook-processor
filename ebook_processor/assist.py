@@ -26,7 +26,7 @@ import re
 import secrets
 from pathlib import Path
 from string import Template
-from typing import Any
+from typing import Any, Callable
 
 from . import forms as qforms
 from . import highlight_questions as hq
@@ -226,22 +226,85 @@ def answer(backend: Backend, vault: Vault, question: Any, settings: Settings) ->
                 "sent": material["sent"], "model": done.model}
 
 
-# The names of HTML elements: "<b>" is a tag, "List<String>" and "i < n and j > k" are text.
-_TAG = re.compile(r"</?(?:a|abbr|audio|b|base|big|blockquote|body|br|button|canvas|caption|center|cite|code|col|"
-                  r"colgroup|dd|del|details|dfn|div|dl|dt|em|embed|fieldset|figcaption|figure|font|footer|form|frame|"
-                  r"h[1-6]|head|header|hr|html|i|iframe|img|input|ins|kbd|label|li|link|main|mark|meta|nav|noscript|"
-                  r"object|ol|option|p|param|picture|pre|q|s|samp|script|section|select|small|source|span|strike|"
-                  r"strong|style|sub|summary|sup|svg|table|tbody|td|template|textarea|tfoot|th|thead|title|tr|track|"
-                  r"tt|u|ul|var|video|wbr)(?=[\s/>])[^<>\n]*>", re.I)
-
-
 def _plain_markdown(text: str) -> str:
-    """A model's answer as safe text for a note: no Markdown pictures and no raw HTML (either could fetch from the
-    web when the note is shown); a link keeps its words. A citation ([N1]) followed by words in brackets is no
-    link and stays as it is."""
-    text = re.sub(r"!\[([^\]]*)\]\([^)]*\)", r"\1", text)            # ![words](address) -> words
-    text = re.sub(r"(?<!\[)\[(?![NP]\d+\])([^\]\[]+)\]\((?:[^)]*)\)", r"\1", text)   # [words](address) -> words
-    return _TAG.sub("", text)                                          # raw HTML tags go
+    """A model's answer as safe text for a note: nothing in it can fetch from the web when another program draws
+    the note. A Markdown picture keeps only its words, and a picture by reference (``![x][ref]``) is a link. Every
+    ``<`` that could open a tag (before a letter, ``/``, ``!`` or ``?``) is written ``\\<``, which a Markdown
+    program draws as "<" and never reads as a tag: no tag of any name works, and no word is lost ("List<String>"
+    is drawn as it was). A link keeps its words. A citation ([N1]) followed by words in brackets is no link and
+    stays as it is. Code is shown as it is written, so nothing is changed inside it (``_outside_code``)."""
+    def plain(part: str) -> str:
+        part = re.sub(r"!\[([^\]]*)\]\([^)]*\)", r"\1", part)                                      # ![words](address)
+        part = re.sub(r"(?<!\[)\[(?![NP]\d+\])([^\]\[]+)\]\((?:[^)]*)\)", r"\1", part)          # [words](address)
+        part = re.sub(r"!+(?=\[)", "", part)                       # ![words][ref], or any other picture
+        return re.sub(r"(?<!\\)((?:\\\\)*)<(?=[A-Za-z/!?])", r"\1\\<", part)    # a backslash already there counts
+    return _outside_code(text, plain)
+
+
+_FENCE_LIKE = re.compile(r"[ \t]*(?:(?:>|[-*+]|\d{1,9}[.)])[ \t]*)*(?:`{3}|~{3})")
+
+
+def _outside_code(text: str, change: Callable[[str], str]) -> str:
+    """``text`` with ``change`` made to each part that is not code. Code is a block fenced with ``` or ~~~ at the
+    start of its lines, or a code span within one line. Where a part could be read in two ways, it is taken for
+    text, never for code: then a mark shows in code at worst, and nothing can work as a tag.
+
+    So no part is code when a fence stands anywhere but at the start of a line (in a list, a quote, or after
+    spaces), and no span in a paragraph is code when a run of backticks in it is not closed on its own line (a
+    span of two lines would pair the backticks in another way) or a span holds a "|" (a table's cells part it)."""
+    lines = text.split("\n")
+    if any(_FENCE_LIKE.match(line) and not line.startswith(("```", "~~~")) for line in lines):
+        return change(text)
+    parts: list[tuple[bool, str]] = []  # (code, its lines)
+    fence = ""
+    for line in lines:
+        if fence:
+            parts.append((True, line))
+            if re.fullmatch(rf"{re.escape(fence[0])}{{{len(fence)},}}[ \t]*", line):
+                fence = ""
+            continue
+        opened = re.fullmatch(r"(`{3,})[^`]*|(~{3,}).*", line)
+        if opened:
+            fence = opened.group(1) or opened.group(2)
+        parts.append((bool(opened), line))
+    out: list[str] = []
+    paragraph: list[str] = []
+    for code, line in parts + [(True, None)]:
+        if not code and line.strip():
+            paragraph.append(line)
+            continue
+        if paragraph:
+            out.append(_spans("\n".join(paragraph), change))
+            paragraph = []
+        if line is not None:
+            out.append(line if code else change(line))
+    return "\n".join(out)
+
+
+def _spans(paragraph: str, change: Callable[[str], str]) -> str:
+    """A paragraph with ``change`` made outside its code spans (see ``_outside_code``)."""
+    found: list[tuple[int, int]] = []
+    at = 0
+    for line in paragraph.split("\n"):
+        i = 0
+        while i < len(line):
+            if line[i] == "\\":
+                i += 2
+            elif line[i] != "`":
+                i += 1
+            else:
+                run = re.match(r"`+", line[i:]).group()
+                close = re.compile(rf"(?<!`){run}(?!`)").search(line, i + len(run))
+                if close is None or "|" in line[i:close.end()]:
+                    return change(paragraph)
+                found.append((at + i, at + close.end()))
+                i = close.end()
+        at += len(line) + 1
+    out, done = [], 0
+    for start, end in found:
+        out += [change(paragraph[done:start]), paragraph[start:end]]
+        done = end
+    return "".join(out + [change(paragraph[done:])])
 
 
 def answer_markdown(question: str, got: dict[str, Any], day: str) -> str:

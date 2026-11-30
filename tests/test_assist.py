@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from pathlib import Path
 
 import pytest
@@ -177,21 +178,49 @@ def test_citations_listed_in_one_pair_of_brackets_are_kept_and_a_kept_answer_hol
     risky = {**got, "answer": 'See ![the plan](http://example.org/p.png) and <img src="http://example.org/q.png"> and '
                               '[the rule](http://example.org/r) [N1].'}
     kept = assist.answer_markdown("Why?", risky, "2026-11-19")
-    assert "example.org" not in kept and "<img" not in kept and "See the plan and  and the rule [[A duty is kept by rule]]." in kept
+    assert "p.png" not in kept and "example.org/r" not in kept                         # the picture and the link go
+    assert 'See the plan and \\<img src="http://example.org/q.png"> and the rule [[A duty is kept by rule]].' in kept
 
 
 @pytest.mark.parametrize("answer, kept", [
     ("The loop runs while i < n and stops when j > k. [N1]", "The loop runs while i < n and stops when j > k. [[Loops]]"),
-    ("Use List<String> for names [N1].", "Use List<String> for names [[Loops]]."),
+    ("Use List<String> for names [N1].", "Use List\\<String> for names [[Loops]]."),
     ("Citations [N1](see p. 3) remain.", "Citations [[Loops]](see p. 3) remain."),
-    ("A <b>bold</b> word and <img src=x onerror=y> a picture [N1].", "A bold word and  a picture [[Loops]]."),
+    ("A <b>bold</b> word and <img src=x onerror=y> a picture [N1].",
+     "A \\<b>bold\\</b> word and \\<img src=x onerror=y> a picture [[Loops]]."),
 ])
-def test_an_answer_kept_as_a_note_loses_only_real_tags_and_keeps_its_citations(answer, kept):
+def test_an_answer_kept_as_a_note_keeps_its_words_and_its_citations(answer, kept):
     """F12: everything between a "<" and a later ">" on one line was taken for a tag, and a citation with words in
-    brackets after it was taken for a link."""
+    brackets after it was taken for a link. A tag is kept as text that no program reads as a tag (2R4)."""
     got = {"answer": answer, "sources": [{"ref": "N1", "link": "Loops"}]}
     assert kept + "\n" in assist.answer_markdown("Why?", got, "2026-11-19")
 
+
+
+@pytest.mark.parametrize("answer", [
+    'A picture <image src="http://t.example/x.png"> here [N1].',
+    'Sounds <bgsound src="http://t.example/s.wav"> and <applet code="x" codebase="http://t.example/"> and '
+    '<x-y data="http://t.example/y"> [N1].',
+    'A drawing <svg><image href="http://t.example/x.png"></image></svg> [N1].',
+    'A tag on two lines <img\nsrc="http://t.example/x.png"> [N1].',
+    'Greater <img src="http://t.example/x.png" alt="1 > 0"> than [N1].',
+    'A picture by reference ![x][ref] [N1].\n\n[ref]: http://t.example/x.png',
+    'Odd forms <!-- a comment --> and <?xml version="1.0"?> and </p> and \\\\<img src="http://t.example/x.png"> [N1].',  # a backslash, then a tag
+])
+def test_an_answer_kept_as_a_note_holds_no_working_tag_or_picture(answer):
+    """2F4: a tag of a name the list did not hold, a tag on two lines, a ">" inside a tag, and a picture by
+    reference were kept as they were, so another program that draws the note could fetch from the web."""
+    kept = assist.answer_markdown("Why?", {"answer": answer, "sources": [{"ref": "N1", "link": "Loops"}]}, "2026-11-19")
+    assert not re.search(r"(?<!\\)(?:\\\\)*<[A-Za-z/!?]", kept) and "![" not in kept
+    whole = re.sub(r"<(?=[A-Za-z/!?])", r"\\<", answer).replace("![", "[").replace("[N1]", "[[Loops]]")
+    assert whole in kept                                    # every word is kept: a tag is shown as text
+
+
+def test_code_in_an_answer_kept_as_a_note_is_unchanged():
+    code = "Write `List<String>` or ``a `<b>` tag``, and:\n\n```html\n<img src=\"x.png\">\n![x](y.png)\n```\n\n~~~\n<b>\n~~~"
+    kept = assist.answer_markdown("Why?", {"answer": code + "\n\nBut <b>this</b> [N1].",
+                                           "sources": [{"ref": "N1", "link": "Loops"}]}, "2026-11-19")
+    assert code + "\n\nBut \\<b>this\\</b> [[Loops]]." in kept
 
 def test_the_instructions_for_a_note_s_question_hold_a_whole_example_with_every_form():
     import json

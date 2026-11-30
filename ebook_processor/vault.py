@@ -1196,14 +1196,16 @@ class Vault:
             note = self.by_id.get(book_id)
             return note if note is not None and note.source else None
 
-    def put_book(self, book_id: str, title: str, text: str, kind: str = "book") -> Note:
+    def put_book(self, book_id: str, title: str, text: str, kind: str = "book", looked: bool = False) -> Note:
         """Write a book's or an article's file, which holds ``text``. The file is left alone when the text is what
         it already holds, and moves to the other folder when the reader says a book is an article, or the other
-        way."""
+        way. ``looked``: the caller has just walked the folder (``refresh(force=True)``), as the pass over every
+        book does once for all of them; the file written is read again at once either way."""
         self.ensure()
         folder = SOURCES[kind]
         with self.lock:
-            self.refresh(force=True)
+            if not looked:
+                self.refresh(force=True)
             note = self.book(book_id)
             if note is not None and note.path.startswith(tuple(f + "/" for f in SOURCES.values())) and not note.path.startswith(folder + "/"):
                 rel = f"{folder}/{note.path.rsplit('/', 1)[-1]}"

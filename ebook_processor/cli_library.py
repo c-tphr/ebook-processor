@@ -148,10 +148,20 @@ class Follower:
 
     def run(self) -> int:
         pending = list(self.ids)
+        seen: dict[str, tuple[Any, ...]] = {}  # the summary of each book as last seen in full
+        look = lambda j: tuple(j.get(k) for k in ("status", "stage", "message", "done", "total"))  # noqa: E731
         try:
             while pending:
+                # With more than one book the list is asked once a round, and a book that waits for its turn, as
+                # it was, is not asked in full. Every other book is: one that asks the reader or was tried may have
+                # gone through a whole round of states between two looks.
+                listed = {j["id"]: j for j in self.library.call("GET", "/jobs")["jobs"]} if len(pending) > 1 else {}
                 for job_id in list(pending):
+                    brief = listed.get(job_id)
+                    if brief is not None and brief["status"] == "queued" and seen.get(job_id) == look(brief):
+                        continue
                     job = self.library.call("GET", f"/jobs/{job_id}")
+                    seen[job_id] = look(job)
                     self.events(job)
                     if job["status"] == "asking":
                         if not self.reading(job):

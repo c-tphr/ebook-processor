@@ -70,9 +70,9 @@ class NotesFolder:
         return {"folder": str(path), "default": str(self.notes_default), "exists": path.is_dir(),
                 "chosen": path != self.notes_default}
 
-    def file_book(self, job_id: str, quiet: bool = False) -> None:
+    def file_book(self, job_id: str, quiet: bool = False, looked: bool = False) -> None:
         """Write the book's file in the notes folder, when there is a notes folder. ``quiet``: a failure here
-        must not undo what the reader just did in the book."""
+        must not undo what the reader just did in the book. ``looked``: see ``Vault.put_book``."""
         try:
             vault = self.vault()
             if not vault.exists or not self._readable(job_id):
@@ -83,7 +83,7 @@ class NotesFolder:
             job = self.jobs[job_id]
             kind = self.type_of(job)
             vault.put_book(bookfile.book_id(job_id), job.get("title") or stem_of(job["file"]),
-                           bookfile.text(job_id, book, store, kind, job.get("origin")), kind)
+                           bookfile.text(job_id, book, store, kind, job.get("origin")), kind, looked=looked)
             self.filed[job_id] = made_from
         except (ApiError, VaultError, OSError) as exc:
             if not quiet:
@@ -96,7 +96,9 @@ class NotesFolder:
         return (self.prepared(job_id).stat().st_mtime_ns, marks.stat().st_mtime_ns if marks.is_file() else 0)
 
     def file_books(self) -> None:
-        """Every book of the library has its file, made again when the book or what is marked in it changed."""
+        """Every book of the library has its file, made again when the book or what is marked in it changed. The
+        folder is walked once for the pass, not once for each book."""
+        walked = False
         for job_id in [j for j in list(self.jobs) if self._readable(j)]:
             try:
                 made_from = self._made_from(job_id)
@@ -106,7 +108,12 @@ class NotesFolder:
             if note is not None and self.filed.get(job_id) is None and note.stamp[0] >= max(made_from):
                 self.filed[job_id] = made_from  # written after the book and its marks last changed: it is current
             if self.filed.get(job_id) != made_from or note is None:
-                self.file_book(job_id, quiet=True)
+                if not walked:
+                    vault = self.vault()
+                    if vault.exists:
+                        vault.refresh(force=True)
+                    walked = True
+                self.file_book(job_id, quiet=True, looked=True)
 
     def _book_left(self, job_id: str) -> None:
         """The book is being removed from the library: its file stays, and says so."""

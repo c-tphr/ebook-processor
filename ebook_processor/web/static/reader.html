@@ -605,7 +605,9 @@ async function nextChapter(dir) {
   if (i < 0 || i >= book.chapters.length) return false;
   const c = book.chapters[i];
   pos = { chapter: c.index, word: dir > 0 ? 0 : Math.max(0, c.words - 1) };
-  await render(); setPos(pos.chapter, view.where ? view.where() : pos.word, false);
+  await render();
+  if (pos.chapter !== c.index) return false;   // the reader went elsewhere while the chapter was fetched: that stands
+  setPos(pos.chapter, view.where ? view.where() : pos.word, false);
   return true;
 }
 

@@ -228,3 +228,24 @@ def test_answers_are_stamped_in_local_time(reader: Reader, page: Page):
     stamp, local = page.evaluate("""() => { const d = new Date(), two = (n) => String(n).padStart(2, "0");
         return [stamp(), `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}T${two(d.getHours())}`]; }""")
     assert stamp.startswith(local)
+
+
+def test_a_move_made_while_the_previous_chapter_is_fetched_is_where_the_reader_stays(reader: Reader, page: Page):
+    """Run 184 (Firefox): back from a chapter's first page, the previous chapter is fetched. A move made meanwhile
+    (a contents entry, a jump) was undone when the fetch came back: the page view was sent to the end of the chapter
+    the reader had moved to."""
+    held: list = []
+    page.route("**/api/jobs/*/book/chapter/1", lambda route: held.append(route))
+    reader.open("2:0", "page")
+    reader.key("ArrowLeft")                                    # the previous chapter is asked for, and held
+    for _ in range(100):
+        if held:
+            break
+        page.wait_for_timeout(50)
+    assert held, "the previous chapter was not asked for"
+    page.evaluate("() => jump(2, 0)")
+    page.wait_for_function("() => pos.chapter === 2 && pos.word === 0")
+    held[0].continue_()
+    page.wait_for_function("() => chapters.has(1)")            # the held answer is in
+    page.evaluate("() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))")
+    assert page.evaluate("() => [pos.chapter, pos.word]") == [2, 0]

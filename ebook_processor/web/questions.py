@@ -17,6 +17,7 @@ from .. import highlight_questions as hq
 from .. import steer as steering
 from ..llm import BackendCancelled, UsageLimitError
 from ..outputs import load_report
+from ..run_editor import RunEditor
 from ..runner import PipelineError, change_run, open_run
 from ..settings import Settings, SettingsError, from_options
 from ..steer import Steer
@@ -78,41 +79,38 @@ class Questions:
         settings = Settings.from_json(job["settings"])
         return settings, usage.Counted(self._backend(settings, roles), self.data), self._run_steer(job)  # outside a run
 
+    def _editor(self, job_id: str) -> RunEditor:
+        """The steps of every change to the book's questions (run_editor.py), with this app's locks around them:
+        a look holds no lock while it reads, a change holds the book's lock. The settings and the reader's wishes
+        come from the entry, as they are now."""
+        return RunEditor(lambda read: self._look(job_id, read), lambda change, build=True: self._edit(job_id, change, build),
+                         lambda state, roles: self._models(job_id, list(roles)))
+
     def book_question(self, job_id: str, qid: str) -> dict[str, Any]:
         """A question as the editor shows it, with whether the reader has answered or practised it."""
-        shown = self._edit(job_id, lambda book, state: editing.view(book, state, qid), build=False)
+        shown = self._editor(job_id).question(qid)
         state = reading.load_state(self.folder(job_id)) or {}
         shown["answered"] = qid in (state.get("grades") or {}) or qid in self.cards(job_id)["cards"]
         return shown
 
     def section_paragraphs(self, job_id: str, sid: str) -> dict[str, Any]:
-        def read(book: Any, state: dict[str, Any]) -> dict[str, Any]:
-            section = editing.section_of(state, sid)
-            return {"section": {"id": section["id"], "label": section["label"]},
-                    "paragraphs": editing.paragraphs(book, state, sid)}
-        return self._edit(job_id, read, build=False)
+        return self._editor(job_id).paragraphs(sid)
 
     def edit_question(self, job_id: str, qid: str, raw: dict[str, Any]) -> dict[str, Any]:
-        self._edit(job_id, lambda book, state: editing.edit(state, book, qid, raw))
+        self._editor(job_id).edit(qid, raw)
         return self.book_question(job_id, qid)
 
     def restore_question(self, job_id: str, qid: str) -> dict[str, Any]:
-        self._edit(job_id, lambda book, state: editing.restore(state, qid))
+        self._editor(job_id).restore(qid)
         return self.book_question(job_id, qid)
 
     def add_question(self, job_id: str, raw: dict[str, Any]) -> dict[str, Any]:
         """A question of the reader's own. ``passage`` says how it gets its paragraphs when none are given: the
         whole section, or the model's choice, which with ``model_review`` comes back for the reader to confirm
         (``{"review": [...]}``) before anything is kept."""
-        mode = raw.get("passage") if raw.get("passage") in editing.PASSAGES else "section"
-        if raw.get("supporting_paragraphs") is None and mode in ("model", "model_review"):
-            settings, backend, _ = self._asked(lambda: self._models(job_id, ["draft"]))  # the tool may not be ready
-            chosen = self._asked(lambda: self._look(
-                job_id, lambda book, state: editing.choose_passage(backend, book, state, raw.get("section"), raw, settings)))
-            if mode == "model_review":
-                return {"review": chosen}
-            raw = {**raw, "supporting_paragraphs": chosen}
-        made = self._edit(job_id, lambda book, state: copy.deepcopy(editing.add(state, book, raw.get("section"), raw)))
+        made = self._editor(job_id).add(raw)
+        if "review" in made:
+            return made
         with self.lock:  # past its section already: a card from the start, as a question from a highlight would be
             manifest = self.book(job_id).manifest()
             section = next((s for s in manifest["sections"] if s["id"] == made["section"]), None)
@@ -145,7 +143,7 @@ class Questions:
 
     def delete_question(self, job_id: str, qid: str) -> dict[str, Any]:
         with self.booked(job_id):
-            self._edit(job_id, lambda book, state: editing.delete(state, qid))
+            self._editor(job_id).delete(qid)
             with self.lock:
                 self._forget_answers(job_id, qid, deleted=True)
         return {"deleted": qid}
@@ -154,7 +152,7 @@ class Questions:
         """Start a question over: it counts as never answered. It is asked again at its checkpoint, or, when the
         reader is past that or the question was promoted from an ephemeral one, it is a new card in Practice."""
         with self.booked(job_id):
-            shown = self._edit(job_id, lambda book, state: editing.view(book, state, qid), build=False)
+            shown = self._editor(job_id).question(qid)
             with self.lock:
                 self._forget_answers(job_id, qid)
                 manifest = self.book(job_id).manifest()
@@ -168,34 +166,26 @@ class Questions:
         return self.book_question(job_id, qid)
 
     def check_question(self, job_id: str, qid: str) -> dict[str, Any]:
-        settings, backend, steer = self._asked(lambda: self._models(job_id, ["check"]))  # the tool may not be ready
-
-        def ask(book: Any, state: dict[str, Any]) -> tuple[str, dict[str, Any]]:
-            return editing.wording_of(editing.find(state, qid)), editing.check(backend, book, state, qid, settings, steer)
-        was, verdict = self._asked(lambda: self._look(job_id, ask))  # the model is asked with no lock held
-        self._edit(job_id, lambda book, state: editing.keep_verdict(state, qid, verdict, was), build=False)
+        self._editor(job_id).check(qid)  # the model is asked with no lock held; a model's error is the route's to say
         return self.book_question(job_id, qid)
 
     def rewrite_question(self, job_id: str, qid: str, raw: dict[str, Any]) -> dict[str, Any]:
         """A model's rewrite of a question to the reader's wish, for the reader to take or change. ``qid`` may be
         an ephemeral question's: it is then rewritten as the practice question the reader is making of it, and with
         ``convert`` in one of the forms of the book's practice questions."""
-        settings, backend, steer = self._asked(lambda: self._models(job_id, ["draft"]))  # the tool may not be ready
-        draft = raw.get("draft") if isinstance(raw.get("draft"), dict) else None
-        return self._asked(lambda: self._look(job_id, lambda book, state: editing.rewrite(
-            backend, book, state, qid, raw.get("wish"), settings, steer, draft, convert=raw.get("convert") is True)))
+        return self._editor(job_id).rewrite(qid, raw)
 
     # ---- the graduated pathway: an ephemeral question kept for Practice (see pathway.py)
 
     def ephemeral_question(self, job_id: str, eid: str) -> dict[str, Any]:
         """An ephemeral question as the window that promotes it shows it."""
-        return self._edit(job_id, lambda book, state: editing.ephemeral_view(book, state, eid), build=False)
+        return self._editor(job_id).ephemeral(eid)
 
     def promote_ephemeral(self, job_id: str, eid: str, raw: dict[str, Any]) -> dict[str, Any]:
         """Keep an ephemeral question for Practice, as it is written or with the wording ``raw`` gives. It is a new
         card at once. The app's reader does not ask it at the section's checkpoint, which stays as it was."""
         with self.booked(job_id):
-            made = self._edit(job_id, lambda book, state: copy.deepcopy(editing.promote(state, book, eid, raw)))
+            made = self._editor(job_id).promote(eid, raw)
             with self.lock:
                 cards = self.cards(job_id)
                 cards["cards"].setdefault(made["id"], srs.new_card())

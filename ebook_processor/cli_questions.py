@@ -23,7 +23,6 @@ from __future__ import annotations
 
 import argparse
 import contextlib
-import copy
 import json
 import os
 import re
@@ -42,12 +41,12 @@ from . import forms as qforms
 from .llm import BackendError, find_program
 from .pipeline import STATE_FILE
 from .prompts import CRITERIA_WORDS
+from .run_editor import EPHEMERAL_ID, RunEditor
 from .settings import Settings
 from .steer import Steer
 
 COMMANDS = ("questions", "question")
 
-EPHEMERAL_ID = re.compile(r"s\d+-e\d+")  # s0001-e1; a practice question is c0001-p1
 KIND_WORDS = {"open": "an open question", "choice": "a multiple-choice question", "truefalse": "a true-or-false question",
               "cloze": "a fill-in-the-blank question"}
 PASSAGE_WORDS = {"section": "section", "model": "model", "model-review": "model_review", "model_review": "model_review"}
@@ -128,14 +127,16 @@ class LibraryBook:
         return self._call("POST", f"/ephemeral/{quote(eid, safe='')}/promote", raw)
 
 
-class FolderBook:
-    """The finished run in a stand-alone output folder, changed through ``editing`` and ``runner``. It has the
-    methods of ``LibraryBook``, and each gives what the matching route gives."""
+class FolderBook(RunEditor):
+    """The finished run in a stand-alone output folder, changed through the steps the app's routes take
+    (``run_editor.RunEditor``) with ``runner`` doing the reading and the keeping. It has the methods of
+    ``LibraryBook``, and each gives what the matching route gives."""
 
     in_practice = False  # a folder has no Practice cards
 
     def __init__(self, folder: Path, data: Path | None):
         self.folder, self.data = folder, data
+        super().__init__(self._look, self._change, self._models)
 
     def release(self) -> None:
         return None
@@ -163,39 +164,16 @@ class FolderBook:
         runner.open_run(self.folder)  # refuses a run that is not finished, as the library does
         return runner.review_data(self.folder)
 
-    def question(self, qid: str) -> dict[str, Any]:
-        return self._look(lambda book, state: editing.view(book, state, qid))
-
-    def ephemeral(self, eid: str) -> dict[str, Any]:
-        return self._look(lambda book, state: editing.ephemeral_view(book, state, eid))
-
-    def paragraphs(self, sid: str) -> dict[str, Any]:
-        def read(book: Any, state: dict[str, Any]) -> dict[str, Any]:
-            section = editing.section_of(state, sid)
-            return {"section": {"id": section["id"], "label": section["label"]}, "paragraphs": editing.paragraphs(book, state, sid)}
-        return self._look(read)
-
-    def edit(self, qid: str, raw: dict[str, Any]) -> dict[str, Any]:
-        self._change(lambda book, state: editing.edit(state, book, qid, raw) and None)
+    def edit(self, qid: str, raw: dict[str, Any]) -> dict[str, Any]:  # type: ignore[override]
+        super().edit(qid, raw)
         return self.question(qid)
 
     def add(self, raw: dict[str, Any]) -> dict[str, Any]:
-        mode = raw.get("passage") if raw.get("passage") in editing.PASSAGES else "section"
-        if raw.get("supporting_paragraphs") is None and mode in ("model", "model_review"):
-            book, state = runner.open_run(self.folder)
-            settings, backend, _ = self._models(state, ("draft",))
-            chosen = editing.choose_passage(backend, book, state, raw.get("section"), raw, settings)
-            if mode == "model_review":
-                return {"review": chosen}
-            raw = {**raw, "supporting_paragraphs": chosen}
-        made = self._change(lambda book, state: copy.deepcopy(editing.add(state, book, raw.get("section"), raw)))
-        return self.question(made["id"])
+        made = super().add(raw)
+        return made if "review" in made else self.question(made["id"])
 
-    def delete(self, qid: str) -> None:
-        self._change(lambda book, state: editing.delete(state, qid) and None)
-
-    def restore(self, qid: str) -> dict[str, Any]:
-        self._change(lambda book, state: editing.restore(state, qid) and None)
+    def restore(self, qid: str) -> dict[str, Any]:  # type: ignore[override]
+        super().restore(qid)
         return self.question(qid)
 
     def restart(self, qid: str) -> dict[str, Any]:
@@ -204,26 +182,11 @@ class FolderBook:
                                 f"'ebook-processor add {self.folder}' makes it a book of the library.")
 
     def check(self, qid: str) -> dict[str, Any]:
-        book, state = runner.open_run(self.folder)
-        settings, backend, steer = self._models(state, ("check",))
-        was = editing.wording_of(editing.find(state, qid))
-        verdict = editing.check(backend, book, state, qid, settings, steer)  # on a copy: the folder is written below
-        self._change(lambda book, state: editing.keep_verdict(state, qid, verdict, was), build=False)
+        super().check(qid)
         return self.question(qid)
 
-    def rewrite(self, qid: str, raw: dict[str, Any]) -> dict[str, Any]:
-        book, state = runner.open_run(self.folder)
-        if EPHEMERAL_ID.fullmatch(qid):  # an id that names nothing is refused before a model is looked for
-            editing.find_ephemeral(state, qid)
-        else:
-            editing.find(state, qid)
-        settings, backend, steer = self._models(state, ("draft",))
-        draft = raw.get("draft") if isinstance(raw.get("draft"), dict) else None
-        return editing.rewrite(backend, book, state, qid, raw.get("wish"), settings, steer, draft, convert=raw.get("convert") is True)
-
     def promote(self, eid: str, raw: dict[str, Any]) -> dict[str, Any]:
-        made = self._change(lambda book, state: copy.deepcopy(editing.promote(state, book, eid, raw)))
-        return self.question(made["id"])
+        return self.question(super().promote(eid, raw)["id"])
 
 
 @contextlib.contextmanager

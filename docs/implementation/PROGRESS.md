@@ -125,7 +125,7 @@ CI in the second session: run 160 (E1, E2) passed in every job, and run 165 (B11
 
 ### The remediation
 
-All 25 packages of `REMEDIATION.md` are done, in the order of its section 8, but for what the rows say is open: the trial of pytest-xdist (R21, decided by three CI runs), and R23, whose remaining causes need the traces that R22 now keeps. R19 built nothing, as its recommendations say.
+All 25 packages of `REMEDIATION.md` are done, in the order of its section 8, but for what the rows say is open: R23, whose remaining causes need the traces that R22 now keeps. R19 built nothing, as its recommendations say. The trial of pytest-xdist (R21) ended in its first CI run, which failed in four jobs; it is left out.
 
 The whole suite (`python3 -m pytest -q`, Chromium browser tests included) passed after the group "Before main" (1,556 passed, 2 skipped, 1 deselected) and after R19 (1,595 passed, 2 skipped, 1 deselected); the deselected test is the loop of 200 starts, which runs only with `-m repeated`. The last whole run is in the section of the CI runs below. `python3 -m ruff check .` and the pages' ESLint pass.
 
@@ -188,7 +188,7 @@ Run 151 failed in Firefox on Windows on a test written in D2's follow-up; that t
 - R15: the reason is matched by the id and a colon or a space; a finished run is not reopened by more rounds.
 - R16: S6 mends two zones, not two clocks; S21 prints the warning after the book is added; S24 carries the guessed encoding as `Made.read_as`.
 - R20: N20 sets the table's length of `notes_folder` to 400, as the code checks.
-- R21: of item 16, twelve messages are tested, not all; the trial of pytest-xdist runs in CI from 0089f1d.
+- R21: of item 16, twelve messages are tested, not all. pytest-xdist was tried in CI from 0089f1d and taken out again in 5a37d6c after its first run (176) failed in four jobs of nine.
 - R22: `test-results/` is in `.gitignore`. That commit was amended once before it was pushed, to add the line; nothing pushed was rewritten.
 - R25: the plan's check "WebKit passes ten times in a row, started by hand" was not done: this session may use `gh` to read CI only. The WebKit job of each push is counted instead.
 - S22: the help of `question edit` says it (the review said to leave it and say it).

@@ -196,8 +196,6 @@ body.pane .sv { padding-top: 20px; }
 .hq .more { border-top: 1px solid var(--ink); padding-top: 12px; }
 .hq input[type=text] { width: 100%; font: 15px/1.45 var(--grot); color: var(--ink); background: var(--sheet); border: 1px solid var(--ink); border-radius: 0; padding: 8px 10px; }
 .unsaved { position: fixed; left: 0; right: 0; top: 0; z-index: 30; background: var(--ink); color: var(--paper); padding: 8px 14px; font-size: 14px; text-align: center; }
-.toast { position: fixed; right: 18px; bottom: 74px; z-index: 18; max-width: min(420px, calc(100vw - 36px)); background: var(--ink); color: var(--paper); padding: 10px 12px; display: flex; gap: 12px; align-items: center; font-size: 14px; }
-.toast button { border-color: var(--paper); color: var(--paper); flex: none; } .toast button:hover { background: var(--paper); color: var(--ink); }
 /* a section's questions, shown before it when previews are on */
 .text .pre { font-family: var(--grot); font-size: 0.82em; line-height: 1.4; text-indent: 0; border-top: 1px solid var(--ink); border-bottom: 1px solid var(--ink); margin: 1.2em 0 1.4em; padding: 0.8em 0 0.9em; break-inside: avoid; }
 .text .pre .m { display: block; font-size: 11px; margin-bottom: 0.7em; }
@@ -359,7 +357,7 @@ function pace() {
 }
 async function continueHere() {
   const at = { chapter: pos.chapter, word: pos.word };
-  try { await api(`/jobs/${ID}/reading/place`, { method: "PUT", json: at }); } catch (e) { return alert(e.message); }
+  try { await api(`/jobs/${ID}/reading/place`, { method: "PUT", json: at }); } catch (e) { return failed(e); }
   placed = `${at.chapter}:${at.word}`; drawFoot();
 }
 function drawFoot() {
@@ -1149,7 +1147,7 @@ document.addEventListener("mouseup", (e) => {
   setTimeout(() => { const range = selectionWords(); if (range) showTip(getSelection().getRangeAt(0).getBoundingClientRect(), range); else hideTip(); }, 0);
 });
 async function notesCall(path, options) {
-  try { NB = await api(`/jobs/${ID}/notes${path}`, options); } catch (e) { alert(e.message); return null; }
+  try { NB = await api(`/jobs/${ID}/notes${path}`, options); } catch (e) { failed(e); return null; }
   NB.questions = NB.questions || [];  // a book with no question from a highlight yet has no list of them
   syncPrompts();
   paint(); if (mode === "page" && view && view.relayout) view.relayout();
@@ -1215,7 +1213,7 @@ function showIdea(what) {
 // `from` is a highlight, or a note written in the book; a note's own words are where the idea note starts.
 async function ideaFrom(from, words) {
   let cited;
-  try { cited = await Notes.cite(ID, from.id); } catch (e) { return alert(e.message); }
+  try { cited = await Notes.cite(ID, from.id); } catch (e) { return failed(e); }
   showIdea({ draft: { kind: "idea", body: `${words ? words.trim() : ""}\n\nSource: ${cited.link}\n`, sources: [cited.link], cited: [cited] } });
 }
 addEventListener("pagehide", () => { if (notePane) notePane.destroy(true); });
@@ -1268,15 +1266,12 @@ const editLink = (p) => (book.editable && !p.hq && !PANE
       QForms.openEditor({ job: ID, id: p.id, onChange: questionChanged });
     } }, "Edit question") : null);
 function say(text, label, action) {   // a quiet notice at the edge; with an action, it can be pressed
-  document.querySelector(".toast")?.remove();
-  const el = h("div", { class: "toast", role: "status" }, h("span", {}, text),
-    action ? h("button", { onclick: () => { el.remove(); action(); } }, label) : null);
-  document.body.append(el);
-  setTimeout(() => el.remove(), action ? 15000 : 4000);
+  App.notice(text, { at: "reader", label, action });
 }
+const failed = (e) => App.notice(e.message, { at: "reader", bad: true });   // in place of an alert
 async function questionCall(path, options) {   // change a question; the reply is the state of them all
   let state;
-  try { state = await api(`/jobs/${ID}/questions${path}`, options); } catch (e) { alert(e.message); return null; }
+  try { state = await api(`/jobs/${ID}/questions${path}`, options); } catch (e) { failed(e); return null; }
   takeQuestions(state);
   return state;
 }

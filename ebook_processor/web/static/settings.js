@@ -54,9 +54,16 @@ function take(key, value) {
 }
 function set(key, value) {
   if (value === undefined) value = null;
+  const before = key in values ? values[key] : null;
   take(key, value);
   if (channel) channel.postMessage({ key, value });
-  return api("/settings", { method: "PUT", json: { [key]: value } }).catch(() => {});
+  // a change the app refuses, or does not receive, is taken back and said: it is not shown as saved
+  return api("/settings", { method: "PUT", json: { [key]: value } }).catch((e) => {
+    take(key, before);
+    if (channel) channel.postMessage({ key, value: before });
+    App.notice("The setting was not saved: " + e.message, { bad: true });
+    if (dialog && dialog.open) show(current);
+  });
 }
 function tellPractice(settings) {
   for (const fn of listeners) fn("practice", settings);
@@ -421,7 +428,7 @@ const DRAW = {
   async practice() {
     let s = await api("/practice/settings");
     const store = async (key, value) => {
-      try { s = await api("/practice/settings", { method: "PUT", json: { ...s, [key]: value } }); } catch (e) { alert(e.message); return show("practice"); }
+      try { s = await api("/practice/settings", { method: "PUT", json: { ...s, [key]: value } }); } catch (e) { App.notice(e.message, { bad: true }); return show("practice"); }
       tellPractice(s); if (channel) channel.postMessage({ practice: s });
     };
     const number = (key, label, hint, step) => el("label", { class: "st-field" }, el("span", { class: "m" }, label),

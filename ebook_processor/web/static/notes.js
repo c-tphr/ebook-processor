@@ -79,9 +79,6 @@ const query = (values) => new URLSearchParams(Object.entries(values).filter(([, 
 const day = (iso) => (iso ? new Date(iso).toLocaleDateString("en", { year: "numeric", month: "short", day: "numeric" }) : "");
 
 const CSS = `
-.nt-toast { position: fixed; right: 18px; bottom: 18px; z-index: 60; background: var(--ink); color: var(--paper); padding: 10px 14px; display: flex; gap: 14px; align-items: center; font: 14px/1.3 var(--grot); max-width: min(420px, calc(100vw - 36px)); }
-.nt-toast button { font: 12px/1 var(--mono); letter-spacing: 0.06em; text-transform: uppercase; background: transparent; color: var(--paper); border: 1px solid var(--paper); border-radius: 0; padding: 7px 9px; cursor: pointer; }
-.nt-toast button:hover { background: var(--paper); color: var(--ink); }
 dialog.nt-capture { width: min(560px, calc(100vw - 24px)); padding: 0; border: 1px solid var(--ink); border-radius: 0; background: var(--paper); color: var(--ink); }
 dialog.nt-capture::backdrop { background: color-mix(in srgb, var(--ink) 45%, transparent); }
 .nt-capture header { display: flex; justify-content: space-between; align-items: center; padding: 10px 10px 10px 16px; border-bottom: 1px solid var(--ink); }
@@ -181,14 +178,7 @@ function loadEditor() {
   });
   return editorLoading;
 }
-let toastTimer = null;
-function toast(text, label, action) {
-  document.querySelector(".nt-toast")?.remove(); clearTimeout(toastTimer);
-  const box = el("div", { class: "nt-toast", role: "status" }, el("span", {}, text),
-    label ? el("button", { type: "button", onclick: () => { box.remove(); action(); } }, label) : null);
-  document.body.append(box);
-  toastTimer = setTimeout(() => box.remove(), label ? 9000 : 4000);
-}
+function toast(text, label, action) { App.notice(text, { at: "notes", label, action, ms: label ? 9000 : 4000 }); }
 const listeners = new Set();           // told when a note was made, saved, renamed or removed: fn(what, note)
 const tell = (what, note) => { for (const fn of listeners) fn(what, note); };
 const openNote = (id) => { if (Notes.open) Notes.open(id); else location.href = "/#/notes/" + encodeURIComponent(id); };

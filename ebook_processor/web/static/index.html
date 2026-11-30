@@ -350,13 +350,15 @@ body.dragging { cursor: col-resize; user-select: none; } body.dragging .side ifr
 "use strict";
 const $ = (id) => document.getElementById(id);
 const { h, api } = App;                // base.js
+const failed = (e) => App.notice(e.message, { bad: true });   // a refusal or a failure, in place of an alert
 // A request the app did not answer at all (it is being started again, or the computer woke up): a line says so above
 // `el`, what is drawn stays, and the caller asks again. An answer that is an error is the caller's to show.
 function lost(e, el) {
   if (e.status && e.status < 500) return false;
   let line = $("lost");
   if (!line) el.before(line = h("p", { class: "msg err", id: "lost", role: "status" }));
-  line.textContent = `The app does not answer (${e.message}). This page asks again every few seconds.`;
+  line.textContent = e.data && e.data.code === "disk_full" ? `${e.message} This page asks again every few seconds.`   // the app answered: its disk is full
+    : `The app does not answer (${e.message}). This page asks again every few seconds.`;
   return true;
 }
 const found = () => { const line = $("lost"); if (line) line.remove(); };
@@ -831,7 +833,7 @@ function showLibrary() {
       h("span", {}, `${held.length} books were held back and wait to go on. Each says why.`),
       h("button", { type: "button", id: "continue-held", onclick: async (e) => {
         e.currentTarget.disabled = true;
-        try { await api("/jobs/continue", { method: "POST", json: {} }); } catch (err) { alert(err.message); }
+        try { await api("/jobs/continue", { method: "POST", json: {} }); } catch (err) { failed(err); }
         clearTimeout(timer); refresh();
       } }, `Continue all ${held.length}`)) : null);
     const shown = jobs.filter((j) => !only || j.type === only);
@@ -1244,7 +1246,7 @@ async function showNotes(params) {
     const make = async () => {
       if (!name.value.trim()) return name.focus();
       try { const made = await api("/vault/notes", { method: "POST", json: { kind: "project", title: name.value.trim() } }); location.hash = "#/notes/" + encodeURIComponent(made.id); }
-      catch (e) { alert(e.message); }
+      catch (e) { failed(e); }
     };
     name.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); make(); } });
     const row = (p) => h("a", { class: "nz-row", href: "#/notes/" + encodeURIComponent(p.id) }, h("b", {}, p.title),
@@ -1357,7 +1359,7 @@ async function showAsk(params) {
     const keep = h("button", { type: "button", onclick: async () => {
       keep.disabled = true;
       try { const made = await api("/vault/notes", { method: "POST", json: { kind: "quick", body: got.keep, by: "model" } }); Notes.toast("Kept as a quick note in the inbox, marked as written by the model.", "Open", () => { location.hash = "#/notes/" + encodeURIComponent(made.id); }); }
-      catch (e) { keep.disabled = false; alert(e.message); }
+      catch (e) { keep.disabled = false; failed(e); }
     } }, "Keep as a quick note");
     put(out, h("section", { class: "nz-part nb" }, h("h2", {}, "From your notes"), h("p", { class: "az-answer", id: "az-answer" }, text),
       got.missing ? h("p", { class: "note" }, "Left open by your notes: " + got.missing) : null,
@@ -1445,7 +1447,7 @@ async function showTrash() {
       h("b", {}, n.untitled ? (n.excerpt.split(/\s+/).slice(0, 12).join(" ") || "An empty note") : n.title),
       h("span", { class: "when" }, h("button", { type: "button", onclick: async () => {
         try { const back = await api("/vault/trash/restore", { method: "POST", json: { name: n.name } }); location.hash = "#/notes/" + encodeURIComponent(back.id); }
-        catch (e) { alert(e.message); }
+        catch (e) { failed(e); }
       } }, "Put back")),
       h("span", { class: "sub" }, (Notes.KINDS[n.kind] || n.kind) + (n.untitled ? "" : n.excerpt ? " / " + n.excerpt.slice(0, 160) : "")))))
       : h("p", { class: "empty" }, "The trash is empty."));
@@ -1471,7 +1473,7 @@ async function showPractice(only) {
   async function answer(remembered) {
     if (busy) return; busy = true;
     try { data = await api("/practice/answer", { method: "POST", json: { job: data.card.job, id: data.card.id, remembered, text, only } }); }
-    catch (e) { busy = false; return alert(e.message); }
+    catch (e) { busy = false; return failed(e); }
     busy = false; revealed = false; text = ""; given = null; order = null; draw();
     if (data.settings && data.settings.notice && data.did) told(data.did);
   }
@@ -1479,16 +1481,13 @@ async function showPractice(only) {
   async function undo() {
     if (busy) return; busy = true;
     try { data = await api("/practice/undo", { method: "POST", json: { only } }); }
-    catch (e) { busy = false; return alert(e.message); }
+    catch (e) { busy = false; return failed(e); }
     busy = false; revealed = false; text = ""; given = null; order = null; draw();
   }
-  let noticeTimer = null;
   function told(did) {               // what the answer did, for five seconds, with Undo
     const said = did.remembered ? (did.again ? "Remembered: it comes back today." : `Remembered: next in ${Math.round(did.interval)} day${Math.round(did.interval) === 1 ? "" : "s"}.`)
       : did.again ? "Forgot: it comes back today." : `Forgot: next in ${Math.round(did.interval)} days.`;
-    const note = h("div", { class: "toast pr-notice", role: "status" }, said, " ", h("button", { class: "text", type: "button", onclick: () => { note.remove(); undo(); } }, "Undo"));
-    document.body.append(note);
-    clearTimeout(noticeTimer); noticeTimer = setTimeout(() => note.remove(), 5000);
+    App.notice(said, { at: "practice", label: "Undo", action: undo, ms: 5000 });
   }
   // The card's question can be changed where its flaw is noticed. The card stays on show as it was; one that was
   // started over or deleted is gone from today's line.
@@ -1606,11 +1605,11 @@ async function showRun(id) {
     if (job.status === "queued" || job.status === "running") timer = setTimeout(poll, 1500);
   }
   function act(path, method = "POST") {
-    return async () => { try { await api(`/jobs/${id}${path}`, { method }); } catch (e) { alert(e.message); } clearTimeout(timer); poll(); };
+    return async () => { try { await api(`/jobs/${id}${path}`, { method }); } catch (e) { failed(e); } clearTimeout(timer); poll(); };
   }
   function kindOf(job) {                // what the entry is; a wrong guess is put right here
     const sel = h("select", { class: "quiet", "aria-label": "Kind", onchange: async () => {
-      try { await api(`/jobs/${job.id}/type`, { method: "POST", json: { type: sel.value } }); clearTimeout(timer); showRun(id); } catch (err) { alert(err.message); sel.value = job.type; }   // the page is drawn again in the entry's new words
+      try { await api(`/jobs/${job.id}/type`, { method: "POST", json: { type: sel.value } }); clearTimeout(timer); showRun(id); } catch (err) { failed(err); sel.value = job.type; }   // the page is drawn again in the entry's new words
     } }, h("option", { value: "book" }, "Book"), h("option", { value: "article" }, "Article"));
     sel.value = job.type || "book";
     return sel;
@@ -1647,7 +1646,7 @@ async function showRun(id) {
           job.status === "stopped" || job.status === "failed" ? h("button", { onclick: act("/continue") }, "Continue") : null,
           !active && !job.elsewhere ? h("button", { class: "text", onclick: async () => {
             if (!confirm(`Delete this run of “${job.title}” and all its files? This cannot be undone.`)) return;
-            try { await api("/jobs/" + id, { method: "DELETE" }); location.hash = "#/"; } catch (e) { alert(e.message); } } }, "Delete run") : null))));
+            try { await api("/jobs/" + id, { method: "DELETE" }); location.hash = "#/"; } catch (e) { failed(e); } } }, "Delete run") : null))));
   }
   function drawProgress() {
     const active = job.status === "queued" || job.status === "running";
@@ -1667,7 +1666,7 @@ async function showRun(id) {
   // ---- waiting for you: the reading of your wishes, and the chapter you tried
   const go = async (path, body, method = "POST") => {
     try { await api(`/jobs/${id}${path}`, { method, json: body }); }
-    catch (e) { alert(e.message); return; }
+    catch (e) { failed(e); return; }
     clearTimeout(timer); lastStatus = null; poll();
   };
   const fieldOf = (label, control, hint) => h("div", { class: "field" }, h("span", { class: "m" }, label), control, hint ? h("small", {}, hint) : null);
@@ -1750,7 +1749,7 @@ async function showRun(id) {
         h("p", { class: "lede" }, worded(job.report ? "Why you read this book. Questions you ask for on a highlight follow it from now on. The book's own questions stay as they were written." : "Why you read this book. Questions you ask for on a highlight follow it.")),
         w.box,
         h("div", { class: "row", style: "margin-top:10px" }, h("button", { type: "button", id: "save-purpose", onclick: async () => {
-          try { job = await api(`/jobs/${id}/steer`, { method: "PUT", json: w.read() }); saved.textContent = "Saved"; setTimeout(() => { saved.textContent = ""; }, 2000); } catch (e) { alert(e.message); } } }, "Save"), saved,
+          try { job = await api(`/jobs/${id}/steer`, { method: "PUT", json: w.read() }); saved.textContent = "Saved"; setTimeout(() => { saved.textContent = ""; }, 2000); } catch (e) { failed(e); } } }, "Save"), saved,
           h("button", { class: "text", type: "button", onclick: () => AppSettings.open("questions") }, "About me and how I like questions")),
         c ? h("details", { class: "adv" }, h("summary", {}, "How your wishes were read for this book's questions"),
           c.focus ? fieldOf("What the questions favour", h("p", { style: "margin:0;white-space:pre-wrap;max-width:80ch" }, c.focus)) : null,
@@ -1811,13 +1810,13 @@ async function showRun(id) {
           h("div", { class: "filters", role: "group", style: "margin:0" }, [["all", "All"], ["missed", "Missed on the first try"], ["reached", "Met while reading"]].map(([k, t]) =>
             h("button", { type: "button", "aria-pressed": String((r.cards || "all") === k), onclick: async (e) => {
               e.target.disabled = true;
-              try { job = await api(`/jobs/${id}/rebuild`, { method: "POST", json: { cards: k } }); drawHead(); await loadReview(); } catch (err) { alert(err.message); }
+              try { job = await api(`/jobs/${id}/rebuild`, { method: "POST", json: { cards: k } }); drawHead(); await loadReview(); } catch (err) { failed(err); }
             } }, t)))) : null,
         h("div", { class: "row", style: "margin-bottom:16px" }, h("span", { class: "m" }, "A page of questions before each section, in the book with visible checkpoints"),
           h("div", { class: "filters", role: "group", style: "margin:0" }, [[false, "Off"], [true, "On"]].map(([v, t]) =>
             h("button", { type: "button", "aria-pressed": String(!!r.preview === v), onclick: async (e) => {
               e.target.disabled = true;
-              try { job = await api(`/jobs/${id}/rebuild`, { method: "POST", json: { preview: v } }); drawHead(); await loadReview(); } catch (err) { alert(err.message); }
+              try { job = await api(`/jobs/${id}/rebuild`, { method: "POST", json: { preview: v } }); drawHead(); await loadReview(); } catch (err) { failed(err); }
             } }, t)))),
         h("div", { class: "files" }, FILES.map(([key, title, what]) => {
           const name = r.files[key];
@@ -1925,7 +1924,7 @@ async function showRun(id) {
     $("sticky-go").onclick = async () => {
       $("sticky-go").disabled = true; $("sticky-go").textContent = "Rebuilding";
       try { job = await api(`/jobs/${id}/rebuild`, { method: "POST", json: { removed: [...view.removed] } }); drawHead(); await loadReview(); }
-      catch (e) { alert(e.message); }
+      catch (e) { failed(e); }
       $("sticky-go").disabled = false; $("sticky-go").textContent = "Rebuild files";
     };
   }

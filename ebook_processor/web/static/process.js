@@ -20,7 +20,7 @@ async function showProcess(params) {
   const every = () => [...data.quick, ...data.books.flatMap((b) => b.items.map((i) => Object.assign(i, { book: b })))];
   const shown = () => every().filter((i) => i.state === state.show);
   const ordered = () => (state.order === "oldest" ? shown().slice().sort((a, b) => (a.created || "").localeCompare(b.created || "")) : shown());
-  const post = async (path, json) => { try { return await api(path, { method: "POST", json }); } catch (e) { alert(e.message); return null; } };
+  const post = async (path, json) => { try { return await api(path, { method: "POST", json }); } catch (e) { App.notice(e.message, { bad: true }); return null; } };
   function stop() { if (noteView) { noteView.destroy(); noteView = null; } writing = false; }
   async function load() {
     const mine = ++turn;
@@ -123,7 +123,7 @@ async function showProcess(params) {
   async function idea(i) {
     if (i.kind === "quick") return write({ id: i.id });   // a quick note becomes an idea note in place
     let cited;
-    try { cited = await Notes.cite(i.job, i.block); } catch (e) { return alert(e.message); }
+    try { cited = await Notes.cite(i.job, i.block); } catch (e) { return App.notice(e.message, { bad: true }); }
     write({ draft: { kind: "idea", body: `${i.words ? i.words.trim() : ""}\n\nSource: ${cited.link}\n`, sources: [cited.link], cited: [cited] } });
   }
   async function addTo(i, note, open) {

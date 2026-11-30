@@ -260,7 +260,7 @@ async function openEditor({ job, id, onChange }) {
   const told = (what) => { if (onChange) onChange({ id, ...what }); };
   const base = `/jobs/${job}/book-questions/${encodeURIComponent(id)}`;
   let shown;
-  try { shown = await api(base); } catch (e) { alert(e.message); return; }
+  try { shown = await api(base); } catch (e) { App.notice(e.message, { bad: true }); return; }
   const w = windowFor("Edit question", shown.section.label);
   function draw(draft, message) {
     const q = draft ? { ...shown, ...draft, ...(draft.form || {}) } : shown;
@@ -329,7 +329,7 @@ const MEMBER_KEYS = ["form", "choices", "correct", "truth", "accept"];
 async function openPromoter({ job, id, onChange }) {
   const base = `/jobs/${job}/ephemeral/${encodeURIComponent(id)}`;
   let shown;
-  try { shown = await api(base); } catch (e) { alert(e.message); return; }
+  try { shown = await api(base); } catch (e) { App.notice(e.message, { bad: true }); return; }
   const w = windowFor("Keep for Practice", shown.section.label);
   const practice = shown.practice_forms || [form(shown)];
   const setting = window.AppSettings && AppSettings.values.promote_kind;
@@ -383,7 +383,7 @@ async function openPromoter({ job, id, onChange }) {
 
 async function openAdder({ job, section, onChange }) {
   let data;
-  try { data = await api(`/jobs/${job}/sections/${encodeURIComponent(section)}/paragraphs`); } catch (e) { alert(e.message); return; }
+  try { data = await api(`/jobs/${job}/sections/${encodeURIComponent(section)}/paragraphs`); } catch (e) { App.notice(e.message, { bad: true }); return; }
   const mode = ["pick", "model", "model_review"].includes(window.AppSettings && AppSettings.values.own_passage) ? AppSettings.values.own_passage : "section";
   const w = windowFor("Add a question", data.section.label);
   const fields = compose(), refs = data.paragraphs.map((p) => p.ref);

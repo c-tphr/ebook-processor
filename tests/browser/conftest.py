@@ -48,6 +48,11 @@ def page(page: Page) -> Page:
     """A page that fails its test on any script error, which a passing assertion could otherwise hide."""
     errors: list[str] = []
     page.on("pageerror", lambda exc: errors.append(str(exc)))
+    # No page says anything with an alert: a notice in place does it (App.notice). A listener on the dialog event
+    # is not used, since it would hold every confirm() of the pages too.
+    alerts: list[str] = []
+    page.expose_function("__alerted", lambda text: alerts.append(text))
+    page.add_init_script("window.alert = (text) => { window.__alerted(String(text)); };")
     yield page
     # The reader saves once more as its page is left. That save must not arrive after the next test has put the book
     # back to "never opened", so the page is cut off from the app here, and what is on its way is given time to land.
@@ -57,6 +62,7 @@ def page(page: Page) -> Page:
     except PlaywrightError:
         pass                                   # the page is gone already, or between two addresses
     assert not errors, f"script errors on the page: {errors}"
+    assert not alerts, f"the page used alert(): {alerts}"
 
 
 @pytest.fixture

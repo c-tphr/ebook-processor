@@ -160,6 +160,8 @@ class Jobs(Library, Runs, Study, Questions, NotesFolder):
         remove_old_temporary(self.data)  # what writes cut off by a stop left behind
         self.trim_answers_once()  # a library made before only three typed answers of a question were kept
         self.private_once()  # a library made before everything the tool writes was private
+        # entries made before they kept the SHA-256 of their file: filled once, without holding up the start
+        threading.Thread(target=self.fingerprint_once, name="fingerprints", daemon=True).start()
 
     # The day, as every part asks for it. It stays on this class: the tests give ``Jobs`` another day here.
     today = staticmethod(_dt.date.today)
@@ -421,14 +423,14 @@ class Handler(BaseHTTPRequestHandler):
                 data = self.upload()
                 name = (query.get("name") or ["book.epub"])[0]
                 if _is_epub(name, data):
-                    return self.send_json(look(name, data))
+                    return self.send_json({**look(name, data), "seen_before": jobs.added_before(data)})
                 return self.send_json(jobs.look_source(name, data, _split_how((query.get("split") or [""])[0])))
             case ("POST", ["look", "local"]):
                 request = self.json_body()
                 path = self.local_file(request)
                 data = path.read_bytes()
                 if _is_epub(path.name, data):
-                    return self.send_json(look(path.name, data))
+                    return self.send_json({**look(path.name, data), "seen_before": jobs.added_before(data)})
                 return self.send_json(jobs.look_source(path.name, data, _split_how(request.get("split")), folder=path.parent))
             case ("POST", ["look", "held"]):
                 request = self.json_body()

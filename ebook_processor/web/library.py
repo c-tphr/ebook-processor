@@ -8,6 +8,7 @@ This is one of the parts the class ``Jobs`` of ``server.py`` is put together fro
 from __future__ import annotations
 
 import datetime as _dt
+import hashlib
 import json
 import os
 import shutil
@@ -106,6 +107,44 @@ class Library:
     def _store(self, job: dict[str, Any]) -> None:
         job["updated"] = now()
         write_json(self.folder(job["id"]) / "job.json", {k: v for k, v in job.items() if k != "report"})
+
+    def added_before(self, data: bytes) -> str | None:
+        """When an EPUB with these very bytes was added last (the newest ``created`` among entries of its hash)."""
+        mine = hashlib.sha256(data).hexdigest()
+        with self.lock:
+            return max((j["created"] for j in self.jobs.values() if j.get("sha256") == mine), default=None)
+
+    def fingerprint_once(self) -> None:
+        """An entry made before entries kept the SHA-256 of their file gets it once: from its run's state, where it
+        was kept all along, or for a prepared book added as it is, from that file. Run in a thread of its own at a
+        start, outside the library's lock; a book a command is processing is left alone."""
+        with self.lock:
+            wanting = [j["id"] for j in self.jobs.values() if not j.get("sha256")]
+        for job_id in wanting:
+            if self.stopping.is_set():
+                return
+            with self.lock:
+                if job_id in self.elsewhere or job_id not in self.jobs:
+                    continue
+                job = self.jobs[job_id]
+            folder = self.folder(job_id)
+            try:
+                if self.imported(job):
+                    path = self.prepared(job_id)
+                    found = hashlib.sha256(path.read_bytes()).hexdigest() if path.is_file() else None
+                else:
+                    state = load_state(work_dir(folder))
+                    found = (state or {}).get("source", {}).get("sha256")
+            except (OSError, ValueError, PipelineError):
+                continue  # its files cannot be read: the entry says so on its page, and has no fingerprint
+            if not isinstance(found, str):
+                continue
+            with self.booked(job_id), self.lock:
+                job = self.jobs.get(job_id)
+                if job is None or job.get("sha256") or job_id in self.elsewhere:
+                    continue
+                job["sha256"] = found
+                self._store(job)
 
     def _reserve(self, stem: str) -> Path:
         """A new entry's folder, made under the library's lock: the folder holds its id while the slow work of an
@@ -224,7 +263,7 @@ class Library:
         job = library_entry.adopted(job_id, name, book.title or stem_of(name), sum(len(sd.words) for sd in book.spine),
                                     state["settings"], report["counts"] if report is not None else None,
                                     {"purpose": steer.purpose, "interests": True, "about": steer.about, "style": steer.style},
-                                    steering.chapter_list(book), steer.reading)
+                                    steering.chapter_list(book), steer.reading, state["source"]["sha256"])
         with self.lock, self._or_remove(folder):
             self._store(job)  # first: an entry that could not be stored is not listed
             self.jobs[job_id] = job
@@ -248,7 +287,8 @@ class Library:
         questions = sum(len(s["prompts"]) for s in manifest["sections"])
         job = library_entry.imported_book(job_id, stem, manifest["title"], manifest["words"],
                                           {"questions": questions, "sections": len(manifest["sections"]), "left_out": 0,
-                                           "checkpoints": sum(bool(s["prompts"]) for s in manifest["sections"])})
+                                           "checkpoints": sum(bool(s["prompts"]) for s in manifest["sections"])},
+                                          hashlib.sha256(data).hexdigest())
         with self.lock, self._or_remove(folder):
             self._store(job)  # first: an entry that could not be stored is not listed
             self.jobs[job_id] = job

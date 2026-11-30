@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from pathlib import Path
 
 import pytest
@@ -219,3 +220,11 @@ def test_a_picture_that_stands_alone_is_shown_in_every_view(page: Page, own: App
     expect(page.locator(".rv .word img")).to_have_count(0)
     reader.mode("page")
     page.wait_for_function(shown, arg="img[alt='The light']")
+
+
+def test_an_epub_added_before_says_so_and_can_still_be_added(page: Page, book: App):
+    page.goto(book.url + "/#/add")
+    page.locator("#app form input[type=file]").set_input_files(str(FIXTURE))
+    notice = page.locator("#seen-before")
+    expect(notice).to_contain_text(re.compile(r"You added this on \d{1,2} [A-Z][a-z]+\. Adding it again makes a second entry\."))   # the day and the month
+    expect(page.locator("#go")).to_be_enabled()

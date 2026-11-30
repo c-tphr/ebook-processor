@@ -8,6 +8,7 @@ This is one of the parts the class ``Jobs`` of ``server.py`` is put together fro
 from __future__ import annotations
 
 import secrets
+import hashlib
 import threading
 import time
 from http import HTTPStatus
@@ -365,7 +366,8 @@ class Runs:
         kind = plan.get("type") if plan.get("type") in sources.TYPES else made.type if made is not None else "book"
         job = library_entry.new_run(job_id, name, book.title or stem_of(name), kind, made.origin if made is not None else None,
                                     sum(len(sd.words) for sd in book.spine), settings.as_json(), mine, chapters,
-                                    "wanted" if steered and confirm and not unattended else "none", trial)
+                                    "wanted" if steered and confirm and not unattended else "none", trial,
+                                    hashlib.sha256(data).hexdigest())
         if without_ereader:
             job["without_ereader"] = True
         with self.lock, self._or_remove(folder):

@@ -26,6 +26,9 @@ The members, with what each holds:
     spent           the calls made before the run had a state
     trial           None, or {"doc", "state": "wanted" or "done", "sections", "questions"}
     without_ereader True when the reader chose to go on without the e-reader edition (pipeline.too_large)
+    sha256          the SHA-256 of the EPUB as it was added (for a prepared book added as it is, of that file): the
+                    Add form says when the same file was added before. Filled once for older entries at a start
+                    (Library.fingerprint_once)
     exports_stale   a count that rises when a question from a highlight changes after the files were built;
                     absent when they are fresh
 
@@ -50,26 +53,28 @@ WISHES = ("none", "wanted", "ready", "confirmed", "without")   # the values of r
 
 # What each maker writes, in the order it writes them. Other members come later in an entry's life.
 RUN = ("id", "file", "title", "created", "type", "origin", "status", "message", "stage", "done", "total", "words",
-       "settings", "events", "counts", "steer", "chapters", "read_as", "confirmed", "spent", "reading_state", "trial")
+       "settings", "events", "counts", "steer", "chapters", "read_as", "confirmed", "spent", "reading_state", "trial",
+       "sha256")
 ADOPTED = RUN
 IMPORTED = ("id", "file", "title", "created", "status", "message", "stage", "done", "total", "words", "settings",
-            "events", "kind", "counts")
+            "events", "kind", "counts", "sha256")
 LATER = ("updated", "held", "without_ereader", "confirmed_for", "again", "exports_stale")
 MEMBERS = frozenset(RUN) | frozenset(IMPORTED) | frozenset(LATER)
 
 
 def new_run(job_id: str, name: str, title: str, kind: str, origin: Any, words: int, settings: dict[str, Any],
-            steer: dict[str, Any], chapters: list[dict[str, Any]], wishes: str, trial: int | None) -> dict[str, Any]:
+            steer: dict[str, Any], chapters: list[dict[str, Any]], wishes: str, trial: int | None, sha256: str) -> dict[str, Any]:
     """The entry of a book added to be processed (Runs.create)."""
     return {"id": job_id, "file": name, "title": title, "created": now(), "type": kind, "origin": origin,
             "status": QUEUED, "message": "Waiting to start", "stage": None, "done": None, "total": None,
             "words": words, "settings": settings, "events": [],
             "counts": None, "steer": steer, "chapters": chapters, "read_as": None, "confirmed": None, "spent": [],
-            "reading_state": wishes, "trial": {"doc": trial, "state": "wanted"} if trial is not None else None}
+            "reading_state": wishes, "trial": {"doc": trial, "state": "wanted"} if trial is not None else None,
+            "sha256": sha256}
 
 
 def adopted(job_id: str, name: str, title: str, words: int, settings: dict[str, Any], counts: Any,
-            steer: dict[str, Any], chapters: list[dict[str, Any]], confirmed: Any) -> dict[str, Any]:
+            steer: dict[str, Any], chapters: list[dict[str, Any]], confirmed: Any, sha256: str) -> dict[str, Any]:
     """The entry of a finished run taken in from a folder of its own (Library.adopt)."""
     return {"id": job_id, "file": name, "title": title, "created": now(), "type": "book",
             "origin": None, "status": DONE, "message": "Added from a folder", "stage": "done", "done": None, "total": None,
@@ -77,14 +82,14 @@ def adopted(job_id: str, name: str, title: str, words: int, settings: dict[str, 
             "counts": counts,
             "steer": steer,
             "chapters": chapters, "read_as": None, "confirmed": confirmed, "spent": [],
-            "reading_state": "confirmed" if confirmed is not None else "none", "trial": None}
+            "reading_state": "confirmed" if confirmed is not None else "none", "trial": None, "sha256": sha256}
 
 
-def imported_book(job_id: str, stem: str, title: str, words: int, counts: dict[str, Any]) -> dict[str, Any]:
+def imported_book(job_id: str, stem: str, title: str, words: int, counts: dict[str, Any], sha256: str) -> dict[str, Any]:
     """The entry of a prepared book made elsewhere and added as it is (Library.import_prepared)."""
     return {"id": job_id, "file": f"{stem}.epub", "title": title, "created": now(), "status": DONE,
             "message": "Added as a prepared book", "stage": "done", "done": None, "total": None,
-            "words": words, "settings": {}, "events": [], "kind": "imported", "counts": counts}
+            "words": words, "settings": {}, "events": [], "kind": "imported", "counts": counts, "sha256": sha256}
 
 
 def can_continue(job: dict[str, Any]) -> bool:

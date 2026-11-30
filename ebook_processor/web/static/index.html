@@ -522,7 +522,7 @@ function showAdd() {
         h("span", {}, `Fetch the ${looked.pictures.web} picture${looked.pictures.web === 1 ? "" : "s"} from the web`)) : null,
       src && looked.pictures.web ? h("small", { style: "display:block;margin-top:4px" }, "Without them the book holds each picture's description in its place.") : null,
       ...(looked.warnings || []).map((w) => h("p", { class: "msg", style: "margin:10px 0 0" }, w)),
-      looked.seen_before ? h("p", { class: "msg", id: "seen-before", style: "margin:10px 0 0" }, `You added this on ${day(looked.seen_before)}. Adding it again makes a second entry.`) : null);
+      looked.seen_before ? h("p", { class: "msg", id: "seen-before", style: "margin:10px 0 0" }, `You added this on ${dayMonth(looked.seen_before)}. Adding it again makes a second entry.`) : null);
   }
   function choose(files) {              // one file is the book of this form; several are a batch
     files = [...(files || [])];
@@ -570,7 +570,7 @@ function showAdd() {
     try {
       const got = await api(`/look?name=${encodeURIComponent(entry.file.name)}&split=auto`, { method: "POST", body: entry.file, headers: { "Content-Type": "application/octet-stream" } });
       Object.assign(entry, got.held ? { state: "bad", note: "This file is not an EPUB inside. Add it by itself." }
-        : { state: "ok", title: got.title, words: got.words, chapters: got.chapters, note: got.seen_before ? `You added this on ${day(got.seen_before)}. Adding it again makes a second entry.` : "" });
+        : { state: "ok", title: got.title, words: got.words, chapters: got.chapters, note: got.seen_before ? `You added this on ${dayMonth(got.seen_before)}. Adding it again makes a second entry.` : "" });
     } catch (err) { Object.assign(entry, { state: "bad", note: err.message }); }
     if (batch.includes(entry)) { drawBatch(); estimate(); }
   }
@@ -895,6 +895,7 @@ const fromOf = (o) => (!o ? "" : o.site || (o.url ? new URL(o.url).hostname : SO
 const keyed = (r) => { const el = r.make(); el.dataset.key = r.key; el.dataset.sig = r.sig; return el; };   // a row of the library that knows what it shows
 // "29 November, 09:16" in the local time: under a title the library holds more than once, it tells the entries apart.
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+const dayMonth = (iso) => { const d = new Date(iso); return `${d.getDate()} ${MONTHS[d.getMonth()]}`; };   // "12 November", local
 const added = (iso) => { const d = new Date(iso); return `added ${d.getDate()} ${MONTHS[d.getMonth()]}, ${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`; };
 function runRow(j, labelled, repeated) {
   const r = j.reading, c = j.counts;

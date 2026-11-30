@@ -439,9 +439,9 @@ class Runs:
                     self.on_hold[other] = (f"Waiting: {why}. Nothing was asked of the model for this book. Press Continue "
                                            "when it can go on, here or for every waiting book in the library.")
 
-    def seen_elsewhere(self, other: dict[str, Any]) -> None:
+    def seen_elsewhere(self, other: dict[str, Any] | None) -> None:
         """The library is open on another computer too (``running.Presence``): no new run starts here. A run
-        under way is not cut off."""
+        under way is not cut off. ``None``: that computer has left; a held book starts again with Continue."""
         with self.lock:
             self.other_computer = other
 

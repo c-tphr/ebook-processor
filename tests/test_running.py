@@ -360,6 +360,40 @@ def test_a_mark_that_appears_while_the_app_runs_holds_back_the_waiting_books(qui
     assert not (data / running.OPEN_ON).exists()
 
 
+@pytest.mark.parametrize("leaves", ["its mark goes", "its mark stops moving"])
+def test_the_other_computer_is_forgotten_when_it_leaves_and_continue_starts_the_held_book(leaves, quick, tmp_path, make_web_app):
+    """F8: once seen, the other computer was never forgotten. Every new run was held back and Continue did nothing,
+    until this app was started again."""
+    data = tmp_path / "data"
+    app = make_web_app(data)
+    presence = running.Presence(data, "app", lambda text: None, app.jobs.seen_elsewhere)
+    presence.claim()
+    presence.start()
+    mark = foreign(data, "open-on (conflicted copy).json")
+    stop = beating(mark)
+    try:
+        until = time.monotonic() + 10
+        while app.call("GET", "/api/jobs").data["other_computer"] is None:
+            assert time.monotonic() < until
+            time.sleep(0.05)
+        job_id = app.add_fixture(density="short")
+        held = app.wait(job_id)
+        assert held["status"] == "stopped" and held["held"] and "also open on the computer 'Kitchen'" in held["message"]
+        stop.set()
+        if leaves == "its mark goes":
+            mark.unlink()
+        until = time.monotonic() + 10                                # one watch is 0.3 s here
+        while app.call("GET", "/api/jobs").data["other_computer"] is not None:
+            assert time.monotonic() < until, "the other computer is still named"
+            time.sleep(0.05)
+        assert app.call("GET", "/api/info").data["other_computer"] is None
+        assert app.call("POST", f"/api/jobs/{job_id}/continue").status == 200
+        assert app.wait(job_id)["status"] == "done"
+    finally:
+        stop.set()
+        presence.stop()
+
+
 def test_the_mark_goes_with_a_clean_stop(quick, tmp_path, monkeypatch):
     from ebook_processor.web import server
 

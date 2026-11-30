@@ -289,16 +289,18 @@ class Presence:
     ``claim`` at the start: a mark of another computer whose counter moves stops the start; one that does not move
     in ``WATCH`` seconds was left by a crash or a closed laptop, and is taken over. ``start`` renews the mark from
     a thread; a mark of another computer that appears and moves meanwhile is told to ``on_other`` (both computers
-    were started close together, before the sync program brought the marks). ``stop`` removes the mark. Only
-    whether a counter moves is compared: the clocks of two computers never are."""
+    were started close together, before the sync program brought the marks). When that mark is gone, or has not
+    moved for ``WATCH`` seconds, the other computer is forgotten and ``on_other`` is told ``None``. ``stop``
+    removes the mark. Only whether a counter moves is compared: the clocks of two computers never are."""
 
     def __init__(self, data: Path, what: str, say: Callable[[str], None] = print,
-                 on_other: Callable[[dict[str, Any]], None] | None = None):
+                 on_other: Callable[[dict[str, Any] | None], None] | None = None):
         self.data, self.what, self.say, self.on_other = data, what, say, on_other
         self.me = computer()
         self.beat = 0
         self.other: dict[str, Any] | None = None
         self._seen: dict[str, Any] = {}
+        self._moved: dict[str, float] = {}  # by file: when its counter was last seen to change (this clock)
         self._stop = threading.Event()
         self._thread: threading.Thread | None = None
 
@@ -340,14 +342,23 @@ class Presence:
 
     def renew(self) -> None:
         """One renewal: look at the folder first, then write this computer's mark again."""
-        now = self.marks()
+        now, at = self.marks(), time.monotonic()
         moved = [m for path, m in now.items() if path in self._seen and self._seen[path].get("beat") != m.get("beat")]
+        for path, mark in now.items():  # a mark first seen counts as one that moved now
+            if path not in self._seen or self._seen[path].get("beat") != mark.get("beat"):
+                self._moved[path] = at
+        self._moved = {path: self._moved[path] for path in now}
         self._seen = now
         if moved and self.other is None:
-            self.other = {"name": moved[0].get("name") or "another computer"}
-            if self.on_other is not None:
-                self.on_other(self.other)
+            self._tell({"name": moved[0].get("name") or "another computer"})
+        elif self.other is not None and not any(at - since < WATCH for since in self._moved.values()):
+            self._tell(None)  # its mark is gone, or has not moved for a watch: that computer has left
         self.write()
+
+    def _tell(self, other: dict[str, Any] | None) -> None:
+        self.other = other
+        if self.on_other is not None:
+            self.on_other(other)
 
     def start(self) -> None:
         def loop() -> None:

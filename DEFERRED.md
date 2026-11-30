@@ -241,7 +241,6 @@ The review of the implementation and its plan are in `docs/implementation/REMEDI
 
 - **Kept books dropped after a time of no use** (J8 c). The app keeps the last two parsed books for its whole life (up to about 200 MB for two very long books). A timer that drops one after 15 minutes would give the memory back while the app idles: when the owner sees the memory.
 - **EPUB chapters in Windows-1252 and other declared encodings** (J4 b). They are refused with a sentence. Reading them means carrying a changed chapter into the e-reader book, and a check on the device: only if the owner meets such a book.
-- **The tool's own record of the commit `beta` took** (J6 b). A copy holds nothing of its own when its commits are on main or beta or in beta's reflog, which forgets after 90 days; an older copy is told that it holds changes of its own (the safe side): only if the 90 days matter.
 - **A browser test run once more after it failed** (J15 b). Not done: a failure now keeps a trace and a picture, so that its cause can be found. If ever wanted, then only for the browser jobs, and with each rerun counted.
 - **Two clocks** (S6). The tab that read last is found across two zones; two computers whose clocks differ can still choose the wrong tab. That would need the app to know which tab moved last.
 - **A library folder in a path with ")" or a space, in figures mode** (S16). Whether Claude Code reads the rule `Read(<path>/**)` as meant waits with the owner's check of D12.

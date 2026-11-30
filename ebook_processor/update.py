@@ -133,6 +133,7 @@ def ready(repo: Path, branch: str = BRANCH) -> str:
         raise UpdateError(f"the checkout at {repo} is on the branch '{current}', which has commits that are on no "
                           f"branch of the remote. Push them or switch by hand (git -C {repo} checkout {branch}); "
                           "nothing was changed.")
+    seen(repo, branch)  # before the fetch: a try that ends after it loses nothing
     try:  # by its full name, so that a clone made for one branch only can fetch it too
         git(repo, "fetch", "origin", f"+refs/heads/{branch}:refs/remotes/origin/{branch}")
     except UpdateError as exc:
@@ -141,7 +142,20 @@ def ready(repo: Path, branch: str = BRANCH) -> str:
                               "main version.") from exc
         raise UpdateError(f"the branch '{branch}' could not be fetched. Is there such a branch, and is the network "
                           f"there? Nothing was changed.\n{exc}") from exc
+    seen(repo, branch)
     return current
+
+
+SEEN = "refs/ebook-processor/seen"  # the heads of the remote's branches that this copy has seen
+
+
+def seen(repo: Path, branch: str) -> None:
+    """Keep the remote ``branch``'s head as it is now under ``SEEN``. Main is never written anew, so only another
+    branch needs it. A clone has no reflog for the remote's branches, and a reflog runs out: this record does
+    neither. Each ref keeps one old head of the branch on disk, which is small."""
+    head = remote_head(repo, branch)
+    if branch != BRANCH and head:
+        git(repo, "update-ref", f"{SEEN}/{branch}/{head}", head)
 
 
 def remote_head(repo: Path, branch: str) -> str | None:
@@ -154,11 +168,23 @@ def remote_head(repo: Path, branch: str) -> str | None:
 
 def own_commits(repo: Path, branch: str, local: str) -> bool:
     """Whether the copy's ``local`` commit holds commits of its own: commits that are on neither the remote's main
-    nor its ``branch``, and never were the head of that branch (its reflog). The reflog forgets after 90 days; an
-    older copy is then taken to hold commits of its own, which is the safe side."""
-    kept = git(repo, "log", "-g", "--format=%H", f"refs/remotes/origin/{branch}").split()
+    nor its ``branch``, and never were the head of that branch. The heads it had are the tool's own record
+    (``seen``) and, as a second source for a fetch made by hand, the reflog of the remote's branch."""
+    record = git(repo, "for-each-ref", "--format=%(objectname)", f"{SEEN}/{branch}/").split()
     known = [f"refs/remotes/origin/{name}" for name in (BRANCH, branch) if remote_head(repo, name)]
-    return bool(git(repo, "rev-list", "--max-count=1", local, "--not", *known, *kept))
+    return bool(git(repo, "rev-list", "--max-count=1", "--ignore-missing", local, "--not", *known, *record,
+                    *_reflog(repo, branch)))
+
+
+def _reflog(repo: Path, branch: str) -> list[str]:
+    """Every head the remote's ``branch`` had by its reflog: each line names the head it moved from and the head it
+    moved to (``git log -g`` gives only the second, and a clone writes no line for the head it took)."""
+    try:
+        lines = (repo / git(repo, "rev-parse", "--git-path", f"logs/refs/remotes/origin/{branch}")).read_text(
+            encoding="utf-8", errors="replace").splitlines()
+    except (OSError, UpdateError):
+        return []
+    return sorted({word for line in lines for word in line.split()[:2] if len(word) in (40, 64) and word.strip("0")})
 
 
 def pull(repo: Path, branch: str = BRANCH) -> tuple[str, str]:

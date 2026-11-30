@@ -393,10 +393,61 @@ def test_beta_written_anew_is_taken_from_main_too(checkout):
     assert update.pull(clone, "beta")[1] == anew and git(clone, "rev-parse", "--abbrev-ref", "HEAD") == "beta"
 
 
-def test_beta_written_anew_tells_a_copy_with_commits_of_its_own_so_at_every_try(checkout):
-    """F6: the second try gave git's own text ("Diverging branches can't be fast-forwarded")."""
-    clone, work = checkout
+@pytest.fixture(params=["beta made after the clone", "beta on the remote before the clone"])
+def beta_copy(request, tmp_path):
+    """A copy and the remote's beta ("beta one"), in two forms. In the first, beta is made after the copy was
+    cloned, so the copy's first fetch of beta writes a line in its reflog. In the second, beta was there when the
+    copy was cloned, as a copy made by the install script finds it: git writes no reflog for the remote's branches
+    at a clone, so the reflog knows nothing of the head the copy took (2F1)."""
+    origin, work, clone = tmp_path / "origin.git", tmp_path / "work", tmp_path / "clone"
+    subprocess.run(["git", "init", "-q", "--bare", "-b", "main", str(origin)], check=True)
+    subprocess.run(["git", "clone", "-q", str(origin), str(work)], check=True, capture_output=True)
+    git(work, "checkout", "-q", "-b", "main")
+    (work / "file.txt").write_text("one\n")
+    git(work, "add", "."), git(work, "commit", "-q", "-m", "first"), git(work, "push", "-q", "origin", "main")
+    before = request.param == "beta on the remote before the clone"
+    if before:
+        beta_branch(work, "beta one\n")
+    subprocess.run(["git", "clone", "-q", str(origin), str(clone)], check=True, capture_output=True)
+    git(work, "checkout", "-q", "main")
+    (work / "file.txt").write_text("two\n")
+    git(work, "commit", "-q", "-am", "second"), git(work, "push", "-q", "origin", "main")
+    if not before:
+        beta_branch(work, "beta one\n")
+    return clone, work
+
+
+def test_a_fresh_copy_on_beta_takes_beta_written_anew_at_the_first_try(tmp_path):
+    """2F1: a copy cloned while beta was there, switched to beta by hand, and beta then written anew. The copy holds
+    nothing of its own, and was told that it did, at every try."""
+    origin, work, clone = tmp_path / "origin.git", tmp_path / "work", tmp_path / "clone"
+    subprocess.run(["git", "init", "-q", "--bare", "-b", "main", str(origin)], check=True)
+    subprocess.run(["git", "clone", "-q", str(origin), str(work)], check=True, capture_output=True)
+    git(work, "checkout", "-q", "-b", "main")
+    (work / "file.txt").write_text("one\n")
+    git(work, "add", "."), git(work, "commit", "-q", "-m", "first"), git(work, "push", "-q", "origin", "main")
     beta_branch(work, "beta one\n")
+    subprocess.run(["git", "clone", "-q", str(origin), str(clone)], check=True, capture_output=True)
+    git(clone, "checkout", "-q", "beta")
+    anew = beta_branch(work, "beta written anew\n")
+    assert update.pull(clone, "beta")[1] == anew and (clone / "file.txt").read_text() == "beta written anew\n"
+    assert update.pull(clone, "beta") == (anew, anew)
+
+
+def test_beta_written_anew_is_taken_by_a_fresh_copy_after_a_fetch_by_hand(beta_copy):
+    """The reflog is a second source: a fetch made by hand moves the remote's branch, and its line names the head
+    it moved from."""
+    clone, work = beta_copy
+    git(clone, "fetch", "-q", "origin")
+    git(clone, "checkout", "-q", "beta")
+    anew = beta_branch(work, "beta written anew\n")
+    git(clone, "fetch", "-q", "origin")
+    assert update.pull(clone, "beta")[1] == anew
+
+
+def test_beta_written_anew_tells_a_copy_with_commits_of_its_own_so_at_every_try(beta_copy):
+    """F6: the second try gave git's own text ("Diverging branches can't be fast-forwarded")."""
+    clone, work = beta_copy
     update.pull(clone, "beta")
     (clone / "mine.txt").write_text("my own\n")
     git(clone, "add", "mine.txt"), git(clone, "commit", "-q", "-m", "my own")
@@ -408,11 +459,17 @@ def test_beta_written_anew_tells_a_copy_with_commits_of_its_own_so_at_every_try(
     assert git(clone, "rev-parse", "HEAD") == mine and (clone / "mine.txt").is_file()
 
 
-def test_beta_written_anew_is_taken_after_a_try_that_ended_after_its_fetch(checkout):
+def test_beta_written_anew_is_taken_at_the_first_try(beta_copy):
+    clone, work = beta_copy
+    first = update.pull(clone, "beta")[1]
+    anew = beta_branch(work, "beta written anew\n")
+    assert update.pull(clone, "beta") == (first, anew) and (clone / "file.txt").read_text() == "beta written anew\n"
+
+
+def test_beta_written_anew_is_taken_after_a_try_that_ended_after_its_fetch(beta_copy):
     """F6: a clean copy, and a first try that fetched and then ended (the app did not stop, the terminal was
-    closed, a git fetch by hand): every later try gave git's own text."""
-    clone, work = checkout
-    beta_branch(work, "beta one\n")
+    closed): every later try gave git's own text."""
+    clone, work = beta_copy
     update.pull(clone, "beta")
     anew = beta_branch(work, "beta written anew\n")
     update.ready(clone, "beta")                                                       # the fetch of the first try
@@ -420,8 +477,8 @@ def test_beta_written_anew_is_taken_after_a_try_that_ended_after_its_fetch(check
         assert update.pull(clone, "beta")[1] == anew and (clone / "file.txt").read_text() == "beta written anew\n"
 
 
-def test_beta_written_anew_is_taken_by_a_copy_whose_commits_are_all_on_main(checkout):
-    clone, work = checkout
+def test_beta_written_anew_is_taken_by_a_copy_whose_commits_are_all_on_main(beta_copy):
+    clone, work = beta_copy
     git(clone, "fetch", "-q", "origin", "main")
     git(clone, "checkout", "-q", "-b", "beta", "origin/main")                         # a beta of main's commits only
     first = git(work, "rev-list", "--max-parents=0", "HEAD")

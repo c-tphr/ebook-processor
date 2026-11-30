@@ -180,6 +180,19 @@ def test_citations_listed_in_one_pair_of_brackets_are_kept_and_a_kept_answer_hol
     assert "example.org" not in kept and "<img" not in kept and "See the plan and  and the rule [[A duty is kept by rule]]." in kept
 
 
+@pytest.mark.parametrize("answer, kept", [
+    ("The loop runs while i < n and stops when j > k. [N1]", "The loop runs while i < n and stops when j > k. [[Loops]]"),
+    ("Use List<String> for names [N1].", "Use List<String> for names [[Loops]]."),
+    ("Citations [N1](see p. 3) remain.", "Citations [[Loops]](see p. 3) remain."),
+    ("A <b>bold</b> word and <img src=x onerror=y> a picture [N1].", "A bold word and  a picture [[Loops]]."),
+])
+def test_an_answer_kept_as_a_note_loses_only_real_tags_and_keeps_its_citations(answer, kept):
+    """F12: everything between a "<" and a later ">" on one line was taken for a tag, and a citation with words in
+    brackets after it was taken for a link."""
+    got = {"answer": answer, "sources": [{"ref": "N1", "link": "Loops"}]}
+    assert kept + "\n" in assist.answer_markdown("Why?", got, "2026-11-19")
+
+
 def test_the_instructions_for_a_note_s_question_hold_a_whole_example_with_every_form():
     import json
     import re

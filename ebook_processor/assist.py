@@ -226,12 +226,22 @@ def answer(backend: Backend, vault: Vault, question: Any, settings: Settings) ->
                 "sent": material["sent"], "model": done.model}
 
 
+# The names of HTML elements: "<b>" is a tag, "List<String>" and "i < n and j > k" are text.
+_TAG = re.compile(r"</?(?:a|abbr|audio|b|base|big|blockquote|body|br|button|canvas|caption|center|cite|code|col|"
+                  r"colgroup|dd|del|details|dfn|div|dl|dt|em|embed|fieldset|figcaption|figure|font|footer|form|frame|"
+                  r"h[1-6]|head|header|hr|html|i|iframe|img|input|ins|kbd|label|li|link|main|mark|meta|nav|noscript|"
+                  r"object|ol|option|p|param|picture|pre|q|s|samp|script|section|select|small|source|span|strike|"
+                  r"strong|style|sub|summary|sup|svg|table|tbody|td|template|textarea|tfoot|th|thead|title|tr|track|"
+                  r"tt|u|ul|var|video|wbr)(?=[\s/>])[^<>\n]*>", re.I)
+
+
 def _plain_markdown(text: str) -> str:
     """A model's answer as safe text for a note: no Markdown pictures and no raw HTML (either could fetch from the
-    web when the note is shown); a link keeps its words."""
+    web when the note is shown); a link keeps its words. A citation ([N1]) followed by words in brackets is no
+    link and stays as it is."""
     text = re.sub(r"!\[([^\]]*)\]\([^)]*\)", r"\1", text)            # ![words](address) -> words
-    text = re.sub(r"(?<!\[)\[([^\]\[]+)\]\((?:[^)]*)\)", r"\1", text)     # [words](address) -> words
-    return re.sub(r"<[^>\n]*>", "", text)                              # raw HTML tags go
+    text = re.sub(r"(?<!\[)\[(?![NP]\d+\])([^\]\[]+)\]\((?:[^)]*)\)", r"\1", text)   # [words](address) -> words
+    return _TAG.sub("", text)                                          # raw HTML tags go
 
 
 def answer_markdown(question: str, got: dict[str, Any], day: str) -> str:

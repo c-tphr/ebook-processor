@@ -3,14 +3,14 @@
 
 In this book a question has one of two roles, and its role is given with it.
 
-### Ephemeral questions
+### Quick checks
 
-An ephemeral question is asked **inside** the section, right after the paragraph named with it, with the text hidden. The reader recalls the answer in a few words and reads on. Nothing is graded and the question is not kept for later practice. Judge it by the same criteria, read like this:
+A quick check is asked **inside** the section, right after the paragraph named with it, with the text hidden. The reader recalls the answer in a few words and reads on. Nothing is graded and the question is not kept for later practice. Judge it by the same criteria, read like this:
 
 - `supported_by_section` and `answerable_from_section`: by the paragraphs of this section **up to and including the paragraph it follows**. The reader has not read further. Cite only those paragraphs.
 - `accepts_paraphrase`: a few words or one short sentence is a complete answer here. False only when the answer is vague or does not answer the question.
 - `stands_alone`: a reader who has just read up to that paragraph can understand it with the text hidden. It may lean on what was just read. False only for a bare pronoun or pointer that such a reader could not resolve.
-- `does_not_give_away_answer`: as for any question. When the question lists a practice question it supports, it is also false when the ephemeral question or its answer states or plainly hints at the answer or the conclusion of that practice question: it rehearses the material and leaves the conclusion to the reader.
+- `does_not_give_away_answer`: as for any question. When the question lists a practice question it supports, it is also false when the quick check or its answer states or plainly hints at the answer or the conclusion of that practice question: it rehearses the material and leaves the conclusion to the reader.
 
 A check placed in the middle of an argument, or one that asks for something of no use for following the text, gets a `minor_note`. It does not fail for that.
 

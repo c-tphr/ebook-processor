@@ -67,7 +67,7 @@ def test_an_edited_question_is_the_readers_and_is_in_every_output(out):
     change_run(out, lambda book, state: editing.restore(state, "c0001-p1"))
     back = question(out, "c0001-p1")
     assert back["status"] == "passed" and back["criteria"]["supported_by_section"] and "original" not in back and "edited" not in back
-    with pytest.raises(editing.EditError, match="as the run wrote it"):
+    with pytest.raises(editing.EditError, match="This question is as the run wrote it: there is nothing to put back."):
         change_run(out, lambda book, state: editing.restore(state, "c0001-p1"))
 
 
@@ -107,7 +107,7 @@ def test_the_answer_key_can_be_corrected_but_a_question_keeps_its_kind(out):
         ("c0004-p1", {"question": "No gap in this statement."}, "four underscores"),
         ("c0001-p1", {"supporting_paragraphs": ["d04-p001"]}, "at least one paragraph of the section"),
         ("c0001-p1", {"supporting_paragraphs": "d02-p002"}, "a list of paragraphs"),
-        ("c9999-p1", {"answer": "x"}, "no such question"),
+        ("c9999-p1", {"answer": "x"}, "There is no question with this id in the book."),
     ]
     before = state_of(out)
     for qid, raw, said in refused:
@@ -157,7 +157,7 @@ def test_a_question_of_the_readers_own_joins_its_section(out):
     assert picked["id"] == "c0002-p3" and picked["supporting_paragraphs"] == ["d02-p005"] and "form" not in picked
     # only the reader's own can be deleted, and its number is not given out again
     change_run(out, lambda book, state: editing.delete(state, "c0002-p2"))
-    with pytest.raises(editing.EditError, match="take this one out instead"):
+    with pytest.raises(editing.EditError, match="Take this one out of the book instead"):
         change_run(out, lambda book, state: editing.delete(state, "c0002-p1"))
     again = change_run(out, lambda book, state: editing.add(state, book, "s0002", {"question": "Why?", "answer": "Because."}))
     assert again["id"] == "c0002-p4"
@@ -168,7 +168,7 @@ def test_a_question_of_the_readers_own_joins_its_section(out):
                       ({"question": "Why?", "answer": "x", "supporting_paragraphs": []}, "at least one paragraph")):
         with pytest.raises(editing.EditError, match=said):
             change_run(out, lambda book, state: editing.add(state, book, "s0002", raw))
-    with pytest.raises(editing.EditError, match="no such section"):
+    with pytest.raises(editing.EditError, match="There is no section with this id in the book."):
         change_run(out, lambda book, state: editing.add(state, book, "s0099", {"question": "Why?", "answer": "x"}))
 
 

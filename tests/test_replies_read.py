@@ -74,9 +74,9 @@ def test_a_misspelt_reference_and_a_citation_after_the_question_s_place_are_name
     assert any("'d02‑p002', 'D02-P003' are not written as a paragraph reference" in p for p in said)
     assert not any("not inside the question's section" in p for p in said)     # they are inside: only misspelt
     criteria = ("supported_by_section",)
-    ephemeral = {"id": "s0001-e1", "kind": "ephemeral", "after": "d01-p004"}
+    quick_checks = {"id": "s0001-e1", "kind": "quick_checks", "after": "d01-p004"}
     reply = {"prompts": [{"id": "s0001-e1", "supported_by_section": True, "citations": ["d01-p005"]}]}
-    _, _, problems = pipeline.read_check(reply, {"s0001-e1": (ephemeral, {"d01-p001", "d01-p004"})}, {}, criteria)
+    _, _, problems = pipeline.read_check(reply, {"s0001-e1": (quick_checks, {"d01-p001", "d01-p004"})}, {}, criteria)
     assert problems == ["s0001-e1: citation d01-p005 comes after [d01-p004], where the question is asked; cite only "
                         "paragraphs up to that one"]
     reply = {"prompts": [{"id": "c0001-p1", "supported_by_section": True, "citations": ["d01-p00​1"]}]}

@@ -181,19 +181,19 @@ def test_the_defaults_command_shows_sets_and_takes_away(form, capsys):
     assert run("defaults", data=form) == 0
     shown = capsys.readouterr().out
     assert "(not set; the tool's own: medium)" in shown and "promote-kind" in shown
-    assert run("defaults", "about-me=I keep a lighthouse.", "confirm-reading=off", "promote-kind=ask", "ephemeral=attention",
-               "ephemeral-forms=choice,truefalse", data=form) == 0
+    assert run("defaults", "about-me=I keep a lighthouse.", "confirm-reading=off", "promote-kind=ask", "quick-checks=attention",
+               "quick-check-forms=choice,truefalse", data=form) == 0
     capsys.readouterr()
     assert run("defaults", "--json", data=form) == 0
     saved = json.loads(capsys.readouterr().out)
     assert saved["about-me"] == "I keep a lighthouse." and saved["confirm-reading"] is False and saved["promote-kind"] == "ask"
-    assert saved["ephemeral"] == "attention" and saved["ephemeral-forms"] == "choice,truefalse"
+    assert saved["quick-checks"] == "attention" and saved["quick-check-forms"] == "choice,truefalse"
     assert client.saved_settings(form)["steer_about"] == "I keep a lighthouse."      # the file the Add form reads too
-    assert run("defaults", "about-me=", "ephemeral=", data=form) == 0
+    assert run("defaults", "about-me=", "quick-checks=", data=form) == 0
     capsys.readouterr()
     assert run("defaults", "--json", data=form) == 0
     saved = json.loads(capsys.readouterr().out)
-    assert not saved["about-me"] and not saved["ephemeral"] and saved["promote-kind"] == "ask"
+    assert not saved["about-me"] and not saved["quick-checks"] and saved["promote-kind"] == "ask"
     for wrong in ("nonsense=1", "density", "max-questions=many", "promote-kind=never", "confirm-reading=perhaps", "forms=essay"):
         with pytest.raises(SystemExit) as exc:
             run("defaults", wrong, data=form)
@@ -493,7 +493,7 @@ def test_rebuild_takes_questions_out_of_a_library_book_and_puts_them_back(form, 
     assert run("rebuild", book["id"], "--restore", "c0001-p1", "--preview-questions", "on", data=form) == 0
     assert books(form)[0]["counts"]["questions"] == before
     assert run("rebuild", book["id"], "--remove", "nothing-p9", data=form) == 1
-    assert "no such question" in capsys.readouterr().err
+    assert "There is no question with the id" in capsys.readouterr().err
     assert run("rebuild", "No Such Book", data=form) == 1 and "No book of the library is called" in capsys.readouterr().err
 
 
@@ -778,7 +778,7 @@ def test_a_question_is_started_over_from_a_terminal(form, tmp_path, monkeypatch,
         assert "c0001-p1" not in library.call("GET", f"/jobs/{book}/reading")["grades"]
         card = library.call("GET", "/practice")["card"]
     assert card["id"] == "c0001-p1" and card["state"] == "new"              # past its section: a new card at once
-    assert run("question", "restart", book, "s0001-e1", data=form) == 1 and "ephemeral question" in capsys.readouterr().err
+    assert run("question", "restart", book, "s0001-e1", data=form) == 1 and "quick check" in capsys.readouterr().err
     assert run("question", "restart", book, "c0099-p1", data=form) == 1
     # a run in a folder of its own keeps no answers: the command says what would make it a book of the library
     assert run(FIXTURE, *SHORT, "-o", tmp_path / "alone") == 0

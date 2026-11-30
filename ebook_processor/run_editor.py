@@ -21,7 +21,7 @@ from typing import Any, Callable
 
 from . import editing
 
-EPHEMERAL_ID = re.compile(r"s\d+-e\d+")  # s0001-e1; a practice question is c0001-p1
+QUICK_CHECK_ID = re.compile(r"s\d+-e\d+")  # s0001-e1; a practice question is c0001-p1
 
 
 class RunEditor:
@@ -35,9 +35,9 @@ class RunEditor:
         """A question as the editor shows it (``editing.view``)."""
         return self.look(lambda book, state: editing.view(book, state, qid))
 
-    def ephemeral(self, eid: str) -> dict[str, Any]:
-        """An ephemeral question as the window that promotes it shows it."""
-        return self.look(lambda book, state: editing.ephemeral_view(book, state, eid))
+    def quick_check(self, eid: str) -> dict[str, Any]:
+        """A quick check as the window that promotes it shows it."""
+        return self.look(lambda book, state: editing.quick_check_view(book, state, eid))
 
     def paragraphs(self, sid: str) -> dict[str, Any]:
         """A section and its paragraphs, for choosing a passage."""
@@ -73,7 +73,7 @@ class RunEditor:
         return self.change(lambda book, state: copy.deepcopy(editing.add(state, book, raw.get("section"), raw)))
 
     def promote(self, eid: str, raw: dict[str, Any]) -> dict[str, Any]:
-        """An ephemeral question kept for Practice: gives the new question's record."""
+        """A quick check kept for Practice: gives the new question's record."""
         return self.change(lambda book, state: copy.deepcopy(editing.promote(state, book, eid, raw)))
 
     # ---- the model's help
@@ -90,11 +90,11 @@ class RunEditor:
 
     def rewrite(self, qid: str, raw: dict[str, Any]) -> dict[str, Any]:
         """A model's rewrite of a question to the reader's wish, for the reader to take or change. ``qid`` may be an
-        ephemeral question's: it is then rewritten as the practice question the reader is making of it, and with
+        quick check's: it is then rewritten as the practice question the reader is making of it, and with
         ``convert`` in one of the forms of the book's practice questions."""
         def ask(book: Any, state: dict[str, Any]) -> dict[str, Any]:
-            if EPHEMERAL_ID.fullmatch(qid):  # an id that names nothing is refused before a model is looked for
-                editing.find_ephemeral(state, qid)
+            if QUICK_CHECK_ID.fullmatch(qid):  # an id that names nothing is refused before a model is looked for
+                editing.find_quick_check(state, qid)
             else:
                 editing.find(state, qid)
             settings, backend, steer = self.models(state, ("draft",))

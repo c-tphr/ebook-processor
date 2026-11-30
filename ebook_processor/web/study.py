@@ -33,7 +33,7 @@ class Study:
 
     def manifest(self, job_id: str, kept: dict[str, Any] | None = None) -> dict[str, Any]:
         """The book as the reader needs it, with the questions from highlights that its checkpoints ask, and with
-        its graduated pathway when it was prepared with one: the ephemeral questions inside its sections, and
+        its graduated pathway when it was prepared with one: the quick checks inside its sections, and
         what the pathway adds to its practice questions (see ``pathway.into_manifest``). ``kept``: the book's
         ``notes.json``, when the caller has read it already."""
         book = self.book(job_id)
@@ -50,7 +50,7 @@ class Study:
         known = {p["id"] for c in book.data["checkpoints"] for p in c["prompts"]}
         with self.lock:
             known |= hq.ids(notes.load(self.folder(job_id)))  # questions from highlights are graded too
-            checks = pathway.ids(pathway.load(self.folder(job_id)))  # ephemeral questions: met, never graded
+            checks = pathway.ids(pathway.load(self.folder(job_id)))  # quick checks: met, never graded
             old = reading.load_state(self.folder(job_id))
             manifest = book.manifest()
             state = reading.merge_state(old, reading.clean_state(raw, book.data["book"]["source_sha256"], known, checks),
@@ -267,7 +267,7 @@ class Study:
             store = srs.load(folder) if job_id == assist.DECK else self.cards(job_id)
             card = store["cards"].get(pid)
             if card is None:
-                raise ApiError(HTTPStatus.NOT_FOUND, "no such card")
+                raise ApiError(HTTPStatus.NOT_FOUND, "There is no card with this id in Practice.")
             today = self.today()  # the stamp carries the same local day the schedule is counted in
             before = copy.deepcopy(card)
             at = f"{srs.day(today)}T{_dt.datetime.now().strftime('%H:%M:%S')}"

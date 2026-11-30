@@ -298,7 +298,7 @@ def test_a_question_on_a_highlight_can_take_an_allowed_form_and_be_changed():
                                                          "form": "truefalse", "truth": True, "by": "model", "checked": {"passed": True}}]}
     q = hq.reword(store, "hq1", form={"truth": False})
     assert q["truth"] is False and q["by"] == "you" and q["checked"] is None
-    with pytest.raises(hq.QuestionError, match="keeps its form"):
+    with pytest.raises(hq.QuestionError, match="A question keeps its kind. Discard it"):
         hq.reword(store, "hq1", form={"form": "cloze", "accept": ["x"]})
     with pytest.raises(hq.QuestionError):
         hq.reword(store, "hq1", question="Did it turn?")   # still a statement

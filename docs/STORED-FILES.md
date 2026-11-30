@@ -64,4 +64,8 @@ The questions made from notes, and their cards, are kept in the library (`notes-
 
 ## Conversions
 
-None yet. Each one-time conversion of stored files is listed here with its name, its date and what it changes.
+Each one-time conversion of stored files is listed here with its name, its date and what it changes. They are the steps of `ebook_processor/conversions.py`; every start of the app runs them before it reads anything, and each changes nothing when it is run again.
+
+| Step | Date | What it changes |
+| --- | --- | --- |
+| `quick_checks` | 30 November 2026 | The brief question inside a section is a "quick check" now, where the files called it an "ephemeral question". These keys get their new names, at any depth, in `reader-settings.json` and in every book's `job.json`, `work/state.json`, `trial/work/state.json`, `pathway.json` and `<stem>.report.json`: `ephemeral` to `quick_checks`, `ephemeral_forms` to `quick_check_forms`, `ephemeral_left_out` to `quick_checks_left_out`, `ephemeral_promoted` to `quick_checks_promoted`, `add_ephemeral` to `add_quick_checks`, `add_ephemeral_forms` to `add_quick_check_forms`. A run in a folder of its own (`process -o`) is converted when it is first opened (`pipeline.load_state`). The ids of the questions (`s0001-e1`) do not change, so cards, answers and marks keep their keys. The exports (`<stem>.questions.json`, the deck, the cards file) are built again with the new names at the book's next change. |

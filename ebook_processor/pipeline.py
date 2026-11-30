@@ -29,7 +29,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Callable
 
-from . import __version__, prompts
+from . import __version__, conversions, prompts
 from . import forms as qforms
 from . import pathway
 from .content import export_images
@@ -236,7 +236,7 @@ def check_part(data: Any, groups: list[tuple[SpineDoc, list[Block]]], may_stop_e
 
     The ranges are complete only when there is no structural problem.
 
-    In a book prepared for the graduated pathway (``pathway``) a section also has ``checks``, its ephemeral
+    In a book prepared for the graduated pathway (``pathway``) a section also has ``checks``, its quick_checks
     questions. A problem with the n-th of them (counted from 0) has ``-1 - n`` where a question's number stands,
     and a problem that is no reason to leave a question out has ``None`` there. ``context`` are the paragraphs the
     drafter was shown from before the part.
@@ -321,14 +321,14 @@ def check_part(data: Any, groups: list[tuple[SpineDoc, list[Block]]], may_stop_e
                     flaws.append((len(out), k, f"{name}, question {k + 1}: {problem}"))
             entry.update(kind="section", label=label[:MAX_LABEL_CHARS], prompts=questions)
             if settings.pathway:
-                entry["checks"] = [pathway.check_from(c, normal_question(c), settings.ephemeral)
+                entry["checks"] = [pathway.check_from(c, normal_question(c), settings.quick_checks)
                                    for c in (r.get("checks") if isinstance(r.get("checks"), list) else [])]
                 for k, c in enumerate(entry["checks"]):
                     if k >= pathway.MAX_CHECKS:
-                        flaws.append((len(out), -1 - k, f"{name} has {len(entry['checks'])} ephemeral questions; at most "
+                        flaws.append((len(out), -1 - k, f"{name} has {len(entry['checks'])} quick checks; at most "
                                                         f"{pathway.MAX_CHECKS} are allowed in a section"))
-                    for problem in question_problems(c, inside, settings.ephemeral_forms) + pathway.check_problems(c, span, settings.ephemeral):
-                        flaws.append((len(out), -1 - k, f"{name}, ephemeral question {k + 1}: {problem}"))
+                    for problem in question_problems(c, inside, settings.quick_check_forms) + pathway.check_problems(c, span, settings.quick_checks):
+                        flaws.append((len(out), -1 - k, f"{name}, quick check {k + 1}: {problem}"))
         before.update(b.ref for b in span)
         out.append(entry)
         if last[1] + 1 < len(blocks):
@@ -356,7 +356,7 @@ def check_part(data: Any, groups: list[tuple[SpineDoc, list[Block]]], may_stop_e
 
 def _links(ranges: list[dict[str, Any]], local_keys: dict[str, tuple[int, str]], settings: Settings,
            flawed: set[tuple[int, Any]]) -> list[tuple[int, Any, str]]:
-    """The graduated pathway: give each ephemeral question the run's keys of the practice questions it supports, in
+    """The graduated pathway: give each quick check the run's keys of the practice questions it supports, in
     place of the reply's own, and say what is wrong with the links and with the help a higher-order question has.
     ``flawed`` are the questions that have a problem already: one of those may be left out, so it is no help."""
     flaws: list[tuple[int, Any, str]] = []
@@ -368,18 +368,18 @@ def _links(ranges: list[dict[str, Any]], local_keys: dict[str, tuple[int, str]],
             for local in c["supports"]:
                 target = local_keys.get(local)
                 if target is None:
-                    flaws.append((r, -1 - k, f"{name}, ephemeral question {k + 1}: supports names {local!r}, which is the "
+                    flaws.append((r, -1 - k, f"{name}, quick check {k + 1}: supports names {local!r}, which is the "
                                              "key of no practice question in your reply"))
                 elif target[0] < r:
-                    flaws.append((r, -1 - k, f"{name}, ephemeral question {k + 1}: supports names {local!r}, a practice "
-                                             "question of an earlier section; an ephemeral question supports questions "
+                    flaws.append((r, -1 - k, f"{name}, quick check {k + 1}: supports names {local!r}, a practice "
+                                             "question of an earlier section; a quick check supports questions "
                                              "of its own section's checkpoint or of a later one"))
                 else:
                     resolved.append(target[1])
             c["supports"] = resolved
             if (r, -1 - k) not in flawed and not any(f[:2] == (r, -1 - k) for f in flaws):
                 supported.update(resolved)
-    need = ("an ephemeral question that supports it, or a cue (cue_prompt and cue_answer)" if settings.ephemeral == "linked"
+    need = ("a quick check that supports it, or a cue (cue_prompt and cue_answer)" if settings.quick_checks == "linked"
             else "a cue (cue_prompt and cue_answer)")
     for r, entry in enumerate(ranges):
         for k, q in enumerate(entry.get("prompts") or []):
@@ -443,7 +443,7 @@ def new_state(book: Book, settings: Settings, steer: Steer | None = None,
         "excluded": [],
         "sections": [],
         "questions": [],
-        "ephemeral": [],  # the graduated pathway: the questions asked inside the sections (see ``pathway``)
+        "quick_checks": [],  # the graduated pathway: the questions asked inside the sections (see ``pathway``)
         "next": {"section": 1, "checkpoint": 1},
         "exclusions_reviewed": False,
         "warnings": [],
@@ -464,6 +464,9 @@ def load_state(work: Path) -> dict[str, Any] | None:
         raise PipelineError(f"The run's file {path} was not written by this version of the tool. The run cannot be "
                             "continued or changed: process the book again, into a new folder or as a new book of the "
                             "library.")
+    state, old = conversions.renamed(state)  # written before the quick checks had their name: converted once
+    if old:
+        write_json(path, state, sync=True)
     return state
 
 
@@ -546,17 +549,17 @@ def carried_ranges(trial: dict[str, Any], book: Book) -> dict[str, list[dict[str
                 **qforms.members(q), "carried": {k: copy.deepcopy(q[k]) for k in found}}
 
     checks: dict[str, list[dict[str, Any]]] = {}
-    for c in pathway.ephemeral(trial):
+    for c in pathway.quick_checks(trial):
         checks.setdefault(c["section"], []).append(c)
     for s in trial["sections"]:
         base = {k: s[k] for k in ("chapter_href", "first_paragraph", "last_paragraph")}
         entry = {
             **base, "kind": "section", "label": s["label"],
             "carried": {k: s[k] for k in ("judged", "natural_boundary", "boundary_note")},
-            # a question's id in the trial is its key here: the ephemeral questions that support it name it so
+            # a question's id in the trial is its key here: the quick checks that support it name it so
             "prompts": [{**wording(q), **pathway.extras_of(q), **({"key": q["id"]} if "reasoning" in q else {})}
                         for q in by_section.get(s["id"], [])]}
-        if "ephemeral" in trial:
+        if "quick_checks" in trial:
             entry["checks"] = [{**wording(c), "after": c["after"], "supports": list(c["supports"])} for c in checks.get(s["id"], [])]
         out.setdefault(prefix[s["chapter_href"]], []).append(entry)
     for e in trial["excluded"]:
@@ -662,18 +665,18 @@ class Run:
                 {"role": role, **where, "why": " ".join(why.split())[:300], "chars": len(message)})
 
     def every(self) -> list[dict[str, Any]]:
-        """Every question of the run: the practice questions, then the ephemeral ones."""
-        return self.state["questions"] + pathway.ephemeral(self.state)
+        """Every question of the run: the practice questions, then the quick checks."""
+        return self.state["questions"] + pathway.quick_checks(self.state)
 
     def practice(self) -> dict[str, dict[str, Any]] | None:
-        """The practice questions by id, for the tasks that show an ephemeral question with those it supports."""
+        """The practice questions by id, for the tasks that show a quick check with those it supports."""
         return {q["id"]: q for q in self.state["questions"]} if self.settings.pathway else None
 
     def inside(self, item: dict[str, Any], q: dict[str, Any], citing: bool = True) -> set[str]:
-        """The paragraphs a question may rest on: its section's, for an ephemeral question only up to where it is
+        """The paragraphs a question may rest on: its section's, for a quick check only up to where it is
         asked. With ``citing``, a check's citations: also the earlier paragraphs a practice question draws on."""
         refs = [b.ref for b in item["blocks"]]
-        if pathway.is_ephemeral(q):
+        if pathway.is_quick_check(q):
             return set(refs[: refs.index(q["after"]) + 1] if q["after"] in refs else refs)
         return set(refs) | set(q.get("earlier_paragraphs") or [] if citing else [])
 
@@ -881,10 +884,10 @@ class Run:
                 entry["prompts"] = [q for k, q in enumerate(entry["prompts"]) if (r, k) not in drop]
                 if "checks" in entry:
                     entry["checks"] = [c for k, c in enumerate(entry["checks"]) if (r, -1 - k) not in drop]
-        for entry in ranges:  # an ephemeral question whose practice questions are all gone has nothing to build toward
+        for entry in ranges:  # a quick check whose practice questions are all gone has nothing to build toward
             for c in entry.get("checks") or []:
                 c["supports"] = [k for k in c["supports"] if k not in gone]
-            if self.settings.ephemeral == "linked" and "checks" in entry:
+            if self.settings.quick_checks == "linked" and "checks" in entry:
                 entry["checks"] = [c for c in entry["checks"] if c["supports"]]
         self.warn(f"Part {key}: {len(drop)} question{'s' if len(drop) != 1 else ''} left out because the drafter did "
                   f"not correct {'them' if len(drop) != 1 else 'it'} ({flaws[0][2]}).")
@@ -929,9 +932,9 @@ class Run:
         state["sections"].sort(key=self.index.order)
         state["excluded"].sort(key=self.index.order)
         sort_questions(state)
-        if checks or "ephemeral" in state:
+        if checks or "quick_checks" in state:
             position = {s["id"]: n for n, s in enumerate(state["sections"])}
-            state["ephemeral"] = sorted(pathway.ephemeral(state) + checks, key=lambda c: (
+            state["quick_checks"] = sorted(pathway.quick_checks(state) + checks, key=lambda c: (
                 position[c["section"]], self.index.where[c["after"]][1], int(c["id"].rsplit("-e", 1)[1])))
 
     def assemble(self) -> None:
@@ -943,9 +946,9 @@ class Run:
             raise PipelineError("the assembled draft does not fit the book (a fault of this tool, not of the book):\n"
                                 + "\n".join(f"  {i}" for i in issues[:20]))
         self.save()
-        inside = len(pathway.ephemeral(self.state))
+        inside = len(pathway.quick_checks(self.state))
         self.emit("draft", f"drafted {len(self.state['sections'])} sections and {len(self.state['questions'])} "
-                           "questions" + (f", with {inside} ephemeral question{'s' if inside != 1 else ''} inside the sections"
+                           "questions" + (f", with {inside} quick check{'s' if inside != 1 else ''} inside the sections"
                                           if self.settings.pathway else ""))
 
     # ---- check and revise
@@ -1067,7 +1070,7 @@ class Run:
             if attempt:
                 self.asked_again("revise", {"batch": ", ".join(wanted)}, why, message)
             reply = self.call("revise", system, message, prompts.revise_schema(self.settings)).data
-            good, problems = read_revisions(reply, wanted, self.settings.forms, self.settings.pathway, self.settings.ephemeral_forms)
+            good, problems = read_revisions(reply, wanted, self.settings.forms, self.settings.pathway, self.settings.quick_check_forms)
             if not problems:
                 break
             why = problems[0]
@@ -1199,7 +1202,7 @@ class Run:
 
 
 def _differences(old: Settings, new: Settings) -> str:
-    a, b = old.drafting_key(), new.drafting_key()  # a key holds the forms of the ephemeral questions only where there are any
+    a, b = old.drafting_key(), new.drafting_key()  # a key holds the forms of the quick checks only where there are any
     return ", ".join(f"{k}: {a.get(k, 'not used')} then, {b.get(k, 'not used')} now" for k in dict.fromkeys([*a, *b]) if a.get(k) != b.get(k))
 
 
@@ -1226,7 +1229,7 @@ def read_check(reply: Any, wanted: dict[str, tuple[dict[str, Any], set[str]]], j
             problems.append(f"{qid}: citation {_misspelt(misspelt)}")
             continue
         outside = [c for c in citations if c not in inside]
-        later = [c for c in outside if _after(c, q.get("after"))] if pathway.is_ephemeral(q) else []
+        later = [c for c in outside if _after(c, q.get("after"))] if pathway.is_quick_check(q) else []
         if later:
             problems.append(f"{qid}: citation {', '.join(later)} comes after [{q['after']}], where the question is "
                             "asked; cite only paragraphs up to that one")
@@ -1263,10 +1266,10 @@ def read_check(reply: Any, wanted: dict[str, tuple[dict[str, Any], set[str]]], j
 
 def read_revisions(reply: Any, wanted: dict[str, tuple[dict[str, Any], set[str]]],
                    allowed: tuple[str, ...] | None = None, with_pathway: bool = False,
-                   ephemeral_allowed: tuple[str, ...] | None = None) -> tuple[dict[str, dict[str, Any]], list[str]]:
+                   quick_checks_allowed: tuple[str, ...] | None = None) -> tuple[dict[str, dict[str, Any]], list[str]]:
     """(usable revisions, problems to send back). ``with_pathway``: the book is prepared for the graduated pathway,
-    so a practice question's revision carries the pathway's members, and an ephemeral question's stays brief.
-    ``allowed`` are the forms a practice question may take, ``ephemeral_allowed`` those of an ephemeral question
+    so a practice question's revision carries the pathway's members, and a quick check's stays brief.
+    ``allowed`` are the forms a practice question may take, ``quick_checks_allowed`` those of a quick check
     (the same as ``allowed`` when not given)."""
     problems: list[str] = []
     good: dict[str, dict[str, Any]] = {}
@@ -1280,9 +1283,9 @@ def read_revisions(reply: Any, wanted: dict[str, tuple[dict[str, Any], set[str]]
             continue
         q = normal_question(entry)
         old = wanted[qid][0]
-        ephemeral = with_pathway and pathway.is_ephemeral(old)
-        flaws = question_problems(q, wanted[qid][1], (ephemeral_allowed or allowed) if ephemeral else allowed)
-        if ephemeral:
+        quick_checks = with_pathway and pathway.is_quick_check(old)
+        flaws = question_problems(q, wanted[qid][1], (quick_checks_allowed or allowed) if quick_checks else allowed)
+        if quick_checks:
             flaws += pathway.brief_problems(q)
         elif with_pathway:  # of the earlier paragraphs, a revision can keep those the question had: it was shown no others
             q.update(pathway.extras(entry, one_line))
@@ -1291,7 +1294,7 @@ def read_revisions(reply: Any, wanted: dict[str, tuple[dict[str, Any], set[str]]
             problems += [f"{qid}: {f}" for f in flaws]
             continue
         if q["prompt"] == old["prompt"] and q["answer"] == old["answer"] and qforms.members(q) == qforms.members(old) \
-                and (pathway.is_ephemeral(old) or pathway.extras_of(q) == pathway.extras_of(old)):
+                and (pathway.is_quick_check(old) or pathway.extras_of(q) == pathway.extras_of(old)):
             problems.append(f"{qid}: the revision is identical to the question that failed; change what the "
                             "finding flags, or withdraw the question")
             continue

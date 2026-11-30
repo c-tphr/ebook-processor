@@ -366,14 +366,14 @@ async function openEditor({ job, id, onChange }) {
   draw(null);
 }
 
-// Keep an ephemeral question for Practice: as it is written, as changed here, or as the model rewrites it to a wish.
-// A book can ask its ephemeral questions in other kinds than its practice questions. For such a question the
+// Keep a quick check for Practice: as it is written, as changed here, or as the model rewrites it to a wish.
+// A book can ask its quick checks in other kinds than its practice questions. For such a question the
 // setting promote_kind says what the window does: keep its kind (the default), have the model rewrite it in one of
 // the practice kinds at once, or offer both ways. The reader sees a rewrite in the form before it is kept.
 const KIND_WORDS = { open: "an open question", choice: "a multiple-choice question", truefalse: "a true-or-false question", cloze: "a fill-in-the-blank question" };
 const MEMBER_KEYS = ["form", "choices", "correct", "truth", "accept"];
 async function openPromoter({ job, id, onChange }) {
-  const base = `/jobs/${job}/ephemeral/${encodeURIComponent(id)}`;
+  const base = `/jobs/${job}/quick-checks/${encodeURIComponent(id)}`;
   let shown;
   try { shown = await api(base); } catch (e) { App.notice(e.message, { bad: true }); return; }
   const w = windowFor("Keep for Practice", shown.section.label);
@@ -399,7 +399,7 @@ async function openPromoter({ job, id, onChange }) {
     const wishButton = el("button", { type: "button", id: "qf-rewrite", onclick: (e) => rewrite(e.currentTarget) }, "Rewrite");
     const foreign = how !== "keep" && !practice.includes(form(q));
     const kind = how === "keep" ? null : el("div", { class: "qf-kind", id: "qf-kind" },
-      el("p", { class: "qf-hint" }, `Asked while reading, it is ${KIND_WORDS[form(shown)]}. This book's practice questions are of these kinds: ${kinds}.`
+      el("p", { class: "qf-hint" }, `This quick check is ${KIND_WORDS[form(shown)]}. This book's practice questions are of these kinds: ${kinds}.`
         + (form(q) !== form(shown) ? ` In the form it is now ${KIND_WORDS[form(q)]}.` : how === "ask" ? " Keep it in its own kind, or have the model rewrite it in a practice kind." : "")),
       el("span", { class: "qf-side" },
         foreign ? el("button", { type: "button", id: "qf-convert", onclick: (e) => convert(e.currentTarget) }, "Rewrite in a practice kind") : null,

@@ -1495,8 +1495,8 @@ async function showRun(id) {
           active && !job.elsewhere ? h("button", { onclick: act("/cancel") }, "Stop") : null,
           job.status === "stopped" || job.status === "failed" ? h("button", { onclick: act("/continue") }, "Continue") : null,
           !active && !job.elsewhere ? h("button", { class: "text", onclick: async () => {
-            if (!confirm(`Delete this run of “${job.title}” and all its files? This cannot be undone.`)) return;
-            try { await api("/jobs/" + id, { method: "DELETE" }); location.hash = "#/"; } catch (e) { failed(e); } } }, "Delete run") : null))));
+            if (!confirm(`Remove “${job.title}” from the library, with all its files? This cannot be undone.`)) return;
+            try { await api("/jobs/" + id, { method: "DELETE" }); location.hash = "#/"; } catch (e) { failed(e); } } }, "Remove book") : null))));
   }
   function drawProgress() {
     const active = job.status === "queued" || job.status === "running";
@@ -1722,18 +1722,18 @@ async function showRun(id) {
           h("button", { class: "text", type: "button", style: "padding:0", "aria-label": "Add a question to " + s.label, onclick: () => QForms.openAdder({ job: id, section: s.id, onChange: changed }) }, "Add a question"))),
         s.natural_boundary === false ? h("p", { class: "note" }, "The checker doubted this section's break: " + s.boundary_note) : null,
         qs.length ? qs.map(question) : h("p", { class: "note" }, "No questions for this section."),
-        view.filter === "all" || view.filter === "out" ? ephemeral(s) : null));
+        view.filter === "all" || view.filter === "out" ? quick_checks(s) : null));
     }
     if (!list.children.length) list.append(h("p", { class: "empty" }, "Nothing to show here."));
     drawSticky();
   }
   // The graduated pathway: the questions the reader meets inside this section. They are not graded and not kept,
   // unless the reader keeps one for Practice, here or while reading.
-  function ephemeral(s) {
-    const rows = (s.ephemeral || []).filter((c) => view.filter === "all" || !c.kept);
+  function quick_checks(s) {
+    const rows = (s.quick_checks || []).filter((c) => view.filter === "all" || !c.kept);
     if (!rows.length) return null;
     return h("div", { class: "inside", id: "inside-" + s.id },
-      h("span", { class: "m mute" }, `Asked while reading / ${rows.length} ephemeral question${rows.length === 1 ? "" : "s"}`),
+      h("span", { class: "m mute" }, `Quick checks / ${rows.length}`),
       rows.map((c) => {
         const tags = [h("span", { class: "lab quiet" }, c.id)];
         if (QForms.label(c)) tags.push(h("span", { class: "lab quiet" }, QForms.label(c)));

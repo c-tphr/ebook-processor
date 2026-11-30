@@ -268,8 +268,8 @@ let handled = new Set();              // sections whose checkpoint is behind the
 let cp = null;                        // the open checkpoint: { section, index, revealed, missed, text }
 let cpClosed = 0;                     // when the last checkpoint closed: a quick second press of 1, 2 or 3 does not change the view
 let reread = null;                    // { section, back: mode to return to }
-let behind = new Set();               // ephemeral questions behind the reader on this pass, as `handled` is for checkpoints
-let qc = null;                        // the ephemeral question that is open: { check, section, revealed, given, order, resume, revisits, onward }
+let behind = new Set();               // quick checks behind the reader on this pass, as `handled` is for checkpoints
+let qc = null;                        // the quick check that is open: { check, section, revealed, given, order, resume, revisits, onward }
 let revisit = null;                   // the reader went back to its passage: { check, section, resume, revisits }
 let view = null;                      // the current mode's controller
 let lastActive = Date.now();
@@ -442,7 +442,7 @@ const completed = (s) => s.prompts.length > 0 && s.prompts.every((p) => S.grades
 const unanswered = (s) => s.prompts.filter((p) => !S.grades[p.id]).length;
 const toPreview = (s) => s.prompts.filter((p) => !p.hq && !S.grades[p.id]);   // not the reader's own, made while reading
 const due = (s) => !PANE && s.prompts.length && !completed(s) && !handled.has(s.id) && !(reread && reread.section.id === s.id);
-/* ---------- ephemeral questions (the graduated pathway) ---------- */
+/* ---------- quick checks (the graduated pathway) ---------- */
 // A book prepared with them has brief questions that are asked inside a section, close to the passage they are
 // about: `s.checks`, each with the word it follows (`at`) and the word its passage begins at (`from`). What the
 // reader did with one is kept in S.x_checks as done or skipped, never as a grade: it is asked once, and it becomes a
@@ -461,7 +461,7 @@ function checksOf(s) {                // the ones the reader's setting lets thro
 }
 const pending = (s) => checksOf(s).filter((c) => !S.x_checks[c.id]);
 const checkById = (id) => { for (const s of book.sections) for (const c of s.checks || []) if (c.id === id) return c; return null; };
-// "Help me recall" at a checkpoint: the ephemeral questions that support a practice question, whether or not the
+// "Help me recall" at a checkpoint: the quick checks that support a practice question, whether or not the
 // reader met them, or else the cue written for it.
 const helpFor = (p) => { const linked = (p.help || []).map(checkById).filter(Boolean); return linked.length ? linked : p.cue ? [p.cue] : []; };
 function openCheck(check, section, how = {}) {
@@ -502,7 +502,7 @@ function drawCheck() {
     h("div", { class: "head" }, h("span", { class: "m" }, "Quick check" + (qc.place ? ` ${qc.place[0]} of ${qc.place[1]}` : "") + " / " + s.label), h("span", { class: "m" }, c.promoted ? "Kept for Practice" : "Not graded, not kept")),
     graded ? h("span", { class: "m kind" }, QForms.label(c) + (QForms.form(c) === "truefalse" ? "?" : "")) : null,
     h("h1", {}, QForms.heading(c, graded && !!qc.given)), body,
-    h("div", { class: "freq" }, h("span", { class: "m" }, "Questions while you read"),
+    h("div", { class: "freq" }, h("span", { class: "m" }, "Quick checks while you read"),
       h("span", { class: "seg", role: "group", "aria-label": "How many questions are asked while you read" },
         [["all", "All"], ["fewer", "Fewer"], ["off", "None"]].map(([k, t]) => h("button", { "aria-pressed": String(now === k), "data-freq": k, onclick: () => { AppSettings.set("read_checks", k); drawCheck(); } }, t)))))));
   if (qcAsk && QForms.form(c) === "cloze") qcAsk.focus();
@@ -628,7 +628,7 @@ function pageView() {
     const at = (el) => { const r = el.getClientRects()[0] || el.parentElement.getBoundingClientRect(); return Math.floor(Math.floor((r.left - left + 2) / colStep) / n); };
     blocks = [...cols.querySelectorAll("[data-w]")].map((el) => ({ w: +el.dataset.w, s: at(el) }));
     ends = new Map([...cols.querySelectorAll("[data-anchor$='-end']")].map((el) => [el.dataset.anchor.slice(0, -4), at(el)]));
-    // the page each ephemeral question's paragraph ends on: the question is asked before that page is turned
+    // the page each quick check's paragraph ends on: the question is asked before that page is turned
     const endAt = (el) => { const rs = el.getClientRects(), r = rs[rs.length - 1] || el.getBoundingClientRect(); return Math.floor(Math.floor((r.left - left + 2) / colStep) / n); };
     const els = [...cols.querySelectorAll("[data-w]")];
     quick = new Map();
@@ -698,7 +698,7 @@ function scrollView() {
   const gates = [];
   const all = [...text.querySelectorAll("[data-w]")];
   for (const s of PANE ? [] : sectionsIn(pos.chapter)) {
-    for (const c of s.checks || []) {   // an ephemeral question stands after the paragraph it follows
+    for (const c of s.checks || []) {   // a quick check stands after the paragraph it follows
       let el = all.find((x) => +x.dataset.w + +x.dataset.n === c.at) || all.filter((x) => +x.dataset.w < c.at).pop();
       if (!el) continue;
       while (el.parentElement !== text && /^(UL|OL|DL|TABLE|TBODY|THEAD|TFOOT|TR|FIGURE)$/.test(el.parentElement.tagName)) el = el.parentElement;
@@ -1252,7 +1252,7 @@ const awaited = new Map();            // highlight id -> { mode, had: ids of the
 function syncPrompts() {
   if (!book) return;
   for (const s of book.sections) {
-    s.own = s.own || s.prompts.filter((p) => !p.hq && !p.promoted);   // one kept from an ephemeral question is a card, not asked here
+    s.own = s.own || s.prompts.filter((p) => !p.hq && !p.promoted);   // one kept from a quick check is a card, not asked here
     s.prompts = s.own.concat((NB.questions || []).filter((q) => q.status === "accepted" && q.ask === "checkpoint" && q.section === s.id)
       .map((q) => ({ id: q.id, prompt: q.question, answer: q.answer, hq: true,
         ...Object.fromEntries(["form", "choices", "correct", "truth", "accept"].filter((k) => k in q).map((k) => [k, q[k]])) })));
@@ -1559,7 +1559,7 @@ addEventListener("keydown", (e) => {
   if (e.target.closest && e.target.closest(".np, .nt-capture")) return;   // so has a note that is being written
   if (e.key === "Escape" && $("more-in").classList.contains("on")) { closeMore(); $("b-more").focus(); return; }   // the menu first
   if (e.key === "Escape") { if ($("drawer").classList.contains("on")) return closeDrawer(); if (stage.querySelector(".notebox")) return closeNote(); }
-  if (qc) {                             // an ephemeral question is open
+  if (qc) {                             // a quick check is open
     if (typing || e.ctrlKey || e.metaKey || e.altKey) return;
     if (qcAsk && !qc.given) { if (qcAsk.key(e)) e.preventDefault(); return; }
     if ((e.key === "Enter" || e.key === " ") && !(e.target.closest && e.target.closest("button"))) { e.preventDefault(); (stage.querySelector("#qc-reveal") || stage.querySelector("#qc-next"))?.click(); }

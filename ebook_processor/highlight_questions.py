@@ -63,7 +63,7 @@ def find(store: dict[str, Any], qid: str) -> dict[str, Any]:
     for q in questions(store):
         if q["id"] == qid:
             return q
-    raise QuestionError("no such question")
+    raise QuestionError("There is no question with this id in the book.")
 
 
 def of_highlight(store: dict[str, Any], hid: str) -> list[dict[str, Any]]:
@@ -151,7 +151,7 @@ def reword(store: dict[str, Any], qid: str, question: Any = None, answer: Any = 
     whether its statement is true, the answers that count). The form itself stays what it is."""
     q = find(store, qid)
     if form is not None and (not isinstance(form, dict) or form.get("form", qforms.form_of(q)) != qforms.form_of(q)):
-        raise QuestionError("a question keeps its form; discard it and ask for another to change that")
+        raise QuestionError("A question keeps its kind. Discard it and ask for another to change that.")
     made = formed(q["question"] if question is None else question, q["answer"] if answer is None else answer,
                   {**qforms.members(q), **(form or {})})
     changed = any(q.get(k) != v for k, v in made.items())

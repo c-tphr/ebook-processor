@@ -77,7 +77,7 @@ class Library:
 
     def get(self, job_id: str) -> dict[str, Any]:
         if not JOB_ID_RE.match(job_id) or job_id not in self.jobs:
-            raise ApiError(HTTPStatus.NOT_FOUND, "no such run", code="no_book")
+            raise ApiError(HTTPStatus.NOT_FOUND, "There is no book with this id in the library.", code="no_book")
         return self.jobs[job_id]
 
     @staticmethod

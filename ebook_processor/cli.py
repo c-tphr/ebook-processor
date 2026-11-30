@@ -48,7 +48,7 @@ from .runner import ready_backend
 from .runner import Cancelled, PipelineError, default_out_dir, rebuild, run_book, trial_dir, try_chapter, work_dir
 from .web.common import suggested_chapter
 from .store import write_bytes, write_text
-from .settings import CONTENT_MODES, DENSITIES, EFFORTS, EPHEMERAL, KINDS, MAX_QUESTIONS, Settings, SettingsError
+from .settings import CONTENT_MODES, DENSITIES, EFFORTS, QUICK_CHECKS, KINDS, MAX_QUESTIONS, Settings, SettingsError
 
 EXIT_OK, EXIT_INPUT, EXIT_USAGE, EXIT_STOPPED = 0, 1, 2, 3
 COMMANDS = ("process", "estimate", "rebuild", "serve", "models", "update", "beta", "library", "continue", "stop", "remove", "type", "add",
@@ -70,14 +70,14 @@ def add_run_options(p: argparse.ArgumentParser) -> None:
                         "grade yourself), choice (multiple choice), truefalse, cloze (fill in the blank), or all. The "
                         "model picks among them for each idea. They are the kinds of the practice questions, asked at "
                         "a checkpoint and then in Practice (default: open)")
-    g.add_argument("--ephemeral", choices=EPHEMERAL,
-                   help="ephemeral questions inside the sections, for the reader of the web app: brief checks close to "
+    g.add_argument("--quick-checks", choices=QUICK_CHECKS,
+                   help="quick checks inside the sections, for the reader of the web app: brief checks close to "
                         "the passage they are about, never graded. 'attention': to help you sustain your attention "
                         "generally. 'linked': to build toward the practice questions explicitly; each check names the "
                         "practice questions it supports. With either, a checkpoint opens with a higher-order question "
                         "where the text rewards one (default: none, questions at the end of each section only)")
-    g.add_argument("--ephemeral-forms", metavar="LIST",
-                   help="the kinds of the ephemeral questions (with --ephemeral), written as for --forms. They may differ "
+    g.add_argument("--quick-check-forms", metavar="LIST",
+                   help="the kinds of the quick checks (with --quick-checks), written as for --forms. They may differ "
                         "from the kinds of the practice questions (default: open)")
     g = p.add_argument_group("what the model reads and how strictly it is checked")
     g.add_argument("--content", choices=CONTENT_MODES,
@@ -258,8 +258,8 @@ def make_parser() -> argparse.ArgumentParser:
     p = sub.add_parser("defaults", help="show or set what a command and the Add form start from",
                        description="Show the settings a new book starts from, or set some: the same ones the app keeps "
                                    "under Settings. NAME=VALUE sets one, NAME= takes it away. Names: the options of a "
-                                   "run without the dashes in front (density, max-questions, forms, ephemeral, "
-                                   "ephemeral-forms, content, kind, rounds, model, checker-model, effort, jobs, epubcheck, "
+                                   "run without the dashes in front (density, max-questions, forms, quick-checks, "
+                                   "quick-check-forms, content, kind, rounds, model, checker-model, effort, jobs, epubcheck, "
                                    "preview), about-me, question-style, confirm-reading (on or off), own-passage and "
                                    "promote-kind.")
     p.add_argument("set", nargs="*", metavar="NAME=VALUE")
@@ -697,6 +697,9 @@ def safe_output() -> None:
                 pass  # a stream that cannot be changed now is left as it is
 
 
+RENAMED_OPTIONS = {"--ephemeral": "--quick-checks", "--ephemeral-forms": "--quick-check-forms"}  # the names before E17
+
+
 def main(argv: list[str] | None = None) -> int:
     safe_output()
     running.catch_hangups()
@@ -704,6 +707,10 @@ def main(argv: list[str] | None = None) -> int:
     if argv and argv[0] not in COMMANDS and not argv[0].startswith("-"):
         argv.insert(0, "process")
     parser = make_parser()
+    for given in argv:  # the options of before the rename to quick checks (E17) say what they are now
+        old = given.split("=", 1)[0]
+        if old in RENAMED_OPTIONS:
+            parser.error(f"{old} is now {RENAMED_OPTIONS[old]}.")
     args = parser.parse_args(argv)
     try:
         return args.func(args)

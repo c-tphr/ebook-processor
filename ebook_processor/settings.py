@@ -9,7 +9,7 @@ from typing import Any
 from .forms import FORMS, FormError, clean_forms
 from .errors import UserError
 
-INSTRUCTIONS_VERSION = "2.4"  # raised once for D8 and D9: what the model is sent changed
+INSTRUCTIONS_VERSION = "2.5"  # 2.4 for D8 and D9 together; 2.5 for E17: the quick checks have their name in the instructions
 INSTRUCTIONS = Path(__file__).resolve().parent / "instructions"
 _read: dict[str, str] = {}
 
@@ -32,7 +32,7 @@ CONTENT_MODES = ("prose", "text", "figures")
 KINDS = ("auto", "expository", "narrative", "technical")
 MAX_QUESTIONS = 8  # the highest limit a checkpoint's questions can be given
 EFFORTS = ("low", "medium", "high", "xhigh", "max")
-EPHEMERAL = ("none", "attention", "linked")  # see ``pathway``
+QUICK_CHECKS = ("none", "attention", "linked")  # see ``pathway``
 
 
 class SettingsError(UserError, ValueError):
@@ -56,11 +56,11 @@ class Settings:
     title_suffix: str = " (checkpoints)"  # added to the title of the book with visible checkpoint pages
     preview: bool = False  # the book with visible checkpoints also shows a section's questions before the section
     forms: tuple[str, ...] = ("open",)  # the forms a question may take (see ``forms``); the model picks among them
-    # Ephemeral questions inside the sections (see ``pathway``): none, to sustain attention generally ("attention"),
+    # Quick checks inside the sections (see ``pathway``): none, to sustain attention generally ("attention"),
     # or to build toward the practice questions explicitly ("linked")
-    ephemeral: str = "none"
-    # the forms an ephemeral question may take; they matter only in a book with ephemeral questions
-    ephemeral_forms: tuple[str, ...] = ("open",)
+    quick_checks: str = "none"
+    # the forms a quick check may take; they matter only in a book with quick checks
+    quick_check_forms: tuple[str, ...] = ("open",)
 
     def validate(self) -> None:
         if not 50 <= self.min_words < self.max_words <= 20000:
@@ -75,14 +75,14 @@ class Settings:
             raise SettingsError("rounds must be 0 to 5")
         if self.effort is not None and self.effort not in EFFORTS:
             raise SettingsError(f"effort must be one of {', '.join(EFFORTS)}")
-        for forms, what in ((self.forms, "the forms of question"), (self.ephemeral_forms, "the forms of an ephemeral question")):
+        for forms, what in ((self.forms, "the forms of question"), (self.quick_check_forms, "the forms of a quick check")):
             try:
                 if clean_forms(forms) != tuple(forms):
                     raise FormError(f"{what} are given in this order, each once: {', '.join(FORMS)}")
             except FormError as exc:
                 raise SettingsError(str(exc)) from exc
-        if self.ephemeral not in EPHEMERAL:
-            raise SettingsError(f"ephemeral questions must be one of {', '.join(EPHEMERAL)}")
+        if self.quick_checks not in QUICK_CHECKS:
+            raise SettingsError(f"quick checks must be one of {', '.join(QUICK_CHECKS)}")
         if not 1 <= self.jobs <= 8:
             raise SettingsError("jobs must be 1 to 8")
         if not 2000 <= self.part_words <= 60000:
@@ -91,7 +91,7 @@ class Settings:
             raise SettingsError("part size must be at least twice the longest section")
 
     def as_json(self) -> dict[str, Any]:
-        return {**asdict(self), "forms": list(self.forms), "ephemeral_forms": list(self.ephemeral_forms)}
+        return {**asdict(self), "forms": list(self.forms), "quick_check_forms": list(self.quick_check_forms)}
 
     @property
     def open_only(self) -> bool:
@@ -100,32 +100,32 @@ class Settings:
 
     @property
     def all_forms(self) -> tuple[str, ...]:
-        """The forms a question of the book may take, in either role: in a book with ephemeral questions, the forms
-        of the practice questions and those of the ephemeral questions together."""
-        wanted = set(self.forms) | (set(self.ephemeral_forms) if self.pathway else set())
+        """The forms a question of the book may take, in either role: in a book with quick checks, the forms
+        of the practice questions and those of the quick checks together."""
+        wanted = set(self.forms) | (set(self.quick_check_forms) if self.pathway else set())
         return tuple(f for f in FORMS if f in wanted)
 
     @property
     def pathway(self) -> bool:
-        """Whether the book is prepared for the graduated pathway: ephemeral questions inside its sections."""
-        return self.ephemeral != "none"
+        """Whether the book is prepared for the graduated pathway: quick checks inside its sections."""
+        return self.quick_checks != "none"
 
     def drafting_key(self) -> dict[str, Any]:
         """The options that decide what the drafter writes. A run can be resumed only while these are unchanged."""
         return {**{k: getattr(self, k) for k in ("min_words", "max_words", "max_questions", "content", "kind", "part_words")},
-                "forms": list(self.forms), "ephemeral": self.ephemeral,
-                # the forms of the ephemeral questions only where there are any: a run without them resumes whatever they are
-                **({"ephemeral_forms": list(self.ephemeral_forms)} if self.pathway else {})}
+                "forms": list(self.forms), "quick_checks": self.quick_checks,
+                # the forms of the quick checks only where there are any: a run without them resumes whatever they are
+                **({"quick_check_forms": list(self.quick_check_forms)} if self.pathway else {})}
 
     @classmethod
     def from_json(cls, data: dict[str, Any]) -> Settings:
         known = {f.name for f in fields(cls)}
         values = {k: v for k, v in data.items() if k in known}
-        for name in ("forms", "ephemeral_forms"):
+        for name in ("forms", "quick_check_forms"):
             if isinstance(values.get(name), list):
                 values[name] = tuple(values[name])
-        if "ephemeral" in values and "ephemeral_forms" not in values:  # saved before the two roles had forms of their own
-            values["ephemeral_forms"] = values.get("forms", cls.forms)
+        if "quick_checks" in values and "quick_check_forms" not in values:  # saved before the two roles had forms of their own
+            values["quick_check_forms"] = values.get("forms", cls.forms)
         settings = cls(**values)
         settings.validate()
         return settings
@@ -134,12 +134,12 @@ class Settings:
 def from_options(density: str | None = None, section_words: str | None = None, **rest: Any) -> Settings:
     """Settings from the user's options. ``section_words`` ("400-1200") wins over ``density``."""
     values = {k: v for k, v in rest.items() if v is not None}
-    for name in ("forms", "ephemeral_forms"):
+    for name in ("forms", "quick_check_forms"):
         if name in values:
             try:
                 values[name] = clean_forms(values[name])
             except FormError as exc:
-                raise SettingsError(str(exc) if name == "forms" else f"ephemeral questions: {exc}") from exc
+                raise SettingsError(str(exc) if name == "forms" else f"quick checks: {exc}") from exc
     if section_words:
         low, sep, high = section_words.partition("-")
         if not sep or not low.strip().isdigit() or not high.strip().isdigit():

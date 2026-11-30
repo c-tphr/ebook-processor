@@ -21,7 +21,7 @@ SECTION_RE = re.compile(r"^=== SECTION (s\d+): ", re.M)
 QUESTION_RE = re.compile(r"^QUESTION \[([^\]]+)\]$", re.M)
 FIX_RE = re.compile(r"^QUESTION TO (?:FIX|CHANGE) \[([^\]]+)\]$", re.M)
 JUDGE_RE = re.compile(r"^JUDGE THE BREAK of (s\d+): (yes|no)$", re.M)
-ROLE_FORMS_RE = re.compile(r"A practice question takes one of these forms: ([^;]+); an ephemeral question one of these: ([^.]+)\.")
+ROLE_FORMS_RE = re.compile(r"A practice question takes one of these forms: ([^;]+); a quick check one of these: ([^.]+)\.")
 EXCLUDED_RE = re.compile(r"^\[(\d+)\] (d\d+-p\d+) to (d\d+-p\d+) ", re.M)
 
 
@@ -182,8 +182,8 @@ class Script:
         redraft = "An earlier draft excluded all of this text" in prompt
         ranges = []
         # The graduated pathway. A section with two paragraphs or more gets a higher-order question, which draws on
-        # the first paragraph of the earlier text when some was shown, and one ephemeral question after its first
-        # paragraph. With links that ephemeral question supports the higher-order one; without, the question has a cue.
+        # the first paragraph of the earlier text when some was shown, and one quick check after its first
+        # paragraph. With links that quick check supports the higher-order one; without, the question has a cue.
         with_checks = "checks" in self.schema["properties"]["ranges"]["items"]["properties"]
         linked = LINKED in self.system
         earlier = [b.group(1) for b in BLOCK_RE.finditer(prompt.split("\nTEXT\n", 1)[0].split("\nEARLIER TEXT", 1)[1])
@@ -220,7 +220,7 @@ class Script:
                             question["accounts_for"] = [f"What {paragraphs[0]} says.", f"What {paragraphs[1]} says."]
                         if not linked:
                             question.update(cue_prompt=f"What does {paragraphs[0]} say first?", cue_answer=f"What {paragraphs[0]} says.")
-                    # in the forms the schema allows for an ephemeral question, one after another, section by section
+                    # in the forms the schema allows for a quick check, one after another, section by section
                     check_forms = forms_in(self.schema, "ranges", "checks")
                     check: dict[str, Any] = {"prompt": f"What was just said at {paragraphs[0]}?", "answer": f"What {paragraphs[0]} says."}
                     if check_forms:
@@ -278,7 +278,7 @@ class Script:
                     roles = ROLE_FORMS_RE.search(prompt)
                     if roles:  # the two roles have forms of their own: those of the question's role
                         mine = body[q.end():].split("QUESTION TO FIX [", 1)[0]
-                        names = roles.group(2 if "Role: ephemeral question" in mine else 1).split(", ")
+                        names = roles.group(2 if "Role: quick check" in mine else 1).split(", ")
                         allowed = [f for f, name in NAMES.items() if name in names]
                     if allowed and "open" not in allowed:  # revised in the first form that is allowed
                         made = formed(allowed[0], cite, f"the book (try {n_checks})")

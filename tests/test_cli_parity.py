@@ -48,7 +48,7 @@ COMMANDS = {
     "GET /jobs/*/review": "questions",
     "POST /jobs/*/rebuild": "rebuild",
     "GET /jobs/*/book-questions/*": "question show",
-    "GET /jobs/*/ephemeral/*": "question show",
+    "GET /jobs/*/quick-checks/*": "question show",
     "PUT /jobs/*/book-questions/*": "question edit",
     "POST /jobs/*/book-questions": "question add",
     "GET /jobs/*/sections/*/paragraphs": "question add",
@@ -57,8 +57,8 @@ COMMANDS = {
     "POST /jobs/*/book-questions/*/restart": "question restart",
     "POST /jobs/*/book-questions/*/check": "question check",
     "POST /jobs/*/book-questions/*/rewrite": "question rewrite",
-    "POST /jobs/*/ephemeral/*/promote": "question keep",
-    "POST /jobs/*/ephemeral/*/rewrite": "question keep",
+    "POST /jobs/*/quick-checks/*/promote": "question keep",
+    "POST /jobs/*/quick-checks/*/rewrite": "question keep",
 }
 
 OWN = {
@@ -160,7 +160,7 @@ def test_each_command_asks_the_route_it_is_named_for(make_web_app, tmp_path, the
     def book(title: str) -> dict:
         return next(j for j in json.loads(run("library", "--json")) if title in j["title"])
 
-    run("defaults", "density=short", "ephemeral=attention")
+    run("defaults", "density=short", "quick-checks=attention")
     # a book handed to the app, stopped, continued
     run("process", FIXTURE, "--detach")
     run("stop", "Almanac")

@@ -6,7 +6,7 @@
     ebook-processor question add BOOK SECTION ...  a question of your own
     ebook-processor question delete | restore | restart | check BOOK ID
     ebook-processor question rewrite BOOK ID --wish TEXT    the model's rewrite, kept with --keep
-    ebook-processor question keep BOOK EPHEMERAL-ID         an ephemeral question, kept for Practice
+    ebook-processor question keep BOOK QUICK-CHECK-ID         a quick check, kept for Practice
 
 ``BOOK`` is a book of the library (its id, or a part of its title that fits one book only) or the output folder
 of a stand-alone run. A command reaches a library book through the app's own routes (``client.py``) and a folder
@@ -41,7 +41,7 @@ from . import forms as qforms
 from .llm import BackendError, find_program
 from .pipeline import STATE_FILE
 from .prompts import CRITERIA_WORDS
-from .run_editor import EPHEMERAL_ID, RunEditor
+from .run_editor import QUICK_CHECK_ID, RunEditor
 from .settings import Settings
 from .steer import Steer
 
@@ -95,8 +95,8 @@ class LibraryBook:
     def question(self, qid: str) -> dict[str, Any]:
         return self._call("GET", f"/book-questions/{quote(qid, safe='')}")
 
-    def ephemeral(self, eid: str) -> dict[str, Any]:
-        return self._call("GET", f"/ephemeral/{quote(eid, safe='')}")
+    def quick_check(self, eid: str) -> dict[str, Any]:
+        return self._call("GET", f"/quick-checks/{quote(eid, safe='')}")
 
     def paragraphs(self, sid: str) -> dict[str, Any]:
         return self._call("GET", f"/sections/{quote(sid, safe='')}/paragraphs")
@@ -120,11 +120,11 @@ class LibraryBook:
         return self._call("POST", f"/book-questions/{quote(qid, safe='')}/check")
 
     def rewrite(self, qid: str, raw: dict[str, Any]) -> dict[str, Any]:
-        kind = "ephemeral" if EPHEMERAL_ID.fullmatch(qid) else "book-questions"
+        kind = "quick-checks" if QUICK_CHECK_ID.fullmatch(qid) else "book-questions"
         return self._call("POST", f"/{kind}/{quote(qid, safe='')}/rewrite", raw)
 
     def promote(self, eid: str, raw: dict[str, Any]) -> dict[str, Any]:
-        return self._call("POST", f"/ephemeral/{quote(eid, safe='')}/promote", raw)
+        return self._call("POST", f"/quick-checks/{quote(eid, safe='')}/promote", raw)
 
 
 class FolderBook(RunEditor):
@@ -288,7 +288,7 @@ def _verdict_lines(verdict: dict[str, Any] | None, pad: str) -> list[str]:
 
 def _whose(q: dict[str, Any]) -> list[str]:
     if q.get("promoted_from"):
-        return [f"You made it from the ephemeral question {q['promoted_from']}."]
+        return [f"You made it from the quick check {q['promoted_from']}."]
     if q.get("added"):
         return ["Written by you."]
     if q.get("edited") or q.get("status") == "edited":
@@ -326,7 +326,7 @@ def print_listed(q: dict[str, Any]) -> None:
     print("\n".join(answer_lines(q, "      ") + listed_state(q, "      ")))
 
 
-def print_listed_ephemeral(c: dict[str, Any]) -> None:
+def print_listed_quick_checks(c: dict[str, Any]) -> None:
     print(_head(c, "  "))
     print("\n".join(answer_lines(c, "      ")))
     where = [f"Asked after {c['after']}."]
@@ -371,10 +371,10 @@ def print_question(shown: dict[str, Any], passage: bool = True) -> None:
         print("\n".join(_passage_lines(shown, "  ")))
 
 
-def print_ephemeral(shown: dict[str, Any]) -> None:
-    """An ephemeral question in full, as ``editing.ephemeral_view`` gives it."""
+def print_quick_check(shown: dict[str, Any]) -> None:
+    """A quick check in full, as ``editing.quick_check_view`` gives it."""
     kind = qforms.form_of(shown)
-    print(f"{shown['id']}  ephemeral question ({qforms.NAMES[kind]}), in the section {shown['section']['id']} ({shown['section']['label']})")
+    print(f"{shown['id']}  quick check ({qforms.NAMES[kind]}), in the section {shown['section']['id']} ({shown['section']['label']})")
     print(_block("Statement" if kind in ("truefalse", "cloze") else "Question", shown["question"], "  "))
     print("\n".join(answer_lines(shown, "  ", choices=True)))
     if shown.get("promoted"):
@@ -665,17 +665,17 @@ def cmd_questions(args: argparse.Namespace) -> int:
         if not sections:
             raise editing.EditError(f"This book has no section {args.section}. 'ebook-processor questions BOOK' lists its sections with their ids.")
     questions = [q for s in sections for q in s["questions"]]
-    inside = [c for s in sections for c in s["ephemeral"]]
+    inside = [c for s in sections for c in s["quick_checks"]]
     totals = {"sections": len(sections), "questions": sum(q["kept"] for q in questions), "left_out": sum(not q["kept"] for q in questions),
-              "ephemeral": len(inside), "ephemeral_left_out": sum(not c["kept"] for c in inside), "promoted": sum(bool(c["promoted"]) for c in inside)}
+              "quick_checks": len(inside), "quick_checks_left_out": sum(not c["kept"] for c in inside), "promoted": sum(bool(c["promoted"]) for c in inside)}
     shown = []
     for s in sections:
-        mine = [] if args.ephemeral else [q for q in s["questions"] if not args.left_out or not q["kept"]]
-        asked = [c for c in s["ephemeral"] if not args.left_out or not c["kept"]]
-        if mine or asked or not (args.left_out or args.ephemeral):
-            shown.append({**s, "questions": mine, "ephemeral": asked})
+        mine = [] if args.quick_checks else [q for q in s["questions"] if not args.left_out or not q["kept"]]
+        asked = [c for c in s["quick_checks"] if not args.left_out or not c["kept"]]
+        if mine or asked or not (args.left_out or args.quick_checks):
+            shown.append({**s, "questions": mine, "quick_checks": asked})
     if args.json:
-        print_json({"book": data["book"], "stage": data["stage"], "ephemeral": data["ephemeral"], "sections": shown, "totals": totals})
+        print_json({"book": data["book"], "stage": data["stage"], "quick_checks": data["quick_checks"], "sections": shown, "totals": totals})
         return 0
     print(data["book"].get("title") or data["book"].get("file") or args.book)
     for s in shown:
@@ -684,17 +684,17 @@ def cmd_questions(args: argparse.Namespace) -> int:
             print(f"  The checker doubted this section's break: {s.get('boundary_note') or ''}".rstrip())
         for q in s["questions"]:
             print_listed(q)
-        if not s["questions"] and not args.ephemeral and not args.left_out:
+        if not s["questions"] and not args.quick_checks and not args.left_out:
             print("  (no questions)")
-        if s["ephemeral"]:
-            print(f"  Asked while reading ({_n(len(s['ephemeral']), 'ephemeral question')}):")
-            for c in s["ephemeral"]:
-                print_listed_ephemeral(c)
+        if s["quick_checks"]:
+            print(f"  Quick checks ({len(s['quick_checks'])}):")
+            for c in s["quick_checks"]:
+                print_listed_quick_checks(c)
     if not shown:
         print("\nNothing to show here.")
     line = f"\n{_n(totals['questions'], 'question')} kept and {totals['left_out']} left out in {_n(totals['sections'], 'section')}"
-    if inside or data["ephemeral"] != "none":
-        line += (f"; {_n(totals['ephemeral'], 'ephemeral question')}" + (f" ({totals['ephemeral_left_out']} left out)" if totals["ephemeral_left_out"] else "")
+    if inside or data["quick_checks"] != "none":
+        line += (f"; {_n(totals['quick_checks'], 'quick check')}" + (f" ({totals['quick_checks_left_out']} left out)" if totals["quick_checks_left_out"] else "")
                  + f", {totals['promoted']} kept for Practice")
     print(line + ".")
     return 0
@@ -702,20 +702,20 @@ def cmd_questions(args: argparse.Namespace) -> int:
 
 def cmd_show(args: argparse.Namespace) -> int:
     with opened(args) as book:
-        ephemeral = bool(EPHEMERAL_ID.fullmatch(args.id))
-        shown = book.ephemeral(args.id) if ephemeral else book.question(args.id)
+        quick_checks = bool(QUICK_CHECK_ID.fullmatch(args.id))
+        shown = book.quick_check(args.id) if quick_checks else book.question(args.id)
     if args.json:
         print_json(shown)
-    elif ephemeral:
-        print_ephemeral(shown)
+    elif quick_checks:
+        print_quick_check(shown)
     else:
         print_question(shown)
     return 0
 
 
 def _practice_id(qid: str, what: str) -> None:
-    if EPHEMERAL_ID.fullmatch(qid):
-        raise editing.EditError(f"{qid} is an ephemeral question, and only a practice question is {what}. "
+    if QUICK_CHECK_ID.fullmatch(qid):
+        raise editing.EditError(f"{qid} is a quick check, and only a practice question is {what}. "
                                 f"'ebook-processor question keep BOOK {qid}' keeps it for Practice; after that it can be changed.")
 
 
@@ -937,7 +937,7 @@ def cmd_rewrite(args: argparse.Namespace) -> int:
 
 
 def _practice_kind(args: argparse.Namespace, book: Any, shown: dict[str, Any]) -> bool:
-    """Whether the model is asked to rewrite an ephemeral question in one of the book's practice kinds."""
+    """Whether the model is asked to rewrite a quick check in one of the book's practice kinds."""
     own, practice = qforms.form_of(shown), shown.get("practice_forms") or [qforms.form_of(shown)]
     if own in practice:
         if args.in_practice_kind:
@@ -952,7 +952,7 @@ def _practice_kind(args: argparse.Namespace, book: Any, shown: dict[str, Any]) -
     if not at_terminal():
         return False
     book.release()
-    note(f"Asked while reading, {shown['id']} is {KIND_WORDS[own]}. This book's practice questions are of these kinds: "
+    note(f"The quick check {shown['id']} is {KIND_WORDS[own]}. This book's practice questions are of these kinds: "
          + ", ".join(qforms.NAMES[f] for f in practice) + ".")
     answer = ask("Enter: keep its kind   r: have the model rewrite it in a practice kind >")
     if answer is None:
@@ -961,11 +961,11 @@ def _practice_kind(args: argparse.Namespace, book: Any, shown: dict[str, Any]) -
 
 
 def cmd_keep(args: argparse.Namespace) -> int:
-    if not EPHEMERAL_ID.fullmatch(args.id):
-        raise editing.EditError(f"{args.id} is not an ephemeral question. 'ebook-processor questions BOOK --ephemeral' lists them with their ids.")
+    if not QUICK_CHECK_ID.fullmatch(args.id):
+        raise editing.EditError(f"{args.id} is not a quick check. 'ebook-processor questions BOOK --quick-checks' lists them with their ids.")
     wish = (args.wish or "").strip()
     with opened(args) as book:
-        shown = book.ephemeral(args.id)
+        shown = book.quick_check(args.id)
         if shown.get("promoted"):
             raise editing.EditError(f"This question is already kept for Practice, as {shown['promoted']}.")
         if not args.as_written and not wish and not at_terminal():
@@ -993,7 +993,7 @@ def cmd_keep(args: argparse.Namespace) -> int:
             passage = [r for r in draft["supporting_paragraphs"] if r in inside] or inside
             text = layout(draft, kind, ["Lines that start with # are help and are left out. Change the question if you like.",
                                         "Save and close to keep it for Practice. Empty the file to keep nothing.",
-                                        f"The ephemeral question {args.id} of the section {shown['section']['id']} ({shown['section']['label']}), "
+                                        f"The quick check {args.id} of the section {shown['section']['id']} ({shown['section']['label']}), "
                                         f"as {KIND_WORDS[kind]}."], passage, None, shown["paragraphs"])
 
             def apply(after: str) -> Any:
@@ -1001,7 +1001,7 @@ def cmd_keep(args: argparse.Namespace) -> int:
                 return book.promote(args.id, {"form": {"form": "open"}, **read})  # the kind is named, also for an open question
             kept = through_editor(book, text, apply, nothing, unchanged_applies=True)
         if kept is None:
-            say(args, f"{nothing} {args.id} is an ephemeral question as before.")
+            say(args, f"{nothing} {args.id} is a quick check as before.")
             if args.json:
                 print_json(None)
             return 0
@@ -1026,11 +1026,11 @@ def add_commands(sub: Any) -> None:
     """Register `questions` and `question ...` on the argparse subparsers object `sub`."""
     p = sub.add_parser("questions", help="list a book's sections and questions, with the checker's verdicts",
                        description="Print the book's page as text: every section with its questions, what the check found, and the "
-                                   "ephemeral questions asked inside the section. No model is called.")
+                                   "quick checks asked inside the section. No model is called.")
     p.add_argument("book", metavar="BOOK", help=BOOK_HELP)
     p.add_argument("--section", metavar="ID", help="one section only (s0003)")
     p.add_argument("--left-out", action="store_true", help="only the questions that were left out")
-    p.add_argument("--ephemeral", action="store_true", help="only the ephemeral questions")
+    p.add_argument("--quick-checks", action="store_true", help="only the quick checks")
     _common(p)
     p.set_defaults(func=cmd_questions)
 
@@ -1048,7 +1048,7 @@ def add_commands(sub: Any) -> None:
 
     p = action("show", "print one question in full, with its passage",
                "Print one question in full: its wording, its answer, its state and the paragraphs of its section, with the ones its answer "
-               "rests on marked.", "the id of a practice question (c0004-p2) or of an ephemeral question (s0004-e1)")
+               "rests on marked.", "the id of a practice question (c0004-p2) or of a quick check (s0004-e1)")
     _common(p)
     p.set_defaults(func=cmd_show)
 
@@ -1074,7 +1074,7 @@ def add_commands(sub: Any) -> None:
     _common(p)
     p.set_defaults(func=cmd_add)
 
-    p = action("delete", "delete a question you added", "Delete a question you added or kept from an ephemeral question. A question the run "
+    p = action("delete", "delete a question you added", "Delete a question you added or kept from a quick check. A question the run "
                "wrote is taken out instead: 'ebook-processor rebuild BOOK --remove ID'.")
     _common(p)
     p.set_defaults(func=cmd_delete)
@@ -1102,10 +1102,10 @@ def add_commands(sub: Any) -> None:
     _common(p)
     p.set_defaults(func=cmd_rewrite)
 
-    p = action("keep", "keep an ephemeral question for Practice",
-               "Make a practice question of an ephemeral question. Without options it opens in your editor as it is written; save and close "
+    p = action("keep", "keep a quick check for Practice",
+               "Make a practice question of a quick check. Without options it opens in your editor as it is written; save and close "
                "to keep it. When its kind is not one of the book's practice kinds, your Settings decide whether it keeps its kind.",
-               "the ephemeral question's id (s0004-e1), as 'questions --ephemeral' lists it")
+               "the quick check's id (s0004-e1), as 'questions --quick-checks' lists it")
     how = p.add_mutually_exclusive_group()
     how.add_argument("--as-written", action="store_true", help="keep it as it is written, without the editor")
     how.add_argument("--wish", metavar="TEXT", help="what you want to remember: the model rewrites the question first")

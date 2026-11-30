@@ -33,7 +33,7 @@ from typing import Any
 import urllib.parse
 from urllib.parse import parse_qs, unquote, urlparse
 
-from .. import __version__, notes, reading, runner, running
+from .. import __version__, conversions, notes, reading, runner, running
 from .. import steer as steering
 from ..llm import BackendError, ClaudeCodeBackend, CodexBackend, available_models
 from ..outputs import BUILDING, stem_of
@@ -60,7 +60,7 @@ ACTIVE = library_entry.GOING
 # The settings of a run that a request may give: the Add form's (the same list as RUN_KEYS in settings.js and in
 # cli_library.py; tests/test_contract.py compares them), then what the command line also has.
 RUN_SETTINGS = ("density", "max_questions", "kind", "content", "rounds", "model", "checker_model", "effort", "jobs",
-                "epubcheck", "preview", "forms", "ephemeral", "ephemeral_forms", "section_words", "part_words",
+                "epubcheck", "preview", "forms", "quick_checks", "quick_check_forms", "section_words", "part_words",
                 "title_suffix")
 ONLY_THE_COMMAND_LINE = ("section_words", "part_words", "title_suffix")
 MARKS = ("private",)  # what the app notes in the settings file for itself (see Library.private_once): not a setting
@@ -92,6 +92,7 @@ class Jobs(Library, Runs, Study, Questions, NotesFolder):
     def __init__(self, data: Path, backend_factory: Any = None):
         self.data = data
         self.data.mkdir(parents=True, exist_ok=True, mode=0o700)
+        conversions.run_all(self.data)  # the stored shapes of older versions, converted once, before anything is read
         self.notes_default = Path(os.path.abspath(self.data)).parent / NOTES_FOLDER
         self._vault: Vault | None = None
         self.filed: dict[str, tuple[int, int]] = {}  # book id -> what its file in the notes folder was made from
@@ -483,11 +484,11 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send_json(jobs.check_question(job_id, qid))
             case ("POST", ["jobs", job_id, "book-questions", qid, "rewrite"]):
                 return self.send_json(jobs.rewrite_question(job_id, qid, self.json_body()))
-            case ("GET", ["jobs", job_id, "ephemeral", eid]):
-                return self.send_json(jobs.ephemeral_question(job_id, eid))
-            case ("POST", ["jobs", job_id, "ephemeral", eid, "promote"]):
-                return self.send_json(jobs.promote_ephemeral(job_id, eid, self.json_body()))
-            case ("POST", ["jobs", job_id, "ephemeral", eid, "rewrite"]):
+            case ("GET", ["jobs", job_id, "quick-checks", eid]):
+                return self.send_json(jobs.quick_check(job_id, eid))
+            case ("POST", ["jobs", job_id, "quick-checks", eid, "promote"]):
+                return self.send_json(jobs.promote_quick_check(job_id, eid, self.json_body()))
+            case ("POST", ["jobs", job_id, "quick-checks", eid, "rewrite"]):
                 return self.send_json(jobs.rewrite_question(job_id, eid, self.json_body()))
             case ("GET", ["jobs", job_id, "sections", sid, "paragraphs"]):
                 return self.send_json(jobs.section_paragraphs(job_id, sid))

@@ -64,7 +64,7 @@ def script() -> Script:
     return made
 
 
-# The ephemeral questions as multiple choice, for a book whose ephemeral questions may not be open: the right choice,
+# The quick checks as multiple choice, for a book whose quick checks may not be open: the right choice,
 # the wrong ones, and the explanation shown after the reader has answered.
 CHOICES = {
     "Which road does Tomas take to the council, and why?": (
@@ -86,8 +86,8 @@ CHOICES = {
 def worked(prompt: str, linked: bool, check_forms: list[str] | None = None) -> dict[str, Any]:
     """What a careful model writes for this book in the graduated pathway: the plan's acceptance examples. The
     chapter of the letter is one section and the short chapter after it another. ``linked``: the reader asked for
-    ephemeral questions that build toward the practice questions explicitly. ``check_forms`` are the forms the reply
-    schema allows for an ephemeral question: where open questions are not among them, they are multiple choice."""
+    quick checks that build toward the practice questions explicitly. ``check_forms`` are the forms the reply
+    schema allows for a quick check: where open questions are not among them, they are multiple choice."""
     blocks = [(m.group(1), m.group(2), m.group(3)) for m in _BLOCK.finditer(prompt.split("\nTEXT\n", 1)[1])]
     refs = [ref for ref, _, _ in blocks]
     fork, forged = _paragraph(blocks, "At the fork he stopped"), _paragraph(blocks, "Only those two knew")
@@ -102,7 +102,7 @@ def worked(prompt: str, linked: bool, check_forms: list[str] | None = None) -> d
             return made
         if "open" in check_forms:
             return {**EMPTY_FORM, "form": "open", **made}
-        assert "choice" in check_forms, "the worked chapter has its ephemeral questions as open questions or as multiple choice"
+        assert "choice" in check_forms, "the worked chapter has its quick checks as open questions or as multiple choice"
         right, wrong, why = CHOICES[prompt]
         return {**made, **EMPTY_FORM, "form": "choice", "answer": why, "correct_choice": right, "wrong_choices": wrong}
 
@@ -120,7 +120,7 @@ def worked(prompt: str, linked: bool, check_forms: list[str] | None = None) -> d
         "supporting_paragraphs": [varga, oduya],
         "accounts_for": ["The letter came by the slow river road, with one rider, and took three days.",
                          "Its seal arrived unbroken.", "The wax of the seal was unusually bright and fresh."],
-        # with links, "Help me recall" brings back the ephemeral question that supports it; without, its own cue
+        # with links, "Help me recall" brings back the quick check that supports it; without, its own cue
         **({} if linked else {"cue_prompt": "Who knows that the steward's letter was forged?",
                               "cue_answer": "Only the steward Maren and the scribe Ilse."})}
     result = {**EMPTY_PATHWAY, "key": "vote", "prompt": "How did the council vote on the wardship of the Arl valley?",

@@ -23,7 +23,7 @@ def test_a_book_a_command_is_processing_is_shown_as_in_a_terminal_and_cannot_be_
         row.locator("a.t").click()
         expect(page.locator("#elsewhere")).to_contain_text("A command in a terminal is processing this book")
         expect(page.get_by_role("button", name="Stop", exact=True)).to_have_count(0)
-        expect(page.get_by_role("button", name="Delete run")).to_have_count(0)
+        expect(page.get_by_role("button", name="Remove book")).to_have_count(0)
         # the command finishes: the book is one like any other
         gate.touch()
         assert first.wait(60) == 0

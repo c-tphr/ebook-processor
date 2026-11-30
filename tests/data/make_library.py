@@ -47,7 +47,7 @@ NOTE_TEXT = "A rule removes the daily decision."
 SETTINGS = {  # every name of the Add form, and the other saved settings
     "add_density": "short", "add_max_questions": 6, "add_kind": "mixed", "add_content": "balanced", "add_rounds": 2,
     "add_model": "", "add_checker_model": "", "add_effort": "", "add_jobs": 2, "add_epubcheck": False,
-    "add_preview": True, "add_forms": "open,choice", "add_ephemeral": "linked", "add_ephemeral_forms": "open",
+    "add_preview": True, "add_forms": "open,choice", "add_quick_checks": "linked", "add_quick_check_forms": "open",
     "steer_about": "I keep a lighthouse on a small island.", "steer_style": "Short answers, please.",
     "steer_confirm": True, "own_passage": "model_review", "promote_kind": "ask", "theme": "light",
     "process_order": "book",
@@ -93,7 +93,7 @@ def make() -> None:
 
         # 1. the messenger's book, with the graduated pathway and the reader's wishes; its reading is confirmed
         query = urllib.parse.urlencode({"name": "The Forged Letter.epub", "settings": json.dumps(
-            {"density": "short", "forms": "open,choice", "ephemeral": "linked", "ephemeral_forms": "open"}),
+            {"density": "short", "forms": "open,choice", "quick_checks": "linked", "quick_check_forms": "open"}),
             "plan": json.dumps({"purpose": "Who knew that the letter was forged?"})})
         letter = ok(call("POST", "/api/jobs?" + query, body=messenger.book()))["id"]
         job = app.wait(letter)
@@ -103,14 +103,14 @@ def make() -> None:
         assert job["status"] == "done", job
 
         # 2. the almanac, plainly
-        query = urllib.parse.urlencode({"name": "fixture.epub", "settings": json.dumps({"density": "short", "ephemeral": "none",
+        query = urllib.parse.urlencode({"name": "fixture.epub", "settings": json.dumps({"density": "short", "quick_checks": "none",
                                                                                        "forms": "open"}),
                                         "plan": json.dumps({"batch": True})})
         almanac = ok(call("POST", "/api/jobs?" + query, body=FIXTURE.read_bytes()))["id"]
         assert app.wait(almanac)["status"] == "done"
 
         # 3. an article from Markdown
-        query = urllib.parse.urlencode({"name": "lamps.md", "settings": json.dumps({"density": "short", "ephemeral": "none",
+        query = urllib.parse.urlencode({"name": "lamps.md", "settings": json.dumps({"density": "short", "quick_checks": "none",
                                                                                    "forms": "open"})})
         article = ok(call("POST", "/api/jobs?" + query, body=(MARKDOWN + "\n\n" + body(600)).encode("utf-8")))["id"]
         job = app.wait(article)

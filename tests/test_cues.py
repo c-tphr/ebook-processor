@@ -11,7 +11,7 @@ from tests.helpers import state_of
 from tests.paths import FIXTURE
 from tests.scripted import Script
 
-ATTENTION = from_options(density="short", ephemeral="attention")
+ATTENTION = from_options(density="short", quick_checks="attention")
 
 
 def without_cues(reply, prompt):

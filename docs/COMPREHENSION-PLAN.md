@@ -1,5 +1,7 @@
 # Graduated comprehension through a book
 
+> A note added on 30 November 2026: the brief question inside a section, called an "ephemeral question" in this plan, is called a "quick check" in the tool, its pages and its files now.
+
 Approved as the basis for implementation on November 23, 2026.
 
 ## Agreed reading experience

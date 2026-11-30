@@ -66,7 +66,7 @@ def run_options(args: argparse.Namespace, saved: dict[str, Any]) -> dict[str, An
     not say, what the settings keep. What neither says is left to the tool's own defaults."""
     out: dict[str, Any] = {}
     given = {"density": args.density, "section_words": args.section_words, "max_questions": args.max_questions,
-             "forms": args.forms, "ephemeral": args.ephemeral, "ephemeral_forms": args.ephemeral_forms, "content": args.content,
+             "forms": args.forms, "quick_checks": args.quick_checks, "quick_check_forms": args.quick_check_forms, "content": args.content,
              "kind": args.kind, "rounds": args.rounds, "model": args.model, "checker_model": args.checker_model,
              "effort": args.effort, "jobs": args.jobs, "part_words": args.part_words, "epubcheck": args.epubcheck,
              "title_suffix": args.title_suffix, "preview": args.preview_questions}
@@ -222,7 +222,7 @@ class Follower:
         c = (job.get("report") or {}).get("counts") or job.get("counts") or {}
         print(f"\n{job['title']}: {c.get('questions', 0)} questions at {c.get('checkpoints', 0)} checkpoints in "
               f"{c.get('sections', 0)} sections" + (f"; {c['left_out']} questions left out" if c.get("left_out") else "")
-              + (f"; {c['ephemeral']} ephemeral questions" if c.get("ephemeral") else "") + ".")
+              + (f"; {c['quick_checks']} quick checks" if c.get("quick_checks") else "") + ".")
         print(f"  In the library as {job['id']}. Its files are in {self.library.data / job['id']}")
         report = job.get("report") or {}
         if (report.get("files") or {}).get("prepared") and report.get("firmware_format_ok") is False:
@@ -321,7 +321,7 @@ def print_trial(data: dict[str, Any]) -> None:
                 print(f"     The check remarks: {q['minor_note']}")
         if not s["questions"]:
             print("  (no questions)")
-        for c in s.get("ephemeral") or []:
+        for c in s.get("quick_checks") or []:
             print(f"  While reading, after {c['after']}:  {c['question']}{'' if c['kept'] else '  [left out]'}\n     {c['answer']}")
     count = sum(q["kept"] for s in data["sections"] for q in s["questions"])
     print(f"\n{count} question{'s' if count != 1 else ''} in {len(data['sections'])} section{'s' if len(data['sections']) != 1 else ''}.")
@@ -551,7 +551,7 @@ def _value(name: str, value: str) -> Any:
         return value.lower() in ("on", "true", "yes")
     if name in CHOICES and value not in CHOICES[name]:
         raise SettingsError(f"{name} is one of: {', '.join(CHOICES[name])}")
-    if key in ("forms", "ephemeral_forms"):
+    if key in ("forms", "quick_check_forms"):
         from .forms import FormError, clean_forms
         try:
             return ",".join(clean_forms(value))
@@ -612,7 +612,7 @@ def rebuild_in_library(args: argparse.Namespace) -> int:
             known = {q["id"]: q for s in review["sections"] for q in s["questions"]}
             unknown = [i for i in [*args.remove, *args.restore] if i not in known]
             if unknown:
-                raise PipelineError(f"no such question: {', '.join(sorted(set(unknown)))}")
+                raise PipelineError(f"There is no question with the id {', '.join(sorted(set(unknown)))} in the book.")
             out = ({i for i, q in known.items() if q["removed"]} | set(args.remove)) - set(args.restore)
             removed = sorted(out)
         if args.epubcheck:

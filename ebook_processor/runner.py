@@ -209,7 +209,7 @@ def rebuild(out_dir: Path, remove: Iterable[str] = (), restore: Iterable[str] = 
     wanted = set(removed) if removed is not None else None
     unknown = [i for i in [*remove, *restore, *(wanted or ())] if i not in by_id]
     if unknown:
-        raise PipelineError(f"no such question: {', '.join(sorted(set(unknown)))}")
+        raise PipelineError(f"There is no question with the id {', '.join(sorted(set(unknown)))} in the book.")
     for q in state["questions"]:
         if wanted is not None:
             q["removed"] = q["id"] in wanted
@@ -284,7 +284,7 @@ def change_run(out_dir: Path, change: Any, build: bool = True) -> Any:
     _count_numbers_given(out_dir, state)
     before = json.dumps(state, sort_keys=True)
     result = change(book, state)
-    if state["settings"].get("ephemeral", "none") != "none":  # no call here: the report and the page say it
+    if state["settings"].get("quick_checks", "none") != "none":  # no call here: the report and the page say it
         state["without_cue"] = pathway.without_help(state, kept)
     # before anything is written: a change the e-reader's format cannot hold is refused, not half kept
     prepared = _fits(book, state) if build and not state.get("without_ereader") else None  # no edition to keep whole
@@ -311,7 +311,7 @@ def review_data(out_dir: Path) -> dict[str, Any]:
             "supporting_paragraphs": q["supporting_paragraphs"]})
     known = {q["id"]: q for q in state["questions"]}
     inside: dict[str, list[dict[str, Any]]] = {}
-    for c in pathway.ephemeral(state):  # the graduated pathway: the questions asked inside a section
+    for c in pathway.quick_checks(state):  # the graduated pathway: the questions asked inside a section
         promoted = c.get("promoted") if c.get("promoted") in known and kept(known[c["promoted"]]) else None
         inside.setdefault(c["section"], []).append({
             "id": c["id"], **qforms.as_question(c), "status": c["status"], "kept": kept(c), "after": c["after"],
@@ -327,11 +327,11 @@ def review_data(out_dir: Path) -> dict[str, Any]:
         raise PipelineError("The saved run no longer fits its book: its files were changed by hand. These paragraphs "
                             "are not in the book: " + ", ".join(lost[:20]))
     return {
-        "book": state["source"], "stage": state["stage"], "ephemeral": state["settings"].get("ephemeral", "none"),
+        "book": state["source"], "stage": state["stage"], "quick_checks": state["settings"].get("quick_checks", "none"),
         "sections": [{"id": s["id"], "label": s["label"], "chapter": titles.get(s["chapter_href"], s["chapter_href"]),
                       "first_paragraph": s["first_paragraph"], "last_paragraph": s["last_paragraph"],
                       "words": where[s["last_paragraph"]].end - where[s["first_paragraph"]].start,
                       "natural_boundary": s["natural_boundary"], "boundary_note": s["boundary_note"],
                       "questions": by_section.get(s["id"], []),
-                      "ephemeral": inside.get(s["id"], [])} for s in state["sections"]],
+                      "quick_checks": inside.get(s["id"], [])} for s in state["sections"]],
     }

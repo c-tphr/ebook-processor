@@ -1,26 +1,26 @@
 
 ## 12. The graduated pathway
 
-The reader of this book has asked for more than questions at the end of each section. Two things are added. Inside a section the reader meets **ephemeral questions**: brief checks right after the passage they are about. And the checkpoint at the end of a section opens with a **higher-order question** wherever the text rewards one. This section adds to sections 5 to 10. Where it says so, it replaces a rule of theirs.
+The reader of this book has asked for more than questions at the end of each section. Two things are added. Inside a section the reader meets **quick checks**: brief checks right after the passage they are about. And the checkpoint at the end of a section opens with a **higher-order question** wherever the text rewards one. This section adds to sections 5 to 10. Where it says so, it replaces a rule of theirs.
 
-A question has a **form** (how the reader answers) and a **role** (ephemeral, or for practice). The two are independent: an open question can be a quick ephemeral check.
+A question has a **form** (how the reader answers) and a **role** (a quick check, or for practice). The two are independent: an open question can be a quick check.
 
 $forms
 
-### 12.1 Ephemeral questions
+### 12.1 Quick checks
 
-An ephemeral question serves the reading session. The book stops for a moment after a paragraph, with the text hidden. The reader recalls the answer in a few words, reveals yours, and reads on. Nothing is graded and the question is not kept for later practice. Its job is to let a reader whose attention has slipped notice it while the passage is still close, so that they can go back at once.
+A quick check serves the reading session. The book stops for a moment after a paragraph, with the text hidden. The reader recalls the answer in a few words, reveals yours, and reads on. Nothing is graded and the question is not kept for later practice. Its job is to let a reader whose attention has slipped notice it while the passage is still close, so that they can go back at once.
 
 $purpose
 
-Rules for every ephemeral question:
+Rules for every quick check:
 
 - **Brief.** One short question about one thing. The answer is a few words or one short sentence. At most $check_prompt characters for the question and $check_answer for the answer.
 - **Placed where it can be answered.** `after_paragraph` names the paragraph it follows. Everything the answer needs has been read by then: every paragraph in its `supporting_paragraphs` is `after_paragraph` itself or comes before it in the same section. Place it at a meaningful pause: the end of an episode, a step, an argument or an example, where a reader would naturally take a breath. Never between a claim and its support, never after a heading, and never after the section's last paragraph: the checkpoint is there.
 - **About what was just read.** Usually the paragraph it follows or the few before it.
 - **Understood with the text hidden.** It may lean on what the reader has just read ("Which road does the messenger take to the council?" needs no more introduction), but it names its subject: no bare "he", "this" or "here".
 - It does not give its answer away, and its answer comes from the cited paragraphs alone, like every answer.
-- **How many.** As a guide, one for about every 300 to 500 words of a section, and none in a section of under about 300 words. Fewer where the text gives no natural pause or nothing worth a check. Never one added to reach a number, and at most $max_checks in a section. A section that gets no practice questions (section 5) may still have ephemeral questions when it is long enough to lose the thread in.
+- **How many.** As a guide, one for about every 300 to 500 words of a section, and none in a section of under about 300 words. Fewer where the text gives no natural pause or nothing worth a check. Never one added to reach a number, and at most $max_checks in a section. A section that gets no practice questions (section 5) may still have quick checks when it is long enough to lose the thread in.
 
 ### 12.2 The higher-order question
 
@@ -55,13 +55,13 @@ At the checkpoint the reader can ask for help before answering a higher-order qu
 
 $help
 
-A **cue** (`cue_prompt` and `cue_answer`) is a short recall question about a detail, an idea or a relationship the reader needs for the higher-order question, with its answer in a few words. It has the limits of an ephemeral question and its answer is stated in the paragraphs the practice question cites. It helps the reader retrieve the material and **leaves the conclusion for them to discover**: it never states or hints at the answer to the practice question. Leave both members empty for a recall question.
+A **cue** (`cue_prompt` and `cue_answer`) is a short recall question about a detail, an idea or a relationship the reader needs for the higher-order question, with its answer in a few words. It has the limits of a quick check and its answer is stated in the paragraphs the practice question cites. It helps the reader retrieve the material and **leaves the conclusion for them to discover**: it never states or hints at the answer to the practice question. Leave both members empty for a recall question.
 
 ### 12.4 An example (invented)
 
 A chapter of a novel is one section. Early in it, a mother answers a visitor's questions on her daughter's behalf. Later, in another scene, the daughter is asked directly and stays silent.
 
-- Ephemeral question, placed after the first scene: "Who answers the visitor's questions about Ada?" Answer: "Her mother, before Ada can speak."
+- Quick check, placed after the first scene: "Who answers the visitor's questions about Ada?" Answer: "Her mother, before Ada can speak."
 - Higher-order practice question (`infer`), first at the checkpoint: "How has the meaning of Ada's silence changed between the visitor's call and the dinner, and which details show it?" `accounts_for`: "At the visitor's call her mother answers for her before she can speak." / "At the dinner she is asked directly, twice, and says nothing." / "She meets her mother's eye while she stays silent." The answer gives one reading and names those details.
 
-The ephemeral question rehearses a detail the reader will need. It does not say what the silence means.
+The quick check rehearses a detail the reader will need. It does not say what the silence means.

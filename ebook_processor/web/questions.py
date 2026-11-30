@@ -150,14 +150,14 @@ class Questions:
 
     def restart_question(self, job_id: str, qid: str) -> dict[str, Any]:
         """Start a question over: it counts as never answered. It is asked again at its checkpoint, or, when the
-        reader is past that or the question was promoted from an ephemeral one, it is a new card in Practice."""
+        reader is past that or the question was promoted from a quick check, it is a new card in Practice."""
         with self.booked(job_id):
             shown = self._editor(job_id).question(qid)
             with self.lock:
                 self._forget_answers(job_id, qid)
                 manifest = self.book(job_id).manifest()
                 section = next((s for s in manifest["sections"] if s["id"] == shown["section"]["id"]), None)
-                # a question made of an ephemeral one is not asked at a checkpoint: it is a card wherever the reader is
+                # a question made of a quick check is not asked at a checkpoint: it is a card wherever the reader is
                 if shown["kept"] and section is not None and (
                         shown.get("promoted_from") or hq.passed(reading.load_state(self.folder(job_id)), manifest, section)):
                     cards = self.cards(job_id)
@@ -171,18 +171,18 @@ class Questions:
 
     def rewrite_question(self, job_id: str, qid: str, raw: dict[str, Any]) -> dict[str, Any]:
         """A model's rewrite of a question to the reader's wish, for the reader to take or change. ``qid`` may be
-        an ephemeral question's: it is then rewritten as the practice question the reader is making of it, and with
+        a quick check's: it is then rewritten as the practice question the reader is making of it, and with
         ``convert`` in one of the forms of the book's practice questions."""
         return self._editor(job_id).rewrite(qid, raw)
 
-    # ---- the graduated pathway: an ephemeral question kept for Practice (see pathway.py)
+    # ---- the graduated pathway: a quick check kept for Practice (see pathway.py)
 
-    def ephemeral_question(self, job_id: str, eid: str) -> dict[str, Any]:
-        """An ephemeral question as the window that promotes it shows it."""
-        return self._editor(job_id).ephemeral(eid)
+    def quick_check(self, job_id: str, eid: str) -> dict[str, Any]:
+        """A quick check as the window that promotes it shows it."""
+        return self._editor(job_id).quick_check(eid)
 
-    def promote_ephemeral(self, job_id: str, eid: str, raw: dict[str, Any]) -> dict[str, Any]:
-        """Keep an ephemeral question for Practice, as it is written or with the wording ``raw`` gives. It is a new
+    def promote_quick_check(self, job_id: str, eid: str, raw: dict[str, Any]) -> dict[str, Any]:
+        """Keep a quick check for Practice, as it is written or with the wording ``raw`` gives. It is a new
         card at once. The app's reader does not ask it at the section's checkpoint, which stays as it was."""
         with self.booked(job_id):
             made = self._editor(job_id).promote(eid, raw)

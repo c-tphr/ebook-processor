@@ -2,10 +2,10 @@
 a messenger takes a forged letter to the council, by the slow road, and two councillors read its delivery differently.
 
 The chapter is prepared both ways the plan offers, through the app's own upload. Prepared for general attention it
-has three ephemeral questions (the road, who knows of the forgery, what the gatekeeper was told) and a cue for the
+has three quick checks (the road, who knows of the forgery, what the gatekeeper was told) and a cue for the
 checkpoint's question. Prepared with explicit links it has one, about who knows of the forgery, which supports the
 checkpoint's question about the councillors' reactions. Prepared with open practice questions and multiple-choice
-ephemeral questions, its three ephemeral questions are multiple choice.
+quick checks, its three quick checks are multiple choice.
 """
 
 from __future__ import annotations
@@ -20,7 +20,7 @@ from tests import messenger
 from tests.browser.helpers import READY, App
 from tests.webapp import WebApp, start_web_app
 
-ROAD, FORGERY, GATE = "s0001-e1", "s0001-e2", "s0001-e3"   # the ephemeral questions of the book prepared for attention
+ROAD, FORGERY, GATE = "s0001-e1", "s0001-e2", "s0001-e3"   # the quick checks of the book prepared for attention
 ONLY = "s0001-e1"                                          # ... and the one of the book prepared with links: who knows
 REACTIONS, VOTE = "c0001-p1", "c0002-p1"                   # the practice questions of the two checkpoints
 STATE = """() => ({
@@ -48,9 +48,9 @@ def road(tmp_path_factory):
 
 
 def prepare(web: WebApp, how: str, **more: Any) -> App:
-    """The chapter, added as the Add form adds a book, with ephemeral questions of this purpose (and ``more``
+    """The chapter, added as the Add form adds a book, with quick checks of this purpose (and ``more``
     settings)."""
-    job = web.wait(web.add_fixture(name="The Forged Letter.epub", book=messenger.book(), density="short", ephemeral=how, **more))
+    job = web.wait(web.add_fixture(name="The Forged Letter.epub", book=messenger.book(), density="short", quick_checks=how, **more))
     assert job["status"] == "done", job.get("message")
     return App(web, job["id"])
 
@@ -87,7 +87,7 @@ class Reading:
         self.page.wait_for_timeout(200)
 
     def on(self) -> dict[str, Any]:
-        """Turn pages until something stops the reader: an ephemeral question or a checkpoint."""
+        """Turn pages until something stops the reader: a quick check or a checkpoint."""
         for _ in range(12):
             state = self.state()
             if state["check"] or state["question"]:
@@ -104,7 +104,7 @@ class Reading:
 def test_a_question_is_asked_after_the_passage_it_is_about_and_completing_it_gives_no_grade(page: Page, prepared):
     reading = Reading(page, prepared("attention"))
     section = page.evaluate("() => book.sections[0]")
-    assert [c["id"] for c in section["checks"]] == [ROAD, FORGERY, GATE] and page.evaluate("() => book.ephemeral") == "attention"
+    assert [c["id"] for c in section["checks"]] == [ROAD, FORGERY, GATE] and page.evaluate("() => book.quick_checks") == "attention"
     # each one stands at the end of the paragraph that holds what it asks for, inside the section
     for check, words in zip(section["checks"], ("At the fork he stopped", "Only those two knew", "into the wax herself")):
         paragraph = page.evaluate("(at) => [...view_root.querySelectorAll('[data-w]')].find((b) => +b.dataset.w + +b.dataset.n === at).textContent", check["at"])
@@ -241,7 +241,7 @@ def test_help_is_a_cue_where_no_check_is_linked_and_is_there_without_any_check_b
     assert reading.state()["question"] == REACTIONS and not reading.state()["help"]
 
 
-def test_practice_has_the_checkpoints_question_and_an_ephemeral_one_only_when_it_is_promoted(page: Page, road: WebApp):
+def test_practice_has_the_checkpoints_question_and_a_quick_check_only_when_it_is_promoted(page: Page, road: WebApp):
     app = prepare(road, "attention").never_opened()            # its questions change: a book of this test's own
     reading = Reading(page, app)
     reading.on()
@@ -289,11 +289,11 @@ def test_practice_has_the_checkpoints_question_and_an_ephemeral_one_only_when_it
     assert not any("Which road" in text or "gatekeeper" in text for text in seen)
 
 
-def test_an_ephemeral_question_is_promoted_with_an_edit_or_a_rewrite_from_the_books_page(page: Page, road: WebApp):
+def test_a_quick_check_is_promoted_with_an_edit_or_a_rewrite_from_the_books_page(page: Page, road: WebApp):
     app = prepare(road, "attention").never_opened()
     page.goto(f"{app.url}/#/run/{app.id}")
     inside = page.locator("#inside-s0001")
-    expect(inside).to_contain_text("Asked while reading / 3 ephemeral questions")
+    expect(inside).to_contain_text("Quick checks / 3")
     page.get_by_role("button", name=f"Keep {ROAD} for Practice").click()
     window = page.locator(".qf-dlg[open]")
     window.locator("#qf-wish").fill("the name of the bridge")   # steered: the model rewrites it for what I want to remember
@@ -307,7 +307,7 @@ def test_an_ephemeral_question_is_promoted_with_an_edit_or_a_rewrite_from_the_bo
     assert kept["question"] == "Which bridge was down when Tomas chose his road?" and kept["promoted_from"] == ROAD
     assert "(as asked: the name of the bridge)" in kept["answer"]
     assert app.web.jobs.cards(app.id)["cards"]["c0001-p2"]["state"] == "new"
-    # the ephemeral question itself stays one, and the reader still does not meet the promoted one at the checkpoint
+    # the quick check itself stays one, and the reader still does not meet the promoted one at the checkpoint
     reading = Reading(page, app)
     assert [p["id"] for p in page.evaluate("() => book.sections[0].prompts")] == [REACTIONS]
     assert reading.on()["check"]["id"] == ROAD
@@ -354,13 +354,13 @@ def test_the_add_form_offers_both_purposes_and_a_book_keeps_the_one_chosen(page:
     source.write_bytes(messenger.book())
     page.goto(road.url + "/#/add")
     page.locator("#app form").wait_for()
-    choice = page.locator("#app form #st-ephemeral")
+    choice = page.locator("#app form #st-quick-checks")
     expect(choice.locator(".st-seg label")).to_have_text(["None", "To sustain my attention", "To build toward practice"])
     expect(choice.locator(".st-seg input:checked")).to_have_value("none")   # as before, unless the reader asks
     choice.locator("label", has_text="To sustain my attention").click()
-    expect(choice.locator(":scope > small")).to_contain_text("I want ephemeral questions to help me sustain my attention generally.")
+    expect(choice.locator(":scope > small")).to_contain_text("I want quick checks to help me sustain my attention generally.")
     choice.locator("label", has_text="To build toward practice").click()
-    expect(choice.locator(":scope > small")).to_contain_text("I want ephemeral questions to build toward practice questions explicitly.")
+    expect(choice.locator(":scope > small")).to_contain_text("I want quick checks to build toward practice questions explicitly.")
     page.locator("#app form .st-seg label", has_text="short").click()
     page.locator("#app form input[type=file]").set_input_files(str(source))
     page.get_by_role("button", name="Process book").click()
@@ -368,9 +368,9 @@ def test_the_add_form_offers_both_purposes_and_a_book_keeps_the_one_chosen(page:
     page.locator(".files .file").first.wait_for(timeout=60000)
     job_id = page.url.rsplit("/", 1)[1]
     job = road.call("GET", f"/api/jobs/{job_id}").data
-    assert job["settings"]["ephemeral"] == "linked"
+    assert job["settings"]["quick_checks"] == "linked"
     expect(page.locator("#inside-s0001")).to_contain_text("Builds toward c0001-p1")
-    road.call("PUT", "/api/settings", json={"add_ephemeral": None})   # the form remembers the choice: put it back
+    road.call("PUT", "/api/settings", json={"add_quick_checks": None})   # the form remembers the choice: put it back
 
 
 # ---- what a review of this work found (November 2026)
@@ -445,12 +445,12 @@ def test_a_rewrite_into_a_question_with_one_answer_takes_the_evidence_away(page:
     assert "accounts_for" not in kept and "(as asked: ask only what Varga concluded)" in kept["answer"]
 
 
-# ---- the kinds of the ephemeral questions, chosen apart from those of the practice questions
+# ---- the kinds of the quick checks, chosen apart from those of the practice questions
 
 
 def graded(road: WebApp) -> App:
-    """The chapter with open practice questions and multiple-choice ephemeral questions."""
-    return prepare(road, "attention", forms="open", ephemeral_forms="choice").never_opened()
+    """The chapter with open practice questions and multiple-choice quick checks."""
+    return prepare(road, "attention", forms="open", quick_check_forms="choice").never_opened()
 
 
 def test_a_multiple_choice_question_while_reading_shows_its_verdict_and_takes_no_grade(page: Page, road: WebApp):
@@ -482,15 +482,15 @@ def test_a_multiple_choice_question_while_reading_shows_its_verdict_and_takes_no
     assert app.web.jobs.cards(app.id)["cards"] == {}            # no card comes of it
 
 
-def test_the_add_form_has_ticks_of_their_own_for_the_ephemeral_questions_and_a_book_keeps_them(page: Page, road: WebApp, tmp_path):
+def test_the_add_form_has_ticks_of_their_own_for_the_quick_checks_and_a_book_keeps_them(page: Page, road: WebApp, tmp_path):
     source = tmp_path / "The Forged Letter.epub"
     source.write_bytes(messenger.book())
     page.goto(road.url + "/#/add")
     page.locator("#app form").wait_for()
-    block = page.locator("#app form #st-ephemeral")
-    kinds = block.locator("#st-ephemeral-forms")
+    block = page.locator("#app form #st-quick-checks")
+    kinds = block.locator("#st-quick-check-forms")
     checked = "(row) => [...row.querySelectorAll('input:checked')].map((b) => b.value)"
-    expect(kinds).to_be_hidden()                                # with no ephemeral questions there is nothing to choose
+    expect(kinds).to_be_hidden()                                # with no quick checks there is nothing to choose
     block.locator("label", has_text="To sustain my attention").click()
     expect(kinds).to_be_visible()
     expect(kinds.locator(".st-ticks input[type=checkbox]")).to_have_count(4)
@@ -513,8 +513,8 @@ def test_the_add_form_has_ticks_of_their_own_for_the_ephemeral_questions_and_a_b
     page.wait_for_url("**/#/run/**")
     page.locator(".files .file").first.wait_for(timeout=60000)
     job = road.call("GET", f"/api/jobs/{page.url.rsplit('/', 1)[1]}").data
-    assert job["settings"]["ephemeral"] == "attention" and job["settings"]["ephemeral_forms"] == ["choice"] and job["settings"]["forms"] == ["open"]
-    road.call("PUT", "/api/settings", json={"add_ephemeral": None, "add_ephemeral_forms": None})   # the form remembers the choice: put it back
+    assert job["settings"]["quick_checks"] == "attention" and job["settings"]["quick_check_forms"] == ["choice"] and job["settings"]["forms"] == ["open"]
+    road.call("PUT", "/api/settings", json={"add_quick_checks": None, "add_quick_check_forms": None})   # the form remembers the choice: put it back
 
 
 def test_a_question_of_a_kind_the_practice_questions_do_not_take_is_kept_rewritten_or_as_the_reader_chooses(page: Page, road: WebApp):

@@ -4,9 +4,9 @@ A question the reader has changed, or written, has the status ``edited``: it is 
 wrote it, and no check removes it. The first change to a question keeps what the run wrote in ``original``, so that
 it can be put back. A question the reader wrote has ``added`` and belongs to a section like any other.
 
-In a book prepared for the graduated pathway (``pathway``) the reader can also **promote** an ephemeral question:
+In a book prepared for the graduated pathway (``pathway``) the reader can also **promote** a quick check:
 a practice question is made of it, as it is written, as the reader changed it, or as a model rewrote it to the
-reader's wish (``rewrite`` takes an ephemeral question's id too). The new question has ``added``, ``promoted_from``
+reader's wish (``rewrite`` takes a quick check's id too). The new question has ``added``, ``promoted_from``
 and ``ask`` set to ``practice``: it is a card in Practice from the start, and the app's reader does not ask it at
 the checkpoint.
 
@@ -49,14 +49,14 @@ def find(state: dict[str, Any], qid: str) -> dict[str, Any]:
     for q in state["questions"]:
         if q["id"] == qid:
             return q
-    raise EditError("no such question")
+    raise EditError("There is no question with this id in the book.")
 
 
-def find_ephemeral(state: dict[str, Any], eid: Any) -> dict[str, Any]:
-    for c in pathway.ephemeral(state):
+def find_quick_check(state: dict[str, Any], eid: Any) -> dict[str, Any]:
+    for c in pathway.quick_checks(state):
         if c["id"] == eid:
             return c
-    raise EditError("no such ephemeral question")
+    raise EditError("There is no quick check with this id in the book.")
 
 
 
@@ -65,7 +65,7 @@ def section_of(state: dict[str, Any], sid: Any) -> dict[str, Any]:
     for s in state["sections"]:
         if s["id"] == sid:
             return s
-    raise EditError("no such section")
+    raise EditError("There is no section with this id in the book.")
 
 
 def blocks_of(book: Book, section: dict[str, Any]) -> tuple[SpineDoc, list[Block], int, int]:
@@ -128,7 +128,7 @@ def view(book: Book, state: dict[str, Any], qid: str) -> dict[str, Any]:
             "left_out_because": q["problem"] if q["status"] in ("failed", "withdrawn") else "",
             "verdict": q.get("verdict"), "supporting_paragraphs": q["supporting_paragraphs"],
             "paragraphs": paragraphs(book, state, section["id"], q["supporting_paragraphs"]),
-            # the graduated pathway: what the question carries of it, and whether it was an ephemeral question
+            # the graduated pathway: what the question carries of it, and whether it was a quick check
             **{k: q[k] for k in ("reasoning", "accounts_for", "cue") if q.get(k)},
             "earlier": _earlier(book, q), "promoted_from": q.get("promoted_from")}
 
@@ -145,10 +145,10 @@ def _earlier(book: Book, q: dict[str, Any]) -> list[dict[str, str]]:
     return out
 
 
-def ephemeral_view(book: Book, state: dict[str, Any], eid: str) -> dict[str, Any]:
-    """An ephemeral question as the window that promotes it shows it. ``practice_forms`` are the forms the book's
+def quick_check_view(book: Book, state: dict[str, Any], eid: str) -> dict[str, Any]:
+    """A quick check as the window that promotes it shows it. ``practice_forms`` are the forms the book's
     practice questions take, so that the window can tell whether the question is of one of them."""
-    c = find_ephemeral(state, eid)
+    c = find_quick_check(state, eid)
     section = section_of(state, c["section"])
     promoted = c.get("promoted") if any(q["id"] == c.get("promoted") and kept(q) for q in state["questions"]) else None
     return {"id": c["id"], "section": {"id": section["id"], "label": section["label"]}, **qforms.as_question(c),
@@ -197,7 +197,7 @@ def restore(state: dict[str, Any], qid: str) -> dict[str, Any]:
     """Put back what the run wrote, with what its check found."""
     q = find(state, qid)
     if "original" not in q:
-        raise EditError("this question is as the run wrote it")
+        raise EditError("This question is as the run wrote it: there is nothing to put back.")
     for member in qforms.MEMBERS:
         q.pop(member, None)
     q.update(q.pop("original"))
@@ -244,25 +244,25 @@ def add(state: dict[str, Any], book: Book, sid: Any, raw: dict[str, Any]) -> dic
 
 
 def delete(state: dict[str, Any], qid: str) -> dict[str, Any]:
-    """Remove a question the reader added. (One the run wrote is taken out instead, and can be put back.) An
-    ephemeral question it was made of is ephemeral again, and can be promoted again."""
+    """Remove a question the reader added. (One the run wrote is taken out instead, and can be put back.) A
+    quick check it was made of is a quick check again, not kept, and can be promoted again."""
     q = find(state, qid)
     if not q.get("added"):
-        raise EditError("only a question you added can be deleted; take this one out instead")
+        raise EditError("Only a question you added can be deleted. Take this one out of the book instead.")
     state["questions"].remove(q)
-    for c in pathway.ephemeral(state):
+    for c in pathway.quick_checks(state):
         if c.get("promoted") == qid:
             c["promoted"] = None
     return q
 
 
 def promote(state: dict[str, Any], book: Book, eid: Any, raw: Any = None) -> dict[str, Any]:
-    """Keep an ephemeral question for Practice: a practice question of its section is made of it. Without ``raw``
+    """Keep a quick check for Practice: a practice question of its section is made of it. Without ``raw``
     it keeps its wording; ``raw`` may give ``question``, ``answer``, the members of its ``form`` and
-    ``supporting_paragraphs``, as an edit does. Unlike an edit, ``form`` may be another form than the ephemeral
-    question's: the reader may keep it in one of the forms of the book's practice questions (see ``rewrite``). The
-    ephemeral question itself stays what it is, with ``promoted`` naming the new question."""
-    c = find_ephemeral(state, eid)
+    ``supporting_paragraphs``, as an edit does. Unlike an edit, ``form`` may be another form than the quick
+    check's: the reader may keep it in one of the forms of the book's practice questions (see ``rewrite``). The
+    quick check itself stays what it is, with ``promoted`` naming the new question."""
+    c = find_quick_check(state, eid)
     if any(q["id"] == c.get("promoted") and kept(q) for q in state["questions"]):
         raise EditError("This question is already kept for Practice.")
     section = section_of(state, c["section"])
@@ -344,12 +344,12 @@ def rewrite(backend: Backend, book: Book, state: dict[str, Any], qid: str, wish:
     the form also for an open question, so that ``promote`` keeps it in that form. ``draft`` is the wording in the
     reader's form when it differs from what is saved.
 
-    ``qid`` may name an ephemeral question that the reader is promoting: it is then rewritten as a practice
+    ``qid`` may name a quick check that the reader is promoting: it is then rewritten as a practice
     question, in the form of ``draft`` when that gives one. With ``convert`` such a question, whose form is not one
     of the forms of the book's practice questions (``settings.forms``), is rewritten in one of those; the model
     chooses which, and the wish may be empty. For a practice question of a book prepared for the graduated pathway
     the result also has ``accounts_for`` and ``cue``, as the rewrite needs them."""
-    check = next((c for c in pathway.ephemeral(state) if c["id"] == qid), None)
+    check = next((c for c in pathway.quick_checks(state) if c["id"] == qid), None)
     q = check or find(state, qid)
     wish = one_line(wish)
     if convert and check is None:
@@ -370,7 +370,7 @@ def rewrite(backend: Backend, book: Book, state: dict[str, Any], qid: str, wish:
     if convert and own in settings.forms:
         raise EditError("This question is already of a kind the book's practice questions take.")
     allowed = tuple(settings.forms) if convert else (own,)  # for the one question rewritten, whatever its role
-    only = replace(settings, forms=allowed, ephemeral_forms=allowed, **({"ephemeral": "none"} if check is not None else {}))
+    only = replace(settings, forms=allowed, quick_check_forms=allowed, **({"quick_checks": "none"} if check is not None else {}))
     others = [x for x in state["questions"] if x["section"] == q["section"] and x["id"] != qid and kept(x)]
     note = " ".join([FOR_PRACTICE] + ([CONVERT] if convert else [])) if check is not None else ""
     message = prompts.rewrite_message(book, {**item, "question": {**current, "id": qid}, "others": others}, only, wish, note)

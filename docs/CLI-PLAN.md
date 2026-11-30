@@ -1,5 +1,7 @@
 # The command line does what the app does with a book
 
+> A note added on 30 November 2026: the brief question inside a section, called an "ephemeral question" in this plan, is called a "quick check" in the tool, its pages and its files now.
+
 A plan, written on November 29, 2026, and built the same day. Where the building differed from the plan, this text says what was built. What was left for later is in `DEFERRED.md`.
 
 ## The aim

@@ -14,6 +14,7 @@ import sys
 
 import pytest
 
+from ebook_processor import conversions
 from tests.paths import LIBRARY
 
 LATER = dt.date(2026, 12, 1)  # the library was made on 20 November 2026
@@ -50,7 +51,7 @@ def test_every_book_opens(app):
             review = app.call("GET", f"/api/jobs/{job['id']}/review").data
             assert review["sections"] and any(q["kept"] for s in review["sections"] for q in s["questions"])
     letter = app.call("GET", f"/api/jobs/{books['The Forged Letter']['id']}/review").data
-    assert letter["ephemeral"] == "linked" and any(s["ephemeral"] for s in letter["sections"])
+    assert letter["quick_checks"] == "linked" and any(s["quick_checks"] for s in letter["sections"])
 
 
 def test_the_readers_place_answers_and_grades_are_there(app):
@@ -93,11 +94,13 @@ def test_the_notes_folder_and_its_question_are_there(app):
 
 def test_the_settings_come_back_as_stored(app, library):
     stored = json.loads((LIBRARY / "books" / "reader-settings.json").read_text(encoding="utf-8"))   # as kept, before the start
+    assert {"add_ephemeral", "add_ephemeral_forms"} <= set(stored)        # the kept library is of before E17's rename
+    stored = conversions.renamed(stored)[0]                               # the start converted the two names once
     shown = app.call("GET", "/api/settings").data
     assert {k: shown.get(k) for k in stored} == stored
     assert {k for k in stored if k.startswith("add_")} == {
         "add_density", "add_max_questions", "add_kind", "add_content", "add_rounds", "add_model", "add_checker_model",
-        "add_effort", "add_jobs", "add_epubcheck", "add_preview", "add_forms", "add_ephemeral", "add_ephemeral_forms"}
+        "add_effort", "add_jobs", "add_epubcheck", "add_preview", "add_forms", "add_quick_checks", "add_quick_check_forms"}
 
 
 def test_the_kept_library_is_small():
@@ -154,4 +157,4 @@ def test_every_file_of_the_library_is_made_the_owners_only_at_the_first_start(li
     settings = json.loads((books / "reader-settings.json").read_text(encoding="utf-8"))
     make_web_app(data=books, today=LATER, model=None)
     assert {str(p) for p in books.rglob("*") if p.is_file() and stat.S_IMODE(p.stat().st_mode) != 0o600} == set()
-    assert json.loads((books / "reader-settings.json").read_text(encoding="utf-8")) == {**settings, "private": 1}
+    assert json.loads((books / "reader-settings.json").read_text(encoding="utf-8")) == {**conversions.renamed(settings)[0], "private": 1}

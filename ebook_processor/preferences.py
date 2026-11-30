@@ -27,7 +27,7 @@ FILE = "reader-settings.json"
 
 # the options of a run that the settings window keeps as add_<name> (the defaults of the Add a book form)
 RUN_KEYS = ("density", "max_questions", "kind", "content", "rounds", "model", "checker_model", "effort", "jobs",
-            "epubcheck", "preview", "forms", "ephemeral", "ephemeral_forms")
+            "epubcheck", "preview", "forms", "quick_checks", "quick_check_forms")
 LONG = ("steer_about", "steer_style")  # the two texts of the reader, which may be long (steer.clean)
 FORMS = ("open", "choice", "truefalse", "cloze")
 
@@ -53,7 +53,7 @@ TABLE: dict[str, tuple[Any, tuple[Any, ...]]] = {
     "steer_about": ("", ("text", 2000)),
     "steer_style": ("", ("text", 2000)),
     "steer_confirm": (True, ("yes or no",)),
-    # the passage of a question the reader adds, and an ephemeral question kept in a kind the practice questions do not take
+    # the passage of a question the reader adds, and a quick check kept in a kind the practice questions do not take
     "own_passage": ("section", ("one of", ("section", "pick", "model_review", "model"))),
     "promote_kind": ("keep", ("one of", ("keep", "rewrite", "ask"))),
     # the computer stays awake while books are processed (awake.py)
@@ -74,8 +74,8 @@ TABLE: dict[str, tuple[Any, tuple[Any, ...]]] = {
     "add_epubcheck": (None, ("yes or no",)),
     "add_preview": (None, ("yes or no",)),
     "add_forms": (None, ("forms",)),
-    "add_ephemeral": (None, ("one of", ("none", "attention", "linked"))),
-    "add_ephemeral_forms": (None, ("forms",)),
+    "add_quick_checks": (None, ("one of", ("none", "attention", "linked"))),
+    "add_quick_check_forms": (None, ("forms",)),
 }
 
 

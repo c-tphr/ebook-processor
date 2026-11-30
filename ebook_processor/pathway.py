@@ -1,6 +1,6 @@
 """The graduated pathway through a book (``docs/COMPREHENSION-PLAN.md``; the words are in ``GLOSSARY.md``).
 
-A book prepared with ``Settings.ephemeral`` set to ``attention`` or ``linked`` has questions of two roles.
+A book prepared with ``Settings.quick_checks`` set to ``attention`` or ``linked`` has questions of two roles.
 
 A **practice question** is what a book's question has always been: asked at the checkpoint at the end of its
 section and then a card in Practice. In the pathway it can carry more:
@@ -11,11 +11,11 @@ section and then a card in Practice. In the pathway it can carry more:
     accounts_for         for a question with more than one defensible answer: the evidence a well-supported answer
                          accounts for. ``answer`` is then one such answer
     cue                  ``{"prompt", "answer"}``: a short recall prompt for "Help me recall", written for a
-                         higher-order question that no ephemeral question supports
+                         higher-order question that no quick check supports
 
-An **ephemeral question** is asked inside a section, right after the paragraph ``after``, to help the reader keep
+An **quick check** is asked inside a section, right after the paragraph ``after``, to help the reader keep
 their attention on the text. It is never graded and never a card, unless the reader promotes it. The run keeps
-them in ``state["ephemeral"]``, each shaped like a question, with:
+them in ``state["quick_checks"]``, each shaped like a question, with:
 
     id          "<section id>-e<n>" (s0007-e2): never the form of a practice question's id (c0007-p2)
     after       the paragraph it follows; its ``supporting_paragraphs`` lie at or before it, in its section
@@ -51,9 +51,9 @@ REASONING_WORDS = {
 }
 EXTRAS = ("reasoning", "earlier_paragraphs", "accounts_for", "cue")  # what a practice question may carry
 
-CHECK_PROMPT_MAX = 200  # characters of an ephemeral question, and of a cue
+CHECK_PROMPT_MAX = 200  # characters of a quick check, and of a cue
 CHECK_ANSWER_MAX = 300  # ... and of its answer
-MAX_CHECKS = 8  # ephemeral questions in one section
+MAX_CHECKS = 8  # quick checks in one section
 ACCOUNTS_MAX = 5  # statements of evidence a question may list
 ACCOUNT_CHARS = 200
 EARLIER_MAX = 8  # paragraphs before its section a question may draw on
@@ -63,12 +63,12 @@ FORMAT = "ebook-processor-pathway"
 VERSION = 1
 
 
-def ephemeral(state: dict[str, Any]) -> list[dict[str, Any]]:
-    """The ephemeral questions of a run. A run made before there were any has none."""
-    return state.get("ephemeral") or []
+def quick_checks(state: dict[str, Any]) -> list[dict[str, Any]]:
+    """The quick checks of a run. A run made before there were any has none."""
+    return state.get("quick_checks") or []
 
 
-def is_ephemeral(q: dict[str, Any]) -> bool:
+def is_quick_check(q: dict[str, Any]) -> bool:
     return "after" in q
 
 
@@ -97,9 +97,9 @@ def extras(raw: Any, clean: Callable[[Any], str]) -> dict[str, Any]:
 
 
 def without_help(state: dict[str, Any], kept: Callable[[dict[str, Any]], bool]) -> list[str]:
-    """The ids of kept higher-order questions that have neither a cue of their own nor a kept ephemeral question
+    """The ids of kept higher-order questions that have neither a cue of their own nor a kept quick check
     that supports them: "Help me recall" would have nothing to show."""
-    supported = {pid for c in ephemeral(state) if kept(c) for pid in c.get("supports") or []}
+    supported = {pid for c in quick_checks(state) if kept(c) for pid in c.get("supports") or []}
     return [q["id"] for q in state["questions"]
             if kept(q) and q.get("reasoning") and not (q.get("cue") or {}).get("prompt") and q["id"] not in supported]
 
@@ -180,7 +180,7 @@ def _short_problems(prompt: str, answer: str, what: str, what_answer: str, plain
 
 
 def check_from(raw: Any, wording: dict[str, Any], mode: str) -> dict[str, Any]:
-    """An ephemeral question as a model gave it. ``wording`` is its text and form as any question's is kept. The
+    """A quick check as a model gave it. ``wording`` is its text and form as any question's is kept. The
     practice questions it supports are kept only in a book prepared with explicit links."""
     raw = raw if isinstance(raw, dict) else {}
     return {**wording, "after": str(raw.get("after_paragraph") or raw.get("after") or "").strip(),
@@ -188,17 +188,17 @@ def check_from(raw: Any, wording: dict[str, Any], mode: str) -> dict[str, Any]:
 
 
 def brief_problems(c: dict[str, Any]) -> list[str]:
-    """An ephemeral question is brief."""
+    """A quick check is brief."""
     out = []
     if qforms.form_of(c) in ("open", "choice") and len(c["prompt"]) > CHECK_PROMPT_MAX:
-        out.append(f"the question has {len(c['prompt'])} characters; an ephemeral question is brief, at most {CHECK_PROMPT_MAX}")
+        out.append(f"the question has {len(c['prompt'])} characters; a quick check is brief, at most {CHECK_PROMPT_MAX}")
     if len(c["answer"]) > CHECK_ANSWER_MAX:
-        out.append(f"the answer has {len(c['answer'])} characters; an ephemeral question's answer is brief, at most {CHECK_ANSWER_MAX}")
+        out.append(f"the answer has {len(c['answer'])} characters; a quick check's answer is brief, at most {CHECK_ANSWER_MAX}")
     return out
 
 
 def check_problems(c: dict[str, Any], blocks: list[Any], mode: str) -> list[str]:
-    """What is wrong with an ephemeral question besides what is wrong with any question: its length, its place and
+    """What is wrong with a quick check besides what is wrong with any question: its length, its place and
     its links. ``blocks`` are the blocks of its section, in reading order."""
     out = brief_problems(c)
     order = {b.ref: n for n, b in enumerate(blocks)}
@@ -221,7 +221,7 @@ def check_problems(c: dict[str, Any], blocks: list[Any], mode: str) -> list[str]
                        f"after {c['after']}, where the question is asked; the reader has not read that yet. Place the "
                        "question after the last paragraph its answer needs")
     if mode == "linked" and not c["supports"]:
-        out.append("supports is empty; in this book every ephemeral question supports at least one practice question "
+        out.append("supports is empty; in this book every quick check supports at least one practice question "
                    "of its section or a later one")
     return out
 
@@ -232,9 +232,9 @@ def check_problems(c: dict[str, Any], blocks: list[Any], mode: str) -> list[str]
 
 def model_lines(q: dict[str, Any], questions: dict[str, dict[str, Any]] | None = None) -> list[str]:
     """A question's role and the pathway's members, as a checker or a reviser is shown them. ``questions`` are the
-    run's practice questions by id, for the ones an ephemeral question supports."""
-    if is_ephemeral(q):
-        lines = [f"Role: ephemeral question, asked inside the section right after [{q['after']}]. The reader has read the "
+    run's practice questions by id, for the ones a quick check supports."""
+    if is_quick_check(q):
+        lines = [f"Role: quick check, asked inside the section right after [{q['after']}]. The reader has read the "
                  "section only up to there."]
         for qid in q.get("supports") or []:
             target = (questions or {}).get(qid)
@@ -270,29 +270,29 @@ def load(folder: Path) -> dict[str, Any] | None:
         return None
     if not isinstance(doc, dict) or doc.get("format") != FORMAT or doc.get("version") != VERSION:
         return None
-    return doc if isinstance(doc.get("questions"), dict) and isinstance(doc.get("ephemeral"), list) else None
+    return doc if isinstance(doc.get("questions"), dict) and isinstance(doc.get("quick_checks"), list) else None
 
 
 def ids(doc: dict[str, Any] | None) -> set[str]:
-    """The ids of a book's ephemeral questions: what a reading record may say was met inside a section."""
-    return {c["id"] for c in (doc or {}).get("ephemeral", []) if isinstance(c, dict) and isinstance(c.get("id"), str)}
+    """The ids of a book's quick checks: what a reading record may say was met inside a section."""
+    return {c["id"] for c in (doc or {}).get("quick_checks", []) if isinstance(c, dict) and isinstance(c.get("id"), str)}
 
 
 def find(doc: dict[str, Any] | None, eid: str) -> dict[str, Any] | None:
-    return next((c for c in (doc or {}).get("ephemeral", []) if c.get("id") == eid), None)
+    return next((c for c in (doc or {}).get("quick_checks", []) if c.get("id") == eid), None)
 
 
 def into_manifest(manifest: dict[str, Any], doc: dict[str, Any] | None, blocks: dict[str, list[int]]) -> dict[str, Any]:
-    """The book's manifest with its pathway: every section gets ``checks``, its ephemeral questions in reading
+    """The book's manifest with its pathway: every section gets ``checks``, its quick checks in reading
     order with the word each follows (``at``) and the word its passage begins at (``from``), and a practice
-    question gets its pathway members. ``help`` names the ephemeral questions "Help me recall" brings back.
+    question gets its pathway members. ``help`` names the quick checks "Help me recall" brings back.
     A question the reader promoted carries ``promoted``: it is a card in Practice and is not asked at the
     checkpoint. ``blocks`` says where each paragraph lies (``reading.Outline.blocks``)."""
     if not doc:
         return manifest
     extra = doc["questions"]
     by_section: dict[str, list[dict[str, Any]]] = {}
-    for c in doc["ephemeral"]:
+    for c in doc["quick_checks"]:
         place = blocks.get(c.get("after"))
         if not place:
             continue
@@ -302,7 +302,7 @@ def into_manifest(manifest: dict[str, Any], doc: dict[str, Any] | None, blocks: 
             "purpose": c.get("purpose") or "attention", "supports": list(c.get("supports") or []),
             "promoted": c.get("promoted") or None, "chapter": place[0], "at": place[2], "from": begins})
     out = copy.copy(manifest)
-    out["ephemeral"] = doc.get("mode") or "none"
+    out["quick_checks"] = doc.get("mode") or "none"
     out["sections"] = []
     for s in manifest["sections"]:
         prompts = []

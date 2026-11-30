@@ -52,7 +52,7 @@ def _text(value: Any) -> str:
         raise NotesError("a note is text")
     text = value.replace("\r\n", "\n").replace("\r", "\n").strip()
     if len(text) > MAX_NOTE:
-        raise NotesError(f"a note can hold {MAX_NOTE:,} characters; this one has {len(text):,}. "
+        raise NotesError(f"A note can hold {MAX_NOTE:,} characters; this one has {len(text):,}. "
                          f"Remove {len(text) - MAX_NOTE:,} characters to save it.")
     return text
 
@@ -118,7 +118,7 @@ def set_note(store: dict[str, Any], book: ReadingBook, target: dict[str, Any], t
         key.update(chapter=target["chapter"])
     elif on == "section":
         if target.get("section") not in {s["id"] for s in book.data["sections"]}:
-            raise NotesError("the book has no such section")
+            raise NotesError("There is no section with this id in the book.")
         key.update(section=target["section"])
     body = _text(text)
     existing = next((n for n in store["notes"] if all(n.get(k) == v for k, v in key.items())), None)

@@ -153,7 +153,7 @@ def test_codex_is_asked_with_our_instructions_in_a_read_only_empty_folder(tmp_pa
     assert call["stdin"] == "THE TASK" and call["instructions"] == "SYSTEM TEXT" and call["schema"] == prompts.DRAFT_SCHEMA
     assert call["cwd_holds"] == [] and "ebook-processor-" in call["cwd"]
     assert args[args.index("--sandbox") + 1] == "read-only" and args[args.index("--model") + 1] == "gpt-6.1-sol"
-    for flag in ("--json", "--ephemeral", "--skip-git-repo-check", "--ignore-user-config", "--ignore-rules"):
+    for flag in ("--json", "--quick-checks", "--skip-git-repo-check", "--ignore-user-config", "--ignore-rules"):
         assert flag in args
     config = [args[n + 1] for n, a in enumerate(args) if a == "-c"]
     assert "model_reasoning_effort=high" in config and "project_doc_max_bytes=0" in config

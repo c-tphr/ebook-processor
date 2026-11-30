@@ -18,18 +18,18 @@
 const DEFAULTS = {
   theme: "system",                                    // general
   face: "serif", size: 19, leading: 1.6, measure: "medium", read_mode: "page", read_preview: false, hq_review: "later",   // reader
-  read_checks: "all",                                 // the ephemeral questions asked inside a section: all, fewer or off
+  read_checks: "all",                                 // the quick checks asked inside a section: all, fewer or off
   nb_beside: true, nb_side: "left", nb_view: "scroll", nb_split: 0.5,            // notebook and its side reader
   steer_about: "", steer_style: "", steer_confirm: true,                         // what the question writers are told about you
   own_passage: "section",                                                        // the passage of a question you add yourself
-  promote_kind: "keep",                     // an ephemeral question kept for Practice in a kind the book's practice questions do not take: keep, rewrite, ask
+  promote_kind: "keep",                     // a quick check kept for Practice in a kind the book's practice questions do not take: keep, rewrite, ask
   keep_awake: true,                         // the computer stays awake while books are processed
 };
-const RUN_KEYS = ["density", "max_questions", "kind", "content", "rounds", "model", "checker_model", "effort", "jobs", "epubcheck", "preview", "forms", "ephemeral", "ephemeral_forms"];
+const RUN_KEYS = ["density", "max_questions", "kind", "content", "rounds", "model", "checker_model", "effort", "jobs", "epubcheck", "preview", "forms", "quick_checks", "quick_check_forms"];
 // What should guide the questions asked inside a section (the graduated pathway). The words of the two choices are the reader's own.
-const EPHEMERAL = [["none", "None", "Questions at the end of each section only, as before."],
-  ["attention", "To sustain my attention", "I want ephemeral questions to help me sustain my attention generally."],
-  ["linked", "To build toward practice", "I want ephemeral questions to build toward practice questions explicitly."]];
+const QUICK_CHECKS = [["none", "None", "Questions at the end of each section only, as before."],
+  ["attention", "To sustain my attention", "I want quick checks to help me sustain my attention generally."],
+  ["linked", "To build toward practice", "I want quick checks to build toward practice questions explicitly."]];
 const FORMS = [["open", "Open", "You recall the answer and grade yourself"], ["choice", "Multiple choice", "One of four"],
   ["truefalse", "True or false", "A statement to judge"], ["cloze", "Fill in the blank", "You type the missing words"]];
 const formList = (value) => { const given = Array.isArray(value) ? value : String(value || "").split(","); const kept = FORMS.map(([k]) => k).filter((k) => given.includes(k)); return kept.length ? kept : ["open"]; };
@@ -80,11 +80,11 @@ const ONE_OF = {
   theme: ["system", "light", "dark"], face: ["serif", "sans"], measure: ["narrow", "medium", "wide"], read_mode: ["page", "scroll", "rsvp"],
   read_checks: ["all", "fewer", "off"], hq_review: ["later", "wait", "toast", "auto"], nb_side: ["left", "right"], nb_view: ["scroll", "page"],
   own_passage: ["section", "pick", "model_review", "model"], promote_kind: ["keep", "rewrite", "ask"],
-  add_density: ["short", "medium", "long"], add_ephemeral: EPHEMERAL.map(([k]) => k),
+  add_density: ["short", "medium", "long"], add_quick_checks: QUICK_CHECKS.map(([k]) => k),
 };
 const BETWEEN = { size: [14, 30], leading: [1, 3], nb_split: [0.05, 0.95], add_max_questions: [1, 8], add_jobs: [1, 8], add_rounds: [0, 3] };
 const YES_NO = ["read_preview", "nb_beside", "steer_confirm", "add_epubcheck", "add_preview", "keep_awake"];
-const TEXTS = ["steer_about", "steer_style", "add_kind", "add_content", "add_model", "add_checker_model", "add_effort", "add_forms", "add_ephemeral_forms"];
+const TEXTS = ["steer_about", "steer_style", "add_kind", "add_content", "add_model", "add_checker_model", "add_effort", "add_forms", "add_quick_check_forms"];
 function fits(key, value) {
   if (key in ONE_OF) return ONE_OF[key].includes(value);
   if (key in BETWEEN) { const n = typeof value === "string" && value.trim() ? Number(value) : value; return typeof n === "number" && n >= BETWEEN[key][0] && n <= BETWEEN[key][1]; }
@@ -110,7 +110,7 @@ let serial = 0;
 function processing(inf, initial, onchange) {
   const d = inf.defaults || {}, dens = inf.densities || {}, models = inf.models || [];
   const v = { density: "medium", max_questions: d.max_questions, kind: d.kind, content: d.content, rounds: d.rounds, jobs: d.jobs,
-    model: "", checker_model: "", effort: "", epubcheck: false, preview: false, forms: "open", ephemeral: "none", ephemeral_forms: "open" };
+    model: "", checker_model: "", effort: "", epubcheck: false, preview: false, forms: "open", quick_checks: "none", quick_check_forms: "open" };
   for (const [k, x] of Object.entries(initial || {})) if (x != null && k in v) v[k] = x;
   const name = "st-density-" + (++serial);
   const fire = (key) => { if (onchange) onchange(key, read()[key]); };
@@ -157,7 +157,7 @@ function processing(inf, initial, onchange) {
     last = s.value;
     return s;
   };
-  // The kinds of question a run may write: one row of ticks for the practice questions, one for the ephemeral ones.
+  // The kinds of question a run may write: one row of ticks for the practice questions, one for the quick checks.
   // In each row at least one stays ticked.
   const ticks = (key, label) => {
     const boxes = FORMS.map(([k, t, what]) => [k, el("input", { type: "checkbox", value: k, ...(formList(v[key]).includes(k) ? { checked: true } : {}),
@@ -167,23 +167,23 @@ function processing(inf, initial, onchange) {
     return { boxes, row, read: () => boxes.filter(([, b]) => b.checked).map(([k]) => k),
       set(value) { const on = formList(value); for (const [k, box] of boxes) box.checked = on.includes(k); } };
   };
-  const formTicks = ticks("forms", "Practice questions"), ephemeralTicks = ticks("ephemeral_forms", "Kinds of ephemeral questions");
+  const formTicks = ticks("forms", "Practice questions"), quickCheckTicks = ticks("quick_check_forms", "Kinds of quick checks");
   const forms = formTicks.row;
-  // Ephemeral questions: none, or one of the two things that can guide where they go and what they ask.
-  // Their kinds are a row of ticks of their own, shown only while there are ephemeral questions.
-  const ephemeralSaid = el("small", {});
-  const ephemeralKinds = el("div", { class: "st-kinds", id: "st-ephemeral-forms" }, el("span", { class: "m" }, "Kinds of ephemeral questions"), ephemeralTicks.row,
+  // Quick checks: none, or one of the two things that can guide where they go and what they ask.
+  // Their kinds are a row of ticks of their own, shown only while there are quick checks.
+  const quickCheckSaid = el("small", {});
+  const quickCheckKinds = el("div", { class: "st-kinds", id: "st-quick-check-forms" }, el("span", { class: "m" }, "Kinds of quick checks"), quickCheckTicks.row,
     el("small", {}, "The kinds of the brief questions asked inside a section. They can differ from the kinds of the practice questions. A kind the app grades is answered on the spot, and the answer is still not kept."));
-  const sayEphemeral = () => {
-    const chosen = ephemeral.querySelector("input:checked").value;
-    ephemeralSaid.textContent = (EPHEMERAL.find(([k]) => k === chosen) || EPHEMERAL[0])[2]
+  const sayQuickChecks = () => {
+    const chosen = quick_checks.querySelector("input:checked").value;
+    quickCheckSaid.textContent = (QUICK_CHECKS.find(([k]) => k === chosen) || QUICK_CHECKS[0])[2]
       + " Either choice adds brief questions inside a section, close to the passage they are about and never graded, and opens each checkpoint with a question that asks for reasoning where the text rewards one."
       + (chosen === "none" ? "" : " They take the kinds you tick below.") + " You can ask for fewer, or none, while you read.";
-    ephemeralKinds.hidden = chosen === "none";
+    quickCheckKinds.hidden = chosen === "none";
   };
-  const ephemeral = el("div", { class: "st-seg", role: "radiogroup", "aria-label": "Ephemeral questions" },
-    EPHEMERAL.map(([k, t]) => el("label", {}, el("input", { type: "radio", name: name + "-e", value: k, checked: k === v.ephemeral, onchange: () => { sayEphemeral(); fire("ephemeral"); } }), t)));
-  sayEphemeral();
+  const quick_checks = el("div", { class: "st-seg", role: "radiogroup", "aria-label": "Quick checks" },
+    QUICK_CHECKS.map(([k, t]) => el("label", {}, el("input", { type: "radio", name: name + "-e", value: k, checked: k === v.quick_checks, onchange: () => { sayQuickChecks(); fire("quick_checks"); } }), t)));
+  sayQuickChecks();
   const checkerHint = el("span", {}), effortHint = el("span", {});
   const text = (key, placeholder, value) => el("input", { type: "text", placeholder, value: value || "", onchange: () => fire(key) });
   const c = {
@@ -225,14 +225,14 @@ function processing(inf, initial, onchange) {
     return { density: density.querySelector("input:checked").value, max_questions: +c.max_questions.value, kind: c.kind.value,
       content: c.content.value, rounds: +c.rounds.value, model: c.model.value.trim(), checker_model: c.checker_model.value.trim(),
       effort: c.effort.value, jobs: +c.jobs.value, epubcheck: c.epubcheck.value === "1", preview: c.preview.value === "1",
-      forms: formTicks.read(), ephemeral: ephemeral.querySelector("input:checked").value, ephemeral_forms: ephemeralTicks.read() };
+      forms: formTicks.read(), quick_checks: quick_checks.querySelector("input:checked").value, quick_check_forms: quickCheckTicks.read() };
   }
   function setOne(key, value) {
-    if (value == null) value = { density: "medium", model: "", checker_model: "", effort: "", epubcheck: false, preview: false, ephemeral: "none" }[key] ?? d[key];
+    if (value == null) value = { density: "medium", model: "", checker_model: "", effort: "", epubcheck: false, preview: false, quick_checks: "none" }[key] ?? d[key];
     if (key === "density") { const box = density.querySelector(`input[value="${value}"]`); if (box) box.checked = true; return; }
-    if (key === "ephemeral") { const box = ephemeral.querySelector(`input[value="${value}"]`); if (box) box.checked = true; sayEphemeral(); return; }
+    if (key === "quick_checks") { const box = quick_checks.querySelector(`input[value="${value}"]`); if (box) box.checked = true; sayQuickChecks(); return; }
     if (key === "forms") return formTicks.set(value);
-    if (key === "ephemeral_forms") return ephemeralTicks.set(value);
+    if (key === "quick_check_forms") return quickCheckTicks.set(value);
     if (!c[key]) return;
     if (c[key].have) c[key].have(String(value));
     c[key].value = key === "epubcheck" || key === "preview" ? (value ? "1" : "") : String(value);
@@ -246,7 +246,7 @@ function processing(inf, initial, onchange) {
     field("Kind of book", c.kind),
     el("div", { class: "st-field wide" }, el("span", { class: "m" }, "Practice questions"), forms,
       el("small", {}, "For each idea the model picks the kind that suits it, among those you tick. The app grades the last three itself. Recalling an answer from nothing is the strongest practice; the others are quicker.")),
-    el("div", { class: "st-field wide", id: "st-ephemeral" }, el("span", { class: "m" }, "Ephemeral questions"), ephemeral, ephemeralSaid, ephemeralKinds),
+    el("div", { class: "st-field wide", id: "st-quick-checks" }, el("span", { class: "m" }, "Quick checks"), quick_checks, quickCheckSaid, quickCheckKinds),
     field("Tables, code, formulas, figures", c.content, "What the model may see and ask about beyond the running text."),
     field("Independent check", c.rounds, "A question that fails its last check is left out and listed in the report."));
   const advanced = el("div", { class: "st-grid" },
@@ -394,7 +394,7 @@ const DRAW = {
         "On a book's page you can write a question of your own for a section. Its passage is what is shown with the card under \u201cFrom the book\u201d. The whole section is always right but long. Picking is precise. The model can pick for you in one short call, with or without showing you its choice first. A question written on a highlight has the highlight as its passage."),
       el("h4", {}, "A question you keep from those asked while reading"),
       row("When its kind is not a practice kind", choice("promote_kind", [["keep", "Keep its kind"], ["rewrite", "Rewrite it"], ["ask", "Ask me each time"]]),
-        "A book can ask its ephemeral questions in other kinds than its practice questions. When you keep such a question for Practice, it can keep its own kind, or the model can rewrite it in one of the kinds of the book's practice questions. You see the rewrite and can change it before you keep it. Ask me each time offers both ways."),
+        "A book can ask its quick checks in other kinds than its practice questions. When you keep such a question for Practice, it can keep its own kind, or the model can rewrite it in one of the kinds of the book's practice questions. You see the rewrite and can change it before you keep it. Ask me each time offers both ways."),
       el("h4", {}, "Before a run"),
       row("Show me how my wishes were read", choice("steer_confirm", [[true, "On"], [false, "Off"]]),
         "On: before a book or a trial chapter is processed, the model states in its own words what it will favour and how it will write, with a look at the book's chapters. You correct it, answer its questions if it has any, and confirm. One short call. Off: your words go to the question writers as they are.")];
@@ -411,7 +411,7 @@ const DRAW = {
       row("Column width", choice("measure", [["narrow", "Narrow"], ["medium", "Medium"], ["wide", "Wide"]])),
       row("A new book opens in", choice("read_mode", [["page", "Pages"], ["scroll", "Scroll"], ["rsvp", "RSVP"]]), "A book you have started opens in the view you left it in."),
       row("Preview questions", choice("read_preview", [[false, "Off"], [true, "On"]]), "A section begins with the questions of its checkpoint that you have not answered yet, to read with them in mind. RSVP pauses there to show them. Answers to previewed questions are marked as such in the notebook."),
-      row("Ephemeral questions", choice("read_checks", [["all", "All"], ["fewer", "Fewer"], ["off", "Off"]]), "For a book prepared with ephemeral questions: the brief questions asked inside a section. Fewer asks every second one. Off leaves the questions at the end of each section only. You can also change this on any such question while you read."),
+      row("Quick checks", choice("read_checks", [["all", "All"], ["fewer", "Fewer"], ["off", "None"]]), "For a book prepared with quick checks: the brief questions asked inside a section. Fewer asks every second one. None leaves the questions at the end of each section only. You can also change this on any such question while you read."),
       row("After asking for a question on a highlight", choice("hq_review", [["later", "Review later"], ["wait", "Wait for it"], ["toast", "Tell me quietly"], ["auto", "Accept it"]]),
         "Review later: you read on, and the proposal waits in the notebook. Wait for it: a panel opens and shows the proposal when it is written. Tell me quietly: a small notice appears when it is ready; press it to review, or leave it for the notebook. Accept it: the question is checked and accepted without asking you, and asked at the end of the section; one that fails its check waits in the notebook."),
       el("h4", {}, "Keys"),

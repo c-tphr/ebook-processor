@@ -308,7 +308,7 @@ def test_rebuild_removes_and_restores_questions_without_calling_claude(tmp_path)
     assert report["counts"]["questions"] == 6
     report = rebuild(out, removed=[])  # the complete list, as the web app sends it
     assert report["counts"]["questions"] == 7 and report["counts"]["failed"] == 1  # a failed question stays out
-    with pytest.raises(PipelineError, match="no such question"):
+    with pytest.raises(PipelineError, match="There is no question with the id"):
         rebuild(out, remove=["c9999-p1"])
 
 
@@ -444,7 +444,7 @@ def test_a_build_without_a_pathway_removes_its_file(tmp_path):
     from ebook_processor.store import write_json
 
     run(tmp_path)
-    write_json(tmp_path / "out" / pathway.FILE, {"format": pathway.FORMAT, "version": pathway.VERSION, "ephemeral": []})
+    write_json(tmp_path / "out" / pathway.FILE, {"format": pathway.FORMAT, "version": pathway.VERSION, "quick_checks": []})
     rebuild(tmp_path / "out")
     assert not (tmp_path / "out" / pathway.FILE).exists()
 

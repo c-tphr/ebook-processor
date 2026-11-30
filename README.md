@@ -133,7 +133,7 @@ Useful options:
 | `--section-words MIN-MAX` | The same, in your own numbers | |
 | `--max-questions N` | Most questions per checkpoint, 1 to 8. The model chooses how many, up to this, by the section's length and density and by what you want from the book | 3 |
 | `--forms LIST` | The kinds of the practice questions, separated by commas: `open`, `choice` (multiple choice), `truefalse`, `cloze` (fill in the blank), or `all`. See "Kinds of question" | `open` |
-| `--ephemeral-forms LIST` | The kinds of the ephemeral questions, written as for `--forms`. They count only with `--ephemeral`. See "Ephemeral questions, and questions that ask for reasoning" | `open` |
+| `--quick-check-forms LIST` | The kinds of the quick checks, written as for `--forms`. They count only with `--quick-checks`. See "Quick checks, and questions that ask for reasoning" | `open` |
 | `--kind auto\|expository\|narrative\|technical` | The kind of book. `auto` decides section by section | `auto` |
 | `--content prose\|text\|figures` | What Claude sees of tables, code, formulas and pictures (below) | `text` |
 | `--rounds N` | How often a question may be checked. 0 switches checking off | 3 |
@@ -183,7 +183,7 @@ Any file a command takes can be among them, also a web address. Nobody is asked 
 
 **If a run stops** (your plan's usage limit, a closed laptop, Ctrl-C), `ebook-processor continue BOOK` goes on with it where it stopped; nothing already done is repeated. A run in a folder of its own (`-o`) is continued by giving the same command again.
 
-**A book's questions.** `ebook-processor questions BOOK` prints the book's page as text: every section with its questions and their ids, what the check found, and the ephemeral questions (`--section ID`, `--left-out` and `--ephemeral` show a part of it; `--json` gives it to a script). Each question can be worked on as on the book's page:
+**A book's questions.** `ebook-processor questions BOOK` prints the book's page as text: every section with its questions and their ids, what the check found, and the quick checks (`--section ID`, `--left-out` and `--quick-checks` show a part of it; `--json` gives it to a script). Each question can be worked on as on the book's page:
 
 | Command | What it does |
 | --- | --- |
@@ -195,7 +195,7 @@ Any file a command takes can be among them, also a web address. Nobody is asked 
 | `question restart BOOK ID` | Start a question over: your answers to it are forgotten, and it is asked again at its checkpoint or is a new card in Practice |
 | `question check BOOK ID` | Have the checking model judge it, and print its verdict |
 | `question rewrite BOOK ID --wish TEXT` | The model's rewrite to your wish. It is shown first; `--keep` keeps it at once |
-| `question keep BOOK EPHEMERAL-ID` | Keep an ephemeral question for Practice: `--as-written`, or `--wish TEXT` for a rewrite first. `--in-practice-kind` has it rewritten in one of the book's practice kinds |
+| `question keep BOOK QUICK-CHECK-ID` | Keep a quick check for Practice: `--as-written`, or `--wish TEXT` for a rewrite first. `--in-practice-kind` has it rewritten in one of the book's practice kinds |
 
 Each begins with `ebook-processor`. With options a change is made at once. Without them, `question edit`, `add` and `keep` open the question in your editor (the one named by `VISUAL` or `EDITOR`; Notepad on Windows when neither is set) as a short text with a line of help: save and close to apply it, and an empty file changes nothing. Here `BOOK` may also be the folder of a run made with `-o`.
 
@@ -287,7 +287,7 @@ A change applies at once, also in other open tabs of the app. Settings are kept 
 
 ### Kinds of question
 
-A question can take one of four forms. On the Add a book page you tick the ones the book's practice questions may take, under **Practice questions**. A book with ephemeral questions has a second row of ticks for those, under **Ephemeral questions** (see "Ephemeral questions, and questions that ask for reasoning"). The ticks are also in Settings, on the Add a book tab, as what the form starts with.
+A question can take one of four forms. On the Add a book page you tick the ones the book's practice questions may take, under **Practice questions**. A book with quick checks has a second row of ticks for those, under **Quick checks** (see "Quick checks, and questions that ask for reasoning"). The ticks are also in Settings, on the Add a book tab, as what the form starts with.
 
 | Kind | What you do | Graded by |
 | --- | --- | --- |
@@ -308,27 +308,27 @@ A new book starts with open questions only, as before: recalling an answer from 
 - **In the files.** The book with visible checkpoints shows the choices on the question page and the right one on the answer page. The Anki deck and the cards text put the choices on the front; Anki does not grade them. `questions.json` has each question's `form` and its members.
 - **On the Picco.** The firmware today knows open questions only. In the firmware-format book every question is therefore also there as plain text that it can show: "True or false: ...", the statement with its gap, the multiple-choice question without its choices, each with the right answer at the start of its answer, to grade yourself. The form itself travels beside that text, ready for a firmware that supports it: `docs/question-forms.md` says exactly how.
 
-### Ephemeral questions, and questions that ask for reasoning
+### Quick checks, and questions that ask for reasoning
 
-By default a book's questions come together at the end of each section, and a reader who likes long stretches of uninterrupted reading can keep it so. The **graduated pathway** (`docs/COMPREHENSION-PLAN.md`; the words are in `GLOSSARY.md`) adds two things for the app's reader. You choose it when you add a book, under **Ephemeral questions**, or with `--ephemeral` on the command line.
+By default a book's questions come together at the end of each section, and a reader who likes long stretches of uninterrupted reading can keep it so. The **graduated pathway** (`docs/COMPREHENSION-PLAN.md`; the words are in `GLOSSARY.md`) adds two things for the app's reader. You choose it when you add a book, under **Quick checks**, or with `--quick-checks` on the command line.
 
-| Choice | What guides the ephemeral questions |
+| Choice | What guides the quick checks |
 | --- | --- |
 | **None** | There are none. Questions at the end of each section only. |
 | **To sustain my attention** (`attention`) | A brief check after a meaningful passage, when recalling it helps you follow what comes next. A detail can qualify on that basis alone, and the check needs no link to any later question. |
 | **To build toward practice** (`linked`) | Each check rehearses a detail, an idea or a relationship that you will use to answer one or more later practice questions. The link is kept. The check shows only its own question. |
 
-- **An ephemeral question** is brief and is asked inside a section, right after the paragraph that holds what it needs, with the text hidden. Recall the answer in your head, **Reveal answer**, **Continue**. That completes it. Nothing is graded, and it is not a card. **Skip** leaves it out.
-- **The kinds of ephemeral questions** are chosen apart from those of the practice questions: under **Ephemeral questions** a second row of ticks appears once you choose one of the two purposes, or `--ephemeral-forms` on the command line. It starts with open questions only. How a question is answered and what it is for are separate things, so you can have, say, open practice questions and multiple-choice, true-or-false or fill-in-the-blank questions while you read. An ephemeral question of a kind the app grades is answered on the spot: you see whether you were right, the right answer and why, and read on. It is still never a grade and never a card. The model writes and the check judges each question in the kinds of its own role.
+- **A quick check** is brief and is asked inside a section, right after the paragraph that holds what it needs, with the text hidden. Recall the answer in your head, **Reveal answer**, **Continue**. That completes it. Nothing is graded, and it is not a card. **Skip** leaves it out.
+- **The kinds of quick checks** are chosen apart from those of the practice questions: under **Quick checks** a second row of ticks appears once you choose one of the two purposes, or `--quick-check-forms` on the command line. It starts with open questions only. How a question is answered and what it is for are separate things, so you can have, say, open practice questions and multiple-choice, true-or-false or fill-in-the-blank questions while you read. A quick check of a kind the app grades is answered on the spot: you see whether you were right, the right answer and why, and read on. It is still never a grade and never a card. The model writes and the check judges each question in the kinds of its own role.
 - **If you lost the thread**, **I lost the thread: show me the passage** takes you back to where the passage begins and lights it. From there, **Try again with the text hidden** asks the question once more, and **Continue reading** leaves it and returns you to your place. Reading forward to the question's place also asks it again.
-- **How many** is yours to change while you read: **All**, **Fewer** (every second one) or **None**, on any ephemeral question and in Settings, on the Reader tab.
+- **How many** is yours to change while you read: **All**, **Fewer** (every second one) or **None**, on any quick check and in Settings, on the Reader tab.
 - **Where it is asked.** In the page view, before the turn of the page its paragraph ends on. In the scroll view the text stops at it, as it does at a checkpoint. RSVP pauses at it and plays on when you continue.
 - **The checkpoint opens with a higher-order question** wherever the text rewards one: a question that asks you to use what you remember to work something out (explain, interpret, compare, put passages together, apply, predict, give an example, judge a claim). The model judges this by what the book says outright: asking for three causes the author lists is recall; connecting clues from three episodes is not. Such a question may draw on earlier chapters you have read; the paragraphs it uses, in its own section and before it, are all named and checked, and Practice shows them with the card. Further practice questions may follow it, up to your maximum for a checkpoint. It is the same question you later meet in Practice, with the same history.
-- **Help me recall**, at the checkpoint, shows a short recall prompt and then returns you to the same question, with what you typed still there. With links it is the ephemeral question that supports the practice question, whether you answered it, skipped it or never met it. Without links it is a cue written for the question. A higher-order question that has neither gets a cue from the model in a short last step of the run; one that still has none is listed in the report, and the checkpoint says that it has no recall prompt. The notebook marks an answer given after it as "Answered with a recall prompt".
+- **Help me recall**, at the checkpoint, shows a short recall prompt and then returns you to the same question, with what you typed still there. With links it is the quick check that supports the practice question, whether you answered it, skipped it or never met it. Without links it is a cue written for the question. A higher-order question that has neither gets a cue from the model in a short last step of the run; one that still has none is listed in the report, and the checkpoint says that it has no recall prompt. The notebook marks an answer given after it as "Answered with a recall prompt".
 - **More than one defensible answer.** For such a question the reveal shows the evidence a well-supported answer accounts for, and one such answer. You judge how your own reasoning connects that evidence to your answer, and mark yourself.
-- **Keep for Practice** promotes an ephemeral question: as it is written, as you change it, or as the model rewrites it when you say what you want to remember. When its kind is not one of the book's practice kinds, it keeps its kind unless Settings says otherwise (Your questions, "When its kind is not a practice kind"): **Rewrite it** has the model rewrite it at once in one of the practice kinds, for you to check and change before you keep it; **Ask me each time** offers both ways in the window. If the model cannot do it, the window says so and you can keep the question in its own kind. It is a new card in Practice at once, and it is not asked again at the section's checkpoint. You find it on the question once it is revealed, and on the book's page, where a section lists its ephemeral questions under "Asked while reading". A promoted question is a question of the book like one you add yourself: you can edit it, start it over, or delete it, and it is in the deck and the other files.
-- **In the files.** Ephemeral questions are for the app's reader. The firmware-format book, the book with visible checkpoints, the deck and the cards text hold the practice questions, as before. The app keeps the pathway in `pathway.json` in the book's folder, and what you did with each ephemeral question in `reading.json` under `x_checks`, as done or skipped and never as a grade.
-- **Books you already have** are not changed, and neither are their cards, grades or places. To read a book with ephemeral questions, add it again with one of the two choices.
+- **Keep for Practice** promotes a quick check: as it is written, as you change it, or as the model rewrites it when you say what you want to remember. When its kind is not one of the book's practice kinds, it keeps its kind unless Settings says otherwise (Your questions, "When its kind is not a practice kind"): **Rewrite it** has the model rewrite it at once in one of the practice kinds, for you to check and change before you keep it; **Ask me each time** offers both ways in the window. If the model cannot do it, the window says so and you can keep the question in its own kind. It is a new card in Practice at once, and it is not asked again at the section's checkpoint. You find it on the question once it is revealed, and on the book's page, where a section lists its quick checks under "Asked while reading". A promoted question is a question of the book like one you add yourself: you can edit it, start it over, or delete it, and it is in the deck and the other files.
+- **In the files.** Quick checks are for the app's reader. The firmware-format book, the book with visible checkpoints, the deck and the cards text hold the practice questions, as before. The app keeps the pathway in `pathway.json` in the book's folder, and what you did with each quick check in `reading.json` under `x_checks`, as done or skipped and never as a grade.
+- **Books you already have** are not changed, and neither are their cards, grades or places. To read a book with quick checks, add it again with one of the two choices.
 
 ### Editing a question, and adding your own
 
@@ -379,7 +379,7 @@ What you write in these boxes is sent to the model with every request that write
 | Scroll | One chapter as a long column. Each checkpoint is a bar across the text; what follows it stays hidden until you have been through it. |
 | RSVP | One word at a time (or two or three) at a pace you set, aligned on a focus letter, with longer holds at punctuation. Paused, it shows the paragraph around the word; click a word to move there. It stops at pictures, tables and listings and shows them. |
 
-In a book prepared with ephemeral questions the reader also stops briefly inside a section (see "Ephemeral questions, and questions that ask for reasoning" above).
+In a book prepared with quick checks the reader also stops briefly inside a section (see "Quick checks, and questions that ask for reasoning" above).
 
 At the end of each section the reader stops for its **checkpoint**, one question at a time:
 
@@ -560,7 +560,7 @@ Reading state lives in `reading.json` in the book's folder. It follows the saved
 
 When you have said what you want from the book, a step comes first: the model reads your wishes beside a skim of the book and you confirm its reading (see "What you want from a book").
 
-For a book prepared with ephemeral questions the same four steps write and check those too. The drafter is also shown up to about 3,000 words of the text before each part, so that a higher-order question can draw on it. The script holds an ephemeral question to its place (every paragraph its answer rests on comes no later than the paragraph it follows) and a higher-order question to the earlier paragraphs the drafter was shown. The checker judges an ephemeral question against the section up to its place only, and a higher-order question against its section and the earlier paragraphs it names, which it is given in full. The rules are in `instructions/pathway_drafter.md` and `pathway_checker.md`, and are added only for such a book.
+For a book prepared with quick checks the same four steps write and check those too. The drafter is also shown up to about 3,000 words of the text before each part, so that a higher-order question can draw on it. The script holds a quick check to its place (every paragraph its answer rests on comes no later than the paragraph it follows) and a higher-order question to the earlier paragraphs the drafter was shown. The checker judges a quick check against the section up to its place only, and a higher-order question against its section and the earlier paragraphs it names, which it is given in full. The rules are in `instructions/pathway_drafter.md` and `pathway_checker.md`, and are added only for such a book.
 
 The rules Claude follows are in `ebook_processor/instructions/drafter.md` and `checker.md`; `reading.md` holds the rules for reading your wishes and `highlight.md` those for a question on a highlight. Read them to see exactly what a good section, question and answer are taken to be; change them to change the questions.
 
@@ -658,8 +658,8 @@ After every push GitHub runs both (`.github/workflows/tests.yml`): the test suit
 | `ebook_processor/settings.py` | The settings of a run: their limits, their defaults and what they are saved as |
 | `ebook_processor/steer.py`, `instructions/reading.md` | What you want from a book: your texts, the model's reading of them, and what the drafter and the checker are told |
 | `ebook_processor/forms.py` | The kinds of question (open, multiple choice, true or false, fill in the blank): their members, their checks and their plain-text form |
-| `ebook_processor/pathway.py`, `instructions/pathway_drafter.md`, `pathway_checker.md` | The graduated pathway: ephemeral questions inside a section and what a practice question carries for it, the rules a draft is held to, and what the app's reader is given |
-| `ebook_processor/editing.py` | Changes to a finished run's questions: edit, add, delete, restore, check, rewrite, and the promotion of an ephemeral question |
+| `ebook_processor/pathway.py`, `instructions/pathway_drafter.md`, `pathway_checker.md` | The graduated pathway: quick checks inside a section and what a practice question carries for it, the rules a draft is held to, and what the app's reader is given |
+| `ebook_processor/editing.py` | Changes to a finished run's questions: edit, add, delete, restore, check, rewrite, and the promotion of a quick check |
 | `ebook_processor/content.py` | What of a section is sent to a model: its text, its pictures, its tables |
 | `ebook_processor/asking.py` | One question asked of a model, with one more try when the reply cannot be used, and the check of one question |
 | `ebook_processor/bookinfo.py` | A book's authors and the names of its chapters |

@@ -762,7 +762,7 @@ class CodexBackend:
         # text, and an argument with quotes inside it does not survive a Windows .cmd script.
         cmd = [
             self.program(), "exec", "--json", "--color", "never",
-            "--ephemeral",  # nothing of the book is kept in Codex's session history
+            "--quick-checks",  # nothing of the book is kept in Codex's session history
             "--skip-git-repo-check",  # the working folder is not a repository
             "--ignore-user-config",  # no user settings, MCP servers or profiles (the login is still used)
             "--ignore-rules",

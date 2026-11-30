@@ -160,13 +160,13 @@ def drafts(tmp_path: Path) -> list[Path]:
 
 
 ALL = {"density": "short", "forms": "all"}
-LETTER = {"density": "short", "ephemeral": "attention"}
-GRADED_CHECKS = {**LETTER, "forms": "open", "ephemeral_forms": "choice"}
+LETTER = {"density": "short", "quick_checks": "attention"}
+GRADED_CHECKS = {**LETTER, "forms": "open", "quick_check_forms": "choice"}
 REACTIONS = "c0001-p1"
 
 
 def letter(make_kit, where: str, **settings: Any) -> Kit:
-    """The worked chapter of ``tests/messenger.py``: a book with ephemeral questions."""
+    """The worked chapter of ``tests/messenger.py``: a book with quick checks."""
     return make_kit(where, book=messenger.book(), name="The Forged Letter.epub", model=lambda s: messenger.script().backend(), **settings)
 
 
@@ -186,7 +186,7 @@ def test_the_page_of_a_book_is_printed_with_sections_questions_and_verdicts(make
     assert "      Right answer: What d02-p005 says\n      Why: It says what d02-p005 says.\n" in out
     assert "      Right answer: d03-p002  (also: d03 p002)\n" in out and "[true or false]" in out
     assert ("      Left out: it failed the check (the answer says something its section does not). The answer adds a detail.\n") in out
-    assert out.endswith("\n7 questions kept and 1 left out in 8 sections.\n") and "ephemeral" not in out
+    assert out.endswith("\n7 questions kept and 1 left out in 8 sections.\n") and "quick_checks" not in out
     # only what was left out; only one section; a section the book does not have
     assert kit.list("--left-out") == 0
     out = capsys.readouterr().out
@@ -205,13 +205,13 @@ def test_the_page_of_a_book_is_printed_with_sections_questions_and_verdicts(make
     assert data["book"]["title"] == TITLE and [s["id"] for s in data["sections"]] == ["s0003"]
     (left_out,) = data["sections"][0]["questions"]
     assert left_out["id"] == "c0003-p1" and left_out["failed_criteria"] == ["supported_by_section"]
-    assert data["totals"] == {"sections": 8, "questions": 7, "left_out": 1, "ephemeral": 0, "ephemeral_left_out": 0, "promoted": 0}
+    assert data["totals"] == {"sections": 8, "questions": 7, "left_out": 1, "quick_checks": 0, "quick_checks_left_out": 0, "promoted": 0}
     assert kit.list("--json") == 0
     assert len(json.loads(capsys.readouterr().out)["sections"]) == 8
 
 
 @pytest.mark.parametrize("where", WHERE)
-def test_the_page_lists_the_ephemeral_questions_and_what_the_reader_did_to_a_question(make_kit, capsys, where):
+def test_the_page_lists_the_quick_checks_and_what_the_reader_did_to_a_question(make_kit, capsys, where):
     kit = letter(make_kit, where, **LETTER)
     assert kit.q("keep", "s0001-e1", "--as-written") == 0 and kit.q("edit", "c0002-p1", "--answer", "By nine votes to one.") == 0
     assert kit.q("add", "s0002", "--question", "Who voted against the grant?", "--answer", "Oduya alone.") == 0 and kit.q("check", "c0002-p1") == 0
@@ -222,30 +222,30 @@ def test_the_page_lists_the_ephemeral_questions_and_what_the_reader_did_to_a_que
     assert "      A well-supported answer accounts for:\n        - The letter came by the slow river road, with one rider, and took three days.\n" in out
     assert "      One such answer: Both look at the same facts." in out and "      Asks for reasoning (explain).\n" in out
     assert "      Help me recall: Who knows that the steward's letter was forged? / Only the steward Maren and the scribe Ilse.\n" in out
-    assert "      Kept. You made it from the ephemeral question s0001-e1.\n" in out
+    assert "      Kept. You made it from the quick check s0001-e1.\n" in out
     assert "      Kept. Edited by you.\n      You had it checked: it passed.\n" in out and "      Kept. Written by you.\n" in out
-    assert "  Asked while reading (3 ephemeral questions):\n  s0001-e1  Which road does Tomas take to the council, and why?\n" in out
+    assert "  Quick checks (3):\n  s0001-e1  Which road does Tomas take to the council, and why?\n" in out
     assert "      Asked after d01-p004. Kept for Practice as c0001-p2.\n" in out and out.count("Not kept for Practice.") == 2
-    assert out.endswith("\n4 questions kept and 0 left out in 2 sections; 3 ephemeral questions, 1 kept for Practice.\n")
-    # the ephemeral questions only, as text and as data
-    assert kit.list("--ephemeral") == 0
+    assert out.endswith("\n4 questions kept and 0 left out in 2 sections; 3 quick checks, 1 kept for Practice.\n")
+    # the quick checks only, as text and as data
+    assert kit.list("--quick-checks") == 0
     out = capsys.readouterr().out
     assert "s0001-e2" in out and "c0001-p1  " not in out and "s0002" not in out
-    assert kit.list("--ephemeral", "--json") == 0
+    assert kit.list("--quick-checks", "--json") == 0
     data = json.loads(capsys.readouterr().out)
     assert [s["id"] for s in data["sections"]] == ["s0001"] and data["sections"][0]["questions"] == []
-    assert [c["promoted"] for c in data["sections"][0]["ephemeral"]] == ["c0001-p2", None, None] and data["totals"]["promoted"] == 1
+    assert [c["promoted"] for c in data["sections"][0]["quick_checks"]] == ["c0001-p2", None, None] and data["totals"]["promoted"] == 1
 
 
-def test_a_linked_ephemeral_question_names_the_question_it_builds_toward(make_kit, capsys):
-    kit = letter(make_kit, "folder", density="short", ephemeral="linked")
-    assert kit.list("--ephemeral") == 0
+def test_a_linked_quick_check_names_the_question_it_builds_toward(make_kit, capsys):
+    kit = letter(make_kit, "folder", density="short", quick_checks="linked")
+    assert kit.list("--quick-checks") == 0
     assert "      Asked after d01-p005. Builds toward c0001-p1. Not kept for Practice.\n" in capsys.readouterr().out
 
 
 def test_the_page_says_why_a_question_is_not_in_the_book_and_how_it_came_to_be_kept(make_kit, capsys, tmp_path):
     kit = make_kit("folder", run_model=lambda s: Script(fail={"s0001-e1": 9, "c0002-p1": 1, "c0003-p1": 1}, withdraw={"c0003-p1"}).backend(),
-                   density="short", ephemeral="attention", rounds=2)
+                   density="short", quick_checks="attention", rounds=2)
     rebuild(kit.folder, remove=["c0004-p1"])                    # the reader took one out
     assert kit.list() == 0
     out = capsys.readouterr().out
@@ -253,7 +253,7 @@ def test_the_page_says_why_a_question_is_not_in_the_book_and_how_it_came_to_be_k
             "      Asked after d02-p002. Not kept for Practice.\n"
             "      Left out: it failed the check (the answer says something its section does not). The answer adds a detail.\n") in out
     assert "      Kept. It passed after 1 revision.\n" in out and "      Left out: it was withdrawn." in out and "      Left out: you took it out.\n" in out
-    assert out.endswith("\n6 questions kept and 2 left out in 8 sections; 8 ephemeral questions (1 left out), 0 kept for Practice.\n")
+    assert out.endswith("\n6 questions kept and 2 left out in 8 sections; 8 quick checks (1 left out), 0 kept for Practice.\n")
     assert kit.list("--left-out") == 0
     out = capsys.readouterr().out
     assert [line.split()[0] for line in out.splitlines() if line.startswith("  s0") or line.startswith("  c0")] == ["s0001-e1", "c0003-p1", "c0004-p1"]
@@ -278,22 +278,22 @@ def test_one_question_is_shown_in_full_with_the_paragraphs_of_its_section(make_k
     assert kit.q("show", "c0002-p1", "--json") == 0
     shown = json.loads(capsys.readouterr().out)
     assert shown["id"] == "c0002-p1" and shown["form"] == "choice" and shown["supporting_paragraphs"] == ["d02-p005"] and len(shown["paragraphs"]) == 3
-    with pytest.raises(REFUSED, match="no such question"):
+    with pytest.raises(REFUSED, match="There is no question with this id in the book."):
         kit.q("show", "c0099-p1")
 
 
 @pytest.mark.parametrize("where", WHERE)
-def test_an_ephemeral_question_is_shown_with_the_kinds_the_practice_questions_take(make_kit, capsys, where):
+def test_a_quick_check_is_shown_with_the_kinds_the_practice_questions_take(make_kit, capsys, where):
     kit = letter(make_kit, where, **GRADED_CHECKS)
     assert kit.q("show", "s0001-e1") == 0
     out = capsys.readouterr().out
-    assert out.startswith("s0001-e1  ephemeral question (multiple choice), in the section s0001 (The Council Road)\n")
+    assert out.startswith("s0001-e1  quick check (multiple choice), in the section s0001 (The Council Road)\n")
     assert "* " in out and "  Right answer: The slow river road, because the bridge at Stone Ford was down\n" in out
     assert "  Not kept for Practice. 'ebook-processor question keep BOOK s0001-e1' keeps it.\n" in out
     assert "  This book's practice questions are of these kinds: open question.\n" in out and "    * d01-p004  At the fork he stopped." in out
     assert kit.q("show", "s0001-e1", "--json") == 0
     assert json.loads(capsys.readouterr().out)["practice_forms"] == ["open"]
-    with pytest.raises(REFUSED, match="no such ephemeral question"):
+    with pytest.raises(REFUSED, match="There is no quick check with this id in the book."):
         kit.q("show", "s0001-e9")
 
 
@@ -339,7 +339,7 @@ def test_a_question_is_edited_at_once_with_options_and_keeps_its_kind(make_kit, 
         kit.q("edit", "c0002-p1", "--choice", "One", "Two")
     with pytest.raises(editing.EditError, match=r"d09-p001 is not in the section s0002. Its paragraphs are:\n  d02-p005  There were"):
         kit.q("edit", "c0002-p1", "--passage", "d02-p005", "d09-p001")
-    with pytest.raises(editing.EditError, match="s0001-e1 is an ephemeral question, and only a practice question is edited"):
+    with pytest.raises(editing.EditError, match="s0001-e1 is a quick check, and only a practice question is edited"):
         kit.q("edit", "s0001-e1", "--question", "What?")
     with pytest.raises(SystemExit):
         kit.q("edit", "c0002-p1", "--correct", "5")
@@ -397,7 +397,7 @@ def test_a_question_of_the_readers_own_is_added_with_its_passage(make_kit, capsy
         kit.q("add", "s0002", "--question", "What stood in the middle?", "--answer", "The great lens.")
     # what is refused, with nothing added
     before = kit.ids()
-    with pytest.raises(REFUSED, match="no such section"):
+    with pytest.raises(REFUSED, match="There is no section with this id in the book."):
         kit.q("add", "s0099", "--question", "What?", "--answer", "That.")
     with pytest.raises(REFUSED, match="The answer is empty"):
         kit.q("add", "s0003", "--question", "What?", "--passage", "section")
@@ -448,14 +448,14 @@ def test_an_added_question_is_deleted_and_an_edited_one_is_put_back(make_kit, ca
     capsys.readouterr()
     assert kit.q("delete", "c0002-p2") == 0
     assert capsys.readouterr().out == "Deleted c0002-p2.\n" and "c0002-p2" not in kit.ids()
-    with pytest.raises(REFUSED, match="only a question you added can be deleted"):
+    with pytest.raises(REFUSED, match="Only a question you added can be deleted. Take this one out of the book instead."):
         kit.q("delete", "c0002-p1")
     assert kit.q("restore", "c0001-p1") == 0
     out = capsys.readouterr().out
     assert out.startswith("c0001-p1 is as the run wrote it again.\nc0001-p1  open question") and "Edited by you" not in out
     back = kit.question("c0001-p1")
     assert back["answer"] == "What d02-p002 says." and back["status"] == "passed" and "original" not in back
-    with pytest.raises(REFUSED, match="this question is as the run wrote it"):
+    with pytest.raises(REFUSED, match="This question is as the run wrote it: there is nothing to put back."):
         kit.q("restore", "c0001-p1")
     # as data
     assert kit.q("add", "s0002", "--question", "How many steps?", "--answer", "One hundred and twelve.") == 0
@@ -488,7 +488,7 @@ def test_a_check_prints_its_verdict_and_removes_nothing(make_kit, capsys, where)
     out = capsys.readouterr().out
     assert "  You had it checked, and the check objects (the answer says something its section does not): The answer adds a detail.\n" in out
     capsys.readouterr()
-    with pytest.raises(REFUSED, match="no such question"):
+    with pytest.raises(REFUSED, match="There is no question with this id in the book."):
         kit.q("check", "c0099-p1")
     assert "Checking" not in capsys.readouterr().err     # an id the book does not have is said first (E4)
 
@@ -529,17 +529,17 @@ def test_a_rewrite_brings_the_evidence_and_the_cue_of_a_question_that_asks_for_r
 
 
 # --------------------------------------------------------------------------
-# Keeping an ephemeral question for Practice
+# Keeping a quick check for Practice
 
 
 @pytest.mark.parametrize("where", WHERE)
-def test_an_ephemeral_question_is_kept_as_written_or_as_the_model_rewrites_it_to_a_wish(make_kit, capsys, where):
+def test_a_quick_check_is_kept_as_written_or_as_the_model_rewrites_it_to_a_wish(make_kit, capsys, where):
     kit = letter(make_kit, where, **LETTER)
     assert kit.q("keep", "s0001-e1", "--as-written") == 0
     out = capsys.readouterr().out
     where_now = "It is a card in Practice now." if where == "library" else "It is kept as a practice question."
     assert out.startswith(f"Kept s0001-e1 as the question c0001-p2. {where_now}\nc0001-p2  open question")
-    assert "  Kept. You made it from the ephemeral question s0001-e1.\n" in out
+    assert "  Kept. You made it from the quick check s0001-e1.\n" in out
     made = kit.question("c0001-p2")
     assert made["prompt"] == "Which road does Tomas take to the council, and why?" and made["promoted_from"] == "s0001-e1" and made["ask"] == "practice"
     if where == "library":
@@ -554,27 +554,27 @@ def test_an_ephemeral_question_is_kept_as_written_or_as_the_model_rewrites_it_to
     # with neither, an editor is needed
     assert kit.q("keep", "s0001-e2") == 1
     assert "no editor is started. Give --as-written to keep the question as it is written, or --wish TEXT" in capsys.readouterr().err
-    assert [c["promoted"] for c in kit.state()["ephemeral"]] == ["c0001-p2", None, "c0001-p3"]
-    with pytest.raises(editing.EditError, match="c0001-p1 is not an ephemeral question"):
+    assert [c["promoted"] for c in kit.state()["quick_checks"]] == ["c0001-p2", None, "c0001-p3"]
+    with pytest.raises(editing.EditError, match="c0001-p1 is not a quick check"):
         kit.q("keep", "c0001-p1", "--as-written")
-    with pytest.raises(REFUSED, match="no such ephemeral question"):
+    with pytest.raises(REFUSED, match="There is no quick check with this id in the book."):
         kit.q("keep", "s0001-e9", "--as-written")
-    # deleted, the practice question is gone and the ephemeral one can be kept again
-    assert kit.q("delete", "c0001-p2") == 0 and kit.state()["ephemeral"][0]["promoted"] is None
+    # deleted, the practice question is gone and the quick check can be kept again
+    assert kit.q("delete", "c0001-p2") == 0 and kit.state()["quick_checks"][0]["promoted"] is None
     capsys.readouterr()
     assert kit.q("keep", "s0001-e1", "--as-written", "--json") == 0
     assert json.loads(capsys.readouterr().out)["promoted_from"] == "s0001-e1"
 
 
 @pytest.mark.parametrize("where", WHERE)
-def test_an_ephemeral_question_is_changed_in_the_editor_before_it_is_kept(make_kit, capsys, tmp_path, editor, where):
+def test_a_quick_check_is_changed_in_the_editor_before_it_is_kept(make_kit, capsys, tmp_path, editor, where):
     kit = letter(make_kit, where, **LETTER)
     seen = editor("text = text.replace('Which road does Tomas take to the council, and why?', 'Why does Tomas take the slow road?')")
     assert kit.q("keep", "s0001-e1") == 0
     shown = seen.read_text(encoding="utf-8")
     assert shown.startswith("# Lines that start with # are help and are left out. Change the question if you like.\n"
                             "# Save and close to keep it for Practice. Empty the file to keep nothing.\n"
-                            "# The ephemeral question s0001-e1 of the section s0001 (The Council Road), as an open question.\n"
+                            "# The quick check s0001-e1 of the section s0001 (The Council Road), as an open question.\n"
                             "Question:\nWhich road does Tomas take to the council, and why?\n\nAnswer:\n")
     assert "\nPassage (paragraph references, one a line; as listed by 'question show'):\nd01-p004\n" in shown
     assert "\n# The paragraphs of the section:\n#   d01-p003  Tomas left the steward" in shown
@@ -590,10 +590,10 @@ def test_an_ephemeral_question_is_changed_in_the_editor_before_it_is_kept(make_k
     editor("text = ''")
     capsys.readouterr()
     assert kit.q("keep", "s0001-e2") == 0
-    assert capsys.readouterr().out == "Nothing was kept. s0001-e2 is an ephemeral question as before.\n" and kit.state()["ephemeral"][1]["promoted"] is None
+    assert capsys.readouterr().out == "Nothing was kept. s0001-e2 is a quick check as before.\n" and kit.state()["quick_checks"][1]["promoted"] is None
     editor("")                                                  # closed at once (D15): an offered wording is not kept
     assert kit.q("keep", "s0001-e2") == 0
-    assert "The editor closed at once. Nothing was changed." in capsys.readouterr().err and kit.state()["ephemeral"][1]["promoted"] is None
+    assert "The editor closed at once. Nothing was changed." in capsys.readouterr().err and kit.state()["quick_checks"][1]["promoted"] is None
     editor("import time; time.sleep(1.2)")                      # read for a moment, and saved as it is
     assert kit.q("keep", "s0001-e2") == 0
     assert kit.question("c0001-p4")["prompt"] == "Who knows that the letter Tomas carries was forged?" and drafts(tmp_path) == []
@@ -632,7 +632,7 @@ def test_a_question_of_another_kind_than_the_practice_kinds_is_kept_as_the_setti
     capsys.readouterr()
     assert kit.q("keep", forgery, "--as-written") == 0
     said = capsys.readouterr()
-    assert ("Asked while reading, s0001-e2 is a multiple-choice question. This book's practice questions are of these kinds: open question.\n"
+    assert ("The quick check s0001-e2 is a multiple-choice question. This book's practice questions are of these kinds: open question.\n"
             "Enter: keep its kind   r: have the model rewrite it in a practice kind >") in said.err
     assert qforms.form_of(kit.question("c0001-p6")) == "open"
     assert kit.q("keep", gate, "--as-written") == 0 and kit.question("c0001-p7")["form"] == "choice" and answers == []
@@ -872,7 +872,7 @@ def test_the_commands_reach_a_book_through_the_running_app(make_kit, capsys, tmp
     assert command("questions", "forged letter", "--data", kit.data) == 0                       # by a part of its title
     out = capsys.readouterr().out
     assert out.startswith(job["title"] + "\n") and "s0001-e1  [multiple choice]  Which road does Tomas take" in out
-    assert out.endswith("2 questions kept and 0 left out in 2 sections; 3 ephemeral questions, 0 kept for Practice.\n")
+    assert out.endswith("2 questions kept and 0 left out in 2 sections; 3 quick checks, 0 kept for Practice.\n")
     assert not (kit.data / client.LOCK).exists()                                                # no server of the command's own
     assert kit.q("edit", "c0002-p1", "--answer", "By nine votes to one.") == 0
     assert app.call("GET", f"/api/jobs/{kit.book}/book-questions/c0002-p1").data["answer"] == "By nine votes to one."

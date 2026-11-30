@@ -128,8 +128,8 @@ def _allowed(forms: tuple[str, ...]) -> str:
 
 def _split(settings: Settings) -> bool:
     """Whether the book's two roles of question (``pathway``) have forms of their own: practice questions some, and
-    ephemeral questions others. Otherwise the instructions speak of the forms once, for every question."""
-    return settings.pathway and tuple(settings.ephemeral_forms) != tuple(settings.forms)
+    quick checks others. Otherwise the instructions speak of the forms once, for every question."""
+    return settings.pathway and tuple(settings.quick_check_forms) != tuple(settings.forms)
 
 
 def _which(forms: tuple[str, ...], noun: str = "question") -> str:
@@ -157,8 +157,8 @@ def _role_forms(forms: tuple[str, ...], role: str) -> str:
 
 
 def drafter_forms(settings: Settings) -> str:
-    """A part of section 6 of the drafting instructions: the forms the reader allowed. In a book with ephemeral
-    questions whose forms differ from those of its practice questions, it says the forms of each role."""
+    """A part of section 6 of the drafting instructions: the forms the reader allowed. In a book with quick
+    checks whose forms differ from those of its practice questions, it says the forms of each role."""
     forms = settings.all_forms
     if forms == ("open",):
         return ""
@@ -166,7 +166,7 @@ def drafter_forms(settings: Settings) -> str:
     if _split(settings):
         said = ("The reader chose the forms of the two roles of question (section 12) separately. "
                 + _role_forms(tuple(settings.forms), "Practice questions") + " "
-                + _role_forms(tuple(settings.ephemeral_forms), "Ephemeral questions"))
+                + _role_forms(tuple(settings.quick_check_forms), "Quick checks"))
     else:
         said = f"The reader has allowed these forms: **{_allowed(forms)}**. Every question says which it is, in `form`."
     parts = ["### Forms of question", "", said, ""]
@@ -182,7 +182,7 @@ def drafter_forms(settings: Settings) -> str:
     if not _split(settings):
         parts += ["", _which(forms)]
     else:
-        for role, noun in ((tuple(settings.forms), "practice question"), (tuple(settings.ephemeral_forms), "ephemeral question")):
+        for role, noun in ((tuple(settings.forms), "practice question"), (tuple(settings.quick_check_forms), "quick check")):
             if role != ("open",):
                 parts += ["", _which(role, noun)]
     return "\n".join(parts) + "\n\n"
@@ -254,38 +254,38 @@ def highlight_forms(settings: Settings) -> tuple[str, str]:
 
 _PURPOSE = {
     "attention": (
-        "**What they are for in this book: attention.** The reader wants ephemeral questions to help them sustain "
+        "**What they are for in this book: attention.** The reader wants quick checks to help them sustain "
         "their attention generally. Place a brief check after a meaningful passage when recalling it will help the "
         "reader follow what comes next. A detail qualifies on that basis alone: the road a messenger takes is worth "
         "a check when the next scene follows him along it. A check may happen to support a later practice question "
         "as well. That is not required and is not recorded: leave `supports` empty."),
     "linked": (
-        "**What they are for in this book: building toward the practice questions.** The reader wants ephemeral "
-        "questions to build toward practice questions explicitly. Write a section's practice questions first. Then, "
-        "for each ephemeral question, identify one or more practice questions, of this section's checkpoint or of a "
+        "**What they are for in this book: building toward the practice questions.** The reader wants quick "
+        "checks to build toward practice questions explicitly. Write a section's practice questions first. Then, "
+        "for each quick check, identify one or more practice questions, of this section's checkpoint or of a "
         "later section in your reply, and the detail, idea or relationship the reader will use to answer them. Ask "
         "for that, and place the check once that material has appeared. Give each practice question a short `key` "
         "(`\"q1\"`, `\"q2\"`, and so on, each used once in your reply) and list in `supports` the keys of the practice "
-        "questions the check supports. Every ephemeral question supports at least one. The check helps the reader "
+        "questions the check supports. Every quick check supports at least one. The check helps the reader "
         "retrieve the material and leaves the conclusion for them to discover: it never states the practice "
         "question, its answer, or the conclusion the reader is meant to reach. The reader sees only the check's own "
         "question."),
 }
 _HELP = {
     "attention": "In this book you write that prompt with the question, as its cue. Every higher-order question has one.",
-    "linked": ("In this book the prompt is an ephemeral question that supports the practice question, so every "
-               "higher-order question has at least one ephemeral question that supports it. Only when a higher-order "
+    "linked": ("In this book the prompt is a quick check that supports the practice question, so every "
+               "higher-order question has at least one quick check that supports it. Only when a higher-order "
                "question has none, because the material it needs lies in earlier text, write a cue for it."),
 }
 _EMPTY_PATHWAY = '`"key": ""`, `"reasoning": ""`, `"earlier_paragraphs": []`, `"accounts_for": []`, `"cue_prompt": ""`, `"cue_answer": ""`'
 
 
 def drafter_pathway(settings: Settings) -> str:
-    """Section 12 of the drafting instructions, for a book prepared with ephemeral questions."""
+    """Section 12 of the drafting instructions, for a book prepared with quick checks."""
     if not settings.pathway:
         return ""
     return _template("pathway_drafter.md").substitute(
-        purpose=_PURPOSE[settings.ephemeral], help=_HELP[settings.ephemeral], forms=pathway_forms(settings),
+        purpose=_PURPOSE[settings.quick_checks], help=_HELP[settings.quick_checks], forms=pathway_forms(settings),
         max_questions=settings.max_questions,
         check_prompt=pathway.CHECK_PROMPT_MAX, check_answer=pathway.CHECK_ANSWER_MAX, max_checks=pathway.MAX_CHECKS,
         max_accounts=pathway.ACCOUNTS_MAX, account_chars=pathway.ACCOUNT_CHARS, earlier_max=pathway.EARLIER_MAX)
@@ -293,25 +293,25 @@ def drafter_pathway(settings: Settings) -> str:
 
 def pathway_forms(settings: Settings) -> str:
     """For section 12 of the drafting instructions: the forms of the two roles, and what a form the app grades
-    means for an ephemeral question."""
-    practice, ephemeral = tuple(settings.forms), tuple(settings.ephemeral_forms)
-    if practice == ephemeral:
+    means for a quick check."""
+    practice, quick_checks = tuple(settings.forms), tuple(settings.quick_check_forms)
+    if practice == quick_checks:
         said = (f"In this book the reader allowed the same forms for both roles: **{_allowed(practice)}**."
                 if practice != ("open",) else "In this book every question of either role is an open question.")
     else:
         said = ("In this book the reader chose the forms of each role separately, because the two roles do different "
                 f"work. The forms of practice questions, which the reader will retrieve again and again in Practice, are "
-                f"**{_allowed(practice)}**. The forms of ephemeral questions, quick checks in the middle of reading, are "
-                f"**{_allowed(ephemeral)}**. "
+                f"**{_allowed(practice)}**. The forms of quick checks, the brief questions in the middle of reading, are "
+                f"**{_allowed(quick_checks)}**. "
                 "Section 6 describes each form. Hold every question to the forms of its own role, and among those choose "
                 "the one that serves what the question is for. Do not let the forms decide the role: a question that "
-                "would make a good check is an ephemeral question in whatever form its role allows, and the same holds "
+                "would make a good check is a quick check in whatever form its role allows, and the same holds "
                 "for a practice question.")
-    if any(f != "open" for f in ephemeral):
-        said += ("\n\nAn ephemeral question of a form the app grades is answered on the spot: the reader picks a "
+    if any(f != "open" for f in quick_checks):
+        said += ("\n\nA quick check of a form the app grades is answered on the spot: the reader picks a "
                  "choice, judges the statement or types the missing words, sees at once whether they were right, and "
                  "reads on. It is still not kept and counts for nothing later. Its explanation (`answer`) is as brief "
-                 "as the answer of any ephemeral question, and its wrong choices and its statement are as plain as "
+                 "as the answer of any quick check, and its wrong choices and its statement are as plain as "
                  "section 6 asks, so that a reader who followed the passage gets it right without a second look.")
     return said
 
@@ -320,15 +320,15 @@ def drafter_pathway_reply(settings: Settings) -> str:
     """A part of section 8 of the drafting instructions: what a reply has for the pathway."""
     if not settings.pathway:
         return ""
-    ephemeral = tuple(settings.ephemeral_forms)
+    quick_checks = tuple(settings.quick_check_forms)
     if not _split(settings):
         form = "" if settings.open_only else ", and `form` with the members of the forms, filled in as for any question"
-    elif ephemeral == ("open",):
+    elif quick_checks == ("open",):
         form = ""
     else:
-        form = (", and `form` (" + _form_values(ephemeral) + "), `correct_choice`, `wrong_choices`, `truth`, `blank` and "
+        form = (", and `form` (" + _form_values(quick_checks) + "), `correct_choice`, `wrong_choices`, `truth`, `blank` and "
                 f"`also_accept`: fill in those of its form and leave the others empty ({_EMPTY_MEMBERS})")
-    return ("In this book every range also has `checks`: a section's ephemeral questions (section 12), in reading "
+    return ("In this book every range also has `checks`: a section's quick checks (section 12), in reading "
             "order, possibly none; always empty for an excluded range. Each has `prompt`, `answer`, "
             "`supporting_paragraphs`, `after_paragraph` and `supports`"
             + form
@@ -338,7 +338,7 @@ def drafter_pathway_reply(settings: Settings) -> str:
 
 
 def checker_pathway(settings: Settings) -> str:
-    """Added to the checking instructions for a book prepared with ephemeral questions."""
+    """Added to the checking instructions for a book prepared with quick checks."""
     return _template("pathway_checker.md").substitute() if settings.pathway else ""
 
 
@@ -430,7 +430,7 @@ def draft_schema(settings: Settings) -> dict[str, Any]:
     if settings.open_only and not settings.pathway:
         return DRAFT_SCHEMA
     prompt = _obj(**_question_members(settings.forms, **({"key": _STR, **_PATHWAY_MEMBERS} if settings.pathway else {})))
-    checks = {"checks": {"type": "array", "items": _obj(**_question_members(settings.ephemeral_forms, after_paragraph=_STR,
+    checks = {"checks": {"type": "array", "items": _obj(**_question_members(settings.quick_check_forms, after_paragraph=_STR,
                                                                             supports=_REFS))}} if settings.pathway else {}
     return _obj(ranges={"type": "array", "items": _obj(
         kind={"type": "string", "enum": ["section", "excluded"]}, first_paragraph=_STR, last_paragraph=_STR, label=_STR,
@@ -455,7 +455,7 @@ def revise_schema(settings: Settings) -> dict[str, Any]:
 def question_lines(q: dict[str, Any], mark: str, prompt: str | None = None, answer: str | None = None,
                    questions: dict[str, dict[str, Any]] | None = None) -> list[str]:
     """One question as a checker or a reviser is shown it. ``questions`` are the run's practice questions by id,
-    for an ephemeral question that supports some of them."""
+    for a quick check that supports some of them."""
     graded = qforms.form_of(q) != "open"
     return [mark, *pathway.model_lines(q, questions), *qforms.model_lines(q),
             f"{'Statement' if graded and q['form'] != 'choice' else 'Question'}: "
@@ -593,7 +593,7 @@ def check_message(book: Book, items: list[dict[str, Any]], settings: Settings,
                   images: dict[str, list[str]] | None, feedback: str | None = None,
                   practice: dict[str, dict[str, Any]] | None = None) -> str:
     """``items``: one per section, with ``doc``, ``section``, ``blocks``, ``first``, ``last``, ``questions`` (to
-    judge) and ``judge_break``. ``practice`` are the run's practice questions by id, for the ephemeral questions
+    judge) and ``judge_break``. ``practice`` are the run's practice questions by id, for the quick checks
     that support some of them."""
     parts = [book_header(book, {i["doc"].index for i in items}), "", "TASK",
              "Judge every question listed below against its own section, and the break of each section marked "
@@ -628,11 +628,11 @@ def revise_message(book: Book, items: list[dict[str, Any]], settings: Settings,
              + ("" if settings.all_forms == ("open",) else " Each entry also has `form` and the members of the forms, as a "
                 "question in a draft has. Keep a question's form unless its form is what is wrong with it.")
              + ("" if not _split(settings) else " A practice question takes one of these forms: " + _allowed(tuple(settings.forms))
-                + "; an ephemeral question one of these: " + _allowed(tuple(settings.ephemeral_forms)) + ".")
+                + "; a quick check one of these: " + _allowed(tuple(settings.quick_check_forms)) + ".")
              + ("" if not settings.pathway else " Each entry also has `reasoning`, `earlier_paragraphs`, `accounts_for`, "
                 "`cue_prompt` and `cue_answer`, as a practice question in a draft has: give them again as they should "
                 "be now (of the earlier paragraphs only those shown with the question). Leave them empty for an "
-                "ephemeral question, which keeps its role, its place and the questions it supports: its revision is "
+                "quick check, which keeps its role, its place and the questions it supports: its revision is "
                 "as brief as section 12.1 asks, and its supporting paragraphs still come no later than the paragraph "
                 "it follows.")]
     if feedback:

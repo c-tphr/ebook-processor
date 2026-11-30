@@ -258,7 +258,7 @@ def mark_of(note: Note) -> str:
 def find(store: dict[str, Any], qid: str) -> dict[str, Any]:
     q = next((q for q in store["questions"] if q["id"] == qid), None)
     if q is None:
-        raise AssistError("no such question")
+        raise AssistError("There is no question with this id for this note.")
     return q
 
 

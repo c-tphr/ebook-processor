@@ -20,15 +20,13 @@ from . import client, preferences, running, sources
 from .client import Library, LibraryError
 from .web import library_entry
 from .prompts import CRITERIA_WORDS
-from .runner import PipelineError
+from .pipeline import PipelineError
 from .settings import Settings, SettingsError, from_options
 
 EXIT_OK, EXIT_INPUT, EXIT_STOPPED = 0, 1, 3
-SETTLED = library_entry.ENDED
 
 # The options of a run that the app's settings keep as what a new book starts with (``add_<name>``), and the
 # other things the settings hold that a command reads: name on the command line -> key in the settings file.
-RUN_KEYS = preferences.RUN_KEYS
 OTHER_KEYS = {"about-me": "steer_about", "question-style": "steer_style", "confirm-reading": "steer_confirm",
               "own-passage": "own_passage", "promote-kind": "promote_kind"}
 CHOICES = {"own-passage": ("section", "pick", "model_review", "model"), "promote-kind": ("keep", "rewrite", "ask")}
@@ -69,7 +67,7 @@ def run_options(args: argparse.Namespace, saved: dict[str, Any]) -> dict[str, An
              "effort": args.effort, "jobs": args.jobs, "part_words": args.part_words, "epubcheck": args.epubcheck,
              "title_suffix": args.title_suffix, "preview": args.preview_questions}
     for key, value in given.items():
-        if value is None and key in RUN_KEYS and not (key == "density" and args.section_words):
+        if value is None and key in preferences.RUN_KEYS and not (key == "density" and args.section_words):
             value = saved.get("add_" + key)
             if value == "" or preferences.problem("add_" + key, value):  # a wrong value stored by hand is ignored
                 value = None
@@ -166,7 +164,7 @@ class Follower:
                     elif job["status"] == "tried":
                         if not self.tried(job):
                             pending.remove(job_id)
-                    elif job["status"] in SETTLED:
+                    elif job["status"] in library_entry.ENDED:
                         self.ended[job_id] = job
                         pending.remove(job_id)
                         self.summary(job)
@@ -556,7 +554,7 @@ def _value(name: str, value: str) -> Any:
 
 
 def cmd_defaults(args: argparse.Namespace) -> int:
-    names = {**{k.replace("_", "-"): "add_" + k for k in RUN_KEYS}, **OTHER_KEYS}
+    names = {**{k.replace("_", "-"): "add_" + k for k in preferences.RUN_KEYS}, **OTHER_KEYS}
     changes: dict[str, Any] = {}
     for item in args.set:
         name, sep, value = item.partition("=")
@@ -566,7 +564,7 @@ def cmd_defaults(args: argparse.Namespace) -> int:
     with client.open_library(data_of(args)) as library:
         if changes:
             now = {**library.call("GET", "/settings"), **changes}
-            checked({k[4:]: v for k, v in now.items() if k.startswith("add_") and k[4:] in RUN_KEYS and v not in (None, "")})
+            checked({k[4:]: v for k, v in now.items() if k.startswith("add_") and k[4:] in preferences.RUN_KEYS and v not in (None, "")})
             saved = library.call("PUT", "/settings", changes)
         else:
             saved = library.call("GET", "/settings")

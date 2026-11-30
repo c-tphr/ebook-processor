@@ -14,7 +14,7 @@ from pathlib import Path
 
 import pytest
 
-from ebook_processor import cli, update
+from ebook_processor import cli, running, update
 
 
 def git(cwd: Path, *args: str) -> str:
@@ -43,7 +43,7 @@ def app(tmp_path, monkeypatch, make_web_app):
     """A running app with its record, as ``serve`` leaves it."""
     monkeypatch.setenv("EBOOK_PROCESSOR_HOME", str(tmp_path / "home"))
     it = make_web_app(model=None)
-    record = update.write_record("127.0.0.1", it.port, it.data)
+    record = running.write_record("127.0.0.1", it.port, it.data)
     it.server.RequestHandlerClass.shutdown_token = record["token"]
     return record, it.server
 
@@ -108,37 +108,37 @@ def test_beta_switches_to_the_development_branch_and_update_goes_back_to_main(tm
 
 def test_a_running_app_is_found_by_its_record_and_stops_when_asked_with_its_token(app):
     record, server = app
-    assert [r["port"] for r in update.servers()] == [record["port"]] and update.busy(record) == []
+    assert [r["port"] for r in running.servers()] == [record["port"]] and update.busy(record) == []
     wrong = urllib.request.Request(f"http://127.0.0.1:{record['port']}/api/shutdown", data=b"", method="POST",
                                    headers={"X-Ebook-Processor": "1", "X-Shutdown-Token": "guess"})
     with pytest.raises(urllib.error.HTTPError) as refused:
         urllib.request.urlopen(wrong, timeout=10)
-    assert refused.value.code == 403 and update.listening("127.0.0.1", record["port"])
-    assert update.record_path(record["port"]).is_file()
+    assert refused.value.code == 403 and running.listening("127.0.0.1", record["port"])
+    assert running.record_path(record["port"]).is_file()
     # the app stops itself; closing the socket is serve()'s job, done here by the test
     closer = threading.Timer(0.5, server.server_close)
     closer.start()
     assert update.stop(record, timeout=10) is True
-    assert not update.listening("127.0.0.1", record["port"]) and not update.record_path(record["port"]).exists()
-    assert update.servers() == []
+    assert not running.listening("127.0.0.1", record["port"]) and not running.record_path(record["port"]).exists()
+    assert running.servers() == []
 
 
 def test_records_of_apps_that_are_gone_are_dropped(tmp_path, monkeypatch):
     monkeypatch.setenv("EBOOK_PROCESSOR_HOME", str(tmp_path / "home"))
-    update.write_record("127.0.0.1", 1, tmp_path)  # this process, but nothing listens on port 1
-    junk = update.home() / "servers" / "junk.json"
+    running.write_record("127.0.0.1", 1, tmp_path)  # this process, but nothing listens on port 1
+    junk = running.home() / "servers" / "junk.json"
     junk.write_text("not json")
     old = time.time() - 60
     os.utime(junk, (old, old))                                   # not one being written: it is dropped
-    assert update.servers() == [] and list((update.home() / "servers").iterdir()) == []
+    assert running.servers() == [] and list((running.home() / "servers").iterdir()) == []
 
 
 def test_a_record_being_written_is_kept(tmp_path, monkeypatch):
     monkeypatch.setenv("EBOOK_PROCESSOR_HOME", str(tmp_path / "home"))
-    (update.home() / "servers").mkdir(parents=True)
-    half = update.home() / "servers" / "8765.json"
+    (running.home() / "servers").mkdir(parents=True)
+    half = running.home() / "servers" / "8765.json"
     half.write_text('{"pid": 1234, "host": "127.0.0.1", "po')     # the first half, as a reader may meet it
-    assert update.servers() == [] and half.exists()
+    assert running.servers() == [] and half.exists()
 
 
 def test_update_stops_the_app_updates_and_starts_it_again_as_it_was(app, checkout, monkeypatch):
@@ -178,7 +178,7 @@ def test_update_will_not_interrupt_a_book_or_an_app_it_cannot_stop(app, checkout
     monkeypatch.setattr(update, "busy", lambda r: ["Essays"])
     with pytest.raises(update.UpdateError, match="is processing Essays"):
         update.update(say=lambda s: None, installer=lambda r: None, launch=lambda c: None)
-    assert update.listening("127.0.0.1", record["port"]) and (clone / "file.txt").read_text() == "one\n"  # untouched
+    assert running.listening("127.0.0.1", record["port"]) and (clone / "file.txt").read_text() == "one\n"  # untouched
     monkeypatch.setattr(update, "servers", lambda: [])
     monkeypatch.setattr(update, "unrecorded", lambda port=update.DEFAULT_PORT: True)
     with pytest.raises(update.UpdateError, match="started before this command existed"):
@@ -210,7 +210,7 @@ def test_update_sees_a_book_that_is_being_processed(tmp_path, checkout, monkeypa
         return ScriptedBackend(lambda *a: gate.wait(20) and script.reply(*a))
     monkeypatch.setenv("EBOOK_PROCESSOR_HOME", str(tmp_path / "home"))
     it = make_web_app(model=model)
-    record = update.write_record("127.0.0.1", it.port, it.data)
+    record = running.write_record("127.0.0.1", it.port, it.data)
     job_id = it.add_fixture(density="short")
     clone, _ = checkout
     monkeypatch.setattr(update, "repo_root", lambda: clone)
@@ -233,12 +233,12 @@ def test_an_update_that_cannot_be_made_leaves_the_app_running(app, checkout, mon
     launched: list = []
     with pytest.raises(update.UpdateError, match="not committed"):
         update.update(say=lambda s: None, installer=lambda r: None, launch=launched.append)
-    assert update.listening("127.0.0.1", record["port"]) and launched == []
+    assert running.listening("127.0.0.1", record["port"]) and launched == []
     git(clone, "checkout", "-q", "--", "file.txt")
     git(clone, "remote", "set-url", "origin", str(clone.parent / "no-such-remote"))
     with pytest.raises(update.UpdateError, match="could not be fetched"):
         update.update(say=lambda s: None, installer=lambda r: None, launch=launched.append)
-    assert update.listening("127.0.0.1", record["port"]) and launched == []
+    assert running.listening("127.0.0.1", record["port"]) and launched == []
 
 
 def test_an_update_that_fails_after_the_app_was_stopped_starts_it_again(app, checkout, monkeypatch):
@@ -270,7 +270,7 @@ def test_update_asks_the_app_with_no_proxy(proxy, tmp_path, monkeypatch, make_we
         return ScriptedBackend(lambda *a: gate.wait(20) and script.reply(*a))
     monkeypatch.setenv("EBOOK_PROCESSOR_HOME", str(tmp_path / "home"))
     it = make_web_app(model=model)
-    record = update.write_record("127.0.0.1", it.port, it.data)
+    record = running.write_record("127.0.0.1", it.port, it.data)
     job_id = it.add_fixture(density="short")
     dead = "http://127.0.0.1:9"                                             # a proxy that answers nothing
     try:
@@ -297,7 +297,7 @@ def test_update_will_not_stop_an_app_that_does_not_answer(app, checkout, monkeyp
     monkeypatch.setattr(update, "_call", lambda *a, **k: (_ for _ in ()).throw(TimeoutError("timed out")))
     with pytest.raises(update.UpdateError, match="did not answer. Use --force to stop it anyway"):
         update.update(say=lambda s: None, installer=lambda r: None, launch=lambda c: None)
-    assert update.listening("127.0.0.1", record["port"]) and (clone / "file.txt").read_text() == "one\n"
+    assert running.listening("127.0.0.1", record["port"]) and (clone / "file.txt").read_text() == "one\n"
 
 
 def test_update_will_not_change_the_files_under_a_command_at_work(tmp_path, checkout, monkeypatch, make_web_app):
@@ -308,7 +308,7 @@ def test_update_will_not_change_the_files_under_a_command_at_work(tmp_path, chec
     clone, _ = checkout
     monkeypatch.setattr(update, "repo_root", lambda: clone)
     server = make_web_app(client.DEFAULT_DATA)                             # stands for the command's own server
-    (client.DEFAULT_DATA / client.LOCK).write_text(json.dumps({"pid": os.getpid(), "port": server.port}), encoding="utf-8")
+    (client.DEFAULT_DATA / running.LOCK).write_text(json.dumps({"pid": os.getpid(), "port": server.port}), encoding="utf-8")
     with pytest.raises(update.UpdateError, match=f"A command in a terminal is processing books \\(process {os.getpid()}\\)"):
         update.update(serve=False, say=lambda s: None, installer=lambda r: None, launch=lambda c: None)
     assert (clone / "file.txt").read_text() == "one\n"                     # nothing was changed

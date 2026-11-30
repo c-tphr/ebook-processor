@@ -39,7 +39,7 @@ from . import client, editing, runner
 from .cli_library import ask
 from . import forms as qforms
 from .llm import BackendError, find_program
-from .pipeline import STATE_FILE
+from .pipeline import STATE_FILE, PipelineError
 from .prompts import CRITERIA_WORDS
 from .run_editor import QUICK_CHECK_ID, RunEditor
 from .settings import Settings
@@ -569,7 +569,7 @@ def through_editor(book: Any, text: str, apply: Callable[[str], Any], nothing: s
         result = apply(after)
     except client.LibraryError as exc:
         raise client.LibraryError(f"{exc}\n{kept}", exc.status) from None
-    except (editing.EditError, runner.PipelineError) as exc:
+    except (editing.EditError, PipelineError) as exc:
         raise type(exc)(f"{exc}\n{kept}") from None
     except BackendError:
         note(kept)

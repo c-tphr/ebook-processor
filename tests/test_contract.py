@@ -16,7 +16,7 @@ from typing import Any
 
 import pytest
 
-from ebook_processor import cli_library
+from ebook_processor import preferences
 from ebook_processor.web import server
 from tests.paths import LIBRARY, REPO
 
@@ -141,5 +141,5 @@ def same_lists(**lists: Any) -> None:
 
 
 def test_the_run_settings_are_the_same_list_on_both_sides():
-    same_lists(settings_js=run_keys_of_the_page(), cli_library=cli_library.RUN_KEYS,
+    same_lists(settings_js=run_keys_of_the_page(), preferences=preferences.RUN_KEYS,
                server=[k for k in server.RUN_SETTINGS if k not in server.ONLY_THE_COMMAND_LINE])

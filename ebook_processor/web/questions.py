@@ -18,7 +18,8 @@ from .. import steer as steering
 from ..llm import BackendCancelled, UsageLimitError
 from ..outputs import load_report
 from ..run_editor import RunEditor
-from ..runner import PipelineError, change_run, open_run
+from ..pipeline import PipelineError
+from ..runner import change_run, open_run
 from ..settings import Settings, SettingsError, from_options
 from ..steer import Steer
 from ..store import write_json

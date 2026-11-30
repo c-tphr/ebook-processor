@@ -17,7 +17,7 @@ from http import HTTPStatus
 from pathlib import Path
 from typing import Any
 
-from .. import preferences, sources
+from .. import sources
 from .. import steer as steering
 from ..prep.limits import MAX_PROMPTS, chapter_names, limits_of
 from ..store import safe_stem
@@ -28,7 +28,6 @@ from ..errors import UserError
 from ..llm import BackendError, UsageLimitError
 from ..steer import SteerError
 from ..vault import Missing
-from .library_entry import WAITING  # noqa: F401  a run that waits for its reader (kept here as a name)
 
 BATCH_MAX = 50  # the most files the Add form sends as one batch
 
@@ -69,7 +68,6 @@ class Turn:
 
 JOB_ID_RE = re.compile(r"^[0-9]{8}-[0-9]{6}-[a-z0-9-]{1,40}$")
 EVENTS_KEPT = 300
-SETTINGS_FILE = preferences.FILE  # what the settings window keeps, for every page of the app (preferences.py)
 LONG_SETTINGS = ("steer_about", "steer_style")  # the reader's own texts: longer than any other setting
 NOTES_FOLDER = "ebook-processor-notes"  # the notes folder's name where none was chosen: beside the data folder
 CITED = ("id", "title", "block", "text", "found", "job", "go", "in_library")  # what a page is told of a cited passage

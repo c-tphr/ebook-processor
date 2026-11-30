@@ -158,7 +158,7 @@ def test_the_folder_can_be_pointed_elsewhere(app, tmp_path):
 
 
 def test_serve_remembers_the_folder_it_is_started_with(tmp_path, monkeypatch, capsys):
-    from ebook_processor import update
+    from ebook_processor import running
 
     def no_serving(self):
         raise KeyboardInterrupt
@@ -166,8 +166,8 @@ def test_serve_remembers_the_folder_it_is_started_with(tmp_path, monkeypatch, ca
     monkeypatch.setattr(web.ThreadingHTTPServer, "serve_forever", no_serving)
     monkeypatch.setattr(web, "claude_status", lambda: {"ok": False, "error": "not here"})
     monkeypatch.setattr(web, "codex_status", lambda: {"ok": False, "installed": False, "error": "not here"})
-    monkeypatch.setattr(update, "write_record", lambda host, port, data: {"token": "t"})
-    monkeypatch.setattr(update, "remove_record", lambda port, pid: None)
+    monkeypatch.setattr(running, "write_record", lambda host, port, data: {"token": "t"})
+    monkeypatch.setattr(running, "remove_record", lambda port, pid: None)
     web.serve(tmp_path / "data", "127.0.0.1", 0, False, tmp_path / "chosen notes")
     assert f"Notes are kept in {tmp_path / 'chosen notes'}" in capsys.readouterr().out
     assert web.Jobs(tmp_path / "data").notes_folder() == tmp_path / "chosen notes"

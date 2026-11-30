@@ -16,7 +16,7 @@ from .bookinfo import chapter_titles
 from .exports import CARD_CHOICES
 from .llm import PROVIDERS, Backend, Backends, ClaudeCodeBackend, CodexBackend, Completion, Connection, service_urls
 from .outputs import build_outputs, try_build
-from .pipeline import KEPT, SOURCE_COPY, STATE_FILE, Cancelled, PipelineError, Progress, kept, load_state, process, steer_key  # noqa: F401  Cancelled and PipelineError are taken from here too
+from .pipeline import KEPT, SOURCE_COPY, STATE_FILE, PipelineError, Progress, kept, load_state, process, steer_key
 from .prep.build import BuildResult
 from .prep.epub import EpubError, load_book_bytes
 from .prep.limits import MAX_PROMPTS, MAX_PROMPTS_PER_CHECKPOINT

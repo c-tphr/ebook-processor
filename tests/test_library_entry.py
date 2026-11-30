@@ -39,7 +39,7 @@ def test_each_maker_makes_the_members_the_module_lists(web_app, tmp_path):
 
 
 def test_the_groups_of_statuses_are_the_names_the_code_used():
-    assert web.ACTIVE == library_entry.GOING == ("queued", "running")
+    assert library_entry.GOING == ("queued", "running")
     assert library_entry.WAITING == ("asking", "tried") and library_entry.CONTINUABLE == ("stopped", "failed")
     assert set(library_entry.GOING + library_entry.WAITING + library_entry.ENDED) == set(library_entry.STATUSES)
 

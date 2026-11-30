@@ -45,7 +45,7 @@ from .prep.limits import WITHOUT as WITHOUT_EREADER
 from .prep.validate import exclusion_category
 from .settings import INSTRUCTIONS_VERSION, Settings
 from .steer import Steer
-from .store import copy_file, now, write_json  # noqa: F401  kept here too: older code and tests take them from this module
+from .store import copy_file, now, write_json
 from .errors import UserError
 
 STATE_FORMAT = "ebook-processor-state"

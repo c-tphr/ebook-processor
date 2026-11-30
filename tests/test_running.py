@@ -38,7 +38,7 @@ def free_port() -> int:
 
 def mark(data: Path, pid: int, port: int) -> Path:
     data.mkdir(parents=True, exist_ok=True)
-    path = data / client.LOCK
+    path = data / running.LOCK
     path.write_text(json.dumps({"pid": pid, "port": port}), encoding="utf-8")
     return path
 
@@ -56,7 +56,7 @@ def test_a_mark_whose_port_another_web_server_holds_is_removed(tmp_path):
     try:
         data = tmp_path / "data"
         path = mark(data, os.getpid(), other.server_address[1])
-        assert client.lock_holder(data) is None and not path.exists()   # /api/info does not name this library
+        assert running.lock_holder(data) is None and not path.exists()   # /api/info does not name this library
     finally:
         other.shutdown()
         other.server_close()
@@ -79,9 +79,9 @@ def test_a_mark_whose_app_answers_with_an_error_of_its_own_is_kept(tmp_path):
     try:
         data = tmp_path / "data"
         path = mark(data, os.getpid(), other.server_address[1])
-        assert client.lock_holder(data) is not None and path.exists()
+        assert running.lock_holder(data) is not None and path.exists()
         Faulty.server_version = "SomethingElse/1.0"                    # a 500 of another program is still proof
-        assert client.lock_holder(data) is None and not path.exists()
+        assert running.lock_holder(data) is None and not path.exists()
     finally:
         other.shutdown()
         other.server_close()
@@ -91,32 +91,32 @@ def test_a_mark_of_a_command_of_this_library_is_believed(tmp_path, make_web_app)
     data = tmp_path / "data"
     app = make_web_app(data)                                    # a server of this tool, for this library
     path = mark(data, os.getpid(), app.port)
-    assert client.lock_holder(data) == {"pid": os.getpid(), "port": app.port} and path.exists()
+    assert running.lock_holder(data) == {"pid": os.getpid(), "port": app.port} and path.exists()
     other = make_web_app(tmp_path / "other")                    # a server of this tool, for another library
     mark(data, os.getpid(), other.port)
-    assert client.lock_holder(data) is None and not path.exists()
+    assert running.lock_holder(data) is None and not path.exists()
 
 
 def test_a_mark_being_written_is_left_alone(tmp_path):
     data = tmp_path / "data"
     data.mkdir()
-    path = data / client.LOCK
+    path = data / running.LOCK
     path.write_text('{"pid": 12', encoding="utf-8")            # the first half, as a reader may meet it
-    assert client.lock_holder(data) == {"pid": None, "port": None} and path.exists()
+    assert running.lock_holder(data) == {"pid": None, "port": None} and path.exists()
     old = time.time() - 60
     os.utime(path, (old, old))                                  # left so by a writer that is gone
-    assert client.lock_holder(data) is None and not path.exists()
+    assert running.lock_holder(data) is None and not path.exists()
 
 
 def test_a_second_command_does_not_take_a_mark_that_is_there(tmp_path):
     data = tmp_path / "data"
     assert running.take_lock(data, 1234)
     assert not running.take_lock(data, 5678)                    # the same moment: the second waits
-    said = json.loads((data / client.LOCK).read_text(encoding="utf-8"))
+    said = json.loads((data / running.LOCK).read_text(encoding="utf-8"))
     assert said["pid"] == os.getpid() and said["port"] == 1234
-    assert not [p.name for p in data.iterdir() if p.name != client.LOCK]   # nothing else is left in the library
+    assert not [p.name for p in data.iterdir() if p.name != running.LOCK]   # nothing else is left in the library
     if os.name != "nt":
-        assert (data / client.LOCK).stat().st_mode & 0o777 == 0o600
+        assert (data / running.LOCK).stat().st_mode & 0o777 == 0o600
 
 
 def two_commands_take_turns(tmp_path: Path) -> None:
@@ -180,14 +180,14 @@ def test_a_command_takes_the_mark_before_it_builds_the_library(tmp_path, monkeyp
 def test_a_record_is_removed_only_when_its_app_is_shown_to_be_gone(tmp_path, monkeypatch, make_web_app):
     monkeypatch.setenv("EBOOK_PROCESSOR_HOME", str(tmp_path / "home"))
     app = make_web_app(tmp_path / "data").recorded()
-    assert [r["port"] for r in update.servers()] == [app.port]
+    assert [r["port"] for r in running.servers()] == [app.port]
     monkeypatch.setattr(running.socket, "create_connection", lambda *a, **k: (_ for _ in ()).throw(TimeoutError()))
-    assert [r["port"] for r in update.servers()] == [app.port]  # a look that gets no answer in time proves nothing
+    assert [r["port"] for r in running.servers()] == [app.port]  # a look that gets no answer in time proves nothing
     monkeypatch.undo()
     monkeypatch.setenv("EBOOK_PROCESSOR_HOME", str(tmp_path / "home"))
     app.close()                                                 # closed: its port refuses (and its record went with it)
-    update.write_record("127.0.0.1", app.port, app.data)
-    assert update.servers() == [] and not list((tmp_path / "home" / "servers").glob("*.json"))
+    running.write_record("127.0.0.1", app.port, app.data)
+    assert running.servers() == [] and not list((tmp_path / "home" / "servers").glob("*.json"))
 
 
 @pytest.mark.slow
@@ -212,7 +212,7 @@ def test_a_command_stopped_for_a_moment_keeps_its_mark_and_its_book(tmp_path, ma
         while time.monotonic() < until:                          # the app's page looks every few seconds
             assert app.call("GET", "/api/jobs").data["jobs"][0]["elsewhere"] is True
             time.sleep(1)
-        assert (data / client.LOCK).exists()
+        assert (data / running.LOCK).exists()
         refused = app.call("POST", f"/api/jobs/{job_id}/continue")
         assert refused.status == 409
         os.kill(first.pid, signal.SIGCONT)
@@ -240,7 +240,7 @@ class Started(Exception):
 
 
 def test_a_second_app_on_the_same_library_is_refused_with_the_address_of_the_first(tmp_path, monkeypatch, make_web_app):
-    from ebook_processor.runner import PipelineError
+    from ebook_processor.pipeline import PipelineError
     from ebook_processor.web import server
 
     monkeypatch.setenv("EBOOK_PROCESSOR_HOME", str(tmp_path / "home"))
@@ -313,7 +313,7 @@ def test_a_library_open_on_another_computer_is_refused_by_the_app_and_a_command(
         quick_again(monkeypatch)
         assert run("library", data=data) == 1
         assert "This library is open on the computer 'Kitchen'" in capsys.readouterr().err
-        assert not (data / client.LOCK).exists()
+        assert not (data / running.LOCK).exists()
     finally:
         stop.set()
 
@@ -444,11 +444,11 @@ def test_the_mark_goes_with_a_clean_stop(quick, tmp_path, monkeypatch):
     serving = threading.Thread(target=server.serve, args=(data, "127.0.0.1", 0, False), daemon=True)
     serving.start()
     until = time.monotonic() + 20
-    while not update.servers():
+    while not running.servers():
         assert time.monotonic() < until
         time.sleep(0.05)
     assert json.loads((data / running.OPEN_ON).read_text(encoding="utf-8"))["id"] == "c-here"
-    record = update.servers()[0]
+    record = running.servers()[0]
     assert update.stop(record)
     serving.join(20)
     assert not serving.is_alive() and not (data / running.OPEN_ON).exists()

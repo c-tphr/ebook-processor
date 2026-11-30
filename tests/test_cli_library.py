@@ -14,7 +14,7 @@ from pathlib import Path
 
 import pytest
 
-from ebook_processor import cli, cli_library, client, runner, update
+from ebook_processor import cli, cli_library, client, runner, running
 from ebook_processor.llm import ScriptedBackend, UsageLimitError
 from tests.helpers import Limited, Terminal, called, command
 from tests.paths import FIXTURE, PREPARED
@@ -76,14 +76,14 @@ def test_a_book_from_a_terminal_is_a_book_of_the_library(form, make_web_app, cap
     job_id = listed[0]["id"]
     assert f"In the library as {job_id}" in said.out and "questions at" in said.out
     assert "draft" in said.err                                    # its progress was shown as it went
-    assert ("The app is running" in said.err) == bool(update.servers())  # the form "app": the app did the work
-    assert not (form / client.LOCK).exists()                      # the command's own mark is gone with the command
+    assert ("The app is running" in said.err) == bool(running.servers())  # the form "app": the app did the work
+    assert not (form / running.LOCK).exists()                      # the command's own mark is gone with the command
     assert (form / job_id / "work" / "state.json").is_file()
     # the app shows it as a book of its own: it can be read, practised and changed with no other step
-    running = update.servers()
-    if running:                                                   # the form "app": the app that did the work
+    apps = running.servers()
+    if apps:                                                      # the form "app": the app that did the work
         reach = make_web_app(form.parent / "other")               # any app object, to send requests with
-        reach.url = f"http://127.0.0.1:{running[0]['port']}"
+        reach.url = f"http://127.0.0.1:{apps[0]['port']}"
     else:
         reach = make_web_app(form)
     assert reach.call("GET", f"/api/jobs/{job_id}/review").status == 200
@@ -619,12 +619,12 @@ def test_while_a_command_works_alone_others_use_its_server_or_wait_and_the_app_l
     first, gate = command(tmp_path, FIXTURE, *SHORT, "--data", data)
     try:
         called(gate, first)
-        holder = client.lock_holder(data)
+        holder = running.lock_holder(data)
         assert holder is not None and holder["pid"] == first.pid
         # a command that only looks uses the first one's server
         with client.open_library(data) as library:
             assert library.how == "terminal" and library.call("GET", "/jobs")["jobs"][0]["status"] == "running"
-        assert client.lock_holder(data) is not None                         # looking did not take the mark away
+        assert running.lock_holder(data) is not None                         # looking did not take the mark away
         # an app that is started meanwhile shows the book as worked on elsewhere and does not touch it
         app = make_web_app(data)
         shown = app.call("GET", "/api/jobs").data["jobs"]
@@ -651,7 +651,7 @@ def test_while_a_command_works_alone_others_use_its_server_or_wait_and_the_app_l
         out, err = first.communicate(timeout=60)
         assert first.returncode == 0 and f"In the library as {job_id}" in out, err
         second.join(30)
-        assert done == {"books": 1} and client.lock_holder(data) is None
+        assert done == {"books": 1} and running.lock_holder(data) is None
         # the app sees the book as finished once the command is gone, and it is a book like any other
         seen = app.call("GET", "/api/jobs").data["jobs"][0]
         assert seen["status"] == "done" and not seen["elsewhere"]
@@ -678,9 +678,9 @@ def test_a_book_of_a_command_that_was_killed_is_held_back_and_the_app_continues_
     finally:
         first.kill()                                                        # no chance to save anything, or to take its mark away
         first.wait(10)
-    assert (data / client.LOCK).exists()
+    assert (data / running.LOCK).exists()
     seen = app.call("GET", "/api/jobs").data["jobs"][0]
-    assert seen["status"] == "stopped" and seen["held"] and not seen["elsewhere"] and not (data / client.LOCK).exists()
+    assert seen["status"] == "stopped" and seen["held"] and not seen["elsewhere"] and not (data / running.LOCK).exists()
     assert app.call("POST", "/api/jobs/continue").data == {"continued": [job_id]}
     assert app.wait(job_id)["status"] == "done"
 
@@ -688,13 +688,13 @@ def test_a_book_of_a_command_that_was_killed_is_held_back_and_the_app_continues_
 def test_a_mark_left_by_a_command_that_is_gone_is_removed(tmp_path, capsys):
     data = tmp_path / "data"
     data.mkdir()
-    (data / client.LOCK).write_text(json.dumps({"pid": 2 ** 22 + 12345, "port": 1}), encoding="utf-8")
-    assert client.lock_holder(data) is None and not (data / client.LOCK).exists()
-    (data / client.LOCK).write_text("not JSON", encoding="utf-8")
+    (data / running.LOCK).write_text(json.dumps({"pid": 2 ** 22 + 12345, "port": 1}), encoding="utf-8")
+    assert running.lock_holder(data) is None and not (data / running.LOCK).exists()
+    (data / running.LOCK).write_text("not JSON", encoding="utf-8")
     old = time.time() - 60
-    os.utime(data / client.LOCK, (old, old))
+    os.utime(data / running.LOCK, (old, old))
     assert run("library", data=data) == 0 and "No books yet" in capsys.readouterr().out
-    assert not (data / client.LOCK).exists()
+    assert not (data / running.LOCK).exists()
 
 
 def test_a_command_says_so_when_the_app_it_follows_is_closed(tmp_path, make_web_app, capsys):

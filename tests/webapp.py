@@ -97,9 +97,9 @@ class WebApp:
             self._closed = True
             self.server.shutdown()
             self.server.server_close()
-            from ebook_processor import update
+            from ebook_processor import running
 
-            update.remove_record(self.port)
+            running.remove_record(self.port)
 
     def call(self, method: str, path: str, *, body: bytes | None = None, json: Any = None, csrf: bool = True,
              headers: dict[str, str] | None = None, timeout: float = 30) -> Reply:
@@ -145,9 +145,9 @@ class WebApp:
     def recorded(self) -> "WebApp":
         """Leave the record a running app leaves (``ebook-processor serve`` writes it), so that a command in a
         terminal finds this app and hands its work to it. The record goes when the app is closed."""
-        from ebook_processor import update
+        from ebook_processor import running
 
-        update.write_record("127.0.0.1", self.port, self.data)
+        running.write_record("127.0.0.1", self.port, self.data)
         return self
 
     def function(self, prefix: str = "", answer: Callable[[Reply], Any] | None = None) -> "Calls":

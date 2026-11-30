@@ -23,13 +23,14 @@ from ..pipeline import STATE_FILE, too_large
 from ..prep.epub import EpubError, load_book_bytes
 from ..prep.limits import book_limits, stops
 from ..sources.language import book_warnings
-from ..runner import Cancelled, PipelineError, default_backend, models_for, rebuild, run_book, trial_dir, try_chapter, work_dir
+from ..pipeline import Cancelled, PipelineError
+from ..runner import default_backend, models_for, rebuild, run_book, trial_dir, try_chapter, work_dir
 from ..settings import Settings
 from ..steer import Steer, SteerError
 from ..store import now, write_bytes
 from ..errors import UserError
 from . import library_entry
-from .common import DISK_FULL, EVENTS_KEPT, WAITING, ApiError, _is_epub, disk_full, fault, _looked, _plain_name, _safe_name, _split_how, _text, _whole
+from .common import DISK_FULL, EVENTS_KEPT, ApiError, _is_epub, disk_full, fault, _looked, _plain_name, _safe_name, _split_how, _text, _whole
 
 # The locks, as in every part of ``Jobs``: a book's lock (``self.booked(id)``) is taken first, the library's lock
 # (``self.lock``) second and for moments only, never across a call to a model or while a book's files are built. The
@@ -195,7 +196,7 @@ class Runs:
         purpose = _text(request.get("purpose"))
         with self.lock:
             job = self.get(job_id)
-            waiting = job["status"] in WAITING and job_id not in self.cancels
+            waiting = job["status"] in library_entry.WAITING and job_id not in self.cancels
             if not waiting and job["status"] != "done":
                 raise ApiError(HTTPStatus.CONFLICT, "This can be changed when the run has finished, or while it waits for you.")
             mine = job.setdefault("steer", {"purpose": "", "interests": True, "about": "", "style": ""})

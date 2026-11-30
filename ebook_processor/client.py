@@ -3,7 +3,7 @@
 The app's work on the library is the class ``Jobs`` behind the routes of ``web/server.py``. A command does not get
 a second copy of that logic: it sends its requests to those same routes, in one of two ways.
 
-- **Through the running app.** ``ebook-processor serve`` leaves a record while it runs (``update.servers``). When
+- **Through the running app.** ``ebook-processor serve`` leaves a record while it runs (``running.servers``). When
   an app serves the library the command wants, the command talks to it. The app has one queue and is the one
   writer, as always.
 - **By itself.** With no app running, the command starts the app's server inside its own process, on a port of
@@ -27,12 +27,10 @@ import urllib.request
 from pathlib import Path
 from typing import Any, Callable
 
-from . import preferences, running, update
+from . import preferences, running
 from .errors import UserError
-from .running import LOCK, lock_holder  # noqa: F401  their old names here: the tests and other modules use them
 
 DEFAULT_DATA = Path.home() / "ebook-processor-runs"
-SETTINGS_FILE = preferences.FILE  # what the app's settings window keeps (preferences.py)
 
 
 # The library is on this computer: a request to it never goes through a proxy, whatever the system or the
@@ -75,7 +73,7 @@ class Library:
         elif method != "GET":
             body = b""
         try:
-            with update.local_request(self.url + "/api" + path, method, body, headers, timeout) as response:
+            with running.local_request(self.url + "/api" + path, method, body, headers, timeout) as response:
                 raw = response.read()
         except urllib.error.HTTPError as exc:
             try:
@@ -107,15 +105,15 @@ class Library:
         finally:
             if self._presence is not None:
                 self._presence.stop()
-            holder = lock_holder(self.data)
+            holder = running.lock_holder(self.data)
             if holder is not None and holder.get("pid") == os.getpid():
-                (self.data / LOCK).unlink(missing_ok=True)
+                (self.data / running.LOCK).unlink(missing_ok=True)
 
 
 def saved_settings(data: Path) -> dict[str, Any]:
     """The settings the app keeps in a library's folder, read from the file. Nothing when there is none."""
     try:
-        said = json.loads((data / SETTINGS_FILE).read_text(encoding="utf-8"))
+        said = json.loads((data / preferences.FILE).read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return {}
     return said if isinstance(said, dict) else {}
@@ -136,12 +134,12 @@ def open_library(data: Path | None = None, own: bool = False, say: Callable[[str
     """Reach the library in the folder ``data``. ``own``: the command will run books, so it needs the app, or
     the library to itself: it waits while another command works in it. ``say`` is told when it waits."""
     data = (data or DEFAULT_DATA).expanduser().resolve()
-    for record in update.servers():
+    for record in running.servers():
         if _same(record.get("data"), data):
-            return Library(f"http://{update._reach(str(record.get('host', '')))}:{record['port']}", data, "app")
+            return Library(f"http://{running._reach(str(record.get('host', '')))}:{record['port']}", data, "app")
     told = False
     while True:
-        holder = lock_holder(data)
+        holder = running.lock_holder(data)
         if holder is not None and holder.get("pid") is not None and not own:
             return Library(f"http://127.0.0.1:{holder['port']}", data, "terminal")
         if holder is None:
@@ -160,7 +158,7 @@ def open_library(data: Path | None = None, own: bool = False, say: Callable[[str
             except BaseException:
                 presence.stop()
                 server.server_close()
-                (data / LOCK).unlink(missing_ok=True)
+                (data / running.LOCK).unlink(missing_ok=True)
                 raise
             presence.on_other = server.jobs.seen_elsewhere
             presence.start()

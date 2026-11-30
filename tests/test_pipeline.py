@@ -17,7 +17,8 @@ from ebook_processor.llm import ScriptedBackend, UsageLimitError
 from ebook_processor.prep.build import CHECKPOINTS_HREF
 from ebook_processor.prep.epub import load_book
 from ebook_processor.prep.validate import validate_files
-from ebook_processor.runner import PipelineError, rebuild, review_data, run_book
+from ebook_processor.pipeline import PipelineError
+from ebook_processor.runner import rebuild, review_data, run_book
 from ebook_processor.settings import SettingsError, from_options
 from tests import helpers
 from tests.helpers import SHORT, run

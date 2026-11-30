@@ -20,9 +20,10 @@ from urllib.parse import urlencode
 
 import pytest
 
-from ebook_processor import cli_questions, client, editing, runner, srs
+from ebook_processor import cli_questions, client, editing, preferences, runner, running, srs
 from ebook_processor import forms as qforms
-from ebook_processor.runner import PipelineError, rebuild, run_book
+from ebook_processor.pipeline import PipelineError
+from ebook_processor.runner import rebuild, run_book
 from ebook_processor.settings import from_options
 from tests import messenger
 from tests.paths import FIXTURE
@@ -76,7 +77,7 @@ class Kit:
     def saved(self, **settings: Any) -> None:
         """What the app's settings window would keep for the library."""
         self.data.mkdir(parents=True, exist_ok=True)
-        (self.data / client.SETTINGS_FILE).write_text(json.dumps(settings), encoding="utf-8")
+        (self.data / preferences.FILE).write_text(json.dumps(settings), encoding="utf-8")
 
 
 def _done(look: Callable[[], dict[str, Any]]) -> dict[str, Any]:
@@ -873,7 +874,7 @@ def test_the_commands_reach_a_book_through_the_running_app(make_kit, capsys, tmp
     out = capsys.readouterr().out
     assert out.startswith(job["title"] + "\n") and "s0001-e1  [multiple choice]  Which road does Tomas take" in out
     assert out.endswith("2 questions kept and 0 left out in 2 sections; 3 quick checks, 0 kept for Practice.\n")
-    assert not (kit.data / client.LOCK).exists()                                                # no server of the command's own
+    assert not (kit.data / running.LOCK).exists()                                                # no server of the command's own
     assert kit.q("edit", "c0002-p1", "--answer", "By nine votes to one.") == 0
     assert app.call("GET", f"/api/jobs/{kit.book}/book-questions/c0002-p1").data["answer"] == "By nine votes to one."
     assert kit.q("add", "s0002", "--question", "Who voted against the grant?", "--answer", "Oduya alone.", "--passage", "model") == 0
@@ -903,7 +904,7 @@ def test_the_commands_reach_a_book_through_the_running_app(make_kit, capsys, tmp
 
 def test_with_nothing_running_a_command_reaches_the_library_by_itself_and_lets_go_of_it(make_kit, capsys, tmp_path, editor):
     kit = make_kit("alone", **ALL)
-    lock = kit.data / client.LOCK
+    lock = kit.data / running.LOCK
     assert not lock.exists()
     assert command("questions", "lighthouse", "--data", kit.data, "--section", "s0001") == 0
     assert "c0001-p1" in capsys.readouterr().out and not lock.exists()
@@ -917,7 +918,7 @@ def test_with_nothing_running_a_command_reaches_the_library_by_itself_and_lets_g
     # the library named by default is the one a command uses when --data is not given
     with pytest.raises(client.LibraryError, match="No book of the library is called"):
         command("question", "show", kit.book, "c0001-p1")
-    assert not (client.DEFAULT_DATA / client.LOCK).exists()
+    assert not (client.DEFAULT_DATA / running.LOCK).exists()
 
 
 def test_a_book_that_cannot_be_found_or_a_folder_without_a_run_is_refused_in_plain_words(make_kit, tmp_path, capsys):

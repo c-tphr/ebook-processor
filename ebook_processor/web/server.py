@@ -40,12 +40,12 @@ from ..llm import BackendError, ClaudeCodeBackend, CodexBackend, available_model
 from ..outputs import BUILDING, stem_of
 from ..store import remove_old_temporary
 from ..prompts import CRITERIA_WORDS
-from ..runner import PipelineError
+from ..pipeline import PipelineError
 from ..settings import DENSITIES, MAX_QUESTIONS, Settings, SettingsError, from_options
 from ..vault import Conflict, Vault
 from . import library_entry
 from ..errors import UserError
-from .common import DISK_FULL, INSUFFICIENT_STORAGE, NOTES_FOLDER, WAITING, ApiError, Turn, answer_for, disk_full, fault, _is_epub, _split_how, estimate, home_path
+from .common import DISK_FULL, INSUFFICIENT_STORAGE, NOTES_FOLDER, ApiError, Turn, answer_for, disk_full, fault, _is_epub, _split_how, estimate, home_path
 from .library import Library, LibraryLock
 from .notes_folder import NotesFolder
 from .questions import Questions
@@ -57,7 +57,6 @@ NOTHING_HERE = ('<!doctype html><meta charset="utf-8"><title>Nothing here / eboo
                 '<body style="font:16px/1.5 system-ui,sans-serif;margin:40px">'
                 '<p>There is nothing at this address.</p><p><a href="/">Back to the library</a></p>')
 MAX_UPLOAD = 300 * 1024 * 1024
-ACTIVE = library_entry.GOING
 # The settings of a run that a request may give: the Add form's (the same list as RUN_KEYS in settings.js and in
 # cli_library.py; tests/test_contract.py compares them), then what the command line also has.
 RUN_SETTINGS = ("density", "max_questions", "kind", "content", "rounds", "model", "checker_model", "effort", "jobs",
@@ -138,9 +137,9 @@ class Jobs(Library, Runs, Study, Questions, NotesFolder):
             job = self._read_entry(path, say=True)
             if job is None:
                 continue
-            if job["status"] in ACTIVE + WAITING and foreign:
+            if job["status"] in library_entry.GOING + library_entry.WAITING and foreign:
                 self.elsewhere.add(job["id"])
-            elif job["status"] in ACTIVE:  # the server stopped while this ran
+            elif job["status"] in library_entry.GOING:  # the server stopped while this ran
                 # held back, so that the books of a batch that was under way go on with one press
                 job.update(status="stopped", message="The app was closed during this run. Press Continue.", held=True)
             elif job["status"] == "done" and (path.parent / "work" / BUILDING).is_file():
@@ -812,10 +811,8 @@ def make_server(data: Path, host: str = "127.0.0.1", port: int = 8765, backend_f
 def serve(data: Path, host: str, port: int, open_browser: bool, notes_folder: Path | None = None,
           allow_hosts: list[str] | None = None) -> None:
     """``notes_folder`` points the app at a notes folder, as the field in Settings does; it is remembered."""
-    from .. import update
-
-    for record in update.servers():  # a second app on one library would process its books a second time
-        if update.same_folder(record.get("data"), data):
+    for record in running.servers():  # a second app on one library would process its books a second time
+        if running.same_folder(record.get("data"), data):
             raise PipelineError(f"The app is already running for this library, at http://localhost:{record['port']}/. "
                                 "Open that address, or stop that app first.")
     print(f"ebook-processor {__version__} is starting ...", flush=True)  # the tools are asked next: that can take a while
@@ -841,7 +838,7 @@ def serve(data: Path, host: str, port: int, open_browser: bool, notes_folder: Pa
             server.server_close()
             raise PipelineError(str(exc)) from exc
     # A record of this app while it runs, so that 'ebook-processor update' can find it and ask it to stop.
-    record = update.write_record(host, port, data)
+    record = running.write_record(host, port, data)
     server.RequestHandlerClass.shutdown_token = record["token"]
     url = f"http://{'localhost' if host in ('127.0.0.1', '0.0.0.0') else host}:{port}/"
     print(f"ebook-processor {__version__} is running at {url}\nRuns are kept in {data}\n"
@@ -862,4 +859,4 @@ def serve(data: Path, host: str, port: int, open_browser: bool, notes_folder: Pa
         library.stop_all()
         server.server_close()
         presence.stop()
-        update.remove_record(port, os.getpid())
+        running.remove_record(port, os.getpid())

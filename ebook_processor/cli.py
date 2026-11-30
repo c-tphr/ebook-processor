@@ -45,7 +45,8 @@ from .sources.language import book_warnings
 from .content import one_paragraph_warnings
 from .llm import UsageLimitError
 from .runner import ready_backend
-from .runner import Cancelled, PipelineError, default_out_dir, rebuild, run_book, trial_dir, try_chapter, work_dir
+from .pipeline import Cancelled, PipelineError
+from .runner import default_out_dir, rebuild, run_book, trial_dir, try_chapter, work_dir
 from .web.common import suggested_chapter
 from .store import write_bytes, write_text
 from .settings import CONTENT_MODES, DENSITIES, EFFORTS, QUICK_CHECKS, KINDS, MAX_QUESTIONS, Settings, SettingsError

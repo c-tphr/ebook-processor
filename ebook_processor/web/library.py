@@ -25,11 +25,12 @@ from ..outputs import load_report, stem_of
 from ..pipeline import load_state
 from ..errors import UserError
 from ..prep.epub import EpubError, load_book_bytes
-from ..runner import PipelineError, forget_run, review_data, trial_dir, work_dir
+from ..pipeline import PipelineError
+from ..runner import forget_run, review_data, trial_dir, work_dir
 from ..settings import Settings, SettingsError
 from ..store import UNREADABLE, copy_file, keep_aside, now, private_tree, write_bytes, write_json
 from . import library_entry
-from .common import JOB_ID_RE, LONG_SETTINGS, SETTINGS_FILE, WAITING, ApiError, _safe_name, _slug, estimate
+from .common import JOB_ID_RE, LONG_SETTINGS, ApiError, _safe_name, _slug, estimate
 
 # The locks, as in every part of ``Jobs``: a book's lock (``self.booked(id)``) is taken first, the library's lock
 # (``self.lock``) second and for moments only, never across a call to a model or while a book's files are built. The
@@ -227,7 +228,7 @@ class Library:
                 job = self._read_entry(path)
                 if job is None:
                     continue
-                under_way = job["status"] in (*library_entry.GOING, *WAITING)
+                under_way = job["status"] in (*library_entry.GOING, *library_entry.WAITING)
                 if foreign and under_way:
                     self.elsewhere.add(job_id)
                 else:
@@ -548,7 +549,7 @@ class Library:
 
     def ui_settings(self, change: Any = None) -> dict[str, Any]:
         """The stored settings, after merging ``change`` into them. A value of ``None`` removes its key."""
-        path = self.data / SETTINGS_FILE
+        path = self.data / preferences.FILE
         with self.lock:
             try:
                 stored = json.loads(path.read_text(encoding="utf-8")) if path.is_file() else {}

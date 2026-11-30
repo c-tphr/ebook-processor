@@ -29,20 +29,7 @@ from pathlib import Path
 from typing import Any, Callable
 
 from .errors import UserError
-from .running import (  # noqa: F401  their old names here: the tests and other modules use them
-    _reach,
-    alive,
-    gone,
-    home,
-    listening,
-    local_request,
-    lock_holder,
-    record_path,
-    remove_record,
-    same_folder,
-    servers,
-    write_record,
-)
+from .running import _reach, listening, local_request, lock_holder, record_path, remove_record, servers
 
 BRANCH = "main"
 BETA_BRANCH = "beta"  # where work goes before it reaches main; ``beta --branch`` names another

@@ -143,8 +143,30 @@ def test_a_python_without_certificates_gets_certifis(monkeypatch):
     monkeypatch.setattr(ssl.SSLContext, "get_ca_certs", lambda self, *a: [])
     monkeypatch.setattr(ssl.SSLContext, "cert_store_stats", lambda self: {"x509_ca": 0})
     monkeypatch.setattr(ssl.SSLContext, "load_verify_locations", lambda self, path=None, *a, **k: loaded.append(path))
+    monkeypatch.setattr(ssl, "get_default_verify_paths", lambda: ssl.DefaultVerifyPaths(   # and no folder of them
+        None, None, "SSL_CERT_FILE", "", "SSL_CERT_DIR", ""))
     fetch.tls_context()
     assert certifi.where() in loaded               # Windows also loads its own store this way, with no path
+
+
+def test_certificates_in_a_folder_count_as_the_systems(monkeypatch, tmp_path):
+    """S13: certificates in a folder (capath) are loaded when they are needed, so they are not counted at the start;
+    certifi's were then added to the system's."""
+    import ssl
+
+    import certifi
+
+    from ebook_processor.sources import fetch
+    (tmp_path / "certs").mkdir()
+    (tmp_path / "certs" / "5ad8a5d6.0").write_text("a certificate", encoding="utf-8")
+    loaded = []
+    monkeypatch.setattr(ssl.SSLContext, "get_ca_certs", lambda self, *a: [])
+    monkeypatch.setattr(ssl.SSLContext, "cert_store_stats", lambda self: {"x509_ca": 0})
+    monkeypatch.setattr(ssl.SSLContext, "load_verify_locations", lambda self, path=None, *a, **k: loaded.append(path))
+    monkeypatch.setattr(ssl, "get_default_verify_paths", lambda: ssl.DefaultVerifyPaths(
+        None, str(tmp_path / "certs"), "SSL_CERT_FILE", "", "SSL_CERT_DIR", str(tmp_path / "certs")))
+    fetch.tls_context()
+    assert certifi.where() not in loaded
 
 
 def test_a_note_titled_in_decomposed_letters_is_found_by_its_composed_name(tmp_path):

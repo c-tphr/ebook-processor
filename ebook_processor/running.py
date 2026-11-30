@@ -139,7 +139,8 @@ def local_request(url: str, method: str = "GET", data: bytes | None = None, head
 def gone(pid: Any, port: Any, data: Path, host: str = "127.0.0.1") -> bool:
     """Whether the program a mark or a record names is shown to be gone: its process does not exist, a connection
     to its port is refused, or what answers at the port is not this tool's app for the library ``data``. No answer
-    in time, or a slow one, is no proof: the program may only be busy, or stopped for a moment."""
+    in time, or a slow one, is no proof: the program may only be busy, or stopped for a moment. Nor is an error
+    answer of this tool's own app (it names itself in its Server header), but for 404: its app knows /api/info."""
     if not isinstance(pid, int) or not isinstance(port, int) or not alive(pid):
         return True
     try:
@@ -153,8 +154,8 @@ def gone(pid: Any, port: Any, data: Path, host: str = "127.0.0.1") -> bool:
         with local_request(f"http://{_reach(host)}:{port}/api/info", headers={"X-Ebook-Processor": "1"},
                            timeout=3) as response:
             said = json.loads(response.read())
-    except urllib.error.HTTPError:
-        return True  # something answers, and it is not this tool's app
+    except urllib.error.HTTPError as exc:
+        return exc.code == 404 or not str(exc.headers.get("Server") or "").startswith("ebook-processor/")
     except (urllib.error.URLError, OSError):
         return False
     except ValueError:

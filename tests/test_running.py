@@ -62,6 +62,31 @@ def test_a_mark_whose_port_another_web_server_holds_is_removed(tmp_path):
         other.server_close()
 
 
+def test_a_mark_whose_app_answers_with_an_error_of_its_own_is_kept(tmp_path):
+    """S20: any error answer of /api/info counted as proof that the app was gone; a 500 of the tool's own app,
+    busy with a fault, removed the mark of a command that still worked."""
+    class Faulty(http.server.BaseHTTPRequestHandler):
+        server_version = "ebook-processor/9.9"
+
+        def do_GET(self):
+            self.send_response(500 if self.path == "/api/info" else 404)
+            self.end_headers()
+
+        def log_message(self, *args):
+            pass
+    other = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Faulty)
+    threading.Thread(target=other.serve_forever, daemon=True).start()
+    try:
+        data = tmp_path / "data"
+        path = mark(data, os.getpid(), other.server_address[1])
+        assert client.lock_holder(data) is not None and path.exists()
+        Faulty.server_version = "SomethingElse/1.0"                    # a 500 of another program is still proof
+        assert client.lock_holder(data) is None and not path.exists()
+    finally:
+        other.shutdown()
+        other.server_close()
+
+
 def test_a_mark_of_a_command_of_this_library_is_believed(tmp_path, make_web_app):
     data = tmp_path / "data"
     app = make_web_app(data)                                    # a server of this tool, for this library

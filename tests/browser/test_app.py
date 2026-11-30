@@ -167,8 +167,8 @@ def test_practice_takes_the_keys_of_a_checkpoint_as_well(page: Page, book: App):
     expect(page.locator(".pr h1")).not_to_have_text(first)
     page.get_by_role("button", name="Reveal answer").click()
     page.locator(".pr h1").click()
-    page.keyboard.press("x")                                              # as Incorrect at a checkpoint
-    page.wait_for_timeout(300)
+    with page.expect_response("**/api/practice/answer"):                 # the app has stored the answer when it answers
+        page.keyboard.press("x")                                          # as Incorrect at a checkpoint
     cards = json.loads((book.folder / "srs.json").read_text(encoding="utf-8"))["cards"]
     said = sorted(card["reviews"][-1]["remembered"] for card in cards.values() if card["reviews"])
     assert said == [False, True]

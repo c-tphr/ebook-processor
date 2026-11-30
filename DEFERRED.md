@@ -231,7 +231,6 @@ Three reviews of the code and a plan for what they found are in `docs/reviews/`.
 - **One long document drafted in parallel** (`speed/M3`). A text that is one document (a long file with no headings) is drafted one part after the other. Changing that is a day or more of work on the order of the sections, and helps only such texts.
 - **The app listening before the tools are asked** (`speed/S1`). The library appears in under two seconds on the owner's computer, so the start was left as it is.
 - **Pages kept by the browser** (`speed/P4`). On one computer the gain is a few milliseconds.
-- **A kept copy of the opened run, and parsed books handed to the validator** (`speed/R3`, second part). A rebuild of a 53,000-word book takes 1.1 s after the other changes; this would save about 0.3 s more and needs changes inside the engine's validator.
 - **Checks of one file in the notes folder** (`speed/R5`, in part). With the quick listing a save costs little, and such checks change when a change made outside is seen.
 - **Only the shown items sent to the Process view** (`speed/P2`, in part). The page uses the other items too. The list is drawn in parts and a choice changes two rows, which were the slow things.
 - **Pictures fetched side by side** (`speed/I2`, in part). The limits on addresses and seconds end the long waits. Fetching in a pool has a risk for the rule that the same page gives the same book.

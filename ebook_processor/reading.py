@@ -154,15 +154,20 @@ def open_reading_book(path: Path) -> ReadingBook:
         book = load_book_bytes(path.read_bytes(), path.name)
     except (EpubError, OSError) as exc:
         raise ReadingError(f"{path.name} cannot be read as an EPUB: {exc}") from exc
+    return reading_book_of(book, path.name)
+
+
+def reading_book_of(book: Book, name: str) -> ReadingBook:
+    """A prepared book already parsed (a build hands on the one it made), with its checkpoint data."""
     item = next((m for m in book.manifest if m.id == CHECKPOINTS_ID), None)
     if item is None or item.zip_path not in book.archive.by_name:
-        raise ReadingError(f"{path.name} has no checkpoints: it is not a prepared book. Process the original EPUB "
+        raise ReadingError(f"{name} has no checkpoints: it is not a prepared book. Process the original EPUB "
                            "first.")
     raw = book.archive.read(item.zip_path)
     issues = cp.check_bytes(raw)
     if issues:
-        raise ReadingError(f"{path.name}: its checkpoint file is not valid ({issues[0].message})")
-    return ReadingBook(book, json.loads(raw), path.name)
+        raise ReadingError(f"{name}: its checkpoint file is not valid ({issues[0].message})")
+    return ReadingBook(book, json.loads(raw), name)
 
 
 # --------------------------------------------------------------------------

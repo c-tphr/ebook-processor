@@ -752,8 +752,13 @@ def _check_epubcheck(prepared_bytes: bytes, name: str, runner: EpubcheckRunner, 
 def validate_bytes(original_bytes: bytes | None, original_name: str, prepared_bytes: bytes | None, prepared_name: str,
                    draft_raw: bytes | None = None, draft_name: str | None = None,
                    epubcheck: EpubcheckRunner | None = None, created: str | None = None,
-                   original_after: Callable[[], bytes | None] | None = None) -> Outcome:
-    """Run every check. ``original_after`` re-reads the original at the end (to prove it did not change)."""
+                   original_after: Callable[[], bytes | None] | None = None,
+                   original_book: Book | None = None, prepared_book: Book | None = None) -> Outcome:
+    """Run every check. ``original_after`` re-reads the original at the end (to prove it did not change).
+
+    ``original_book`` and ``prepared_book`` are these very bytes, already parsed by the caller (the builder parses
+    both). When given, the "open" check takes them in place of parsing the bytes again: the validator then trusts
+    the builder's parse of the same bytes. The hashes of the bytes are still worked out and compared."""
     runner = epubcheck if epubcheck is not None else (lambda p: epubcheck_mod.run_epubcheck(p))
     checks = {name: Check(name) for name, _ in CHECKS}
     outcome = Outcome({}, checks)
@@ -767,14 +772,14 @@ def validate_bytes(original_bytes: bytes | None, original_name: str, prepared_by
         c.fail("unreadable-original", original_name, f"cannot read {original_name}")
     else:
         try:
-            original = load_book_bytes(original_bytes, original_name)
+            original = original_book if original_book is not None else load_book_bytes(original_bytes, original_name)
         except EpubError as exc:
             c.fail("unreadable-original", original_name, str(exc))
     if prepared_bytes is None:
         c.fail("unreadable-prepared", prepared_name, f"cannot read {prepared_name}")
     else:
         try:
-            prepared = load_book_bytes(prepared_bytes, prepared_name)
+            prepared = prepared_book if prepared_book is not None else load_book_bytes(prepared_bytes, prepared_name)
         except EpubError as exc:
             c.fail("unreadable-prepared", prepared_name, str(exc))
     outcome.original, outcome.prepared = original, prepared

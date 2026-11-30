@@ -6,6 +6,7 @@ import hashlib
 import json
 import shutil
 import threading
+from collections import OrderedDict
 from pathlib import Path
 from typing import Any, Callable, Iterable
 
@@ -16,6 +17,7 @@ from .exports import CARD_CHOICES
 from .llm import PROVIDERS, Backend, Backends, ClaudeCodeBackend, CodexBackend, Completion, Connection, service_urls
 from .outputs import build_outputs, try_build
 from .pipeline import KEPT, SOURCE_COPY, STATE_FILE, Cancelled, PipelineError, Progress, kept, load_state, process, steer_key
+from .prep.build import BuildResult
 from .prep.epub import EpubError, load_book_bytes
 from .prep.limits import MAX_PROMPTS, MAX_PROMPTS_PER_CHECKPOINT
 from .settings import Settings
@@ -142,15 +144,35 @@ def try_chapter(epub: Path, out_dir: Path, settings: Settings, chapter: int, bac
     return review_data(folder)
 
 
+# The parsed originals of the runs opened last. An edit, a look at a question and a section's paragraphs open the run:
+# parsing it again each time was most of an edit's time. A run's source.epub is written once in its life, so an entry
+# is known by the file's path, time and size, and is dropped only by the limit or by forget_run. The rule that makes
+# this safe: nobody changes a parsed book (tests/test_kept_runs.py holds it).
+RUNS_KEPT = 2  # about 13 MB for a book of 50,000 words, 100 MB for 500,000
+_kept_runs: OrderedDict[tuple[str, int, int], tuple[Any, bytes]] = OrderedDict()
+_kept_lock = threading.Lock()  # guards the dictionary only: a book is never parsed under it
+
+
 def _open_run(out_dir: Path) -> tuple[Any, bytes, dict[str, Any]]:
     work = work_dir(out_dir)
-    state = load_state(work)
+    state = load_state(work)  # read fresh every time
     if state is None:
         raise PipelineError(f"{out_dir} holds no run (there is no {work / STATE_FILE})")
     copy = work / SOURCE_COPY
-    if not copy.is_file():
+    try:
+        found = copy.stat()
+    except OSError:
+        found = None
+    if found is None or not copy.is_file():
         raise PipelineError(f"{copy} is missing: the run in {out_dir} did not finish; run the book again to "
                             "continue it")
+    key = (str(copy.resolve()), found.st_mtime_ns, found.st_size)
+    with _kept_lock:
+        hit = _kept_runs.get(key)
+        if hit is not None:
+            _kept_runs.move_to_end(key)  # used last: dropped last
+    if hit is not None and hit[0].sha256 == state["source"]["sha256"]:
+        return hit[0], hit[1], state
     original = copy.read_bytes()
     if hashlib.sha256(original).hexdigest() != state["source"]["sha256"]:
         raise PipelineError(f"{copy} is not the book this run was made from")
@@ -158,7 +180,20 @@ def _open_run(out_dir: Path) -> tuple[Any, bytes, dict[str, Any]]:
         book = load_book_bytes(original, state["source"]["file"])
     except EpubError as exc:
         raise PipelineError(str(exc)) from exc
+    if RUNS_KEPT > 0:
+        with _kept_lock:
+            _kept_runs[key] = (book, original)
+            while len(_kept_runs) > RUNS_KEPT:
+                _kept_runs.popitem(last=False)
     return book, original, state
+
+
+def forget_run(out_dir: Path) -> None:
+    """Drop the kept parse of the run in ``out_dir`` (its folder is being removed)."""
+    inside = str(work_dir(out_dir).resolve())
+    with _kept_lock:
+        for key in [k for k in _kept_runs if k[0].startswith(inside)]:
+            del _kept_runs[key]
 
 
 def rebuild(out_dir: Path, remove: Iterable[str] = (), restore: Iterable[str] = (),
@@ -204,9 +239,9 @@ def open_run(out_dir: Path) -> tuple[Any, dict[str, Any]]:
     return book, state
 
 
-def _fits(book: Any, state: dict[str, Any]) -> bytes:
+def _fits(book: Any, state: dict[str, Any]) -> BuildResult:
     """Refuse a state from which the book for the e-reader cannot be made, with the reason in plain words. Returns
-    that book, made from the state."""
+    the build of that book, made from the state."""
     in_section: dict[str, int] = {}
     for q in state["questions"]:
         if kept(q):

@@ -573,6 +573,8 @@ class Runs:
             if job.get("exports_stale") == stale:
                 job.pop("exports_stale", None)
             self._store(job)
+            # the build wrote the outline beside the book: the next look takes it, whatever the file's time says
+            self.books.pop(job["id"], None)
 
     def rebuild(self, job_id: str, removed: list[str] | None, cards: str | None = None,
                 preview: bool | None = None) -> dict[str, Any]:

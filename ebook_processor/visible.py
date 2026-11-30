@@ -20,8 +20,8 @@ from typing import Any
 from . import forms as qforms
 from .prep.build import splice
 from .prep.draft import PlannedSection
-from .prep.epub import DC_NS, Block, Book, EpubError, load_book_bytes
-from .prep.xmltree import Element
+from .prep.epub import DC_NS, Block, Book
+from .prep.xmltree import Element, XmlError, parse
 
 # Elements that may hold a <div>: the checkpoint goes after the section's last block when its parent is one of
 # these, else inside the block when the block is one (a list item in a list), else further out.
@@ -173,11 +173,12 @@ def build_visible(book: Book, draft: dict[str, Any], plan: list[PlannedSection],
     if opf is not None:
         replace[book.opf_path] = opf
     data = book.archive.rebuild(replace, []) if replace else book.archive.data
+    # The checkpoints are only in the documents rewritten here: those are read again (without a word pass) to see
+    # that each one is there.
     try:
-        result = load_book_bytes(data, "visible")
-    except EpubError as exc:  # pragma: no cover - a fault of this tool
+        ids = {i for path, doc in replace.items() if path != book.opf_path for i in parse(doc, path).ids}
+    except XmlError as exc:  # pragma: no cover - a fault of this tool
         raise AssertionError(f"the book with visible checkpoints does not open: {exc}") from exc
-    ids = {i for sd in result.spine if sd.doc is not None for i in sd.doc.ids}
     missing = [c for c in placed if f"ebp-{c}" not in ids] + [f"preview of {c}" for c in previews if f"ebp-preview-{c}" not in ids]
     assert not missing, f"checkpoints {missing} are not in the built book"
     return data, notes

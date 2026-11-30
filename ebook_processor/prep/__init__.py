@@ -40,6 +40,10 @@ were. Paths in the docstrings below are those of the other repository: its ``too
 - ``build.py``, ``build_file``, and ``extract.py``, ``extract``: the files they write are readable by the owner's
   account only (``store.private``), as is everything the tool writes. ``build_file`` set the mode from the umask
   before.
+- ``build.py``, ``verify`` returns the book it parsed, and ``BuildResult`` has a member ``book`` that holds it;
+  ``validate.py``, ``validate_bytes`` takes ``original_book`` and ``prepared_book``, the same bytes already parsed by
+  the caller, in place of parsing them again. The checks and their results are as before; a saved edit parses the
+  book once where it parsed it seven times.
 """
 
 from .checkpoints import (

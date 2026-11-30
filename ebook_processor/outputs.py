@@ -12,6 +12,7 @@ In the output folder, for ``Book.epub``:
 
 from __future__ import annotations
 
+import dataclasses
 import json
 from pathlib import Path
 from typing import Any
@@ -25,7 +26,7 @@ from .pipeline import DRAFT_ATTEMPTS, KEPT, PipelineError, draft_bytes, kept
 from .store import now, write_bytes, write_json, write_text
 from .prompts import CRITERIA_WORDS
 from .prep import epubcheck as epubcheck_mod
-from .prep.build import BuildError, build_bytes
+from .prep.build import BuildError, BuildResult, build_bytes
 from .prep.draft import check_draft
 from .prep.epub import Book
 from .prep.validate import NOT_RUN, PASS, validate_bytes
@@ -56,16 +57,17 @@ def _epubcheck_line(name: str, folder: Path) -> str:
     return f"EPUBCheck {report.version}: no errors, {len(report.warnings)} warning(s)."
 
 
-def try_build(book: Book, state: dict[str, Any]) -> tuple[list[str], bytes | None]:
-    """Make the book for the e-reader from this state, in memory: (why it cannot be made, the book). A change to a
+def try_build(book: Book, state: dict[str, Any]) -> tuple[list[str], BuildResult | None]:
+    """Make the book for the e-reader from this state, in memory: (why it cannot be made, the build). A change to a
     finished run is tried here before it is written, so that a change the format cannot hold is refused and not
-    kept. The book that comes out is handed to ``build_outputs``, which then does not make it a second time."""
+    kept. The build that comes out (its bytes and the book as parsed) is handed to ``build_outputs``, which then
+    does not make it a second time."""
     draft_raw = draft_bytes(state)
     _, issues, _ = check_draft(draft_raw, book)
     if issues:
         return [str(i) for i in issues[:5]], None
     try:
-        return [], build_bytes(book, draft_raw).data
+        return [], build_bytes(book, draft_raw)
     except BuildError as exc:
         return [str(i) for i in exc.issues[:5]], None
 
@@ -108,9 +110,10 @@ def pathway_document(state: dict[str, Any]) -> dict[str, Any] | None:
 
 
 def build_outputs(book: Book, original: bytes, state: dict[str, Any], out_dir: Path,
-                  epubcheck: bool = False, prepared: bytes | None = None) -> dict[str, Any]:
-    """Write every output file and return the report. ``prepared`` is the book for the e-reader when the caller
-    has made it from this very state already (``try_build``)."""
+                  epubcheck: bool = False, prepared: BuildResult | None = None) -> dict[str, Any]:
+    """Write every output file and return the report. ``prepared`` is the build of the book for the e-reader when
+    the caller has made it from this very state already (``try_build``). ``book`` is never changed: a finished
+    run's parsed original is kept between edits (``runner._open_run``)."""
     out_dir.mkdir(parents=True, exist_ok=True, mode=0o700)
     work = out_dir / "work"
     stem = stem_of(state["source"]["file"])
@@ -138,7 +141,7 @@ def build_outputs(book: Book, original: bytes, state: dict[str, Any], out_dir: P
                      "checkpoint file can hold.")
     else:
         try:
-            prepared = prepared if prepared is not None else build_bytes(book, draft_raw).data
+            prepared = prepared if prepared is not None else build_bytes(book, draft_raw)
         except BuildError as exc:
             # A book built earlier stays: it is what the reader opens, and an older book is better than none.
             files["prepared"] = name if (out_dir / name).is_file() else None
@@ -147,14 +150,28 @@ def build_outputs(book: Book, original: bytes, state: dict[str, Any], out_dir: P
                            "length gives fewer sections."
                          + (" The book built before this is kept, without the last changes." if files["prepared"] else ""))
         else:
-            write_bytes(out_dir / name, prepared)
+            write_bytes(out_dir / name, prepared.data)
             files["prepared"] = name
-            outcome = validate_bytes(original, state["source"]["file"], prepared, name, draft_raw, "draft.json",
-                                     epubcheck=None if epubcheck else _no_epubcheck, created=now())
+            # The builder parsed both books already: the validator takes them, under their own names.
+            ours = dataclasses.replace(prepared.book, source_name=name) if prepared.book is not None else None
+            outcome = validate_bytes(original, state["source"]["file"], prepared.data, name, draft_raw, "draft.json",
+                                     epubcheck=None if epubcheck else _no_epubcheck, created=now(),
+                                     original_book=book if book.source_name == state["source"]["file"] else None,
+                                     prepared_book=ours)
             write_json(work / "validation.json", outcome.result)
             checks = outcome.result["checks"]
             prepared_ok = all(c["status"] == PASS or (c["name"] == "epubcheck" and c["status"] == NOT_RUN and not epubcheck)
                               for c in checks)
+            # The reader's outline of the book is made from the build itself, so that the app reads no EPUB for it.
+            # Only where the app keeps one (a folder made with -o gets no new file).
+            if ours is not None and (out_dir / reading.OUTLINE_FILE).is_file():
+                try:
+                    written = (out_dir / name).stat()
+                    full = reading.reading_book_of(ours, name)
+                except (OSError, reading.ReadingError):
+                    pass  # the app reads the file at the next look, as before
+                else:
+                    reading.save_outline(out_dir, [written.st_mtime_ns, written.st_size], reading.outline_of(full))
 
     # 2. visible checkpoints
     name = f"{stem}.checkpoints.epub"

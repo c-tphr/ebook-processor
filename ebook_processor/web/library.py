@@ -24,7 +24,7 @@ from ..outputs import load_report, stem_of
 from ..pipeline import load_state
 from ..errors import UserError
 from ..prep.epub import EpubError, load_book_bytes
-from ..runner import PipelineError, review_data, trial_dir, work_dir
+from ..runner import PipelineError, forget_run, review_data, trial_dir, work_dir
 from ..settings import Settings, SettingsError
 from ..store import UNREADABLE, copy_file, keep_aside, now, private_tree, write_bytes, write_json
 from .common import JOB_ID_RE, LONG_SETTINGS, SETTINGS_FILE, WAITING, ApiError, _safe_name, _slug, estimate
@@ -264,6 +264,7 @@ class Library:
                 self.books.pop(job_id, None)
                 self.parsed.pop(job_id, None)
                 self.studied.pop(job_id, None)
+            forget_run(self.folder(job_id))
             self._book_left(job_id)
             shutil.rmtree(self.folder(job_id), ignore_errors=True)
 

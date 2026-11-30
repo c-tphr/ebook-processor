@@ -49,6 +49,7 @@ class BuildResult:
     checkpoints: dict[str, Any]
     touched: list[str]  # zip paths of rewritten entries
     added: str  # zip path of the checkpoint file
+    book: Book | None = None  # ``data`` as verify parsed it (under the name "prepared"), for the validator
 
 
 def checkpoints_zip_path(book: Book) -> str:
@@ -211,7 +212,7 @@ def build_bytes(book: Book, draft_raw: bytes) -> BuildResult:
     target = checkpoints_zip_path(book)
     out = book.archive.rebuild(replace, [(target, payload, book.opf_path)])
     result = BuildResult(out, data, sorted(replace), target)
-    verify(book, result, plan)
+    result.book = verify(book, result, plan)
     return result
 
 
@@ -243,8 +244,8 @@ def anchors_inside_words(plan: list[PlannedSection], replace: dict[str, bytes]) 
     return issues
 
 
-def verify(original: Book, result: BuildResult, plan: list[PlannedSection]) -> None:
-    """Re-read the prepared bytes and confirm the build changed nothing but the anchors.
+def verify(original: Book, result: BuildResult, plan: list[PlannedSection]) -> Book:
+    """Re-read the prepared bytes and confirm the build changed nothing but the anchors. Returns the book it read.
 
     A failure here is a bug in this tool, not a problem with the input.
     """
@@ -272,6 +273,7 @@ def verify(original: Book, result: BuildResult, plan: list[PlannedSection]) -> N
             anchor = doc.stream.anchor(anchor_id)
             if anchor is None or anchor.index != index or anchor.inside_word:
                 raise AssertionError(f"{section.doc.href}: anchor {anchor_id} is not at word {index}")
+    return prepared
 
 
 def build_file(epub: str | Path, draft: str | Path, out: str | Path) -> BuildResult:

@@ -12,7 +12,7 @@ from tests.scripted import Script
 from tests.webapp import WebApp, start_web_app
 
 READY = "() => { try { return !!view && !!book; } catch (e) { return false; } }"   # the reader has drawn its view
-ASKED = "() => cp ? (cp.review ? cp.queue[cp.index].p : cp.section.prompts[cp.index]) : null"   # the question on show
+ASKED = "() => cp ? cp.section.prompts[cp.index] : null"   # the question on show
 
 
 def two_questions(reply: dict[str, Any], prompt: str) -> dict[str, Any]:

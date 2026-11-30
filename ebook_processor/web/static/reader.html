@@ -210,6 +210,7 @@ body.noting .np { display: block; }
 body.noting .shell { margin: 0 var(--np-w) 0 0; max-width: none; }
 .np a.btn { font: 12px/1 var(--mono); letter-spacing: 0.06em; text-transform: uppercase; border: 1px solid var(--ink); padding: 10px 13px; text-decoration: none; }
 @media (max-width: 900px) { body.noting { --np-w: 100vw; } body.noting .shell { margin: 0 auto; } .np { border-left: 0; } }
+::placeholder { color: var(--mute); opacity: 1; }   /* the hint in an empty field, readable as the other quiet text */
 </style>
 <script src="/static/base.js"></script>
 <script src="/static/settings.js"></script>
@@ -233,8 +234,7 @@ body.noting .shell { margin: 0 var(--np-w) 0 0; max-width: none; }
 <script>
 "use strict";
 const $ = (id) => document.getElementById(id);
-const { h, api } = App;                // base.js
-const put = (el, ...kids) => el.replaceChildren(...kids.flat(3).filter((k) => k != null && k !== false));
+const { h, api, put } = App;           // base.js
 const fmt = (n) => Number(n).toLocaleString("en");
 const stamp = () => { const d = new Date(); return new Date(d - d.getTimezoneOffset() * 60000).toISOString().slice(0, 19); };   // local time: Practice counts in local days
 const MODES = [["page", "Page"], ["scroll", "Scroll"], ["rsvp", "RSVP"]];
@@ -254,7 +254,7 @@ let placed = null;                    // side reader: the place "Continue here" 
 const chapters = new Map();           // chapter index -> { html, words, flags, markers, skip, stops }
 let mode = "page", pos = { chapter: 0, word: 0 };
 let handled = new Set();              // sections whose checkpoint is behind the reader on this pass
-let cp = null;                        // the open checkpoint: { section, index, revealed, missed, text, review }
+let cp = null;                        // the open checkpoint: { section, index, revealed, missed, text }
 let cpClosed = 0;                     // when the last checkpoint closed: a quick second press of 1, 2 or 3 does not change the view
 let reread = null;                    // { section, back: mode to return to }
 let behind = new Set();               // ephemeral questions behind the reader on this pass, as `handled` is for checkpoints
@@ -885,7 +885,7 @@ function rsvpView() {
 
 /* ---------- checkpoints ---------- */
 function persistCp() {
-  if (!cp || cp.review) return;
+  if (!cp) return;
   S.active_checkpoint = { id: cp.section.checkpoint, prompt_index: cp.index, resume: cp.resume, ...(cp.all ? { x_all: true } : {}) };
   save(true);
 }
@@ -903,9 +903,9 @@ let cpAsk = null;                       // the place to answer a question the ap
 function drawCp() {
   stage.querySelector(".cp")?.remove();
   if (!cp) return;
-  const item = cp.review ? cp.queue[cp.index] : { s: cp.section, p: cp.section.prompts[cp.index] };
-  if (!item || !item.p) return closeCp();
-  const { s, p } = item, total = cp.review ? cp.queue.length : s.prompts.length, first = S.grades[p.id];
+  const s = cp.section, p = s.prompts[cp.index];
+  if (!p) return closeCp();
+  const total = s.prompts.length, first = S.grades[p.id];
   if (cp.help) {                        // "Help me recall": a short prompt first, then back to the same question
     const it = cp.help.items[cp.help.index], graded2 = QForms.form(it) !== "open", answered = graded2 ? !!cp.help.given : cp.help.revealed;
     const last = cp.help.index >= cp.help.items.length - 1;
@@ -929,29 +929,28 @@ function drawCp() {
     else (stage.querySelector("#cp-more") || stage.querySelector("#cp-help-reveal") || stage.querySelector("#cp-back"))?.focus();
     return;
   }
-  const helps = !first && !cp.review ? helpFor(p) : [];
+  const helps = !first ? helpFor(p) : [];
   const helpLink = helps.length ? h("button", { class: "link", id: "cp-help", title: "A short prompt about what this question builds on, then back to it", onclick: () => {
     cp.help = { items: helps, index: 0 };
     if (!S.x_helped[p.id]) { S.x_helped[p.id] = stamp(); save(); }
     drawCp();
-  } }, "Help me recall") : !first && !cp.review && p.reasoning
+  } }, "Help me recall") : !first && p.reasoning
     ? h("span", { class: "m mute", id: "cp-no-help" }, "There is no recall prompt for this question.") : null;
   const number = book.sections.filter((x) => x.prompts.length).indexOf(s) + 1;
   const box = h("textarea", { placeholder: "Type what you recall, if you like. It is kept with your grade.", "aria-label": "Your recall", value: cp.text, oninput: () => { cp.text = box.value; } });
   const skips = h("span", { class: "row" },
     h("button", { class: "link", onclick: () => advance("skipped") }, "Skip question"),
-    cp.review ? h("button", { class: "link", onclick: closeCp }, "Stop reviewing") : h("button", { class: "link", onclick: closeCp }, "Skip checkpoint"));
+    h("button", { class: "link", onclick: closeCp }, "Skip checkpoint"));
   let body;
-  const others = !cp.review && !cp.all && s.prompts.some((q) => q !== p && S.grades[q.id]);
+  const others = !cp.all && s.prompts.some((q) => q !== p && S.grades[q.id]);
   const graded = QForms.form(p) !== "open";
   cpAsk = null;
   if (graded && !cp.given) {            // a form the app grades: one try, graded at once
     cpAsk = QForms.ask(p, (given) => {
       cp.given = given;
       const at = cp.givenAt = stamp(), grade = given.correct ? "correct" : "incorrect";
-      S.x_attempts.push({ id: p.id, at, grade, text: given.text, where: cp.review ? "review" : "read" });
+      S.x_attempts.push({ id: p.id, at, grade, text: given.text, where: "read" });
       if (!S.grades[p.id]) S.grades[p.id] = { first: grade, at };
-      if (cp.review && given.correct) S.x_cleared[p.id] = at;
       save(); drawCp();
     }, cp.order);
     cp.order = cpAsk.order;
@@ -962,7 +961,6 @@ function drawCp() {
       const mine = S.x_attempts.find((a) => a.id === p.id && a.at === cp.givenAt);
       if (mine) { mine.grade = "correct"; mine.overruled = true; }
       if (S.grades[p.id] && S.grades[p.id].at === cp.givenAt) S.grades[p.id].first = "correct";
-      if (cp.review) S.x_cleared[p.id] = cp.givenAt;
       cp.given = { ...cp.given, correct: true, overruled: true }; save(); drawCp();
     };
     body = [QForms.verdict(p, cp.given),
@@ -970,7 +968,7 @@ function drawCp() {
       first && first.at !== cp.givenAt ? h("p", { class: "note" }, `Your first grade for this question stays as it is: ${first.first}.`) : null,
       h("div", { class: "acts" },
         !cp.given.correct ? h("span", { class: "row" }, h("span", { class: "m" }, "Reread the section in"),
-          h("span", { class: "seg" }, MODES.map(([k, t]) => h("button", { class: k === (cp.review ? mode : cp.resume.mode) ? "primary" : "", onclick: () => startReread(s, k) }, t)))) : h("span", {}),
+          h("span", { class: "seg" }, MODES.map(([k, t]) => h("button", { class: k === cp.resume.mode ? "primary" : "", onclick: () => startReread(s, k) }, t)))) : h("span", {}),
         h("span", { class: "row" },
           editLink(p),
           !cp.given.correct && QForms.form(p) === "cloze" ? h("button", { class: "link", id: "cp-right", onclick: overrule }, "I was right") : null,
@@ -991,7 +989,7 @@ function drawCp() {
       h("button", { class: "primary", onclick: () => advance("correct") }, "Correct", h("kbd", {}, "c or 2")),
       h("button", { class: "primary", onclick: () => advance("incorrect") }, "Incorrect", h("kbd", {}, "x or 1"))), h("span", { class: "row" }, editLink(p), skips))];
   stage.append(h("div", { class: "cp", role: "dialog", "aria-label": "Checkpoint" }, h("div", { class: "in" },
-    h("div", { class: "head" }, h("span", { class: "m" }, cp.review ? "Review / " + s.label : `Checkpoint ${number} / ${s.label}`), h("span", { class: "m" }, `Question ${cp.index + 1} of ${total}` + (p.hq ? " / from your highlight" : "") + ((p.earlier || []).length ? " / draws on earlier reading" : ""))),
+    h("div", { class: "head" }, h("span", { class: "m" }, `Checkpoint ${number} / ${s.label}`), h("span", { class: "m" }, `Question ${cp.index + 1} of ${total}` + (p.hq ? " / from your highlight" : "") + ((p.earlier || []).length ? " / draws on earlier reading" : ""))),
     graded ? h("span", { class: "m kind" }, QForms.label(p) + (QForms.form(p) === "truefalse" ? "?" : "")) : null,
     h("h1", {}, QForms.heading(p, graded && !!cp.given)), body)));
   if (cpAsk && QForms.form(p) === "cloze") cpAsk.focus();
@@ -999,15 +997,14 @@ function drawCp() {
   else (stage.querySelector(".cp textarea") || stage.querySelector("#cp-next") || stage.querySelector(".cp button.primary"))?.focus();
   function advance(grade) {
     const at = stamp();
-    S.x_attempts.push({ id: p.id, at, grade, text: cp.text, where: cp.review ? "review" : "read" });
+    S.x_attempts.push({ id: p.id, at, grade, text: cp.text, where: "read" });
     if (grade !== "skipped" && !S.grades[p.id]) S.grades[p.id] = { first: grade, at };
-    if (cp.review && grade === "correct") S.x_cleared[p.id] = at;
     if (grade === "incorrect") { cp.missed = true; save(); return drawCp(); }
     next();
   }
   function next() {
     cp.index++;
-    if (!cp.review && !cp.all) while (cp.index < total && S.grades[s.prompts[cp.index].id]) cp.index++;   // only what is not answered yet
+    if (!cp.all) while (cp.index < total && S.grades[s.prompts[cp.index].id]) cp.index++;   // only what is not answered yet
     cp.revealed = false; cp.missed = false; cp.text = ""; cp.given = null; cp.order = null; cp.help = null;
     if (cp.index >= total) return closeCp();
     persistCp(); drawCp();
@@ -1016,7 +1013,7 @@ function drawCp() {
 async function closeCp() {
   const was = cp; cp = null; cpClosed = Date.now();
   stage.querySelector(".cp")?.remove();
-  if (was && !was.review) {
+  if (was) {
     handled.add(was.section.id); delete S.active_checkpoint;
     if (was.resume.mode !== mode || was.resume.chapter !== pos.chapter) { mode = was.resume.mode; pos = { chapter: was.resume.chapter, word: was.resume.word }; await render(); handled.add(was.section.id); }
     else if (mode === "rsvp") { pos.word = was.resume.word; await render(); handled.add(was.section.id); }
@@ -1025,12 +1022,12 @@ async function closeCp() {
   } else await render();
   refreshPreviews();                  // what was answered is no longer previewed
   save(true); drawFoot(); setTimeout(refreshPractice, 600);
-  if (was && !was.review && !reread) offerNote(was.section);
+  if (was && !reread) offerNote(was.section);
 }
 async function startReread(section, m) {
   const was = cp; cp = null; cpClosed = Date.now(); stage.querySelector(".cp")?.remove();
   reread = { section, held: was };
-  if (!was.review) { S.active_checkpoint = { id: section.checkpoint, prompt_index: was.index, resume: was.resume, ...(was.all ? { x_all: true } : {}), reread: { mode: m, chapter: section.chapter, word: section.start } }; }
+  S.active_checkpoint = { id: section.checkpoint, prompt_index: was.index, resume: was.resume, ...(was.all ? { x_all: true } : {}), reread: { mode: m, chapter: section.chapter, word: section.start } };
   mode = m; pos = { chapter: section.chapter, word: section.start };
   await render(); save(true);
 }
@@ -1039,7 +1036,6 @@ async function endReread() {
   const { section, held } = reread; reread = null;
   if (view && view.stop) view.stop();
   if (S.active_checkpoint) delete S.active_checkpoint.reread;
-  if (held.review) { await render(); cp = { ...held, revealed: false, missed: false, text: "", given: null, order: null }; return drawCp(); }
   mode = held.resume.mode; pos = { chapter: held.resume.chapter, word: held.resume.word };
   await render();
   cp = { section, index: held.index, all: !!held.all, revealed: false, missed: false, text: "", resume: held.resume };   // the same question, answer hidden
@@ -1253,9 +1249,7 @@ async function questionChanged(change) {
   }
   syncPrompts();
   if (cp) {
-    const list = cp.review ? cp.queue : cp.section.prompts;
-    if (cp.review) cp.queue = cp.queue.map((it) => ({ s: it.s, p: it.s.prompts.find((p) => p.id === it.p.id) })).filter((it) => it.p);
-    if (cp.index >= (cp.review ? cp.queue : list).length) return closeCp();
+    if (cp.index >= cp.section.prompts.length) return closeCp();
     drawCp();
   }
   refreshPreviews(); drawFoot(); save();
@@ -1377,7 +1371,7 @@ function marks() {                    // this chapter's highlights and notes, an
       here ? h("button", { onclick: () => editTarget("Note on " + here.label, { on: "section", section: here.id }) }, "This section") : null,
       h("button", { onclick: () => editTarget("Note on the book", { on: "book" }) }, "The book"),
       h("a", { class: "m", href: "/#/notebook/" + ID, style: "margin-left:auto" }, "Open the notebook"), h("a", { class: "m", href: "/#/notes" }, "All notes")),
-    h("p", { class: "mute", style: "margin:0 0 6px" }, "Select text and press h to highlight it, n to add a note. With nothing selected, n notes the paragraph under the pointer."),
+    h("p", { class: "mute", style: "margin:0 0 6px" }, "Select text and press h to highlight it, n to add a note, q to ask for a question about it, i to start an idea note from it. With nothing selected, n notes the paragraph under the pointer."),
     h("div", { class: "marks" }, rows.length ? rows.map(({ w, x, n }) => h("a", { ...place(pos.chapter, w, () => x ? editItem(x) : editTarget("Note on this paragraph", { on: "place", chapter: n.chapter, word: n.word })) },
       x ? h("q", {}, x.text.length > 220 ? x.text.slice(0, 220) + " …" : x.text) : null, h("small", {}, x ? x.note : n.text))) : h("p", { class: "empty" }, "Nothing marked in this chapter yet."))]);
   ($("d-body").querySelector(".marks a") || $("d-body").querySelector("button"))?.focus();   // the keyboard goes into the panel
@@ -1540,7 +1534,7 @@ addEventListener("keydown", (e) => {
     return;
   }
   if (cp) {
-    const asked = cp.review ? (cp.queue[cp.index] || {}).p : cp.section.prompts[cp.index];
+    const asked = cp.section.prompts[cp.index];
     if (asked && QForms.form(asked) !== "open") {   // a question the app grades has keys of its own
       if (typing || e.ctrlKey || e.metaKey || e.altKey) return;
       if (cpAsk && !cp.given) { if (cpAsk.key(e)) e.preventDefault(); return; }

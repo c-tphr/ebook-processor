@@ -142,3 +142,11 @@ def test_java_that_is_not_there_is_said_plainly(case, tmp_path, monkeypatch):
         (tmp_path / "jdk" / "bin").mkdir(parents=True)
         (tmp_path / "jdk" / "bin" / "java.exe").write_text("", encoding="utf-8")
         assert epubcheck.find_java().endswith("java.exe")                          # Windows names it so
+
+
+def test_the_systems_own_words_go_to_the_log_not_the_sentence(capsys):
+    with pytest.raises(sources.SourceError) as caught:
+        sources.fetch_page("http://127.0.0.1:9/page")     # nothing listens there
+    assert str(caught.value).startswith("The address could not be reached") and "(" not in str(caught.value)
+    assert "http://127.0.0.1:9/page:" in capsys.readouterr().err
+

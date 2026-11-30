@@ -6,6 +6,8 @@
      App.api(path, options)       a request to /api, with the header that says it comes from the app's own page.
                                   `options.json` is sent as JSON. An answer that is an error is thrown, with the
                                   app's message, its `status` and its `data`.
+     App.put(el, ...kids)         put these children in place of the element's own; arrays are flattened, and null
+                                  and false are left out.
      App.notice(text, options)    a quiet notice at the edge of the window, in place of an alert: what failed, or
                                   what was done. `options`: `label` and `action` (a button), `bad` (a refusal or a
                                   failure), `at` (its place: a notice replaces the one of the same place, so two of
@@ -56,5 +58,6 @@ window.App = (() => {
     timers.set(at, setTimeout(() => box.remove(), options.ms || (options.action ? 15000 : options.bad ? 8000 : 4000)));
     return box;
   }
-  return { h, api, notice };
+  const put = (el, ...kids) => el.replaceChildren(...kids.flat(Infinity).filter((k) => k != null && k !== false));
+  return { h, api, put, notice };
 })();

@@ -12,6 +12,7 @@ import binascii
 import functools
 import hashlib
 import re
+import sys
 import urllib.parse
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -108,6 +109,8 @@ def fetch_page(url: str) -> Page:
             raise SourceError("There is no page at this address (the site answered " + str(exc.status) + ").") from exc
         if exc.reason == "scheme":
             raise SourceError("Give a web address that begins with http:// or https://.") from exc
+        if exc.detail:  # the system's own words are for the log (the app's output or the terminal), not the page
+            print(f"{url}: {exc.detail}", file=sys.stderr, flush=True)
         text = str(exc)
         raise SourceError(text[:1].upper() + text[1:] + ("" if exc.reason in ("timeout", "unreachable") else f". {SAVE_IT}")) from exc
     path = urllib.parse.urlsplit(got.url).path.lower()

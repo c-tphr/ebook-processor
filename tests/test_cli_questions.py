@@ -487,8 +487,10 @@ def test_a_check_prints_its_verdict_and_removes_nothing(make_kit, capsys, where)
     assert kit.q("show", "c0002-p1") == 0
     out = capsys.readouterr().out
     assert "  You had it checked, and the check objects (the answer says something its section does not): The answer adds a detail.\n" in out
+    capsys.readouterr()
     with pytest.raises(REFUSED, match="no such question"):
         kit.q("check", "c0099-p1")
+    assert "Checking" not in capsys.readouterr().err     # an id the book does not have is said first (E4)
 
 
 @pytest.mark.parametrize("where", WHERE)

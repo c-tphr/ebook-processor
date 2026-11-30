@@ -912,6 +912,7 @@ def cmd_restart(args: argparse.Namespace) -> int:
 def cmd_check(args: argparse.Namespace) -> int:
     _practice_id(args.id, "checked")
     with opened(args) as book:
+        book.question(args.id)  # an id the book does not have is said before anything else is printed
         note(f"Checking {args.id} ...")
         shown = book.check(args.id)
     verdict = shown.get("verdict") or {}

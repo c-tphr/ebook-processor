@@ -605,7 +605,7 @@ function mount(root, options) {
       await loadEditor();
     } catch (e) {
       if (dead) return;
-      shell.replaceChildren(el("p", { class: "nt-err", role: "alert" }, e.message), opts.close ? el("p", {}, el("button", { type: "button", onclick: () => opts.close() }, "Close")) : null);
+      shell.replaceChildren(...[el("p", { class: "nt-err", role: "alert" }, e.message), opts.close ? el("p", {}, el("button", { type: "button", onclick: () => opts.close() }, "Close")) : null].filter(Boolean));
       if (e.status === 404 && opts.onMissing) opts.onMissing();
       return;
     }

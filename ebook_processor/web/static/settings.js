@@ -73,7 +73,29 @@ if (channel) channel.onmessage = (e) => {
   if (e.data.practice) return tellPractice(e.data.practice);
   if (typeof e.data.key === "string") take(e.data.key, e.data.value);
 };
-const ready = api("/settings").then((stored) => { Object.assign(values, stored); applyTheme(); return values; }).catch(() => values);
+// The values a page can show. A stored value of a known name outside them (written by hand, or by another version)
+// is dropped for its default when the settings are read, so that no page breaks on it. The file is not changed.
+const ONE_OF = {
+  theme: ["system", "light", "dark"], face: ["serif", "sans"], measure: ["narrow", "medium", "wide"], read_mode: ["page", "scroll", "rsvp"],
+  read_checks: ["all", "fewer", "off"], hq_review: ["later", "wait", "toast", "auto"], nb_side: ["left", "right"], nb_view: ["scroll", "page"],
+  own_passage: ["section", "pick", "model_review", "model"], promote_kind: ["keep", "rewrite", "ask"],
+  add_density: ["short", "medium", "long"], add_ephemeral: EPHEMERAL.map(([k]) => k),
+};
+const BETWEEN = { size: [14, 30], leading: [1, 3], nb_split: [0.05, 0.95], add_max_questions: [1, 8], add_jobs: [1, 8], add_rounds: [0, 3] };
+const YES_NO = ["read_preview", "nb_beside", "steer_confirm", "add_epubcheck", "add_preview"];
+const TEXTS = ["steer_about", "steer_style", "add_kind", "add_content", "add_model", "add_checker_model", "add_effort", "add_forms", "add_ephemeral_forms"];
+function fits(key, value) {
+  if (key in ONE_OF) return ONE_OF[key].includes(value);
+  if (key in BETWEEN) { const n = typeof value === "string" && value.trim() ? Number(value) : value; return typeof n === "number" && n >= BETWEEN[key][0] && n <= BETWEEN[key][1]; }
+  if (YES_NO.includes(key)) return typeof value === "boolean";
+  if (TEXTS.includes(key)) return typeof value === "string";
+  return true;                          // a name this page does not know is left as it is
+}
+const usable = (stored) => Object.fromEntries(Object.entries(stored || {}).filter(([k, v]) => v == null || fits(k, v)));
+const ready = api("/settings").then((stored) => {
+  for (const k of Object.keys(stored || {})) if (!fits(k, stored[k]) && k in DEFAULTS) values[k] = DEFAULTS[k];
+  Object.assign(values, usable(stored)); applyTheme(); return values;
+}).catch(() => values);
 let infoPromise = null;
 const info = () => (infoPromise = infoPromise || api("/info").catch((e) => { infoPromise = null; throw e; }));
 const runDefaults = () => Object.fromEntries(RUN_KEYS.map((k) => [k, values["add_" + k]]));
@@ -390,7 +412,8 @@ const DRAW = {
       row("After asking for a question on a highlight", choice("hq_review", [["later", "Review later"], ["wait", "Wait for it"], ["toast", "Tell me quietly"], ["auto", "Accept it"]]),
         "Review later: you read on, and the proposal waits in the notebook. Wait for it: a panel opens and shows the proposal when it is written. Tell me quietly: a small notice appears when it is ready; press it to review, or leave it for the notebook. Accept it: the question is checked and accepted without asking you, and asked at the end of the section; one that fails its check waits in the notebook."),
       el("h4", {}, "Keys"),
-      el("p", { style: "margin:12px 0 0;max-width:62ch" }, "← → turn pages or step sentences. Space plays RSVP. 1 2 3 change the view. c opens the contents, / searches. With text selected, h highlights it, n adds a note and q asks for a question about it; with nothing selected, n notes the paragraph under the pointer.")];
+      el("p", { style: "margin:12px 0 0;max-width:62ch" }, "← → turn pages or step sentences. Space plays RSVP. 1 2 3 change the view. c opens the contents, / searches. With text selected, h highlights it, n adds a note, q asks for a question about it and i starts an idea note from it; with nothing selected, n notes the paragraph under the pointer."),
+      el("p", { style: "margin:8px 0 0;max-width:62ch" }, "At a checkpoint: Ctrl + Enter reveals the answer; c or 2 grades it correct, x or 1 incorrect; Enter goes on. In Practice: 1 or x is Forgot, 2 or c is Remembered, u takes the last answer back.")];
   },
   async notebook() {
     return [el("h3", {}, "Notebook"),

@@ -327,6 +327,7 @@ body.dragging { cursor: col-resize; user-select: none; } body.dragging .side ifr
   .run { grid-template-columns: minmax(0, 1fr) auto; } .run .d { display: none; } .run .sub { grid-column: 1; } .run .btn, .run .lab { grid-column: 2; } .run .prog { grid-column: 1 / -1; }
   .reg::before, .reg::after { display: none; }
 }
+::placeholder { color: var(--mute); opacity: 1; }   /* the hint in an empty field, readable as the other quiet text */
 </style>
 <script src="/static/base.js"></script>
 <script src="/static/settings.js"></script>
@@ -349,7 +350,7 @@ body.dragging { cursor: col-resize; user-select: none; } body.dragging .side ifr
 /* global showGraph, showProcess */
 "use strict";
 const $ = (id) => document.getElementById(id);
-const { h, api } = App;                // base.js
+const { h, api, put } = App;           // base.js
 const failed = (e) => App.notice(e.message, { bad: true });   // a refusal or a failure, in place of an alert
 // A request the app did not answer at all (it is being started again, or the computer woke up): a line says so above
 // `el`, what is drawn stays, and the caller asks again. An answer that is an error is the caller's to show.
@@ -364,10 +365,9 @@ function lost(e, el) {
 const found = () => { const line = $("lost"); if (line) line.remove(); };
 // A plain click on a link the page follows itself; with a modifier key the browser follows its address.
 const plainClick = (e) => { if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button > 0) return false; e.preventDefault(); return true; };
-const put = (el, ...kids) => el.replaceChildren(...kids.flat(Infinity).filter((k) => k != null && k !== false));
 const fmt = (n) => Number(n).toLocaleString("en");
 const kv = (key, value) => h("div", { class: "kv" }, h("span", {}, key), h("i"), h("b", {}, value));
-const day = (iso) => new Date(iso).toISOString().slice(0, 10);
+const day = (iso) => { const d = new Date(iso); return [d.getFullYear(), String(d.getMonth() + 1).padStart(2, "0"), String(d.getDate()).padStart(2, "0")].join("-"); };   // the local day
 const band = (title, ...kids) => h("section", { class: "band" }, h("h2", {}, title), h("div", {}, kids));
 const STATUS = { queued: "Waiting", running: "Working", done: "Finished", failed: "Failed", stopped: "Stopped", asking: "Waiting for you", tried: "Waiting for you" };
 const STATUS_LAB = { queued: "lab", running: "lab blue", done: "lab inv", failed: "lab", stopped: "lab", asking: "lab blue", tried: "lab blue" };
@@ -386,10 +386,20 @@ let info = null, timer = null, view = { removed: new Set(), saved: new Set(), fi
 const TITLE = "ebook-processor";
 const titled = (name) => { document.title = name ? `${name} / ${TITLE}` : TITLE; };
 const VIEWS = { graph: "Graph", ask: "Ask", revisit: "Revisit", timeline: "Timeline", trash: "Trash", process: "Process", new: "New note" };
+// A view that shows a state which can change elsewhere (a command, another tab) looks again when its tab comes
+// back into view: at most once in two seconds, and never while something is being typed in it.
+let viewRefresh = null, refreshedAt = 0;
+function refreshView() {
+  if (!viewRefresh || document.visibilityState === "hidden" || Date.now() - refreshedAt < 2000) return;
+  if (document.querySelector("#app textarea, #app [data-open], #app input[type=text]:focus")) return;
+  refreshedAt = Date.now(); clearTimeout(timer); viewRefresh();
+}
+document.addEventListener("visibilitychange", refreshView);
+window.addEventListener("focus", refreshView);
 function route(e) {
   // a change of view moves the keyboard to the top of the page; a view that sets its own focus does so after this
   if (e) $("app").focus({ preventScroll: true });
-  clearTimeout(timer); $("sticky").classList.remove("on"); sideClose(); addForm = nbReload = practiceReload = notesReload = null; window.scrollTo(0, 0);
+  clearTimeout(timer); viewRefresh = null; $("sticky").classList.remove("on"); sideClose(); addForm = nbReload = practiceReload = notesReload = null; window.scrollTo(0, 0);
   if (noteView) { noteView.destroy(); noteView = null; }
   if (viewStop) { viewStop(); viewStop = null; }
   const notes = location.hash.match(/^#\/notes(?:\/([^?]*))?(?:\?(.*))?$/);
@@ -445,7 +455,7 @@ function estimateText(e) {              // e: what /api/estimate gives
   // The maximum is a cap: `ceiling` is what it allows, and moves with every value of it. The estimate stops rising
   // once the cap is above what sections of this length are usually given (`usual`), and the page says so.
   const room = e.usual < e.max_questions;
-  return [h("div", {}, h("b", {}, `About ${span(e.questions)} questions`), ` at ${span(e.sections)} checkpoints, from ${fmt(e.words)} words.`),
+  return [h("div", {}, h("b", {}, `About ${span(e.questions)} questions`), ` at ${span(e.sections)} checkpoints, from ${fmt(e.words)} words in the chapters.`),
     h("small", { id: "estimate-most" }, `Your maximum of ${e.max_questions} at a checkpoint allows up to ${fmt(e.ceiling)}.`
       + (room ? ` For sections of this length the model seldom writes more than about ${e.usual} at a checkpoint${e.steered ? "" : ", unless a section bears on what you want from the book"}, so a higher maximum changes the estimate little.` : "")),
     h("small", {}, "The model decides both numbers within your limits: more questions for a long or dense section and for one that bears on what you want from the book."
@@ -847,6 +857,7 @@ function showLibrary() {
     if (jobs.some((j) => j.status === "queued" || j.status === "running")) timer = setTimeout(refresh, 2500);
   }
   window.libraryLook = refresh;           // for the tests: one more look at the list, as the page takes during a run
+  viewRefresh = refresh;
   refresh();
 }
 const fromOf = (o) => (!o ? "" : o.site || (o.url ? new URL(o.url).hostname : SOURCE_NAMES[o.format] || ""));   // where an article came from, in a word or two
@@ -1625,7 +1636,7 @@ async function showRun(id) {
         kv("Kind", kindOf(job)),
         job.origin && job.origin.url ? kv("From", h("a", { href: job.origin.url, target: "_blank", rel: "noopener noreferrer", title: "Open the original" }, fromOf(job.origin))) : null,
         job.origin && job.origin.fetched ? kv("Fetched", day(job.origin.fetched)) : null,
-        kv("File", job.origin && job.origin.original ? `${job.origin.original} (read as ${job.file})` : job.file), kv("Words", fmt(job.words)),
+        kv("File", job.origin && job.origin.original ? `${job.origin.original} (read as ${job.file})` : job.file), kv("Words in the whole file", fmt(job.words)),
         s.min_words ? kv("Section length", `${fmt(s.min_words)}–${fmt(s.max_words)}`) : null,
         kv("Added", day(job.created)),
         job.reading ? [kv("Read", `${Math.round(100 * job.reading.progress)}%`),
@@ -1667,13 +1678,16 @@ async function showRun(id) {
   const go = async (path, body, method = "POST") => {
     try { await api(`/jobs/${id}${path}`, { method, json: body }); }
     catch (e) { failed(e); return; }
+    try { sessionStorage.removeItem("reading:" + id); } catch (e) { /* no storage */ }   // what was typed there is sent
     clearTimeout(timer); lastStatus = null; poll();
   };
   const fieldOf = (label, control, hint) => h("div", { class: "field" }, h("span", { class: "m" }, label), control, hint ? h("small", {}, hint) : null);
-  function trialPick(label, send) {     // a chapter to try, and the button that tries it
+  function trialPick(label, send, another) {   // a chapter to try, and the button that tries it
     const chapters = (job.chapters || []).filter((c) => c.words >= 100);
     if (!chapters.length) return null;
-    const sel = chapterSelect(chapters, (job.trial || {}).doc);
+    // "Try another chapter" starts with the chapter after the one tried; elsewhere with the one tried
+    const tried = (job.trial || {}).doc, at = chapters.findIndex((c) => c.index === tried);
+    const sel = chapterSelect(chapters, another && at >= 0 ? chapters[(at + 1) % chapters.length].index : tried);
     sel.style.maxWidth = "32ch";
     return h("span", { class: "row", style: "flex-wrap:nowrap" }, h("button", { type: "button", style: "white-space:nowrap", onclick: () => send(+sel.value) }, label), sel);
   }
@@ -1686,6 +1700,19 @@ async function showRun(id) {
     const feedback = h("textarea", { "aria-label": "What should change", style: "min-height:72px", placeholder: "Anything it got wrong or left out. For example: I care about the method, not the history; do not favour chapter 2." });
     const mine = () => ({ focus: focus.value, style: style.value, chapters: ticks.filter(([, box]) => box.checked).map(([doc]) => doc), answers: answers.map((a) => a.value) });
     const confirm_ = (next, doc) => go("/reading", { action: "confirm", ...mine(), next, doc });
+    // What is typed here is kept for this tab until it is sent, so that a reload does not lose it; it belongs to
+    // this reading of the wishes only.
+    const KEPT = "reading:" + id, as = [r.focus, r.style];
+    try {
+      const was = JSON.parse(sessionStorage.getItem(KEPT) || "null");
+      if (was && was.as && was.as[0] === as[0] && was.as[1] === as[1]) {
+        focus.value = was.focus; style.value = was.style; feedback.value = was.feedback || "";
+        for (const [doc, box] of ticks) box.checked = (was.chapters || []).includes(doc);
+        answers.forEach((a, n) => { a.value = (was.answers || [])[n] || ""; });
+      }
+    } catch (e) { /* no storage, or nothing kept */ }
+    const keep = () => { try { sessionStorage.setItem(KEPT, JSON.stringify({ as, ...mine(), feedback: feedback.value })); } catch (e) { /* not kept */ } };
+    for (const field of [focus, style, feedback, ...answers, ...ticks.map(([, box]) => box)]) field.addEventListener(field.type === "checkbox" ? "change" : "input", keep);
     put(body, band("How your wishes were read",
       h("div", { class: "want" },
         h("p", { class: "lede" }, "The model read what you want from this book, with a look at how each chapter opens. This is what the question writers will be told, word for word: they do not see your own words. Correct it here, or tell the model what to change and have it read again."),
@@ -1736,7 +1763,7 @@ async function showRun(id) {
         h("div", { class: "want" },
           h("div", { class: "row" }, h("button", { class: "primary", type: "button", id: "go-whole", onclick: () => go("/next", { next: "whole" }) }, "Process the whole book"),
             h("span", { class: "mute", style: "font-size:14px" }, "This chapter is kept as it is.")),
-          h("div", { style: "margin-top:26px" }, trialPick("Try another chapter", (doc) => go("/next", { next: "trial", doc }))),
+          h("div", { style: "margin-top:26px" }, trialPick("Try another chapter", (doc) => go("/next", { next: "trial", doc }), true)),
           h("div", { style: "margin-top:26px" }, fieldOf("Or change what you want from this book", w.box,
             "The chapter is then written again with the new wishes" + (AppSettings.values.steer_confirm === false ? "." : ", after you have confirmed how they were read.") + " To change how you like questions for every book, use Settings first.")),
           h("div", { class: "row", style: "margin-top:10px" }, h("button", { type: "button", id: "retry", onclick: () => go("/steer", w.read(), "PUT") }, "Try this chapter again")))));
@@ -1770,7 +1797,23 @@ async function showRun(id) {
     catch (e) { put(body, h("p", { class: "msg err" }, e.message)); return; }
     view.saved = new Set(review.sections.flatMap((s) => s.questions.filter((q) => q.removed).map((q) => q.id)));
     view.removed = new Set(view.saved); view.filter = "all";
+    takeTicks(new Set(review.sections.flatMap((s) => s.questions.map((q) => q.id))));
     drawDone();
+  }
+  // Ticks not yet in the files are kept for this tab (sessionStorage), so that they are still there, with the bar,
+  // when you come back to the book's page. A rebuild and "Undo changes" end them.
+  const TICKS = "removed:" + id;
+  function keepTicks() {
+    const out = [...view.removed].filter((x) => !view.saved.has(x)), back = [...view.saved].filter((x) => !view.removed.has(x));
+    try { if (out.length || back.length) sessionStorage.setItem(TICKS, JSON.stringify({ out, back })); else sessionStorage.removeItem(TICKS); }
+    catch (e) { /* no storage: the ticks last as long as the page */ }
+  }
+  function takeTicks(known) {
+    let kept = null;
+    try { kept = JSON.parse(sessionStorage.getItem(TICKS) || "null"); } catch (e) { return; }
+    if (!kept) return;
+    for (const x of kept.out || []) if (known.has(x)) view.removed.add(x);
+    for (const x of kept.back || []) if (known.has(x)) view.removed.delete(x);
   }
   function bookMap() {
     const map = h("div", { class: "map", role: "img", "aria-label": "The book: each block is a section, each square a question" });
@@ -1919,15 +1962,17 @@ async function showRun(id) {
   function drawSticky() {
     const changed = [...view.removed].filter((x) => !view.saved.has(x)).length + [...view.saved].filter((x) => !view.removed.has(x)).length;
     $("sticky").classList.toggle("on", changed > 0);
+    keepTicks();
     $("sticky-text").textContent = `${changed} change${changed === 1 ? "" : "s"} not yet in the files / ${view.removed.size} question${view.removed.size === 1 ? "" : "s"} removed`;
     $("sticky-reset").onclick = () => { view.removed = new Set(view.saved); drawDone(); };
     $("sticky-go").onclick = async () => {
       $("sticky-go").disabled = true; $("sticky-go").textContent = "Rebuilding";
-      try { job = await api(`/jobs/${id}/rebuild`, { method: "POST", json: { removed: [...view.removed] } }); drawHead(); await loadReview(); }
+      try { job = await api(`/jobs/${id}/rebuild`, { method: "POST", json: { removed: [...view.removed] } }); view.saved = new Set(view.removed); keepTicks(); drawHead(); await loadReview(); }
       catch (e) { failed(e); }
       $("sticky-go").disabled = false; $("sticky-go").textContent = "Rebuild files";
     };
   }
+  viewRefresh = poll;
   poll();
 }
 init();

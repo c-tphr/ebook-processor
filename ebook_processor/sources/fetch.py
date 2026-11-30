@@ -25,9 +25,9 @@ PICTURE_LIMIT, PICTURE_SECONDS = 5 * 1024 * 1024, 10
 class FetchError(Exception):
     """``status`` is the server's answer when there was one; ``reason`` names the other cases."""
 
-    def __init__(self, message: str, status: int | None = None, reason: str = "") -> None:
+    def __init__(self, message: str, status: int | None = None, reason: str = "", detail: str = "") -> None:
         super().__init__(message)
-        self.status, self.reason = status, reason
+        self.status, self.reason, self.detail = status, reason, detail  # detail: the system's own words, for the log
 
 
 @dataclass
@@ -165,4 +165,4 @@ def get(url: str, limit: int = PAGE_LIMIT, seconds: float = PAGE_SECONDS, public
         reason = getattr(exc, "reason", exc)
         if isinstance(reason, (TimeoutError, socket.timeout)):
             raise FetchError(f"the site did not answer in {seconds:g} seconds", reason="timeout") from exc
-        raise FetchError(f"the address could not be reached ({reason})", reason="unreachable") from exc
+        raise FetchError("the address could not be reached", reason="unreachable", detail=str(reason)) from exc

@@ -57,6 +57,9 @@ from .runs import Runs
 from .study import Study
 
 STATIC = Path(__file__).resolve().parent / "static"
+NOTHING_HERE = ('<!doctype html><meta charset="utf-8"><title>Nothing here / ebook-processor</title>'
+                '<body style="font:16px/1.5 system-ui,sans-serif;margin:40px">'
+                '<p>There is nothing at this address.</p><p><a href="/">Back to the library</a></p>')
 MAX_UPLOAD = 300 * 1024 * 1024
 ACTIVE = ("queued", "running")
 # The settings of a run that a request may give: the Add form's (the same list as RUN_KEYS in settings.js and in
@@ -186,10 +189,10 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
-    def send_page(self, name: str) -> None:
+    def send_page(self, name: str, status: HTTPStatus = HTTPStatus.OK) -> None:
         """One of the app's own pages, as it was when the app started (see ``make_server``)."""
         data = self.pages[name]
-        self.send_response(HTTPStatus.OK)
+        self.send_response(status)
         self.send_header("Content-Type", PAGES[name])
         self.send_header("Content-Length", str(len(data)))
         self.send_header("Cache-Control", "no-store")
@@ -336,6 +339,15 @@ class Handler(BaseHTTPRequestHandler):
     def do_PUT(self) -> None:
         self.dispatch("PUT")
 
+    def send_nothing_here(self) -> None:
+        body = NOTHING_HERE.encode("utf-8")
+        self.send_response(HTTPStatus.NOT_FOUND)
+        self.send_header("Content-Type", "text/html; charset=utf-8")
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+        self.wfile.write(body)
+
     # ---- routes
 
     def route(self, method: str, parts: list[str], query: dict[str, list[str]]) -> None:
@@ -343,12 +355,19 @@ class Handler(BaseHTTPRequestHandler):
         if method == "GET" and not parts:
             return self.send_page("index.html")
         if method == "GET" and len(parts) == 2 and parts[0] == "read":
-            jobs.get(parts[1])
+            try:
+                jobs.get(parts[1])
+            except UserError as exc:
+                if exc.status != HTTPStatus.NOT_FOUND:
+                    raise
+                return self.send_page("reader.html", HTTPStatus.NOT_FOUND)  # the page says the book is gone
             return self.send_page("reader.html")
         if method == "GET" and len(parts) == 2 and parts[0] == "static" and parts[1] in PAGES \
                 and not parts[1].endswith(".html"):
             return self.send_page(parts[1])
         if not parts or parts[0] != "api":
+            if method == "GET" and "text/html" in (self.headers.get("Accept") or ""):
+                return self.send_nothing_here()  # an address typed or followed in a browser
             raise ApiError(HTTPStatus.NOT_FOUND, "not found", code="no_route")
         # The cases stand by area. No two of them take the same request, so their order decides nothing.
         match (method, parts[1:]):

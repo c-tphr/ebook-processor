@@ -1,0 +1,113 @@
+"""Small defects and dead ends of the pages (E4): each test fails on the pages as they were before."""
+
+from __future__ import annotations
+
+import urllib.request
+from pathlib import Path
+
+import pytest
+from playwright.sync_api import Browser, Page, expect
+
+from tests.browser.helpers import App
+
+
+def test_a_bad_stored_setting_is_dropped_for_its_default(page: Page, book: App):
+    book.call("PUT", "/settings", json_body={"add_density": "tiny", "measure": "huge", "size": "large"})
+    page.goto(book.url + "/#/add")
+    page.locator("#app form").wait_for()
+    assert page.evaluate("() => [AppSettings.values.add_density, AppSettings.values.measure, AppSettings.values.size]") == [None, "medium", 19]
+    expect(page.locator("#app form .st-seg input[value=medium]")).to_be_checked()   # the form starts from the tool's own length
+
+
+@pytest.fixture
+def vault(book: App, tmp_path: Path) -> Path:
+    folder = tmp_path / "notes"
+    book.call("PUT", "/settings", json_body={"notes_folder": str(folder)})
+    return folder
+
+
+def test_the_page_of_a_note_that_is_not_there_says_so_without_null(page: Page, book: App, vault: Path):
+    page.goto(book.url + "/#/notes/nothing-here")
+    expect(page.locator("#app .nt-err")).to_be_visible()
+    assert "null" not in page.locator("#app").inner_text()
+
+
+def test_the_reader_of_a_book_that_is_gone_says_so(page: Page, book: App):
+    answer = page.goto(book.url + "/read/20260101-000000-nothing")
+    assert answer.status == 404
+    expect(page.locator("body")).to_contain_text("It is no longer in the library")
+    expect(page.get_by_role("link", name="Back to the library")).to_be_visible()
+    asked = urllib.request.Request(book.url + "/no/such/page", headers={"Accept": "text/html"})
+    try:
+        urllib.request.urlopen(asked)
+    except urllib.error.HTTPError as exc:
+        assert exc.code == 404 and exc.headers.get_content_type() == "text/html"
+        assert "There is nothing at this address." in exc.read().decode("utf-8")
+    else:
+        raise AssertionError("an unknown page was answered")
+
+
+def test_a_day_is_the_local_day(browser: Browser, book: App):
+    context = browser.new_context(timezone_id="Pacific/Auckland")
+    try:
+        far = context.new_page()
+        far.goto(book.url + "/#/")
+        far.wait_for_function("() => typeof day === 'function'")
+        assert far.evaluate("() => day('2026-11-29T19:00:00Z')") == "2026-11-30"   # 08:00 the next morning there
+    finally:
+        context.close()
+
+
+def test_ticks_not_yet_rebuilt_are_still_there_when_you_come_back(page: Page, book: App):
+    page.goto(f"{book.url}/#/run/{book.id}")
+    box = page.locator(".q input[type=checkbox]:not([disabled])").first
+    box.uncheck()
+    expect(page.locator("#sticky")).to_have_class("sticky on")
+    which = box.get_attribute("id")
+    page.goto(f"{book.url}/#/")
+    page.locator("#app h1").wait_for()
+    page.goto(f"{book.url}/#/run/{book.id}")
+    expect(page.locator("#" + which)).not_to_be_checked()
+    expect(page.locator("#sticky")).to_have_class("sticky on")
+    page.locator("#sticky-reset").click()                # Undo changes ends them
+    expect(page.locator("#" + which)).to_be_checked()
+    assert page.evaluate("(k) => sessionStorage.getItem(k)", f"removed:{book.id}") is None
+
+
+def test_the_library_looks_again_when_its_tab_comes_back_but_not_twice_at_once(page: Page, book: App):
+    page.goto(f"{book.url}/#/")
+    page.locator("#app h1").wait_for()
+    page.wait_for_timeout(2100)                          # the first look is more than two seconds ago
+    asked: list[str] = []
+    page.on("request", lambda r: asked.append(r.url) if r.url.endswith("/api/jobs") else None)
+    page.evaluate("() => { window.dispatchEvent(new Event('focus')); window.dispatchEvent(new Event('focus')); }")
+    for _ in range(50):
+        if asked:
+            break
+        page.wait_for_timeout(50)
+    page.wait_for_timeout(300)
+    assert len(asked) == 1
+
+
+def test_settings_names_every_key_and_the_notes_panel_names_q_and_i(page: Page, book: App):
+    page.goto(f"{book.url}/#/")
+    page.locator("#b-settings").click()
+    page.locator(".stg nav button", has_text="Reader").click()
+    keys = page.locator(".stg")
+    expect(keys).to_contain_text("i starts an idea note from it")
+    expect(keys).to_contain_text("At a checkpoint: Ctrl + Enter reveals the answer")
+    expect(keys).to_contain_text("Enter goes on")
+
+
+def test_a_placeholder_is_as_readable_as_the_other_quiet_text(page: Page, book: App):
+    page.goto(f"{book.url}/#/notes")
+    field = page.locator("#nz-q")
+    field.wait_for()
+    colours = field.evaluate("(f) => [getComputedStyle(f, '::placeholder').color, getComputedStyle(document.documentElement).getPropertyValue('--mute').trim()]")
+    probe = page.evaluate("(c) => { const d = document.createElement('i'); d.style.color = c; document.body.append(d); const v = getComputedStyle(d).color; d.remove(); return v; }", colours[1])
+    assert colours[0] == probe
+
+
+def test_each_word_count_says_what_it_counts(page: Page, book: App):
+    page.goto(f"{book.url}/#/run/{book.id}")
+    expect(page.locator(".kv", has_text="Words in the whole file")).to_have_count(1)

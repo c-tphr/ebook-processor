@@ -492,7 +492,7 @@ def merge_state(old: dict[str, Any] | None, new: dict[str, Any], known: set[str]
         sent = [a for a in new.get("x_attempts") or [] if not str(a.get("at", "")) <= restarted.get(a.get("id"), "")]
         new["x_attempts"] = _merge_attempts(old.get("x_attempts") or [], sent, known)
         # the place: the tab that read last wins; a tab that stays open with an older place does not move it back
-        if old.get("position") and _earlier((new.get("x_stats") or {}).get("last_read"),
+        if old.get("position") and earlier((new.get("x_stats") or {}).get("last_read"),
                                             (old.get("x_stats") or {}).get("last_read")):
             new["position"] = old["position"]
         was, now = old.get("x_stats") or {}, new.setdefault("x_stats", {})
@@ -500,7 +500,7 @@ def merge_state(old: dict[str, Any] | None, new: dict[str, Any], known: set[str]
             for mode, value in (was.get(part) or {}).items():
                 if isinstance(value, (int, float)) and value > (now.setdefault(part, {}).get(mode) or 0):
                     now[part][mode] = value
-        if isinstance(was.get("last_read"), str) and _earlier(now.get("last_read"), was["last_read"]):
+        if isinstance(was.get("last_read"), str) and earlier(now.get("last_read"), was["last_read"]):
             now["last_read"] = was["last_read"]
         far, mine = old.get("x_furthest"), new.get("x_furthest")
         if order and far and far.get("chapter") in order and (
@@ -555,16 +555,19 @@ def zoned_now() -> str:
     return _dt.datetime.now().astimezone().isoformat(timespec="seconds")
 
 
-def _earlier(stamp: Any, than: Any) -> bool:
-    """Whether a stamp of ``last_read`` is earlier than another, as instants: a tab on a phone may write its
-    times in another zone than this computer. A stamp without a zone (written before zones were, or by this
-    computer) is this computer's local time; one that cannot be read is the earliest."""
-    def instant(text: Any) -> _dt.datetime:
-        try:
-            at = _dt.datetime.fromisoformat(text)
-        except (TypeError, ValueError):
-            return _dt.datetime.min.replace(tzinfo=_dt.timezone.utc)
-        return at if at.tzinfo else at.astimezone()
+def instant(stamp: Any) -> _dt.datetime:
+    """A stamp of ``last_read`` as an instant, to compare or to order by: a tab on a phone may write its times in
+    another zone than this computer. A stamp without a zone (written before zones were, or by this computer) is
+    this computer's local time; one that cannot be read, or none, is the earliest."""
+    try:
+        at = _dt.datetime.fromisoformat(stamp)
+    except (TypeError, ValueError):
+        return _dt.datetime.min.replace(tzinfo=_dt.timezone.utc)
+    return at if at.tzinfo else at.astimezone()
+
+
+def earlier(stamp: Any, than: Any) -> bool:
+    """Whether a stamp of ``last_read`` is earlier than another, as instants (``instant``)."""
     return instant(stamp) < instant(than)
 
 

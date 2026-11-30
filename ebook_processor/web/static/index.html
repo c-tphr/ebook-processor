@@ -370,6 +370,9 @@ const plainClick = (e) => { if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey
 const fmt = (n) => Number(n).toLocaleString("en");
 const kv = (key, value) => h("div", { class: "kv" }, h("span", {}, key), h("i"), h("b", {}, value));
 const day = (iso) => { const d = new Date(iso); return [d.getFullYear(), String(d.getMonth() + 1).padStart(2, "0"), String(d.getDate()).padStart(2, "0")].join("-"); };   // the local day
+// when a book was last read, as an instant: the times carry their zone, and text would order 10:00 in Paris after
+// 09:30 in London. A time without a zone is local, as it was written; a book never read comes last.
+const readTime = (j) => { const t = Date.parse((j.reading && j.reading.last_read) || ""); return Number.isNaN(t) ? -Infinity : t; };
 const band = (title, ...kids) => h("section", { class: "band" }, h("h2", {}, title), h("div", {}, kids));
 const STATUS = { queued: "Waiting", running: "Working", done: "Finished", failed: "Failed", stopped: "Stopped", asking: "Waiting for you", tried: "Waiting for you" };
 const STATUS_LAB = { queued: "lab", running: "lab blue", done: "lab inv", failed: "lab", stopped: "lab", asking: "lab blue", tried: "lab blue" };
@@ -832,7 +835,7 @@ function showLibrary() {
     found();
     put(twice, other ? h("p", { class: "msg err", id: "lib-twice" },
       `This library is also open on the computer '${other.name}'. Close one of the two.`) : null);
-    const last = jobs.filter((j) => j.reading).sort((a, b) => (b.reading.last_read || "").localeCompare(a.reading.last_read || ""))[0];
+    const last = jobs.filter((j) => j.reading).sort((a, b) => readTime(b) - readTime(a) || 0)[0];
     if (last) {
       const r = last.reading;
       put(hero,
@@ -872,9 +875,8 @@ function showLibrary() {
     narrow.hidden = jobs.length <= 8 && !filter.value;
     narrow.querySelector("label").hidden = jobs.length < 2;
     filter.hidden = jobs.length <= 8 && !filter.value;
-    const readAt = (j) => (j.reading && j.reading.last_read) || "";
     const ordered = order === "title" ? jobs.slice().sort((a, b) => (a.title || "").localeCompare(b.title || ""))
-      : order === "read" ? jobs.slice().sort((a, b) => (readAt(a) && readAt(b) ? readAt(b).localeCompare(readAt(a)) : readAt(a) ? -1 : readAt(b) ? 1 : 0))
+      : order === "read" ? jobs.slice().sort((a, b) => readTime(b) - readTime(a) || 0)   // never read: last, in their order
         : jobs;                         // as the app gives them: newest first
     const titles = new Map();
     for (const j of jobs) titles.set(j.title, (titles.get(j.title) || 0) + 1);

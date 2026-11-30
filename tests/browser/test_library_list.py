@@ -15,8 +15,10 @@ from tests.browser.helpers import App
 TITLE = "The Lighthouse Keeper's Almanac"
 
 
-def library(page: Page, book: App) -> list[dict]:
+def library(page: Page, book: App, read_at: dict[int, str] | None = None) -> list[dict]:
+    """``read_at``: the time each entry was last read, by its number; entries 1, 4 and 7 by default."""
     made: list[dict] = []
+    read_at = read_at or {n: f"2026-11-2{n}T10:00:00" for n in (1, 4, 7)}
 
     def answer(route: Route) -> None:
         real = route.fetch().json()
@@ -28,7 +30,7 @@ def library(page: Page, book: App) -> list[dict]:
             j["created"] = f"2026-11-{10 + n:02d}T08:{10 + n:02d}:00Z"
             j["title"] = TITLE if n in (2, 5, 9) else f"Book {chr(ord('A') + n)} of the sea"
             j["reading"] = ({**(one.get("reading") or {}), "progress": 0.5, "answered": 0, "correct": 0, "seconds": 0,
-                             "last_read": f"2026-11-2{n}T10:00:00"} if n in (1, 4, 7) else None)
+                             "last_read": read_at[n]} if n in read_at else None)
             jobs.append(j)
         jobs.sort(key=lambda j: j["created"], reverse=True)       # as the app gives them: newest first
         made[:] = jobs
@@ -81,4 +83,15 @@ def test_each_order_is_right_and_survives_a_reload(page: Page, book: App):
     expect(page.locator("#lib-order")).to_have_value("read")
     expect(page.locator("#app .run")).to_have_count(10)
     assert titles(page)[0] == "Book H of the sea"
+    page.evaluate("() => localStorage.removeItem('ep-library-order')")
+
+
+def test_the_book_read_last_and_the_order_by_reading_compare_instants_across_two_zones(page: Page, book: App):
+    """2S5: the times carry their zone (S6), and the page compared them as text: 10:00 in Paris (09:00 UTC) came
+    before 09:30 in London."""
+    library(page, book, {1: "2026-11-30T10:00:00+01:00", 4: "2026-11-30T09:30:00+00:00"})
+    expect(page.locator("#app h1.book")).to_have_text("Book E of the sea")          # London's, read last
+    page.locator("#lib-order").select_option("read")
+    page.wait_for_function("() => document.querySelector('#app .run .t').textContent === 'Book E of the sea'")
+    assert titles(page)[:2] == ["Book E of the sea", "Book B of the sea"]
     page.evaluate("() => localStorage.removeItem('ep-library-order')")

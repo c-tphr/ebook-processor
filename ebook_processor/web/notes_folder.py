@@ -450,7 +450,7 @@ class NotesFolder:
             read = reading.summary(reading.load_state(folder))
             books.append({"job": job_id, "id": bookfile.book_id(job_id), "title": note.title if note is not None else self.jobs[job_id].get("title"),
                           "last_read": (read or {}).get("last_read") or "", "items": rows})
-        books.sort(key=lambda b: b["last_read"], reverse=True)
+        books.sort(key=lambda b: reading.instant(b["last_read"]), reverse=True)   # as instants: two zones may meet
         quick = []
         if only is None:
             with vault.lock:

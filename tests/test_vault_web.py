@@ -413,3 +413,16 @@ def test_a_question_on_a_note_from_another_program_keeps_its_card_when_the_note_
     assert app.call("PUT", f"/api/vault/notes/{kept_id}", json={"body": "Edited in the app.", "token": note["token"]}).status == 200
     assert app.call("GET", "/api/practice").data["counts"]["cards"] == 1           # the card still finds its note
     assert [q["note"] for q in app.call("GET", f"/api/assist/questions?note={kept_id}").data["questions"]] == [kept_id]
+
+
+def test_the_books_to_process_are_ordered_by_when_they_were_read_across_two_zones(app):
+    """2S5: the times of last_read carry their zone (S6), and were ordered as text: 10:00 in Paris (09:00 UTC) came
+    before 09:30 in London."""
+    paris, london = app.book("paris.prepared.epub"), app.book("london.prepared.epub")
+    for jid, at in ((paris, "2026-11-30T10:00:00+01:00"), (london, "2026-11-30T09:30:00+00:00")):
+        state = app("GET", f"/api/jobs/{jid}/reading")[1]
+        assert app("PUT", f"/api/jobs/{jid}/reading", json_body={**state, "position": {"chapter": 2, "word": 0, "mode": "page"},
+                                                                  "x_stats": {**state["x_stats"], "last_read": at}})[0] == 200
+        assert app("GET", f"/api/jobs/{jid}/reading")[1]["x_stats"]["last_read"] == at
+    books = app("GET", "/api/process")[1]["books"]
+    assert [(b["job"], b["last_read"]) for b in books] == [(london, "2026-11-30T09:30:00+00:00"), (paris, "2026-11-30T10:00:00+01:00")]

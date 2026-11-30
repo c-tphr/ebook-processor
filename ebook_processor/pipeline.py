@@ -470,6 +470,12 @@ def load_state(work: Path) -> dict[str, Any] | None:
     return state
 
 
+def problem_of(qid: str, problems: list[str]) -> str:
+    """The problem a revision of question ``qid`` had: a problem starts with its id and a colon or a space
+    ("c0002-p1:" is not "c0002-p10:")."""
+    return next((p for p in problems if p.startswith((qid + ":", qid + " "))), "the reviser gave no revision for it")
+
+
 def failed_totals() -> dict[str, Any]:
     """The tries of calls that failed and were made again, or given up: what they cost as far as the tool said."""
     return {"calls": 0, "cost_usd": 0.0, "input_tokens": 0, "output_tokens": 0}
@@ -765,6 +771,9 @@ class Run:
             if existing.get("only") != (sorted(self.only) if self.only is not None else None):
                 raise PipelineError(f"{self.work} holds a run of {'a part of' if existing.get('only') else 'the whole'} "
                                     "book; choose a new output folder")
+            if self.settings.rounds > old.rounds:  # more rounds: a question whose revision could not be used is revised again
+                for q in existing["questions"]:
+                    q.pop("revision_refused", None)
             self.state = existing
             self.state["settings"] = self.settings.as_json()
             self.emit("start", f"continuing the run in {self.work}")
@@ -1085,7 +1094,7 @@ class Run:
             for qid, (q, _) in wanted.items():
                 entry = good.get(qid)
                 if entry is None:  # no usable revision: the question stays failed, for good, with why
-                    q["revision_refused"] = next((p for p in problems if qid in p), "the reviser gave no revision for it")
+                    q["revision_refused"] = problem_of(qid, problems)
                     continue
                 q["history"].append({"check": q["checks"], "prompt": q["prompt"], "answer": q["answer"],
                                      **qforms.members(q),

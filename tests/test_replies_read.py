@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import json
+
 from ebook_processor.llm import ScriptedBackend
 from ebook_processor.runner import run_book
 from tests.helpers import SHORT, state_of
@@ -136,3 +138,39 @@ def test_questions_the_drafter_never_corrected_are_kept_apart_and_listed_with_th
     assert len(report["dropped"]) == len(state["dropped"])
     text = (tmp_path / "out" / "fixture.report.md").read_text(encoding="utf-8")
     assert "| A statement without a gap. | The drafter did not correct it in 3 tries: " in text
+
+
+def test_each_question_gets_the_reason_of_its_own_revision():
+    """S2: the id c0002-p1 is also found in a problem of c0002-p10, so the wrong reason could be shown."""
+    from ebook_processor.pipeline import problem_of
+    problems = ["c0002-p10: the answer is not in the passage", "c0002-p1 has no entry; revise or withdraw every question listed"]
+    assert problem_of("c0002-p1", problems) == problems[1] and problem_of("c0002-p10", problems) == problems[0]
+    assert problem_of("c0002-p2", problems) == "the reviser gave no revision for it"
+
+
+def test_a_question_whose_revision_could_not_be_used_is_revised_again_with_more_rounds_or_after_an_edit(tmp_path):
+    """S3, J17: the mark was never cleared, so the question was never revised again."""
+    from ebook_processor import editing
+    from ebook_processor.prep.epub import load_book
+    from ebook_processor.settings import from_options
+    script, revised = Script(fail={"c0002-p1": 9}), []
+
+    def change(role, reply):
+        if role == "revise":
+            revised.append(role)
+            return {"revisions": []}
+        return reply
+    run_book(FIXTURE, tmp_path / "out", from_options(density="short", rounds=2), backend=through(script, change))
+    assert "revision_refused" in next(q for q in state_of(tmp_path / "out")["questions"] if q["id"] == "c0002-p1")
+    asked = len(revised)
+    state_file = tmp_path / "out" / "work" / "state.json"
+    state = json.loads(state_file.read_text(encoding="utf-8"))
+    state["stage"] = "check"                                                     # as a run stopped during its checks
+    state_file.write_text(json.dumps(state), encoding="utf-8")
+    run_book(FIXTURE, tmp_path / "out", from_options(density="short", rounds=3), backend=through(script, change))
+    assert len(revised) > asked                                                  # continued with one more round
+    state = state_of(tmp_path / "out")
+    q = next(q for q in state["questions"] if q["id"] == "c0002-p1")
+    assert q["status"] == "failed" and q.get("revision_refused")
+    editing.edit(state, load_book(FIXTURE), "c0002-p1", {"question": "What does the keeper write in the log each night?"})
+    assert q["status"] == "edited" and "revision_refused" not in q

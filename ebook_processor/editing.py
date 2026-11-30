@@ -190,6 +190,7 @@ def edit(state: dict[str, Any], book: Book, qid: str, raw: dict[str, Any]) -> di
     q.update(made, status="edited", edited=now(), criteria={}, citations=[], evidence="", problem="", suggested_fix="",
              minor_note="")
     q.pop("verdict", None)
+    q.pop("revision_refused", None)  # its new wording may be checked and revised like any other
     return q
 
 

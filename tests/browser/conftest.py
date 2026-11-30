@@ -3,11 +3,18 @@
 One app serves every test of a session. It holds one book, the made-up fixture, processed through the app's own
 upload with a stand-in for the model that writes two questions for each section. Before each test the book is
 put back to "never opened": no place, no grades, no highlights, no cards, default settings.
+
+A test that fails has what its page said added to its report, which CI prints in the job's log: the page's console
+lines and script errors, the requests that failed, the last 20 answers of the app with their status and path, and
+the requests not answered yet.
 """
 
 from __future__ import annotations
 
-from typing import Any
+import time
+import urllib.parse
+from collections import deque
+from typing import Any, Callable
 
 import pytest
 from playwright.sync_api import Error as PlaywrightError
@@ -44,6 +51,56 @@ def browser_context_args(browser_context_args: dict[str, Any]) -> dict[str, Any]
 
 
 UNREADABLE = "ebook-processor: an unreadable answer to "   # the start of the line App.api writes (base.js)
+TOLD = pytest.StashKey[Callable[[], str]]()                # what the page said, for the report of a failed test
+
+
+@pytest.hookimpl(hookwrapper=True)
+def pytest_runtest_makereport(item: pytest.Item, call: pytest.CallInfo[None]):
+    report = (yield).get_result()
+    told = item.stash.get(TOLD, None)
+    if report.failed and told is not None:
+        report.sections.append(("what the page said", told()))
+
+
+def _listen(page: Page, request: pytest.FixtureRequest) -> list[str]:
+    """Keep what the page says for the report of a failed test (``TOLD``): its console, the requests that failed,
+    the last answers and the requests not yet answered. Gives the console lines that say an answer could not be
+    read."""
+    started = time.monotonic()
+    console: list[str] = []
+    failed: list[str] = []
+    answers: deque[str] = deque(maxlen=20)
+    unreadable: list[str] = []
+
+    def at() -> str:
+        return f"{time.monotonic() - started:7.2f} s"
+
+    def path(url: str) -> str:
+        parts = urllib.parse.urlsplit(url)
+        return parts.path + (f"?{parts.query}" if parts.query else "")
+
+    def said(message: Any) -> None:
+        console.append(f"{at()}  {message.type}: {message.text}")
+        if message.text.startswith(UNREADABLE):
+            unreadable.append(message.text)
+    page.on("console", said)
+    page.on("pageerror", lambda exc: console.append(f"{at()}  script error: {exc}"))
+    waiting: dict[Any, str] = {}
+    page.on("request", lambda r: waiting.__setitem__(r, f"{at()}  {r.method} {path(r.url)}"))
+    page.on("requestfinished", lambda r: waiting.pop(r, None))
+
+    def gone(r: Any) -> None:
+        waiting.pop(r, None)
+        failed.append(f"{at()}  {r.method} {path(r.url)}: {r.failure}")
+    page.on("requestfailed", gone)
+    page.on("response", lambda r: answers.append(f"{at()}  {r.status} {r.request.method} {path(r.url)}"))
+
+    def told() -> str:
+        return "\n".join(["The page's console:", *(console or ["  (nothing)"]), "Requests that failed:",
+                          *(failed or ["  (none)"]), "The last answers of the app:", *(answers or ["  (none)"]),
+                          "Requests not answered yet, since:", *(list(waiting.values()) or ["  (none)"])])
+    request.node.stash[TOLD] = told
+    return unreadable
 
 
 @pytest.fixture
@@ -53,8 +110,7 @@ def page(page: Page, request: pytest.FixtureRequest) -> Page:
     ``cuts_answers``."""
     errors: list[str] = []
     page.on("pageerror", lambda exc: errors.append(str(exc)))
-    unreadable: list[str] = []
-    page.on("console", lambda message: unreadable.append(message.text) if message.text.startswith(UNREADABLE) else None)
+    unreadable = _listen(page, request)
     # No page says anything with an alert: a notice in place does it (App.notice). A listener on the dialog event
     # is not used, since it would hold every confirm() of the pages too.
     alerts: list[str] = []

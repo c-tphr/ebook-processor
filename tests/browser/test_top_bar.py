@@ -4,9 +4,9 @@ a "More" menu between 560 and 1,240 pixels of the reader's width, and no scrolli
 from __future__ import annotations
 
 import pytest
-from playwright.sync_api import Browser, expect
+from playwright.sync_api import Browser, Page, expect
 
-from tests.browser.helpers import READY, SELECT, App
+from tests.browser.helpers import READY, SELECT, App, Reader, highlight, side
 
 WIDTHS = [1400, 1300, 1240, 1100, 820, 600, 560, 540, 390]
 
@@ -67,3 +67,29 @@ def test_the_top_bar_is_one_row_with_an_idea_note_open_beside_the_text(browser: 
         assert bar["height"] < 70 and bar["title"] > 100 and bar["wide"] <= 0, bar
     finally:
         context.close()
+
+
+def press_while_the_bar_is_drawn(page, frame, button) -> None:
+    """Press a button with the mouse, draw the top bar again before the button is let go, then let it go."""
+    box = button.bounding_box()
+    page.mouse.move(box["x"] + box["width"] / 2, box["y"] + box["height"] / 2)
+    page.mouse.down()
+    frame.evaluate("() => drawTop()")
+    page.mouse.up()
+
+
+def test_a_press_on_a_mode_is_not_lost_when_the_top_bar_is_drawn_meanwhile(reader: Reader, page: Page, book: App):
+    """2G4: the top bar was built anew at each drawing, and a drawing between the press of a mode's button and its
+    release (the count of Practice that comes back after a checkpoint, a move of the place) lost the click. Two
+    browser tests waited 30 s for a mode that never came (runs 173 and 180, Firefox)."""
+    reader.open("2:0", "page")
+    press_while_the_bar_is_drawn(page, page, page.locator("#modes button", has_text="RSVP"))
+    page.wait_for_function("() => mode === 'rsvp' && !!view", timeout=5000)
+    assert page.locator("#modes button[aria-pressed=true]").all_inner_texts() == ["RSVP"]
+    reader.open("2:0", "scroll")
+    highlight(reader, 2, 7)
+    page.goto(f"{book.url}/#/notebook/{book.id}")
+    page.locator(".nb .quote a").first.click()
+    frame = side(page)
+    press_while_the_bar_is_drawn(page, frame, frame.locator("#modes button", has_text="Pages"))
+    frame.wait_for_function("() => mode === 'page'", timeout=5000)

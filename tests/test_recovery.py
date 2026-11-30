@@ -173,18 +173,22 @@ def test_a_stop_ends_the_pause_between_tries():
 
 def hanging(tmp_path: Path, name: str = "tool") -> tuple[str, Path]:
     """A program that starts a child, notes both process ids, and then hangs. The second time it is run it
-    answers as Claude Code does."""
+    answers as Claude Code does. It says on its standard error when it starts and how it ends, so that a call that
+    fails says which run it was (run 168 on Windows: "exited with status 0 and no output")."""
     folder = tmp_path / "bin"
     pids = folder / "pids.json"
     return make_program(folder, name, f'''import json, os, subprocess, sys, time
 pids = {str(pids)!r}
+print(f"the stand-in, process {{os.getpid()}}: started; a run before it: {{os.path.exists(pids)}}", file=sys.stderr, flush=True)
 if os.path.exists(pids):
     sys.stdin.read()
     print(json.dumps({{"structured_output": {{"ranges": []}}, "usage": {{"input_tokens": 5, "output_tokens": 2}}}}))
+    print("the stand-in: ends after its answer", file=sys.stderr, flush=True)
     sys.exit(0)
 child = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(120)"])
 json.dump([os.getpid(), child.pid], open(pids, "w"))
 time.sleep(120)
+print("the stand-in: ends after 120 seconds without an answer", file=sys.stderr, flush=True)
 '''), pids
 
 

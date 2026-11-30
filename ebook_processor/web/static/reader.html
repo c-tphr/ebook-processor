@@ -361,8 +361,16 @@ function drawTop() {
   $("t-book").textContent = book.title;
   const sec = sectionAt(pos.chapter, pos.word);
   $("t-chap").textContent = (chapterAt(pos.chapter)?.title || "") + (sec && sec.label !== chapterAt(pos.chapter)?.title ? " / " + sec.label : "");
-  if (PANE) put($("modes"), [["scroll", "Scroll"], ["page", "Pages"]].map(([k, t]) => h("button", { "aria-pressed": String(mode === k), title: `${t} view`, onclick: () => AppSettings.set("nb_view", k) }, t)));
-  else put($("modes"), MODES.map(([k, t], n) => h("button", { "aria-pressed": String(mode === k), title: `${t} view (${n + 1})`, onclick: () => setMode(k) }, t)));
+  // The buttons are made once and only marked afterwards: a button made anew between a press and its release
+  // would lose the click, and the top is drawn often (a move of the place, the count of Practice). A pressed
+  // button gives the keyboard back, so that Space plays or turns the page in the new view.
+  const modes = $("modes");
+  if (!modes.children.length) {
+    const pick = (k) => (e) => { e.currentTarget.blur(); if (PANE) AppSettings.set("nb_view", k); else setMode(k); };
+    if (PANE) put(modes, [["scroll", "Scroll"], ["page", "Pages"]].map(([k, t]) => h("button", { "data-mode": k, title: `${t} view`, onclick: pick(k) }, t)));
+    else put(modes, MODES.map(([k, t], n) => h("button", { "data-mode": k, title: `${t} view (${n + 1})`, onclick: pick(k) }, t)));
+  }
+  for (const b of modes.children) b.setAttribute("aria-pressed", String(mode === b.dataset.mode));
   $("b-rev").textContent = practiceDue ? `Practice ${practiceDue}` : "Practice";
 }
 function pace() {

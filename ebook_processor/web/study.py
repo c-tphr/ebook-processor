@@ -18,21 +18,13 @@ from .. import forms as qforms
 from .. import highlight_questions as hq
 from ..errors import UserError
 from ..outputs import stem_of
+from ..store import stamp as stamp_of
 from ..store import write_json
 from .common import ApiError
 
 # The locks, as in every part of ``Jobs``: a book's lock (``self.booked(id)``) is taken first, the library's lock
 # (``self.lock``) second and for moments only, never across a call to a model or while a book's files are built. The
 # whole rule is in ``Jobs.__init__`` (server.py).
-
-def _stamp(path: Any) -> tuple[int, int] | None:
-    """A file's time and size, by which a change is seen; None when it is not there."""
-    try:
-        at = path.stat()
-    except OSError:
-        return None
-    return at.st_mtime_ns, at.st_size
-
 
 ANSWERS_TRIMMED = "answers_trimmed"  # the name of the trim of typed answers in the library's steps done once
 
@@ -176,7 +168,7 @@ class Study:
     def notes_deck_stamp(self) -> tuple[Any, ...]:
         """What the cards made from notes come from: their file, the questions' file, and the notes in the folder."""
         deck = self.data / assist.FOLDER
-        stamp: tuple[Any, ...] = (_stamp(deck / srs.FILE), _stamp(deck / assist.FILE))
+        stamp: tuple[Any, ...] = (stamp_of(deck / srs.FILE), stamp_of(deck / assist.FILE))
         if (deck / srs.FILE).is_file():
             vault = self.vault()
             vault.refresh()
@@ -189,7 +181,7 @@ class Study:
         shows. It is the length of the line Practice makes, worked out by the same functions, without a card."""
         today, settings, ids = self.today(), self.srs_settings(), self.practised()
         stamp = (today, sorted(settings.items()), tuple(
-            (job_id, *(_stamp(path) for path in (self.folder(job_id) / srs.FILE, self.folder(job_id) / notes.FILE,
+            (job_id, *(stamp_of(path) for path in (self.folder(job_id) / srs.FILE, self.folder(job_id) / notes.FILE,
                                                  self.prepared(job_id)))) for job_id in ids), self.notes_deck_stamp())
         return self.counted(("offered", only), stamp, lambda: self._offered(today, settings, ids, only))
 

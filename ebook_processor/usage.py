@@ -8,7 +8,7 @@ highlight, the notes folder's help. A run counts its own calls in its state; the
                                                                  "output_tokens": 0}}}}}
 
 The totals are the calls that gave an answer. ``failed`` holds the tries that failed and were made again, or
-given up, apart, as a run's state holds them (``pipeline.count_failed``, with ``unpriced`` for tries whose cost
+given up, apart, as a run's state holds them (``count_failed``, with ``unpriced`` for tries whose cost
 the tool did not say). What was paid on a day is the sum of both. A file of version 1 counted the failed tries
 in the totals; it is kept aside (``store.keep_aside``) and the counts start again.
 """
@@ -18,10 +18,9 @@ from __future__ import annotations
 import datetime as _dt
 import threading
 from pathlib import Path
-from typing import Any
+from typing import Any, Sequence
 
 from .llm import BackendError, Completion
-from .pipeline import count_failed, failed_totals
 from .store import load_json, write_json
 
 FILE = "usage.json"
@@ -29,7 +28,28 @@ VERSION = 2
 _LOCK = threading.Lock()  # one file for every call of the app
 
 
-def count(data: Path, role: str, done: Completion | None, failed: list[Completion]) -> None:
+def failed_totals() -> dict[str, Any]:
+    """The tries of calls that failed and were made again, or given up: what they cost as far as the tool said."""
+    return {"calls": 0, "cost_usd": 0.0, "input_tokens": 0, "output_tokens": 0}
+
+
+def count_failed(usage: dict[str, Any], tries: Sequence[Completion]) -> None:
+    """Add failed tries of a call to a run's ``failed`` (a run of an older version has none yet), or to a day's
+    counts of ``usage.json``. A try whose cost the tool did not say (Codex) is counted in ``unpriced``, which is
+    there only once there is one."""
+    if not tries:
+        return
+    failed = usage.setdefault("failed", failed_totals())
+    for t in tries:
+        failed["calls"] += 1
+        failed["cost_usd"] = round(failed["cost_usd"] + t.cost_usd, 6)
+        failed["input_tokens"] += t.input_tokens
+        failed["output_tokens"] += t.output_tokens
+        if not t.priced:
+            failed["unpriced"] = failed.get("unpriced", 0) + 1
+
+
+def count(data: Path, role: str, done: Completion | None, failed: Sequence[Completion]) -> None:
     """Add one call (``done``, None when it was given up) and its failed tries to the library's ``usage.json``."""
     with _LOCK:
         path = data / FILE

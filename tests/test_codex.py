@@ -213,12 +213,13 @@ def test_a_failure_that_looks_temporary_is_tried_again(tmp_path):
 
 def test_a_failed_try_of_codex_is_counted_and_its_cost_is_not_known(tmp_path):
     """S4: Codex says no price, and its failed tries were not counted at all: the report said "none"."""
-    from ebook_processor import outputs, pipeline
+    from ebook_processor import outputs
+    from ebook_processor.usage import count_failed, failed_totals
     exe, _ = fake_codex(tmp_path, [{"fail": "stream disconnected before completion"}, {"answer": {"ranges": []}}])
     done = ask(codex(exe)[0])
     assert len(done.failed) == 1 and not done.failed[0].priced
-    usage = {"failed": pipeline.failed_totals()}
-    pipeline.count_failed(usage, done.failed)
+    usage = {"failed": failed_totals()}
+    count_failed(usage, done.failed)
     assert ("Tries that failed and were made again", "1 (0 tokens in, 0 out; what they cost is not known)") in outputs._retry_rows(usage)
 
 

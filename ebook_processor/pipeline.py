@@ -46,6 +46,7 @@ from .prep.validate import exclusion_category
 from .settings import INSTRUCTIONS_VERSION, Settings
 from .steer import Steer
 from .store import copy_file, now, write_json
+from .usage import count_failed, failed_totals
 from .errors import UserError
 
 STATE_FORMAT = "ebook-processor-state"
@@ -472,27 +473,6 @@ def problem_of(qid: str, problems: list[str]) -> str:
     """The problem a revision of question ``qid`` had: a problem starts with its id and a colon or a space
     ("c0002-p1:" is not "c0002-p10:")."""
     return next((p for p in problems if p.startswith((qid + ":", qid + " "))), "the reviser gave no revision for it")
-
-
-def failed_totals() -> dict[str, Any]:
-    """The tries of calls that failed and were made again, or given up: what they cost as far as the tool said."""
-    return {"calls": 0, "cost_usd": 0.0, "input_tokens": 0, "output_tokens": 0}
-
-
-def count_failed(usage: dict[str, Any], tries: list[Completion]) -> None:
-    """Add failed tries of a call to a run's ``failed`` (a run of an older version has none yet), or to a day's
-    counts of ``usage.json``. A try whose cost the tool did not say (Codex) is counted in ``unpriced``, which is
-    there only once there is one."""
-    if not tries:
-        return
-    failed = usage.setdefault("failed", failed_totals())
-    for t in tries:
-        failed["calls"] += 1
-        failed["cost_usd"] = round(failed["cost_usd"] + t.cost_usd, 6)
-        failed["input_tokens"] += t.input_tokens
-        failed["output_tokens"] += t.output_tokens
-        if not t.priced:
-            failed["unpriced"] = failed.get("unpriced", 0) + 1
 
 
 def count_call(usage: dict[str, Any], role: str, completion: Completion) -> None:

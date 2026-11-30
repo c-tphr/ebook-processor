@@ -104,8 +104,8 @@ STEPS: list[tuple[str, Callable[[Path], bool]]] = [("quick_checks", quick_checks
 
 
 def done(data: Path) -> list[str]:
-    """The names of the one-time steps done in the library in ``data``. None when its file cannot be read: the
-    steps are then run again, and change nothing where they were done."""
+    """The names of the one-time steps done in the library in ``data``. An empty list when its file cannot be
+    read: the steps are then run again, and change nothing where they were done."""
     try:
         said = json.loads((data / DONE_FILE).read_text(encoding="utf-8")).get("done")
     except (OSError, ValueError, AttributeError):

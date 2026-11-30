@@ -49,7 +49,7 @@ class BackendError(UserError, RuntimeError):
     transient: bool = False
     most: int | None = None
     spent: "Completion | None" = None
-    failed: "list[Completion]" = []  # never changed in place: a call given up is given a list of its own
+    failed: "tuple[Completion, ...]" = ()
 
 
 class UsageLimitError(BackendError):
@@ -356,7 +356,7 @@ def _with_retries(tool: str, role: str, retries: int, backoff: tuple[float, ...]
             if exc.spent is not None:
                 failed.append(exc.spent)
             if not exc.transient:
-                exc.failed = failed
+                exc.failed = tuple(failed)
                 raise
             last, most = str(exc), exc.most if exc.most is not None else retries
         if link is not None and link.down():
@@ -365,7 +365,7 @@ def _with_retries(tool: str, role: str, retries: int, backoff: tuple[float, ...]
         attempt += 1
         if attempt > min(retries, most):
             gave_up = BackendError(f"{tool} did not answer the {role} request after {attempt} attempts: {last}")
-            gave_up.failed = failed
+            gave_up.failed = tuple(failed)
             raise gave_up
         pause(backoff[min(attempt - 1, len(backoff) - 1)])
 

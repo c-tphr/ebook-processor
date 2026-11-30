@@ -541,3 +541,29 @@ def test_headings_in_plain_text_that_are_not_chapters() -> None:
     assert len(sources.convert("s.txt", sentence.encode()).book.spine) == 1
     caps = "\n\n".join([body(1500), "HELP ME!", body(1500), "STOP THAT NOW", body(1500), "NO", body(1500)])
     assert len(sources.convert("c.txt", caps.encode()).book.spine) == 1
+
+
+@pytest.mark.parametrize("heads", [
+    ["CHAPTER 1. Loomings.", "CHAPTER 2. The Carpet-Bag.", "CHAPTER 3. The Spouter-Inn.", "CHAPTER 4. The Counterpane."],
+    ["Chapter 1: A Long-Expected Party.", "Chapter 2: The Shadow of the Past.", "Chapter 3: Three is Company."],
+    ["Chapter 1. Who was she?", "Chapter 2. Where did she go?", "Chapter 3. Why did nobody ask?"],
+    ["Chapter 1", "Chapter 2", "Chapter 3"],
+    ["CHAPTER I.\nDown the Rabbit-Hole", "CHAPTER II.\nThe Pool of Tears", "CHAPTER III.\nA Caucus-Race and a Long Tale"],
+    ["Chapter 1 the long night", "Chapter 2 the short day", "Chapter 3 the grey morning"],
+    ["Chapter One. The sea.", "Chapter Two. The shore."],
+], ids=["moby-dick", "colon", "question", "number-alone", "alice", "small-letters", "two-in-words"])
+def test_chapter_headings_of_the_usual_forms_are_chapters(heads: list[str]) -> None:
+    """F2: a heading that ends like a sentence is still a heading. The forms are those of Project Gutenberg's books."""
+    text = "\n\n".join(f"{h}\n\n{body(3000)}" for h in heads)
+    assert len(sources.convert("book.txt", text.encode()).book.spine) == len(heads)
+
+
+def test_a_sentence_that_starts_like_a_heading_inside_a_book_of_chapters_makes_no_chapter() -> None:
+    parts = [f"Chapter {n}. The {n} watch\n\n{body(1500)}" for n in (1, 2, 3)]
+    parts.insert(2, f"Chapter 11 bankruptcy was filed.\n\n{body(1500)}")
+    made = sources.convert("book.txt", "\n\n".join(parts).encode())
+    assert [sd.title for sd in made.book.spine] == ["Chapter 1. The 1 watch", "Chapter 2. The 2 watch", "Chapter 3. The 3 watch"]
+    assert "Chapter 11 bankruptcy was filed." in shown(made, 1)   # a paragraph of the second chapter
+    small = [f"Chapter {n} the {n} watch\n\n{body(1500)}" for n in (1, 2, 3)]
+    small.insert(2, f"Chapter 11 bankruptcy was filed.\n\n{body(1500)}")
+    assert len(sources.convert("small.txt", "\n\n".join(small).encode()).book.spine) == 3   # outside the run of 1, 2, 3

@@ -13,7 +13,13 @@ HEADER = re.compile(r"^(Title|Author|Language):[ \t]*(.+)$", re.M)
 NUMBER = (r"(\d{1,4}|[IVXLCDM]+|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|"
           r"fifteen|sixteen|seventeen|eighteen|nineteen|twenty(?:[- ]\w+)?|thirty(?:[- ]\w+)?|forty(?:[- ]\w+)?|"
           r"fifty(?:[- ]\w+)?|the (?:first|second|third|fourth|fifth|sixth|seventh|eighth|ninth|tenth|last))")
-NAMED = re.compile(rf"^(chapter|part|book|volume|section|letter|canto|act|scene)\s+{NUMBER}\b[.:—–-]?\s*(.{{0,90}})$", re.I)
+NAMED = re.compile(rf"^(?P<name>chapter|part|book|volume|section|letter|canto|act|scene)\s+(?P<number>{NUMBER})\b"
+                   r"(?P<mark>[.:—–-]?)\s*(?P<rest>.{0,90})$", re.I)
+WORDS = {w: n for n, w in enumerate("one two three four five six seven eight nine ten eleven twelve thirteen fourteen "
+                                    "fifteen sixteen seventeen eighteen nineteen".split(), 1)}
+TENS = {"twenty": 20, "thirty": 30, "forty": 40, "fifty": 50}
+ORDINALS = {w: n for n, w in enumerate("first second third fourth fifth sixth seventh eighth ninth tenth".split(), 1)}
+ROMAN = {"I": 1, "V": 5, "X": 10, "L": 50, "C": 100, "D": 500, "M": 1000}
 ALONE = re.compile(r"^(prologue|epilogue|introduction|preface|foreword|afterword|conclusion|appendix|interlude|"
                    r"postscript|contents)\.?$", re.I)
 NUMERAL = re.compile(r"^(?:[IVXLC]{1,7}|\d{1,3})\.?$")
@@ -56,19 +62,53 @@ def _alike(blocks: list[list[str]]) -> bool:
     return len(lines) >= 3 or max(map(len, lines)) <= 2 * min(map(len, lines))
 
 
+def _number(said: str) -> int | None:
+    """The value of a heading's number: digits, a Roman numeral, or words ("twenty-one", "the third")."""
+    said = said.lower()
+    if said.isdigit():
+        return int(said)
+    if said.upper().strip("IVXLCDM") == "":
+        values = [ROMAN[c] for c in said.upper()]
+        return sum(-v if v < after else v for v, after in zip(values, values[1:] + [0]))
+    if said.startswith("the "):
+        return ORDINALS.get(said[4:])
+    tens, _, ones = said.replace("-", " ").partition(" ")
+    if tens in TENS and (not ones or ones in WORDS):
+        return TENS[tens] + WORDS.get(ones, 0)
+    return WORDS.get(said)
+
+
+def _in_order(blocks: list[list[str]]) -> set[int]:
+    """The blocks "Chapter N" whose number follows the number of an earlier one of the same name (1 and 2, or
+    II and III), and that earlier one. They are headings whatever follows the number."""
+    seen: dict[tuple[str, int], int] = {}
+    out: set[int] = set()
+    for n, block in enumerate(blocks):
+        m = NAMED.match(block[0].strip()) if len(block) <= 2 else None
+        value = _number(m["number"]) if m else None
+        if m is None or value is None:
+            continue
+        name = m["name"].lower()
+        if (name, value - 1) in seen:
+            out.update((seen[name, value - 1], n))
+        seen[name, value] = n
+    return out
+
+
 def _sentence(m: re.Match[str]) -> bool:
-    """A NAMED match that goes on as a sentence ("Chapter 11 bankruptcy was filed.") is no heading."""
-    rest = m.group(m.lastindex or 0).strip() if m.lastindex else ""
-    return len(rest.split()) >= 2 and rest.endswith((".", "!", "?"))
+    """A NAMED match that goes on as a sentence: nothing stands between the number and the rest, and the rest
+    starts with a small letter ("Chapter 11 bankruptcy was filed."). "CHAPTER 2. The Carpet-Bag." is a heading."""
+    return not m["mark"] and m["rest"][:1].islower()
 
 
-def _heading(block: list[str], rule: str) -> str | None:
-    """The block's words when it is a heading by this rule."""
+def _heading(block: list[str], rule: str, in_order: bool = False) -> str | None:
+    """The block's words when it is a heading by this rule. ``in_order``: the block is one of a run of numbered
+    headings (``_in_order``)."""
     lines = [line.strip() for line in block]
     first = lines[0]
     if rule == "named":
         m = NAMED.match(first)
-        if m and _sentence(m):
+        if m and not in_order and _sentence(m):
             return None
         if len(lines) <= 2 and (m or (len(lines) == 1 and ALONE.match(first))) and len(" ".join(lines)) <= 140:
             return " ".join(lines)
@@ -87,9 +127,10 @@ def _heading(block: list[str], rule: str) -> str | None:
     return None
 
 
-def _counts(blocks: list[list[str]], rule: str) -> int:
+def _counts(blocks: list[list[str]], rule: str, ordered: set[int]) -> int:
     if rule == "named":  # a lone "Preface" does not make a book of chapters; two numbered headings do
-        return sum(1 for b in blocks if len(b) <= 2 and _heading(b, rule) is not None and NAMED.match(b[0].strip()))
+        return sum(1 for n, b in enumerate(blocks) if len(b) <= 2 and _heading(b, rule, n in ordered) is not None
+                   and NAMED.match(b[0].strip()))
     return sum(1 for b in blocks if _heading(b, rule) is not None)
 
 
@@ -108,9 +149,10 @@ def read(text: str) -> tuple[str, dict[str, Any], dict[str, Any] | None]:
         end = END.search(text, start.end())
         text = text[start.end():end.start() if end else len(text)]
     blocks = _blocks(text)
-    rule = next((r for r in ("named", "capitals", "numerals", "marks") if _counts(blocks, r) >= 2
+    ordered = _in_order(blocks)
+    rule = next((r for r in ("named", "capitals", "numerals", "marks") if _counts(blocks, r, ordered) >= 2
                  and (r != "capitals" or _alike(blocks))), None)
-    heads = [_heading(b, rule) if rule else None for b in blocks]
+    heads = [_heading(b, rule, n in ordered) if rule else None for n, b in enumerate(blocks)]
     listed: set[int] = set()  # a run of three or more headings with no text between them is a contents list
     run: list[int] = []
     for n, head in enumerate(heads + [None]):
@@ -137,7 +179,7 @@ def read(text: str) -> tuple[str, dict[str, Any], dict[str, Any] | None]:
         if head is not None:
             following = blocks[n + 1] if n + 1 < len(blocks) else None
             m = NAMED.match(head) if rule == "named" else None
-            if m and not m.group(3) and following and len(following) == 1 and _heading(following, rule) is None:
+            if m and not m["rest"] and following and len(following) == 1 and _heading(following, rule, n + 1 in ordered) is None:
                 line = following[0].strip()
                 if len(line) <= 70 and line[-1:] not in '.!?"”\',;:':  # a short line under "Chapter 4" is its title
                     head, taken = f"{head.rstrip('.:')}: {line}", n + 1

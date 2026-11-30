@@ -185,7 +185,11 @@ def card_passage(q: dict[str, Any]) -> list[str]:
         if size + len(text) > PASSAGE_MAX:
             room = max(0, PASSAGE_MAX - size)
             cut = max(text.rfind(end, 0, room) for end in (". ", "? ", "! "))
-            out.append((text[:cut + 1] if cut > room // 2 else text[:room].rsplit(" ", 1)[0]) + " …")
+            part = text[:cut + 1] if cut > room // 2 else text[:room].rsplit(" ", 1)[0]
+            if part.strip() or not out:
+                out.append(part + " …")
+            else:  # the paragraphs before filled the room: the mark goes after the last of them
+                out[-1] += " …"
             break
         out.append(text)
         size += len(text) + 2

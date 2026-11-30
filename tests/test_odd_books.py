@@ -147,6 +147,14 @@ def test_the_readers_search_marks_the_right_words_after_a_dotted_capital_i(tmp_p
     assert hit["match"] == "trims the wick" and hit["before"].endswith("The keeper ")
 
 
+def test_a_passage_that_fills_its_room_exactly_gets_no_paragraph_of_only_the_mark():
+    """S14: when the paragraphs before filled the 4,000 characters exactly, a paragraph of only " …" was added."""
+    from ebook_processor.exports import PASSAGE_MAX, card_passage
+    first = ("The keeper trims the wick. " * 200)[:PASSAGE_MAX - 2]
+    shown = card_passage({"passage": [{"text": first}, {"text": "The ships see the coast."}]})
+    assert shown == [first + " …"]
+
+
 def test_a_search_that_finds_nothing_in_a_long_book_is_quick(tmp_path):
     """F15: the search mapped every character of every paragraph back to its place, also where nothing was found:
     about 120 ms over 200,000 words. The map is made only for a paragraph that holds the words."""

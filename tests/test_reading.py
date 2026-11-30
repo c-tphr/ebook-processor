@@ -281,6 +281,23 @@ def test_entries_of_one_long_name_added_in_one_second_each_get_an_id(tmp_path, m
     assert ids[0].endswith("a-title-that-is-longer-than-forty-charac") and ids[1].endswith("-2") and ids[11].endswith("-12")
 
 
+def test_the_tab_that_read_last_wins_across_two_zones():
+    """S6: the times were compared as text. Under --host a phone may write its times in another zone than the
+    computer's: 09:30 in London is later than 10:00 in Paris."""
+    old = reading.new_state("ab" * 32)
+    old.update(position={"chapter": 2, "word": 10, "mode": "page"})
+    old["x_stats"]["last_read"] = "2026-12-01T10:00:00+01:00"
+    new = reading.new_state("ab" * 32)
+    new.update(position={"chapter": 3, "word": 40, "mode": "page"})
+    new["x_stats"]["last_read"] = "2026-12-01T09:30:00+00:00"
+    merged = reading.merge_state(old, new)
+    assert merged["position"]["chapter"] == 3 and merged["x_stats"]["last_read"] == "2026-12-01T09:30:00+00:00"
+    stale = reading.new_state("ab" * 32)                                     # a tab of the computer, written before zones
+    stale.update(position={"chapter": 1, "word": 0, "mode": "page"})
+    stale["x_stats"]["last_read"] = "2001-01-01T00:00:00"
+    assert reading.merge_state(merged, stale)["position"]["chapter"] == 3
+
+
 def test_answers_are_merged_so_that_a_page_cannot_take_away_what_another_saved():
     def attempt(pid, minute, grade="correct", **more):
         return {"id": pid, "at": f"2026-12-01T10:{minute:02d}:00", "grade": grade, "text": "", "where": "read", **more}

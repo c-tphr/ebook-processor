@@ -248,6 +248,10 @@ const $ = (id) => document.getElementById(id);
 const { h, api, put } = App;           // base.js
 const fmt = (n) => Number(n).toLocaleString("en");
 const stamp = () => { const d = new Date(); return new Date(d - d.getTimezoneOffset() * 60000).toISOString().slice(0, 19); };   // local time: Practice counts in local days
+const zoned = () => {                 // local time with its zone: the tab that moved last is found across zones
+  const off = -new Date().getTimezoneOffset(), a = Math.abs(off);
+  return `${stamp()}${off < 0 ? "-" : "+"}${String(Math.floor(a / 60)).padStart(2, "0")}:${String(a % 60).padStart(2, "0")}`;
+};
 const MODES = [["page", "Page"], ["scroll", "Scroll"], ["rsvp", "RSVP"]];
 const PARA_END = 2, NONPROSE = 8;
 const ID = decodeURIComponent(location.pathname.split("/").pop());
@@ -341,7 +345,7 @@ function setPos(c, w, forward) {
     if (!f || chapterOrder(c) > chapterOrder(f.chapter) || (c === f.chapter && w > f.word)) S.x_furthest = { chapter: c, word: w };
     S.x_progress = book.words ? Math.min(1, wordsBefore(c, w) / book.words) : 0;
   } else if (reread && S.active_checkpoint) S.active_checkpoint.reread = { mode, chapter: c, word: w };
-  S.x_stats.last_read = stamp();
+  S.x_stats.last_read = zoned();
   drawFoot(); save();
 }
 setInterval(() => {

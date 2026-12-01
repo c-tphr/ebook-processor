@@ -1,4 +1,4 @@
-"""The texts sent to Claude: the instructions (system prompts), the task messages and the reply schemas."""
+"""The texts sent to a model: the instructions (system prompts), the task messages and the reply schemas."""
 
 from __future__ import annotations
 
@@ -456,10 +456,6 @@ def earlier_view(book: Book, questions: list[dict[str, Any]], settings: Settings
             sd, block = where[ref]
             parts.append(render_blocks(sd, [block], settings.content, images))
     return parts + [""]
-
-
-# --------------------------------------------------------------------------
-# Task messages
 
 
 def feedback_block(problems: str) -> str:

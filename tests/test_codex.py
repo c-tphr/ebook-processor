@@ -102,10 +102,6 @@ def ask(backend, **kwargs) -> Completion:
     return backend.complete(role="draft", system="SYSTEM TEXT", prompt="THE TASK", schema=prompts.draft_schema(from_options()), **kwargs)
 
 
-# --------------------------------------------------------------------------
-# Which tool a model setting names
-
-
 @pytest.mark.parametrize("setting, tool, model", [
     (None, "claude", None), ("", "claude", None), ("opus", "claude", "opus"), ("default", "claude", "default"),
     ("claude", "claude", None), ("claude:opus", "claude", "opus"),
@@ -134,10 +130,6 @@ def test_only_the_tools_a_run_names_are_looked_for(tmp_path):
         both.check_available(["codex", "opus"])
 
 
-# --------------------------------------------------------------------------
-# One call
-
-
 def test_codex_is_asked_with_our_instructions_in_a_read_only_empty_folder(tmp_path):
     exe, calls = fake_codex(tmp_path, [{"answer": {"ranges": [1]}}])
     backend, _ = codex(exe, effort="high")
@@ -155,7 +147,7 @@ def test_codex_is_asked_with_our_instructions_in_a_read_only_empty_folder(tmp_pa
     assert "model_reasoning_effort=high" in config and "project_doc_max_bytes=0" in config
     assert not any('"' in c for c in config)  # no quotes inside an argument: they do not survive a Windows .cmd script
     assert "include_environment_context=false" in config  # nothing to open, so nothing is said about folders
-    assert not Path(call["cwd"]).exists()  # the temporary folder is gone afterwards
+    assert not Path(call["cwd"]).exists()
 
     # figures mode: the run's work folder is the working folder, so that the pictures in it can be opened
     pictures = tmp_path / "work"
@@ -217,10 +209,6 @@ def test_a_failed_try_of_codex_is_counted_and_its_cost_is_not_known(tmp_path):
     usage = {"failed": failed_totals()}
     count_failed(usage, done.failed)
     assert ("Tries that failed and were made again", "1 (0 tokens in, 0 out; what they cost is not known)") in outputs._retry_rows(usage)
-
-
-# --------------------------------------------------------------------------
-# What is installed, and the models
 
 
 def test_codex_must_be_installed_and_signed_in(tmp_path):
@@ -313,10 +301,6 @@ def test_the_command_line_lists_both_tools_models(tmp_path, monkeypatch, capsys)
     out = capsys.readouterr()
     assert "Codex:\n  codex " in out.out and "codex:gpt-6.1-sol  GPT-6.1-Sol: Workhorse.  [effort: low, high, ultra]" in out.out
     assert "Claude Code:" not in out.out and "(Claude Code: Claude Code was not found" in out.err
-
-
-# --------------------------------------------------------------------------
-# A run with both
 
 
 def test_a_book_is_drafted_by_one_tool_and_checked_by_the_other(tmp_path):

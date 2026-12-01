@@ -47,10 +47,6 @@ def link_with(answers: list[bool], **kwargs) -> tuple[Connection, Clock, list[bo
     return link, clock, seen
 
 
-# --------------------------------------------------------------------------
-# Whether the service can be reached
-
-
 def test_a_connection_that_was_never_seen_says_nothing():
     link, clock, _ = link_with([False])
     assert not link.reachable() and not link.down() and not link.lost()
@@ -118,10 +114,6 @@ def test_a_stop_ends_the_wait_without_saying_the_connection_is_back():
     assert time.monotonic() - started < 2 and seen == [False]
 
 
-# --------------------------------------------------------------------------
-# Trying again
-
-
 def test_a_call_lost_to_the_network_waits_and_is_made_again_without_using_up_a_try():
     link, clock, seen = link_with([True])
     link.probe = lambda url, timeout: not (1010 <= clock.now < 1075 or 1100 <= clock.now < 1150)  # out of reach twice
@@ -166,10 +158,6 @@ def test_a_stop_ends_the_pause_between_tries():
     with pytest.raises(BackendCancelled):
         _with_retries("Claude", "draft", 3, (60.0,), time.sleep, lambda: (_ for _ in ()).throw(_transient("overloaded")), None, cancel)
     assert time.monotonic() - started < 3
-
-
-# --------------------------------------------------------------------------
-# Giving up a call that is running
 
 
 def hanging(tmp_path: Path, name: str = "tool") -> tuple[str, Path]:
@@ -301,10 +289,6 @@ time.sleep(120)
     assert done.data == {"ranges": []} and time.monotonic() - started < 15
     assert seen == [False, True]  # said once that it waits, and once that it goes on
     assert gone(wait_for(pids)[0])
-
-
-# --------------------------------------------------------------------------
-# A whole run
 
 
 def test_stopping_a_run_ends_it_at_once_even_while_a_call_hangs(tmp_path):

@@ -12,8 +12,7 @@ A call can be given up while it runs: when the run is stopped, and when the serv
 while (``Connection``). A call lost to the network is made again when the network is back, however long that
 takes, so a run that loses its connection goes on by itself.
 
-Anything with a ``complete`` method of the same shape can stand in (the tests use ``ScriptedBackend``), which is
-also where a backend that calls an API directly would go.
+Anything with a ``complete`` method of the same shape (``Backend``) can stand in; the tests use ``ScriptedBackend``.
 """
 
 from __future__ import annotations
@@ -299,7 +298,7 @@ def run_process(cmd: list[str], prompt: str, cwd: str, timeout: float,
                 out, err = proc.communicate(data, timeout=0.5)
                 return subprocess.CompletedProcess(cmd, proc.returncode, out, err)
             except subprocess.TimeoutExpired:
-                data = None  # the input is handed over once; later rounds only go on reading
+                data = None  # communicate takes the input on its first call only
                 reason = halt() if halt is not None else None
                 if reason is None and time.monotonic() > deadline:
                     reason = "timeout"
@@ -524,7 +523,8 @@ class ClaudeCodeBackend(_Tool):
 
     def _once(self, cmd: list[str], prompt: str, read_dir: Path | None) -> Completion:
         started = time.monotonic()
-        # An empty folder as the working directory, so that no project file of the caller reaches the session.
+        # The working folder is an empty one, so that no project file of the caller reaches the session, or in
+        # figures mode the folder of the pictures.
         with tempfile.TemporaryDirectory(prefix="ebook-processor-", ignore_cleanup_errors=True) as tmp:
             proc = self._run("Claude Code", cmd, prompt, str(read_dir) if read_dir else tmp)
         seconds = time.monotonic() - started
@@ -607,9 +607,9 @@ class CodexBackend(_Tool):
 
     Codex is a coding agent, and it cannot be run with no tools at all. A call is kept as close to a plain
     question as its options allow: the tool's instructions take the place of Codex's own, the sandbox is
-    read-only, the working folder is an empty temporary one, the user's Codex settings, rules and project
-    AGENTS.md files are left out, and the session is not kept. One thing cannot be switched off: a personal
-    ``AGENTS.md`` in the Codex home folder is still shown to the model.
+    read-only, the working folder is an empty temporary one (in figures mode the folder of the pictures), the
+    user's Codex settings, rules and project AGENTS.md files are left out, and the session is not kept. One thing
+    cannot be switched off: a personal ``AGENTS.md`` in the Codex home folder is still shown to the model.
     """
 
     executable: str = "codex"
@@ -698,7 +698,7 @@ class CodexBackend(_Tool):
             ask(0, "initialize", {"clientInfo": {"name": "ebook-processor", "title": "ebook-processor", "version": __version__}})
             proc.stdin.write(json.dumps({"method": "initialized"}) + "\n")
             found, cursor = [], None
-            for page in range(1, 21):  # the list comes in pages
+            for page in range(1, 21):  # the list comes in pages; 20 at most, so that it ends whatever the server says
                 result = ask(page, "model/list", {"cursor": cursor} if cursor else {})
                 found += [m for m in result.get("data") or [] if isinstance(m, dict)]
                 cursor = result.get("nextCursor")
@@ -871,7 +871,7 @@ def service_urls() -> dict[str, str]:
 
 @dataclass
 class ScriptedBackend:
-    """A stand-in for tests and dry runs: ``reply(role, system, prompt, schema)`` returns the object to answer with."""
+    """A stand-in for the tests: ``reply(role, system, prompt, schema)`` returns the object to answer with."""
 
     reply: Callable[[str, str, str, dict[str, Any]], dict[str, Any]]
     calls: list[dict[str, Any]] = field(default_factory=list)

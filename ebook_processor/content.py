@@ -1,8 +1,8 @@
-"""The book's text as Claude sees it: numbered blocks, with tables, code, formulas and figures by content mode.
+"""The book's text as a model sees it: numbered blocks, with tables, code, formulas and figures by content mode.
 
 ``prose``    non-prose blocks are one-line placeholders (``[Table: ...]``).
 ``text``     the placeholder is followed by the block's own text: table rows, code lines, a formula's text.
-``figures``  as ``text``, and each image is also written to the work folder so that Claude can look at it.
+``figures``  as ``text``, and each image is also written to the work folder so that the model can look at it.
 """
 
 from __future__ import annotations
@@ -14,7 +14,7 @@ from .prep.epub import Block, Book, SpineDoc, squash
 from .prep.extract import display_text
 from .store import write_bytes
 
-MAX_NONPROSE_CHARS = 6000  # of one table, listing or formula shown to Claude
+MAX_NONPROSE_CHARS = 6000  # of one table, listing or formula shown to a model
 IMAGE_TYPES = {"image/png": ".png", "image/jpeg": ".jpg", "image/gif": ".gif", "image/webp": ".webp"}
 XLINK_HREF = "{http://www.w3.org/1999/xlink}href"
 

@@ -60,7 +60,8 @@ class BackendCancelled(BackendError):
 
 
 class BackendUnavailable(BackendError):
-    """The tool (Claude Code or Codex) is not installed, or not signed in."""
+    """The tool (Claude Code or Codex) cannot be used as it is: it is not installed, not signed in or too old, or it
+    could not be started. A call is not tried again."""
 
 
 @dataclass
@@ -145,6 +146,11 @@ def _probe(url: str, timeout: float) -> bool:
         return False
 
 
+# Seconds for which the last answer serves a call that has just failed. Calls that fail together wait on the probe
+# lock and take the answer of the one probe made meanwhile, in place of each making a probe after the other.
+_SHARED = 2.0
+
+
 @dataclass
 class Connection:
     """Whether a model service can be reached from this computer, as far as a request to its address tells.
@@ -187,7 +193,7 @@ class Connection:
 
     def down(self) -> bool:
         """The service was reachable earlier and is not now."""
-        return not self.reachable(max_age=2.0) and self.seen_up
+        return not self.reachable(max_age=_SHARED) and self.seen_up
 
     def lost(self) -> bool:
         """The service was reachable earlier and has been out of reach for ``down_after`` seconds, by the last
@@ -584,11 +590,12 @@ _CODEX_TRANSIENT_RE = re.compile(r"stream disconnected|reconnect|overloaded|high
 class CodexBackend(_Tool):
     """OpenAI's Codex in its non-interactive mode (``codex exec``), one process per call.
 
-    Codex is a coding agent, and it cannot be run with no tools at all. A call is kept as close to a plain
-    question as its options allow: the tool's instructions take the place of Codex's own, the sandbox is
-    read-only, the working folder is an empty temporary one (in figures mode the folder of the pictures), the
-    user's Codex settings, rules and project AGENTS.md files are left out, and the session is not kept. One thing
-    cannot be switched off: a personal ``AGENTS.md`` in the Codex home folder is still shown to the model.
+    A call is kept as close to a plain question as Codex's options allow: the tool's instructions take the place of
+    Codex's own, the sandbox is read-only, the working folder is an empty temporary one (in figures mode the folder
+    of the pictures), the options that leave out the user's Codex settings, rules and project AGENTS.md files are
+    given, and the session is not kept. No option is given to run it without tools. What these options keep out in
+    real use, and whether a personal ``AGENTS.md`` in the Codex home folder still reaches the model, is not
+    confirmed (docs/OWNER-CHECKS.md).
     """
 
     executable: str = "codex"
@@ -716,7 +723,7 @@ class CodexBackend(_Tool):
             self.program(), "exec", "--json", "--color", "never",
             "--ephemeral",  # nothing of the book is kept in Codex's session history
             "--skip-git-repo-check",  # the working folder is not a repository
-            "--ignore-user-config",  # no user settings, MCP servers or profiles (the login is still used)
+            "--ignore-user-config",  # meant to leave out the user's settings, not the login (docs/OWNER-CHECKS.md)
             "--ignore-rules",
             "--sandbox", "read-only",  # the agent can change nothing, and nobody is there to approve anything
             "--output-schema", str(schema_file),
@@ -818,7 +825,7 @@ class Backends:
 
     def check_available(self, models: Iterable[str | None]) -> dict[str, str]:
         """The version of each tool the given model settings need, or ``BackendUnavailable`` for the first that
-        is missing or not signed in. A tool no setting names is not looked for."""
+        cannot be used. A tool no setting names is not looked for."""
         found = {}
         for provider in sorted({split_model(m)[0] for m in models}):
             tool = getattr(self, provider)

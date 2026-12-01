@@ -14,7 +14,7 @@ For the owner. It lists what the tests show with stand-ins but nobody has confir
 | The real messages of Claude Code and Codex: a usage limit, a lost network, a missing login | When one is met, add it to the table of `tests/test_llm_messages.py` with what it must give |
 | Whether five minutes suit a call the reader waits for (a check, a rewrite, a question on a highlight) at high effort | Use these with `--effort max` on a long book |
 | That Claude Code run with `-p` accepts the permission rule that lets it read only the folder of a book's pictures in figures mode, also for a library path with ")" or a space | Process a book with pictures with `--content figures`, and see that the model reads its pictures |
-| Codex with a real login: the reply schema, a usage-limit message, the token counts, pictures in figures mode, and the personal `~/.codex/AGENTS.md`, which is still shown to the model | Process a chapter with `--model codex` and read the report |
+| Codex with a real login: the reply schema, a usage-limit message, the token counts, pictures in figures mode, that the options which leave out the user's Codex settings keep the login, and whether the personal `~/.codex/AGENTS.md` is still shown to the model | Process a chapter with `--model codex` and read the report |
 | The command line with a real editor | `ebook-processor question edit BOOK ID` with your own `VISUAL` or `EDITOR` |
 | Fiction and technical books | Process one of each and read the questions |
 

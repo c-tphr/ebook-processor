@@ -439,7 +439,7 @@ class Vault:
         try:
             target.parent.mkdir(parents=True, exist_ok=True)
             if source.name.casefold() == target.name.casefold() and source.parent == target.parent:
-                # letter case only: where case is ignored both names are one file, and a rename to itself does nothing
+                # letter case only: where case is ignored both names are one file, so the change goes through a third name
                 middle = source.parent / f".{secrets.token_hex(6)}.tmp"
                 os.replace(source, middle)
                 source = middle

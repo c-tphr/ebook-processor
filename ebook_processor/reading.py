@@ -29,7 +29,6 @@ from typing import Any
 from . import forms as qforms
 from .bookinfo import authors, chapter_titles
 from .prep import checkpoints as cp
-from .prep import words as W
 from .prep.build import CHECKPOINTS_ID
 from .prep.epub import Book, EpubError, SpineDoc, is_footnote_container, is_invisible, is_noteref, load_book_bytes
 from .prep.xmltree import Element
@@ -275,7 +274,7 @@ def render_chapter(book: Book, sd: SpineDoc) -> str:
             return ""
         return f' data-w="{block.start}" data-n="{block.end - block.start}" data-ref="{block.ref}" data-kind="{block.kind}"'
 
-    def walk(el: Element, in_sup: bool, in_link: bool) -> None:
+    def walk(el: Element, in_sup: bool) -> None:
         name = el.local.lower()
         if name in DROP or is_invisible(el):
             return
@@ -326,12 +325,11 @@ def render_chapter(book: Book, sd: SpineDoc) -> str:
             if name in VOID:
                 return
         sup = in_sup or name == "sup"
-        link = in_link or (name == "a" and W.is_internal_link(el))
         for child in el.children:
             if isinstance(child, str):
                 out.append(escape(child, quote=False))
             else:
-                walk(child, sup, link)
+                walk(child, sup)
         if keep:
             out.append(f"</{name}>")
         if wrap:
@@ -346,7 +344,7 @@ def render_chapter(book: Book, sd: SpineDoc) -> str:
             if isinstance(child, str):
                 out.append(escape(child, quote=False))
             else:
-                walk(child, False, False)
+                walk(child, False)
         if whole:
             out.append("</div>")
     return "".join(out)

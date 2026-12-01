@@ -146,6 +146,15 @@ def test_a_long_file_is_cut_at_its_headings_and_a_short_one_is_not() -> None:
     assert len(short.book.spine) == 1
 
 
+def test_a_picture_before_the_first_chapter_stays_in_the_book() -> None:
+    """A picture before the first heading of a long text is in the book, as the count of pictures kept says."""
+    inline = "data:image/png;base64," + base64.b64encode(PNG).decode()
+    text = f"# The Book\n\n![The cover]({inline})\n\n## Part one\n\n{body(3000)}\n\n## Part two\n\n{body(3000)}"
+    made = sources.convert("book.md", text.encode(), web=False)
+    assert made.pictures == {"kept": 1, "missing": 0} and [sd.title for sd in made.book.spine] == ["Part one", "Part two"]
+    assert 'data-src="OEBPS/images/p001.png"' in shown(made)
+
+
 def test_notes_of_a_text_cut_into_chapters_are_still_reached() -> None:
     chapters = "\n\n".join(f"## Part {n}\n\n{body(2200)}\n\nA note.[^n{n}]\n\n[^n{n}]: Note {n}." for n in range(1, 4))
     made = sources.convert("long.md", f"# The Book\n\n{chapters}".encode())

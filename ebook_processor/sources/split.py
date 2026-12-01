@@ -46,8 +46,8 @@ def split(root: Any, title: str, how: str) -> list[Doc]:
             docs[-1].elements.append(el)
         else:
             opening.append(el)
-    if sum(C.words(e) for e in opening if e.tag not in C.HEADINGS):
-        docs.insert(0, Doc(title, opening))  # what stands before the first chapter, when it says something
+    if any(C.words(e) for e in opening if e.tag not in C.HEADINGS) or any(el.tag == "img" for e in opening for el in e.iter()):
+        docs.insert(0, Doc(title, opening))  # what stands before the first chapter, when it says or shows something
     return _joined(docs)
 
 

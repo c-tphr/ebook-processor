@@ -27,6 +27,7 @@ from .common import ApiError
 # whole rule is in ``Jobs.__init__`` (server.py).
 
 ANSWERS_TRIMMED = "answers_trimmed"  # the name of the trim of typed answers in the library's steps done once
+SRS_SETTINGS = "srs-settings.json"
 
 
 class Study:
@@ -137,12 +138,16 @@ class Study:
 
     # ---- practice (spaced repetition)
 
-    def srs_settings(self) -> dict[str, Any]:
-        path = self.data / "srs-settings.json"
+    def _srs_stored(self) -> Any:
+        """What the library's Practice settings file holds; None when it is not there or is not JSON."""
+        path = self.data / SRS_SETTINGS
         try:
-            return srs.clean_settings(json.loads(path.read_text(encoding="utf-8")) if path.is_file() else None)
+            return json.loads(path.read_text(encoding="utf-8")) if path.is_file() else None
         except ValueError:
-            return srs.clean_settings(None)
+            return None
+
+    def srs_settings(self) -> dict[str, Any]:
+        return srs.clean_settings(self._srs_stored())
 
     def practised(self, only: str | None = None) -> list[str]:
         """The books that can be practised, in the order they were added: done, with their prepared file."""
@@ -186,13 +191,9 @@ class Study:
     def save_srs_settings(self, raw: Any) -> dict[str, Any]:
         """Keep the practice settings a page sent, and give them back as they are kept."""
         with self.lock:
-            path = self.data / "srs-settings.json"
-            try:
-                stored = json.loads(path.read_text(encoding="utf-8")) if path.is_file() else {}
-            except ValueError:
-                stored = {}
+            stored = self._srs_stored()
             changed = srs.check_settings(raw, stored if isinstance(stored, dict) else {})
-            write_json(path, changed)
+            write_json(self.data / SRS_SETTINGS, changed)
         return srs.clean_settings(changed)
 
     def cards(self, job_id: str) -> dict[str, Any]:

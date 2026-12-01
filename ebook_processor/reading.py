@@ -365,8 +365,8 @@ def clean_state(raw: Any, sha256: str, known: set[str], checks: set[str] | None 
     ``checks`` are the ids of the book's quick checks (see ``pathway``). What the reader did with one is
     kept in ``x_checks``, apart from the answers: ``done`` or ``skipped`` and when, never a grade, so that it never
     becomes a card. For a form the app grades, ``right`` says how the answer was judged; ``revisits`` counts the
-    times the reader went back to the passage. ``x_helped`` says when "Help me recall" was first used on a
-    practice question.
+    times the reader went back to the passage. ``x_previewed`` says when a practice question was first shown ahead
+    of its section, and ``x_helped`` when "Help me recall" was first used on it.
     """
     state = new_state(sha256)
     if not isinstance(raw, dict):
@@ -393,13 +393,10 @@ def clean_state(raw: Any, sha256: str, known: set[str], checks: set[str] | None 
                                         **({"overruled": True} if a.get("overruled") is True else {}),
                                         **({"trimmed": True} if a.get("trimmed") is True else {})})
     state["x_attempts"] = trim_texts(state["x_attempts"])
-    for pid, at in (raw.get("x_cleared") if isinstance(raw.get("x_cleared"), dict) else {}).items():
-        if pid in known and isinstance(at, str):
-            state["x_cleared"][pid] = at[:32]
-    # when each question was first shown ahead of its section (the reader's question previews)
-    for pid, at in (raw.get("x_previewed") if isinstance(raw.get("x_previewed"), dict) else {}).items():
-        if pid in known and isinstance(at, str):
-            state["x_previewed"][pid] = at[:32]
+    for part in ("x_cleared", "x_previewed", "x_helped"):
+        for pid, at in (raw.get(part) if isinstance(raw.get(part), dict) else {}).items():
+            if pid in known and isinstance(at, str):
+                state[part][pid] = at[:32]
     for eid, done in (raw.get("x_checks") if isinstance(raw.get("x_checks"), dict) else {}).items():
         if eid in (checks or ()) and isinstance(done, dict) and done.get("outcome") in CHECK_OUTCOMES and isinstance(done.get("at"), str):
             entry: dict[str, Any] = {"at": done["at"][:32], "outcome": done["outcome"]}
@@ -408,9 +405,6 @@ def clean_state(raw: Any, sha256: str, known: set[str], checks: set[str] | None 
             if isinstance(done.get("revisits"), int) and not isinstance(done["revisits"], bool) and done["revisits"] > 0:
                 entry["revisits"] = min(done["revisits"], 99)
             state["x_checks"][eid] = entry
-    for pid, at in (raw.get("x_helped") if isinstance(raw.get("x_helped"), dict) else {}).items():
-        if pid in known and isinstance(at, str):
-            state["x_helped"][pid] = at[:32]
     stats = raw.get("x_stats") if isinstance(raw.get("x_stats"), dict) else {}
     for key in ("seconds", "words"):
         values = stats.get(key) if isinstance(stats.get(key), dict) else {}

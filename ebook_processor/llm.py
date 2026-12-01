@@ -414,7 +414,6 @@ class ClaudeCodeBackend:
     """Claude Code in print mode, one process per call."""
 
     executable: str = "claude"
-    model: str | None = None
     effort: str | None = None
     timeout: float = 1800.0  # seconds for one call
     retries: int = 3  # further attempts after a failure that looks temporary
@@ -498,8 +497,8 @@ class ClaudeCodeBackend:
             cmd += ["--tools", "Read", "--restricted", "--add-dir", str(read_dir)]
         else:
             cmd += ["--tools", "Read", "--allowedTools", f"Read({read_dir.as_posix()}/**)", "--add-dir", str(read_dir)]
-        if model or self.model:
-            cmd += ["--model", model or self.model or ""]
+        if model:
+            cmd += ["--model", model]
         if self.effort:
             cmd += ["--effort", self.effort]
         return cmd

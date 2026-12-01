@@ -180,8 +180,8 @@ def test_instructions_carry_the_settings():
 
 
 def test_claude_code_is_called_without_tools_unless_figures_are_viewed(tmp_path):
-    backend = ClaudeCodeBackend(model="opus", effort="high")
-    cmd = backend.command(tmp_path / "instructions.md", {"type": "object"}, None, None)
+    backend = ClaudeCodeBackend(effort="high")
+    cmd = backend.command(tmp_path / "instructions.md", {"type": "object"}, "opus", None)
     assert cmd[:2] == ["claude", "-p"] and cmd[cmd.index("--tools") + 1] == "" and "--allowedTools" not in cmd
     assert cmd[cmd.index("--system-prompt-file") + 1] == str(tmp_path / "instructions.md") and "--system-prompt" not in cmd
     assert cmd[cmd.index("--model") + 1] == "opus" and cmd[cmd.index("--effort") + 1] == "high"

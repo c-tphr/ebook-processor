@@ -137,8 +137,10 @@ def connections(backend: Backend, vault: Vault, note_id: str, settings: Settings
         mine = _quoted(c.get("mine"), note.body, note.title)
         if ref in material["refs"]:
             other = material["refs"][ref]
+            with vault.lock:  # a save in another request refills the titles that link_to counts
+                link = vault.link_to(other)
             found.append({"kind": "note", "id": other.id, "title": other.title, "untitled": other.untitled, "reason": reason[:600], "mine": mine,
-                          "link": vault.link_to(other),
+                          "link": link,
                           "theirs": _quoted(c.get("theirs"), other.body, other.title)})
         elif ref in material["passages"]:
             p = material["passages"][ref]

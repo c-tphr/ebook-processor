@@ -183,6 +183,18 @@ def test_the_text_a_model_reads_of_a_note_is_made_under_the_folders_lock(folder,
     assert taken and all(taken)
 
 
+def test_the_links_of_the_connections_found_are_made_under_the_folders_lock(folder, monkeypatch):
+    """A link is a note's title, or its path when two notes share the title; a save in another request refills the
+    titles while the model is asked."""
+    note = folder.create("Asker", "The keeper lights the lamp at sunset whatever the weather.")
+    folder.create("Lamps", "The lamp is lit at sunset by the keeper.")
+    taken = lock_taken_while(folder, monkeypatch, "link_to")
+    got = assist.connections(backend({"connections": [{"to": "N1", "reason": "The same lamp.", "mine": "", "theirs": ""}]}),
+                             folder, note["id"], SETTINGS)
+    assert [c["link"] for c in got["connections"]] == ["Lamps"]
+    assert taken and all(taken)
+
+
 def test_a_question_of_a_note_can_take_a_form_the_reader_ticked(folder):
     note = folder.get(folder.create("A duty is kept by rule", "The keeper lights the lamp whatever the weather. A rule removes the daily decision.")["id"])
     forms = from_options(forms="open,truefalse")

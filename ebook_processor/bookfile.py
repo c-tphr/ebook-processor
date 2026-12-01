@@ -22,10 +22,11 @@
 
     A note on a paragraph. ^n81c2
 
-The file is made from the book's ``notes.json`` each time that changes; it is never read back. It holds only
-highlights and the reader's own notes, in reading order under the book's chapters and sections. Every entry ends
-with a block id, which is its id in ``notes.json``: an idea note cites one highlight as
-``[[The Lighthouse Keeper's Almanac#^h3f9a]]``, in the app and in Obsidian.
+The file is made from the book's ``notes.json`` each time that changes; nothing in it goes back into
+``notes.json``, so an edit made there is lost at the next change. It holds only highlights and the reader's own
+notes, in reading order under the book's chapters and sections. Every entry ends with a block id, which is its id
+in ``notes.json``: an idea note cites one highlight as ``[[The Lighthouse Keeper's Almanac#^h3f9a]]``, in the app
+and in Obsidian.
 """
 
 from __future__ import annotations

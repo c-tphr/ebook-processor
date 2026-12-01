@@ -1,8 +1,5 @@
-"""Other sources than EPUB, turned into an EPUB at the door.
-
-A Markdown, text, HTML or Word file, a saved page or the page at a web address goes in; a small EPUB comes out,
-and from there on the app sees an ordinary book. Nothing outside this package reads a format; the Add form alone knows the file endings, to offer them.
-"""
+"""Every other source becomes a small EPUB here, so that the rest of the app sees an ordinary book: nothing
+outside this package reads a format. The Add form keeps its own list of the file endings, to offer them."""
 
 from __future__ import annotations
 
@@ -41,8 +38,7 @@ class SourceError(UserError):
 
 @dataclass
 class Page:
-    """What a web address gave."""
-    name: str  # a file name that says what it is: page.html, page.md, page.txt, page.docx
+    name: str  # page.html, page.md, page.txt or page.docx: its ending tells convert which reader to use
     data: bytes
     url: str
     charset: str | None
@@ -58,7 +54,7 @@ class Made:
     type: str  # the guess: "book" or "article"
     words: int
     origin: dict[str, Any]
-    found: dict[str, Any] | None  # how chapters were found, when they were
+    found: dict[str, Any] | None  # the rule, count and an example of the chapters found; None for one piece
     pictures: dict[str, int]
     warnings: list[str]
     book: Any  # the made EPUB as the app reads it
@@ -67,7 +63,6 @@ class Made:
 
 
 def format_of(name: str) -> str | None:
-    """The kind of source a file name stands for, or None for one this package does not read."""
     return FORMATS.get(Path(name).suffix.lower())
 
 
@@ -92,8 +87,8 @@ def tidy(url: str) -> str:
 
 
 def fetch_page(url: str) -> Page:
-    """Ask a web address for its page. What comes back is converted like a file, by ``convert`` with the page's
-    ``url``, ``fetched`` and ``charset``."""
+    """What comes back is converted like a file, by ``convert`` with the page's ``url``, ``fetched`` and
+    ``charset``."""
 
     url = url.strip()
     if url and "://" not in url and re.match(r"^[\w.-]+\.[a-z]{2,}(/|$)", url, re.I):
@@ -129,9 +124,7 @@ def fetch_page(url: str) -> Page:
 
 
 def _getter(folder: Path | None, web: bool, parts: dict[str, bytes], skipped: set[str]) -> Callable[[str], bytes | None]:
-    """How the bytes of a picture are had: kept in a saved page, written into the text, beside the file, or on
-    the web. An address is as ``clean`` left it: whole, when the text has an address of its own. A picture on the
-    web that is not fetched (``web`` False) is noted in ``skipped``."""
+    """An address is as ``clean`` left it: whole, when the text has an address of its own."""
 
     def get(address: str) -> bytes | None:
         if address in parts:
@@ -162,7 +155,8 @@ def _getter(folder: Path | None, web: bool, parts: dict[str, bytes], skipped: se
 
 
 def _not_too_deep(fn: Callable[..., Any]) -> Callable[..., Any]:
-    """A file nested too deeply to be read is refused with a sentence, not a fault."""
+    """The Markdown library, and json for a page's metadata, recurse into what is nested: a list 700 levels
+    deep raises RecursionError, which is said as a sentence."""
     @functools.wraps(fn)
     def inner(*args: Any, **kwargs: Any) -> Any:
         try:
@@ -177,9 +171,7 @@ def convert(name: str, data: bytes, *, url: str | None = None, folder: Path | No
             whole: bool | None = None, title: str | None = None, author: str | None = None, web: bool = True,
             pictures: Callable[[Callable[[str], bytes | None]], Callable[[str], bytes | None]] | None = None,
             fetched: str | None = None, charset: str | None = None) -> Made:
-    """A file that is not an EPUB, as an EPUB.
-
-    ``url`` is the address the bytes came from, when there is one. ``folder`` is where the file lies on this
+    """``url`` is the address the bytes came from, when there is one. ``folder`` is where the file lies on this
     computer, when the app was given its path: pictures beside it are read from there. ``split_how`` is ``auto``
     or ``none`` (one piece, whatever headings it has). ``whole``, for HTML: take all of it (True), only the
     article in it (False), or decide by whether it looks like a page of a web site (None). ``title`` and

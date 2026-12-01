@@ -1,5 +1,3 @@
-"""An HTML file or a web page: taken whole, or only the article in it."""
-
 from __future__ import annotations
 
 import json
@@ -16,7 +14,6 @@ NEEDS_SCRIPT = re.compile(r"(enable|requires?|turn on|activate)\s+javascript|jav
 
 
 def facts(html: str) -> dict[str, Any]:
-    """What the file's head says of it."""
     root = C.parse(html).getroottree().getroot()
 
     def meta(*names: str) -> str | None:

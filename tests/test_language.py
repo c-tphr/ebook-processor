@@ -1,5 +1,3 @@
-"""A book that is not in English is said, not refused."""
-
 from __future__ import annotations
 
 from ebook_processor import cli

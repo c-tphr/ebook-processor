@@ -35,7 +35,6 @@ class Doc:
 
 
 def picture_type(data: bytes) -> str | None:
-    """A picture's kind by its first bytes: png, jpg, gif or webp."""
     if data.startswith(b"\x89PNG\r\n\x1a\n"):
         return "png"
     if data.startswith(b"\xff\xd8\xff"):
@@ -48,7 +47,6 @@ def picture_type(data: bytes) -> str | None:
 
 
 def data_bytes(address: str) -> bytes | None:
-    """The bytes a ``data:`` address holds, or None when they cannot be read."""
     head, _, body = address.partition(",")
     try:
         return base64.b64decode(body, validate=False) if ";base64" in head else urllib.parse.unquote_to_bytes(body)

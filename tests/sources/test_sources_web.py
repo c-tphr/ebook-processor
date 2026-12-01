@@ -1,5 +1,3 @@
-"""Markdown, text and HTML files through the app and the command line."""
-
 from __future__ import annotations
 
 import json
@@ -108,9 +106,6 @@ def test_an_epub_can_be_called_an_article_and_old_runs_are_books(app):
     app.done(job["id"])
     del app.jobs.jobs[job["id"]]["type"]  # a run made before articles were known
     assert app("GET", f"/jobs/{job['id']}")[1]["type"] == "book" and app("GET", "/jobs")[1]["jobs"][0]["type"] == "book"
-
-
-# ---- web addresses, saved pages, Word files
 
 
 def test_an_address_is_fetched_once_held_and_processed(app, the_web, monkeypatch):

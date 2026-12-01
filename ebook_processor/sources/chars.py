@@ -1,5 +1,3 @@
-"""Bytes of unknown encoding, as text."""
-
 from __future__ import annotations
 
 import codecs
@@ -11,9 +9,8 @@ META = re.compile(rb"""<meta[^>]+charset\s*=\s*["']?\s*([\w-]+)""", re.I)
 
 
 def decoded(data: bytes, declared: str | None = None) -> tuple[str, str | None]:
-    """The text, and the encoding that had to be guessed: None when the file or the server said it, or it is UTF-8.
-    A byte-order mark decides; then what the file or the server declares; then UTF-8 when the bytes are valid
-    UTF-8; then a guess."""
+    """The text, and the encoding that had to be guessed: None when a byte-order mark, the file or the server
+    said it, or the bytes are valid UTF-8."""
     for bom, name in BOMS:
         if data.startswith(bom):
             return data.decode(name, errors="replace"), None

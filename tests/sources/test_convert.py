@@ -1,5 +1,3 @@
-"""Markdown, text and HTML files turned into EPUBs: ``ebook_processor.sources``."""
-
 from __future__ import annotations
 
 import base64
@@ -27,9 +25,6 @@ def kinds(made: sources.Made, doc: int = 0) -> list[str]:
 
 def shown(made: sources.Made, doc: int = 0) -> str:
     return reading.render_chapter(made.book, made.book.spine[doc])
-
-
-# ---- cleaning
 
 
 def cleaned(html: str, base: str | None = None) -> str:
@@ -87,9 +82,6 @@ def test_a_large_file_is_cleaned_in_good_time() -> None:
     start = time.monotonic()
     root = C.clean(html)
     assert len(root.findall(".//p")) == 60000 and time.monotonic() - start < 20
-
-
-# ---- Markdown
 
 
 def test_markdown() -> None:
@@ -171,9 +163,6 @@ def test_a_long_book_with_chapters_is_guessed_a_book() -> None:
     assert sources.convert("book.md", f"# The Book\n\n{chapters}".encode()).type == "book"
 
 
-# ---- plain text
-
-
 def test_text_with_named_chapters() -> None:
     chapters = "\n\n".join(f"CHAPTER {r}\n\nThe {r} watch\n\n{body(1800)}" for r in ("I", "II", "III"))
     made = sources.convert("lamp_book.txt", f"The Lamp Book\n\n{chapters}\n".encode())
@@ -229,9 +218,6 @@ def test_gutenberg_wrapper() -> None:
     assert sources.convert("pg3.txt", text.replace("Language: English", "Language: Esperanto").encode()).book.language == "und"
 
 
-# ---- HTML files
-
-
 def test_html_file() -> None:
     made = sources.convert("lamps.html", PAGE.encode(), web=False, whole=True)
     assert (made.title, made.author) == ("On Keeping Lamps", "Ione Hartwell")
@@ -246,9 +232,6 @@ def test_html_declared_encoding() -> None:
     raw = f"<html><head><meta charset='iso-8859-1'><title>Café</title></head><body><p>{FILL * 40} naïve</p></body></html>".encode("latin-1")
     made = sources.convert("c.htm", raw)
     assert made.title == "Café" and "naïve" in shown(made)
-
-
-# ---- pictures
 
 
 def test_pictures_written_into_the_text_and_beside_the_file(tmp_path: Path) -> None:
@@ -392,9 +375,6 @@ def test_fetch_refuses_what_is_not_the_web(site: str) -> None:
     assert fetch.get(site + "/moved.png").url.endswith("/light.png")
 
 
-# ---- what is refused
-
-
 @pytest.mark.parametrize("name, data, said", [
     ("a.txt", b"too short", "only 3 words"), ("a.txt", b"   \n", "empty"), ("a.pdf", b"%PDF", "PDF files are not supported yet"),
     ("a.docx", b"PK", "cannot be read as a Word file"), ("a.doc", b"\xd0\xcf\x11\xe0", "Save it as a Word file"),
@@ -415,9 +395,6 @@ def test_a_file_too_large_is_refused(monkeypatch: pytest.MonkeyPatch) -> None:
 def test_formats() -> None:
     assert sources.format_of("A.MD") == "markdown" and sources.format_of("b.txt") == "text" and sources.format_of("c.HTM") == "html"
     assert sources.format_of("d.epub") is None and not sources.is_source("d.epub") and sources.is_source("x/y.markdown")
-
-
-# ---- the article in a page, saved pages, Word files, web addresses
 
 
 def test_the_article_is_found_in_a_page_and_the_whole_page_can_be_taken() -> None:

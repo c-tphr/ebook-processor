@@ -1,5 +1,3 @@
-"""A plain text file: a short piece, or a whole book with chapter headings."""
-
 from __future__ import annotations
 
 import re

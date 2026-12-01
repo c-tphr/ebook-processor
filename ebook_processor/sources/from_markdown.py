@@ -1,5 +1,3 @@
-"""A Markdown file."""
-
 from __future__ import annotations
 
 import re
@@ -41,7 +39,6 @@ def _one(value: Any) -> str | None:
 
 
 def read(text: str) -> tuple[str, dict[str, Any]]:
-    """The file's text as HTML, and what its properties say of it."""
     text = text.lstrip("﻿").replace("\r\n", "\n").replace("\r", "\n")
     front, body = frontmatter.split(text)
     props = frontmatter.parse_props(front) if front is not None else []

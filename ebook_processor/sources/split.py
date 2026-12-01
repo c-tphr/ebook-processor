@@ -1,5 +1,3 @@
-"""One long document as chapters, cut at its headings."""
-
 from __future__ import annotations
 
 from typing import Any
@@ -12,7 +10,6 @@ SHORT = 300  # words; a shorter chapter is joined to the next (each chapter is a
 
 
 def level(root: Any) -> str | None:
-    """The highest level of heading that the text has twice or more."""
     for name in C.HEADINGS:
         if len(list(root.iter(name))) >= 2:
             return name
@@ -55,7 +52,6 @@ def split(root: Any, title: str, how: str) -> list[Doc]:
 
 
 def _joined(docs: list[Doc]) -> list[Doc]:
-    """Chapters under ``SHORT`` words joined to the one after them (the last to the one before)."""
     out: list[Doc] = []
     for doc in docs:
         if out and _words(out[-1]) < SHORT:

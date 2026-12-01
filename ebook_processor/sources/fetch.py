@@ -1,9 +1,3 @@
-"""One web request, with limits.
-
-Used for the pictures of a document and for the page at an address. Standard library only, with certifi's
-certificates where Python has none of the system's.
-"""
-
 from __future__ import annotations
 
 import http.client
@@ -53,7 +47,6 @@ def tls_context() -> ssl.SSLContext:
 
 
 def _certificate_folder() -> bool:
-    """Whether the system's folder of certificates holds any."""
     folder = ssl.get_default_verify_paths().capath
     if not folder:
         return False
@@ -76,7 +69,6 @@ def private_address(ip: str) -> bool:
 
 
 def is_private(host: str) -> bool:
-    """Whether a host name leads to this computer or the local network."""
     try:
         found = socket.getaddrinfo(host, None)
     except OSError:
@@ -117,7 +109,7 @@ class _HTTPS(http.client.HTTPConnection):
 
 
 class _Public(urllib.request.HTTPHandler):
-    def http_open(self, req):  # type: ignore[no-untyped-def]
+    def http_open(self, req):
         return self.do_open(_HTTP, req)
 
 
@@ -126,7 +118,7 @@ class _PublicS(urllib.request.HTTPSHandler):
         self.tls = tls_context()
         super().__init__(context=self.tls)
 
-    def https_open(self, req):  # type: ignore[no-untyped-def]
+    def https_open(self, req):
         return self.do_open(_HTTPS, req, context=self.tls)
 
 
@@ -136,7 +128,7 @@ class _Guard(urllib.request.HTTPRedirectHandler):
     def __init__(self, public_only: bool) -> None:
         self.public_only = public_only
 
-    def redirect_request(self, req, fp, code, msg, headers, newurl):  # type: ignore[no-untyped-def]
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
         check(newurl, self.public_only)
         return super().redirect_request(req, fp, code, msg, headers, newurl)
 

@@ -1,5 +1,3 @@
-"""A Word file (``.docx``)."""
-
 from __future__ import annotations
 
 import html
@@ -38,7 +36,6 @@ MAX_UNPACKED_BYTES = 300 * 1024 * 1024  # the whole file, unpacked: pictures are
 
 
 def facts(data: bytes) -> dict[str, Any]:
-    """What the file's own properties say of it."""
     out: dict[str, Any] = {}
     try:
         with zipfile.ZipFile(io.BytesIO(data)) as z:

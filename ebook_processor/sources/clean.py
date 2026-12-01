@@ -1,11 +1,5 @@
-"""Any HTML, as the small set of markup the app reads.
-
-Every converter hands its HTML to ``clean``. What comes back is a ``div`` whose children are ready to be written
-as XHTML: only tags the reader shows, only a handful of attributes, no scripts, no menus, no forms. Nothing else in
-the package decides what markup survives.
-
-The tree is lxml's, because its parser mends broken markup.
-"""
+"""Every converter hands its HTML to ``clean``: nothing else in the package decides what markup survives. The
+tree is lxml's, because its parser mends broken markup."""
 
 from __future__ import annotations
 
@@ -29,7 +23,7 @@ RENAME = {"tt": "code", "strike": "s", "listing": "pre", "xmp": "pre", "dir": "u
 DROP = frozenset("""script style noscript template nav footer form button iframe object embed svg canvas video audio
 select input textarea dialog head title link meta base map area source track param applet frame frameset
 datalist""".split())
-NUMBERS = {"td": ("colspan", "rowspan"), "th": ("colspan", "rowspan"), "ol": ("start",)}  # kept when they are a number
+NUMBERS = {"td": ("colspan", "rowspan"), "th": ("colspan", "rowspan"), "ol": ("start",)}
 NOTE_ROLES = frozenset({"doc-noteref", "doc-footnote", "doc-endnote", "doc-endnotes"})
 EPUB_ROLES = {"noteref": "doc-noteref", "footnote": "doc-footnote", "endnote": "doc-endnote", "endnotes": "doc-endnotes",
               "rearnote": "doc-endnote", "rearnotes": "doc-endnotes", "footnotes": "doc-endnotes"}
@@ -49,7 +43,8 @@ def words(el: Any) -> int:
 
 
 def parse(html: str) -> Any:
-    """The document's ``body``, mended."""
+    """The ``body`` of the document, or its root when it has none; a text the parser refuses gives an empty
+    paragraph."""
     html = FORBIDDEN.sub("", XML_DECL.sub("", html))
     try:
         root = lxml.html.document_fromstring(html)
@@ -204,13 +199,12 @@ def _walk(el: Any, base: str | None) -> None:
         if tag == "a" and "doc-noteref" in roles.split():
             child.set("role", "doc-noteref")
         elif tag in ("li", "div", "p") and roles and roles != "doc-noteref":
-            _mark_note(child)  # a list of notes says nothing itself: its items say what they are
+            _mark_note(child)
         if tag == "a" and "href" not in kept and not anchor:
             child.drop_tag()
 
 
 def replace(el: Any, text: str) -> None:
-    """Put ``text`` where the element stood."""
     tail = text + (el.tail or "")
     previous, parent = el.getprevious(), el.getparent()
     if previous is not None:
@@ -221,7 +215,6 @@ def replace(el: Any, text: str) -> None:
 
 
 def _paragraph(group: list[Any]) -> Any:
-    """A paragraph that holds texts and elements, in the order they are given."""
     p = ET.Element("p")
     last = None
     for item in group:
@@ -304,7 +297,6 @@ def _breaks(root: Any) -> None:
 
 
 def _empty(root: Any) -> None:
-    """Take away what holds neither words nor a picture."""
     solid = ("img", "br", "hr", "td", "th", "table")
     for el in reversed(list(root.iter())):
         if el is root or el.tag in solid:
@@ -420,7 +412,6 @@ def clean(html: str, base: str | None = None) -> Any:
 
 
 def first_heading(root: Any) -> Any:
-    """The heading the text opens with, when it opens with one."""
     for el in root.iter():
         if el is root:
             if (el.text or "").strip():
@@ -438,7 +429,7 @@ def plain(el: Any) -> str:
 
 
 def xhtml(elements: list[Any]) -> str:
-    """Elements as XHTML text (what stands inside ``body``)."""
+    """The elements as the XHTML of a ``body``, without their tails: between blocks a tail is only space."""
     out = []
     for el in elements:
         tail, el.tail = el.tail, None

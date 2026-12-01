@@ -54,7 +54,6 @@ IFRAME = re.compile(rb"<iframe[^>]*\bsrc\s*=\s*[\"']([^\"']+)[\"']", re.I)
 
 
 def _words(page: bytes) -> int:
-    """About how many words of text a page shows: its tags, scripts and styles left out."""
     return len(re.sub(rb"<[^>]*>", b" ", re.sub(rb"(?is)<(script|style)\b.*?</\1>", b" ", page)).split())
 
 

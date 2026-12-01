@@ -11,7 +11,7 @@ from http import HTTPStatus
 import pytest
 from playwright.sync_api import Page, Route, expect
 
-from tests.browser.helpers import SELECT, App, Reader, highlight, side
+from tests.browser.helpers import READY, SELECT, App, Reader, highlight, side
 
 
 def test_a_refused_change_in_the_reader_is_said_in_a_notice(reader: Reader):
@@ -46,6 +46,30 @@ def test_a_setting_the_app_does_not_keep_is_said_and_taken_back(page: Page, book
     expect(page.locator(".toast[role=alert]")).to_contain_text("The setting was not saved")
     assert page.evaluate("() => AppSettings.values.nb_beside") == before
     assert book.call("GET", "/settings").get("nb_beside", before) == before
+
+
+def test_a_setting_changed_just_before_the_page_is_left_is_kept(page: Page, book: App):
+    """Experiment run 2 (Firefox on Windows): two saves of a setting were still on their way when the page was made
+    anew, and the browser cut them off; the setting was lost. Here the save is held in the browser until the page is
+    left, and let go after."""
+    page.goto(f"{book.url}/read/{book.id}?go=2:0")
+    page.wait_for_function(READY)
+    held: list[Route] = []
+    page.route("**/api/settings", lambda route: held.append(route) if route.request.method == "PUT" else route.continue_())
+    page.evaluate("() => { AppSettings.set('read_checks', 'off'); }")
+    for _ in range(100):
+        if held:
+            break
+        page.wait_for_timeout(20)
+    assert held, "the setting was not sent"
+    page.goto(f"{book.url}/#/")
+    page.locator("#app h1").wait_for()
+    held[0].continue_()
+    for _ in range(100):
+        if book.call("GET", "/settings").get("read_checks"):
+            break
+        page.wait_for_timeout(20)
+    assert book.call("GET", "/settings").get("read_checks") == "off"
 
 
 def test_a_full_disk_is_said_as_such_and_not_as_a_lost_app(page: Page, book: App):

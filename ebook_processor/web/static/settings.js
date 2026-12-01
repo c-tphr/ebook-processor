@@ -58,8 +58,9 @@ function set(key, value) {
   const before = key in values ? values[key] : null;
   take(key, value);
   if (channel) channel.postMessage({ key, value });
-  // a change the app refuses, or does not receive, is taken back and said: it is not shown as saved
-  return api("/settings", { method: "PUT", json: { [key]: value } }).catch((e) => {
+  // a change the app refuses, or does not receive, is taken back and said: it is not shown as saved. The save
+  // outlives the page (keepalive): a setting changed just before the page is left is still kept.
+  return api("/settings", { method: "PUT", json: { [key]: value }, keepalive: true }).catch((e) => {
     take(key, before);
     if (channel) channel.postMessage({ key, value: before });
     App.notice("The setting was not saved: " + e.message, { bad: true });

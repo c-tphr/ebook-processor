@@ -896,25 +896,26 @@ class Vault:
         return body
 
     def _merge(self, note: Note, incoming: Any) -> list[Prop]:
-        """The note's properties after the page sent ``incoming``: a list of {key, value}, in the order to keep."""
+        """The note's properties after the page sent ``incoming``, a list of {key, value}. A property already in the
+        file keeps its place, and so does a line that is no property (a comment); a new property goes at the end."""
         old = {p.key: p for p in note.props if p.key}
         if incoming is None:
             return list(note.props)
         if not isinstance(incoming, list) or len(incoming) > 60:
             raise VaultError("properties are a list of names and values")
-        out: list[Prop] = []
+        out: dict[str, Prop] = {}
         for item in incoming:
             if not isinstance(item, dict) or not isinstance(item.get("key"), str):
                 raise VaultError("a property has a name")
             name = item["key"].strip()
-            if not re.match(r"^\w[^:#\n]*$", name) or len(name) > 60 or any(p.key == name for p in out):
+            if not re.match(r"^\w[^:#\n]*$", name) or len(name) > 60 or name in out:
                 raise VaultError(f"'{name}' cannot be the name of a property, or is there twice")
             if name in PROTECTED:
                 continue
             had = old.get(name)
             if "value" not in item:  # one the app does not read: kept as it was
                 if had is not None and had.value is OPAQUE:
-                    out.append(had)
+                    out[name] = had
                 continue
             value = item["value"]
             if isinstance(value, list):
@@ -932,11 +933,10 @@ class Vault:
                 if value not in WRITABLE and value != note.kind:
                     raise VaultError("a note is an idea note, an index note, a quick note or a project note")
             same = had is not None and had.value == value and type(had.value) is type(value)
-            out.append(had if same else Prop(name, value))
-        kept = [old[k] for k in PROTECTED if k in old]
-        if [(p.key, p.value) for p in kept + out] == [(p.key, p.value) for p in note.props if p.key]:
-            return list(note.props)  # nothing changed: comments and spacing stay as they were
-        return kept + out
+            out[name] = had if same else Prop(name, value)
+        kept = [p if p.key is None or p.key in PROTECTED else out.pop(p.key) for p in note.props
+                if p.key is None or p.key in PROTECTED or p.key in out]
+        return kept + list(out.values())
 
     def _stamp_props(self, note: Note, props: list[Prop]) -> list[Prop]:
         """Every note the app saves names its id, its kind and when it was made."""

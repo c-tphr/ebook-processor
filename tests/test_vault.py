@@ -217,6 +217,28 @@ def test_save_changes_text_and_properties_and_keeps_what_it_does_not_know(vault)
         vault.save("n00000000", "x", None, "0-0")
 
 
+def test_lines_of_the_properties_the_app_does_not_read_keep_their_place_when_a_property_changes(vault):
+    """Another program, or the reader, may write comments and values the app does not read among the properties."""
+    head = ("---\nid: n12345678\n# about the kind\nkind: idea\ncreated: 2026-01-01T00:00:00Z\nstatus: draft\n"
+            "nested:\n  a: 1\n\n# the end of my properties\n---\n")
+    path = vault.root / "Mine.md"
+    path.write_text(head + "Text\n", encoding="utf-8")
+    vault.refresh(force=True)
+
+    def change(edit) -> str:
+        note = vault.detail(vault.get("n12345678"))
+        vault.save(note["id"], None, edit(note["props"]), note["token"])
+        return path.read_text(encoding="utf-8")
+    assert change(lambda props: [{**p, "value": "done"} if p["key"] == "status" else p for p in props]) \
+        == head.replace("status: draft", "status: done") + "Text\n"
+    # the page sends a changed kind last ("Make this an idea note"): it stays where it was
+    assert change(lambda props: [p for p in props if p["key"] != "kind"] + [{"key": "kind", "value": "index"}]) \
+        == head.replace("status: draft", "status: done").replace("kind: idea", "kind: index") + "Text\n"
+    assert change(lambda props: [p for p in props if p["key"] != "status"] + [{"key": "rating", "value": 3}]) == (
+        "---\nid: n12345678\n# about the kind\nkind: index\ncreated: 2026-01-01T00:00:00Z\nnested:\n  a: 1\n\n"
+        "# the end of my properties\nrating: 3\n---\nText\n")
+
+
 def test_a_note_changed_on_disk_is_not_written_over(vault):
     made = vault.create("A note", "Loaded text")
     path = vault.root / "A note.md"

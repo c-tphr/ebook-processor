@@ -22,18 +22,12 @@ from ..store import stamp as stamp_of
 from ..store import write_json
 from .common import ApiError
 
-# The locks, as in every part of ``Jobs``: a book's lock (``self.booked(id)``) is taken first, the library's lock
-# (``self.lock``) second and for moments only, never across a call to a model or while a book's files are built. The
-# whole rule is in ``Jobs.__init__`` (server.py).
-
 ANSWERS_TRIMMED = "answers_trimmed"  # the name of the trim of typed answers in the library's steps done once
 SRS_SETTINGS = "srs-settings.json"
 
 
 class Study:
     """What ``Jobs`` keeps of the reader's work on a book (see reading.py, notes.py and srs.py)."""
-
-    # ---- reading: the book as the reader shows it, and the reader's place and grades
 
     def manifest(self, job_id: str, kept: dict[str, Any] | None = None) -> dict[str, Any]:
         """The book as the reader needs it, with the questions from highlights that its checkpoints ask, and with
@@ -109,14 +103,12 @@ class Study:
             except OSError:
                 pass  # a library that cannot be written now: the files are looked at again at the next start
 
-    # ---- highlights and notes
-
     def notes_do(self, job_id: str, change: Any = None, text: bool = False) -> dict[str, Any]:
         """The book's highlights and notes, after ``change(store, book)`` when one is given. ``text``: the change
         needs the words of the book (a highlight), which are read here before the library's lock is taken."""
         book = self.book(job_id)
         if text:
-            book.read_text()  # without the library's lock
+            book.read_text()
         folder = self.folder(job_id)
         with self.lock:
             store = notes.load(folder)
@@ -135,8 +127,6 @@ class Study:
             asking = self._writing(job_id)
         made = notes.notebook(book, store, reading.load_state(self.folder(job_id)), self.sources(job_id))
         return {**made, "editable": self.editable(job_id), "asking": asking}
-
-    # ---- practice (spaced repetition)
 
     def _srs_stored(self) -> Any:
         """What the library's Practice settings file holds; None when it is not there or is not JSON."""
@@ -223,7 +213,7 @@ class Study:
             except ApiError:
                 continue
             prompts = {p["id"]: (s, p) for s in manifest["sections"] for p in s["prompts"]}
-            prompts.update(hq.practice_prompts(manifest, marked))  # cards from highlights
+            prompts.update(hq.practice_prompts(manifest, marked))
             decks.append((job_id, store, manifest, prompts, marked))
         if only is None:  # the cards made from notes are practised with those of the books
             store = srs.load(self.data / assist.FOLDER)
@@ -336,7 +326,7 @@ class Study:
         mine = next((q for q in hq.questions(store) if q["id"] == pid), None)
         if mine is not None:  # made from a highlight: the paragraphs the highlight lies in
             refs = hq.kept_passage(mine)
-            if refs is None:  # written by the reader, or made before questions kept them: worked out once, and kept
+            if refs is None:  # none kept (a question the reader wrote, or an older one): worked out once, and kept
                 refs = hq.passage_of(self.book(job_id).book, mine)
                 self._keep_passage(job_id, pid, refs)
         else:
@@ -354,7 +344,7 @@ class Study:
                 out.append([{"t": entry["text"], "h": False}])
                 continue
             mine_words = entry["text"].split(" ") if entry["text"] else []  # a paragraph's text is its words joined
-            if len(mine_words) != place[2] - place[1]:  # not the paragraph's words after all: the book's own, as before
+            if len(mine_words) != place[2] - place[1]:  # not the paragraph's words after all: the book's own
                 if words is None:
                     words = {b.ref: b.words for sd in book.book.spine for b in sd.blocks}
                 mine_words = words.get(entry["ref"]) or []

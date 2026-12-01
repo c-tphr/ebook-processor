@@ -247,13 +247,7 @@ class NotesFolder:
             props["tags"] = r["tags"]
         source, where = r.get("source"), r.get("where")
         if isinstance(source, dict):
-            job_id, block = str(source.get("job") or ""), str(source.get("block") or "")
-            self.get(job_id)
-            self.file_book(job_id)
-            book = vault.book(bookfile.book_id(job_id))
-            if book is None or block not in book.blocks:
-                raise ApiError(HTTPStatus.BAD_REQUEST, "that highlight or note is not in the book's file")
-            link = f"[[{book.title}#^{block}]]"
+            link = self.vault_cite(source)["link"]
             props["sources"] = [link]
             body = (body.rstrip() + "\n\n" if body.strip() else "\n\n") + f"Source: {link}\n"
         elif isinstance(r.get("sources"), list):  # links the page was given by ``cite``

@@ -1162,6 +1162,10 @@ class Vault:
                              "untitled": note.untitled, "modified": note.modified})
         return sorted(rows, key=lambda r: r["modified"], reverse=True)
 
+    def trashed(self) -> int:
+        """How many notes the trash holds, counted without reading them."""
+        return sum(1 for path in (self.root / TRASH).rglob("*.md") if path.is_file())
+
     def restore(self, name: Any) -> dict[str, Any]:
         """Put a note back where it was. When its title has been taken since, it comes back under another."""
         if not isinstance(name, str) or not name.lower().endswith(".md"):

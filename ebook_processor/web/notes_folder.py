@@ -214,7 +214,7 @@ class NotesFolder:
                 "recent": [r for r in rows if not r["inbox"] and r["kind"] in ("idea", "quick")][:40],
                 "indexes": [r for r in rows if r["kind"] == "index" and not r["inbox"]], "projects": vault.projects(),
                 "notes": sum(1 for r in rows if r["kind"] not in SOURCE_KINDS), "tags": vault.tags(),
-                "books": sorted(books, key=lambda b: b["title"].casefold()), "trash": len(vault.trash())}
+                "books": sorted(books, key=lambda b: b["title"].casefold()), "trash": vault.trashed()}
 
     def vault_search(self, query: str, kind: str | None, tag: str | None, book: str | None) -> dict[str, Any]:
         found = self.vault().search(query[:200], kind or None, tag or None, book or None)

@@ -94,16 +94,16 @@ def test_a_starter_that_fails_is_no_reason_for_a_run_to_fail(monkeypatch):
 
 def test_each_system_is_asked_its_own_way(monkeypatch):
     started: list[list[str]] = []
-    monkeypatch.setattr(awake, "_process", lambda cmd: started.append(cmd) or awake.Keeper(lambda: None))
+    monkeypatch.setattr(awake, "_process", lambda cmd, tied=False: started.append([*cmd, tied]) or awake.Keeper(lambda: None))
     monkeypatch.setattr(awake.sys, "platform", "darwin")
     monkeypatch.setattr(awake.shutil, "which", lambda name: "/usr/bin/" + name)
     awake.start()
     monkeypatch.setattr(awake.sys, "platform", "linux")
     monkeypatch.setattr(awake.os, "name", "posix")
     awake.start()
-    assert started[0][:3] == ["caffeinate", "-i", "-w"] and started[0][3].isdigit()
-    assert started[1][0] == "/usr/bin/systemd-inhibit" and "--what=sleep:idle" in started[1] and started[1][-3:-1] == ["sh", "-c"]
-    assert started[1][-1] == f"while kill -0 {awake.os.getpid()} 2>/dev/null; do sleep 5; done"  # ends with the app
+    assert started[0][:3] == ["caffeinate", "-i", "-w"] and started[0][3].isdigit() and started[0][-1] is False
+    assert started[1][0] == "/usr/bin/systemd-inhibit" and "--what=sleep:idle" in started[1]
+    assert started[1][-2:] == ["cat", True]          # reads the app's pipe to its end: no process number to mistake
     monkeypatch.setattr(awake.shutil, "which", lambda name: None)
     assert awake.start() is None                                  # Linux without systemd-inhibit: nothing
 
@@ -141,9 +141,11 @@ def test_a_keeper_and_the_program_it_started_both_end_at_the_release(tmp_path):
 
 
 STAND_IN = """#!/bin/sh
-# A stand-in for systemd-inhibit: it runs its command as a child and waits for it, as the real one does.
+# A stand-in for systemd-inhibit: it runs its command as a child with its own input and waits for it, as the real
+# one does. sh gives a command started with & an empty input, so the input is kept first under another number.
 while [ "${1#--}" != "$1" ]; do shift; done
-"$@" &
+exec 3<&0
+"$@" <&3 3<&- &
 echo "$$ $!" > "$AWAKE_PIDS"
 wait
 exit $?
@@ -186,6 +188,59 @@ def test_the_helper_ends_by_itself_when_the_app_is_killed(tmp_path):
         if app.poll() is None:
             app.kill()
             app.wait(10)
+        if helper:
+            try:
+                os.killpg(helper, signal.SIGKILL)
+            except OSError:
+                pass
+
+
+@pytest.mark.skipif(not sys.platform.startswith("linux"), reason="systemd-inhibit is Linux's; the test reads /proc")
+def test_the_helper_ends_when_the_app_is_killed_whatever_else_it_started_and_before_it_is_reaped(tmp_path):
+    """3T5: the helper must not judge by the app's process number. A number stays taken after the app is gone: by
+    the app itself until its parent reaps it, or by another process given the same number. Here the app is killed
+    and not reaped, and it has started another program that lives on: the helper must still end."""
+    import os
+    import signal
+    import subprocess
+
+    from tests.helpers import REPO, child_environment
+
+    folder, pids, other = tmp_path / "bin", tmp_path / "pids", tmp_path / "other"
+    folder.mkdir()
+    (folder / "systemd-inhibit").write_text(STAND_IN)
+    (folder / "systemd-inhibit").chmod(0o755)
+    env = {**child_environment(), "PATH": f"{folder}{os.pathsep}{os.environ.get('PATH', '')}", "AWAKE_PIDS": str(pids)}
+    app = subprocess.Popen([sys.executable, "-c", "import pathlib, subprocess, sys, time\nfrom ebook_processor import awake\n"
+                            "awake.hold()\n"   # then a program of its own that lives on, as a model tool, Java or git would
+                            "late = subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(600)'])\n"
+                            f"pathlib.Path({str(other)!r}).write_text(str(late.pid))\n"
+                            "time.sleep(600)\n"], cwd=REPO, env=env)
+    helper = child = late = 0
+    try:
+        deadline = time.monotonic() + 30
+        while not (pids.exists() and len(pids.read_text().split()) == 2 and other.exists() and other.read_text()):
+            assert time.monotonic() < deadline, "the app or its helper did not start within 30 seconds"
+            time.sleep(0.05)
+        helper, child = (int(pid) for pid in pids.read_text().split())
+        late = int(other.read_text())
+        assert not ended(helper) and not ended(child)
+        app.send_signal(signal.SIGKILL)       # and not reaped: its number stays taken
+        deadline = time.monotonic() + 10      # twice the old loop's look of every 5 seconds
+        while not (ended(helper) and ended(child)) and time.monotonic() < deadline:
+            time.sleep(0.1)
+        assert ended(helper) and ended(child)
+        assert not ended(late)                # the program it started lives on, and holds nothing
+    finally:  # nothing of the test is left, also when it fails
+        if app.poll() is None:
+            app.kill()
+        app.wait(10)
+        for pid in (late,):
+            if pid:
+                try:
+                    os.kill(pid, signal.SIGKILL)
+                except OSError:
+                    pass
         if helper:
             try:
                 os.killpg(helper, signal.SIGKILL)

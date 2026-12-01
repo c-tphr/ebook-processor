@@ -6,9 +6,10 @@ least one run is processing, and is let go at the last release. The display may 
     macOS     ``caffeinate -i -w <this process>``, ended at the last release (it also ends with this process)
     Windows   ``SetThreadExecutionState(ES_CONTINUOUS | ES_SYSTEM_REQUIRED)`` from one thread of its own, which
               puts the state back with ``ES_CONTINUOUS`` at the last release
-    Linux     ``systemd-inhibit --what=sleep:idle ...`` when that program is there; otherwise nothing. Its command
-              is a shell loop that ends when this process is gone (it looks every 5 seconds), so that the helper
-              also ends with this process when it is killed, or ends before a run's release
+    Linux     ``systemd-inhibit --what=sleep:idle ... cat`` when that program is there; otherwise nothing. ``cat``
+              reads a pipe whose other end only this process holds: the system closes that end when this process
+              ends, however it ends, and the helper ends at once. No process number is used, so none can be
+              mistaken for this process's
 
 Whether this is wanted is the setting ``keep_awake`` (on unless it is set off), read when a run starts. ``STARTER``
 is what asks the system; the tests put a stand-in in its place.
@@ -34,15 +35,26 @@ class Keeper:
         self.stop = stop
 
 
-def _process(cmd: list[str]) -> Keeper | None:
+def _process(cmd: list[str], tied: bool = False) -> Keeper | None:
     """A program that holds the system awake while it runs (macOS, Linux). It is started in a process group of its
-    own, and the whole group is ended: ``systemd-inhibit`` runs its command as a child, which would otherwise go on
-    until it sees that this process is gone."""
+    own, and the whole group is ended: ``systemd-inhibit`` runs its command as a child, which would otherwise go on.
+
+    With ``tied`` its input is a pipe whose other end only this process holds. Python makes both ends so that no
+    program started from here receives them (they are closed when a program starts), so the other end closes when
+    this process ends, or at ``stop()``, and a program that reads its input to the end then ends."""
+    read_end = write_end = None
+    if tied:
+        read_end, write_end = os.pipe()
     try:
-        proc = subprocess.Popen(cmd, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-                                start_new_session=True)
+        proc = subprocess.Popen(cmd, stdin=subprocess.DEVNULL if read_end is None else read_end,
+                                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
     except OSError:
+        if write_end is not None:
+            os.close(write_end)
         return None
+    finally:
+        if read_end is not None:
+            os.close(read_end)  # the program has its own copy
 
     def end(how: int) -> None:
         try:
@@ -51,6 +63,11 @@ def _process(cmd: list[str]) -> Keeper | None:
             pass  # the group is gone already
 
     def stop() -> None:
+        if write_end is not None:
+            try:
+                os.close(write_end)
+            except OSError:
+                pass
         end(signal.SIGTERM)
         try:
             proc.wait(timeout=5)
@@ -85,8 +102,7 @@ def start() -> Keeper | None:
     if program is None:
         return None
     # in a session of its own the helper gets no signal of this process's terminal: it ends when this process does
-    watch = f"while kill -0 {os.getpid()} 2>/dev/null; do sleep 5; done"
-    return _process([program, "--what=sleep:idle", f"--why={WHY}", "--who=ebook-processor", "sh", "-c", watch])
+    return _process([program, "--what=sleep:idle", f"--why={WHY}", "--who=ebook-processor", "cat"], tied=True)
 
 
 STARTER: Callable[[], Any] = start

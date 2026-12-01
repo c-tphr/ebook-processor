@@ -135,7 +135,7 @@ def _split(settings: Settings) -> bool:
 def _which(forms: tuple[str, ...], noun: str = "question") -> str:
     """How to choose among the forms a question may take. ``noun`` names the role when the two roles differ."""
     graded = [f for f in forms if f != "open"]
-    title = "**Which form.**" if noun == "question" else f"**Which form for {'an' if noun[0] in 'aeiou' else 'a'} {noun}.**"
+    title = "**Which form.**" if noun == "question" else f"**Which form for a {noun}.**"
     if "open" in forms:
         return (f"{title} For each idea take the form that tests it best. A why or a how stays an open "
                 "question; a term or a name suits a blank; a misunderstanding the text corrects suits true or "

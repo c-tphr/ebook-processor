@@ -102,9 +102,7 @@ def test_a_download_name_cannot_break_its_header(name):
     assert unquote(said.split("filename*=UTF-8''", 1)[1]) == name                    # p11
 
 
-@pytest.mark.parametrize("form", ["rule", "restricted"])
-def test_figures_mode_holds_claude_code_to_the_folder_of_the_pictures(form, tmp_path, monkeypatch):
-    """Which form the installed Claude Code accepts with -p is not confirmed; both are built."""
+def test_figures_mode_holds_claude_code_to_the_folder_of_the_pictures(tmp_path):
     import json
 
     from ebook_processor import llm
@@ -115,17 +113,13 @@ def test_figures_mode_holds_claude_code_to_the_folder_of_the_pictures(form, tmp_
         f"open({str(said)!r}, 'w').write(json.dumps(sys.argv[1:]))\n"
         "sys.stdin.read()\n"
         "print(json.dumps({'structured_output': {'ok': True}, 'usage': {'input_tokens': 1, 'output_tokens': 1}}))\n"))
-    monkeypatch.setattr(llm, "FIGURES_FORM", form)
     pictures = tmp_path / "work" / "images"
     pictures.mkdir(parents=True)
     llm.ClaudeCodeBackend(executable=exe).complete(role="draft", system="x", prompt="y", schema={"type": "object"},
                                                   read_dir=pictures)
     argv = json.loads(said.read_text(encoding="utf-8"))
     assert argv[argv.index("--add-dir") + 1] == str(pictures) and argv[argv.index("--tools") + 1] == "Read"
-    if form == "rule":
-        assert argv[argv.index("--allowedTools") + 1] == f"Read({pictures.as_posix()}/**)"   # not Read of every file
-    else:
-        assert "--restricted" in argv and "--allowedTools" not in argv
+    assert argv[argv.index("--allowedTools") + 1] == f"Read({pictures.as_posix()}/**)"     # not Read of every file
     llm.ClaudeCodeBackend(executable=exe).complete(role="draft", system="x", prompt="y", schema={"type": "object"})
     argv = json.loads(said.read_text(encoding="utf-8"))
     assert argv[argv.index("--tools") + 1] == "" and "--add-dir" not in argv                # no pictures: no tool at all

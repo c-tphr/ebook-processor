@@ -7,11 +7,11 @@ import json
 import threading
 import urllib.parse
 
-from ebook_processor.llm import BackendUnavailable, ScriptedBackend, UsageLimitError
+from ebook_processor.llm import BackendUnavailable, UsageLimitError
 from ebook_processor.web.common import Turn
 from tests.helpers import Limited
 from tests.paths import FIXTURE
-from tests.scripted import Script
+from tests.scripted import Script, ScriptedBackend
 from tests.webapp import settled, wait_for_run
 
 BATCH = {"batch": True}

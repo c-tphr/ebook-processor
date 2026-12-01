@@ -15,10 +15,10 @@ from pathlib import Path
 import pytest
 
 from ebook_processor import cli, cli_library, client, runner, running
-from ebook_processor.llm import ScriptedBackend, UsageLimitError
+from ebook_processor.llm import UsageLimitError
 from tests.helpers import Limited, Terminal, called, command
 from tests.paths import FIXTURE, PREPARED
-from tests.scripted import Script
+from tests.scripted import Script, ScriptedBackend
 from tests.sources.makers import MARKDOWN, body
 
 SHORT = ("--density", "short")

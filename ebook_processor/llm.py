@@ -12,7 +12,7 @@ A call can be given up while it runs: when the run is stopped, and when the serv
 while (``Connection``). A call lost to the network is made again when the network is back, however long that
 takes, so a run that loses its connection goes on by itself.
 
-Anything with a ``complete`` method of the same shape (``Backend``) can stand in; the tests use ``ScriptedBackend``.
+Anything with a ``complete`` method of the same shape (``Backend``) can stand in.
 """
 
 from __future__ import annotations
@@ -60,7 +60,8 @@ class BackendCancelled(BackendError):
 
 
 class BackendUnavailable(BackendError):
-    """The tool (Claude Code or Codex) is not installed, or not signed in."""
+    """The tool (Claude Code or Codex) cannot be used as it is: it is not installed, not signed in or too old, or it
+    could not be started. A call is not tried again."""
 
 
 @dataclass
@@ -145,6 +146,11 @@ def _probe(url: str, timeout: float) -> bool:
         return False
 
 
+# Seconds for which the last answer serves a call that has just failed. Calls that fail together wait on the probe
+# lock and take the answer of the one probe made meanwhile, in place of each making a probe after the other.
+_SHARED = 2.0
+
+
 @dataclass
 class Connection:
     """Whether a model service can be reached from this computer, as far as a request to its address tells.
@@ -187,7 +193,7 @@ class Connection:
 
     def down(self) -> bool:
         """The service was reachable earlier and is not now."""
-        return not self.reachable(max_age=2.0) and self.seen_up
+        return not self.reachable(max_age=_SHARED) and self.seen_up
 
     def lost(self) -> bool:
         """The service was reachable earlier and has been out of reach for ``down_after`` seconds, by the last
@@ -239,14 +245,6 @@ def _pause(seconds: float, cancel: threading.Event | None, sleep: Callable[[floa
         raise BackendCancelled("the run was stopped")
 
 
-class _Halted(Exception):
-    """A running program was given up: ``reason`` is cancel, network or timeout."""
-
-    def __init__(self, reason: str):
-        super().__init__(reason)
-        self.reason = reason
-
-
 def _end_tree(proc: subprocess.Popen[str]) -> None:
     """End a program and everything it started. Tools installed as scripts start the real program as a child,
     which would otherwise go on, and keep the pipes we read open."""
@@ -267,21 +265,20 @@ def _end_tree(proc: subprocess.Popen[str]) -> None:
         pass
 
 
-def run_short(cmd: list[str], timeout: float, input: str = "", cwd: str | None = None) -> subprocess.CompletedProcess[str]:
-    """A short call of a tool (its version, its models), like ``subprocess.run`` with a time limit. At the limit
+def run_short(cmd: list[str], timeout: float, input: str = "") -> subprocess.CompletedProcess[str]:
+    """A short call of a tool (its version, its login, its models), like ``subprocess.run`` with a time limit, in an
+    empty folder as every call of a model, so that no project file of the caller reaches the tool. At the limit
     the whole of it is ended, also what a script (npm's ``.cmd`` on Windows) started, and
     ``subprocess.TimeoutExpired`` is raised: ``subprocess.run`` would wait for such a grandchild."""
-    try:
-        return run_process(cmd, input, cwd or os.getcwd(), timeout)
-    except _Halted:
-        raise subprocess.TimeoutExpired(cmd, timeout) from None
+    with tempfile.TemporaryDirectory(prefix="ebook-processor-", ignore_cleanup_errors=True) as empty:
+        return run_process(cmd, input, empty, timeout)
 
 
 def run_process(cmd: list[str], prompt: str, cwd: str, timeout: float,
-                halt: Callable[[], str | None] | None = None) -> subprocess.CompletedProcess[str]:
+                halt: Callable[[], Exception | None] | None = None) -> subprocess.CompletedProcess[str]:
     """Run a program to its end with ``prompt`` as its input, like ``subprocess.run``, but so that it can be
-    given up: ``halt`` is asked twice a second, and a reason from it (or the time limit) ends the program and
-    everything it started, with ``_Halted``."""
+    given up: ``halt`` is asked twice a second. An error from it, or ``subprocess.TimeoutExpired`` at the time
+    limit, is raised once the program and everything it started have been ended."""
     if os.name == "nt":
         group: dict[str, Any] = {"creationflags": subprocess.CREATE_NEW_PROCESS_GROUP}
     elif sys.version_info >= (3, 11):
@@ -299,22 +296,22 @@ def run_process(cmd: list[str], prompt: str, cwd: str, timeout: float,
                 return subprocess.CompletedProcess(cmd, proc.returncode, out, err)
             except subprocess.TimeoutExpired:
                 data = None  # communicate takes the input on its first call only
-                reason = halt() if halt is not None else None
-                if reason is None and time.monotonic() > deadline:
-                    reason = "timeout"
-                if reason:
-                    raise _Halted(reason) from None
+                stop = halt() if halt is not None else None
+                if stop is not None:
+                    raise stop from None
+                if time.monotonic() > deadline:
+                    raise subprocess.TimeoutExpired(cmd, timeout) from None
     finally:
         if proc.poll() is None:
             _end_tree(proc)
 
 
-def _halter(cancel: threading.Event | None, link: Connection | None) -> Callable[[], str | None]:
-    def halt() -> str | None:
+def _halter(cancel: threading.Event | None, link: Connection | None) -> Callable[[], BackendError | None]:
+    def halt() -> BackendError | None:
         if cancel is not None and cancel.is_set():
-            return "cancel"
+            return BackendCancelled("the run was stopped")
         if link is not None and link.lost():
-            return "network"
+            return _transient(f"the connection to {link.name} was lost")
         return None
     return halt
 
@@ -410,18 +407,9 @@ class _Tool:
             return run_process(cmd, prompt, cwd, self.timeout, _halter(self.cancel, self.link))
         except FileNotFoundError as exc:
             raise BackendUnavailable(f"{name} was not found ('{self.executable}' is not on PATH)") from exc
-        except _Halted as halted:
-            if halted.reason == "cancel":
-                raise BackendCancelled("the run was stopped") from None
-            if halted.reason == "network":  # _halter says so only with a link
-                raise _transient(f"the connection to {self.link.name} was lost") from None
+        except subprocess.TimeoutExpired:
             raise _transient(f"no answer within {int(self.timeout)} seconds") from None
 
-
-# How Claude Code is held to the folder of a book's pictures in figures mode. "rule": its Read tool is allowed only
-# under that folder (a permission rule); "restricted": its own --restricted option. Which form the installed Claude
-# Code accepts together with -p is not confirmed (docs/OWNER-CHECKS.md).
-FIGURES_FORM = "rule"
 
 # What keeps the computer's own Claude Code set-up out of every call: nothing of the book is kept in the session
 # history, and no MCP servers, slash commands, user or project settings, hooks or CLAUDE.md rules are used.
@@ -465,8 +453,7 @@ class ClaudeCodeBackend(_Tool):
         cmd = [self.program(), "-p", "--input-format", "stream-json", "--output-format", "stream-json", "--verbose",
                *_CLAUDE_ALONE, "--tools", ""]
         try:
-            with tempfile.TemporaryDirectory(prefix="ebook-processor-") as tmp:
-                proc = run_short(cmd, timeout, request + "\n", tmp)
+            proc = run_short(cmd, timeout, request + "\n")
         except (OSError, subprocess.TimeoutExpired):
             return []
         for line in proc.stdout.splitlines():
@@ -501,9 +488,7 @@ class ClaudeCodeBackend(_Tool):
         ]
         if read_dir is None:
             cmd += ["--tools", ""]
-        elif FIGURES_FORM == "restricted":  # figures mode: Claude may open the image files of the work folder, and nothing else
-            cmd += ["--tools", "Read", "--restricted", "--add-dir", str(read_dir)]
-        else:
+        else:  # figures mode: Claude may read the files of the pictures' folder, and nothing else (docs/OWNER-CHECKS.md)
             cmd += ["--tools", "Read", "--allowedTools", f"Read({read_dir.as_posix()}/**)", "--add-dir", str(read_dir)]
         if model:
             cmd += ["--model", model]
@@ -605,11 +590,12 @@ _CODEX_TRANSIENT_RE = re.compile(r"stream disconnected|reconnect|overloaded|high
 class CodexBackend(_Tool):
     """OpenAI's Codex in its non-interactive mode (``codex exec``), one process per call.
 
-    Codex is a coding agent, and it cannot be run with no tools at all. A call is kept as close to a plain
-    question as its options allow: the tool's instructions take the place of Codex's own, the sandbox is
-    read-only, the working folder is an empty temporary one (in figures mode the folder of the pictures), the
-    user's Codex settings, rules and project AGENTS.md files are left out, and the session is not kept. One thing
-    cannot be switched off: a personal ``AGENTS.md`` in the Codex home folder is still shown to the model.
+    A call is kept as close to a plain question as Codex's options allow: the tool's instructions take the place of
+    Codex's own, the sandbox is read-only, the working folder is an empty temporary one (in figures mode the folder
+    of the pictures), the options that leave out the user's Codex settings, rules and project AGENTS.md files are
+    given, and the session is not kept. No option is given to run it without tools. What these options keep out in
+    real use, and whether a personal ``AGENTS.md`` in the Codex home folder still reaches the model, is not
+    confirmed (docs/OWNER-CHECKS.md).
     """
 
     executable: str = "codex"
@@ -652,7 +638,8 @@ class CodexBackend(_Tool):
         model can still be named by typing it.
         """
         try:
-            found = self._models_from_app_server(timeout)
+            with tempfile.TemporaryDirectory(prefix="ebook-processor-", ignore_cleanup_errors=True) as empty:
+                found = self._models_from_app_server(timeout, empty)
         except (OSError, subprocess.SubprocessError, ValueError) as exc:
             found, note = [], str(exc).strip()[:300] or type(exc).__name__
         else:
@@ -660,10 +647,11 @@ class CodexBackend(_Tool):
         self.models_note = note and f"app server: {note}"
         return found
 
-    def _models_from_app_server(self, timeout: float) -> list[dict[str, Any]]:
-        """Ask ``codex app-server`` over its standard input and output: one JSON message per line."""
+    def _models_from_app_server(self, timeout: float, folder: str) -> list[dict[str, Any]]:
+        """Ask ``codex app-server``, started in ``folder``, over its standard input and output: one JSON message
+        per line."""
         proc = subprocess.Popen([self.program(), "app-server"], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
-                                stderr=subprocess.DEVNULL, text=True, encoding="utf-8")
+                                stderr=subprocess.DEVNULL, text=True, encoding="utf-8", cwd=folder)
         lines: queue.Queue[str | None] = queue.Queue()
 
         def read() -> None:
@@ -735,7 +723,7 @@ class CodexBackend(_Tool):
             self.program(), "exec", "--json", "--color", "never",
             "--ephemeral",  # nothing of the book is kept in Codex's session history
             "--skip-git-repo-check",  # the working folder is not a repository
-            "--ignore-user-config",  # no user settings, MCP servers or profiles (the login is still used)
+            "--ignore-user-config",  # meant to leave out the user's settings, not the login (docs/OWNER-CHECKS.md)
             "--ignore-rules",
             "--sandbox", "read-only",  # the agent can change nothing, and nobody is there to approve anything
             "--output-schema", str(schema_file),
@@ -837,7 +825,7 @@ class Backends:
 
     def check_available(self, models: Iterable[str | None]) -> dict[str, str]:
         """The version of each tool the given model settings need, or ``BackendUnavailable`` for the first that
-        is missing or not signed in. A tool no setting names is not looked for."""
+        cannot be used. A tool no setting names is not looked for."""
         found = {}
         for provider in sorted({split_model(m)[0] for m in models}):
             tool = getattr(self, provider)
@@ -867,16 +855,3 @@ def available_models(claude: ClaudeCodeBackend | None, codex: CodexBackend | Non
 def service_urls() -> dict[str, str]:
     """The address asked to learn whether each tool's service can be reached."""
     return {"claude": os.environ.get("ANTHROPIC_BASE_URL") or "https://api.anthropic.com", "codex": "https://chatgpt.com"}
-
-
-@dataclass
-class ScriptedBackend:
-    """A stand-in for the tests: ``reply(role, system, prompt, schema)`` returns the object to answer with."""
-
-    reply: Callable[[str, str, str, dict[str, Any]], dict[str, Any]]
-    calls: list[dict[str, Any]] = field(default_factory=list)
-
-    def complete(self, *, role: str, system: str, prompt: str, schema: dict[str, Any], model: str | None = None,
-                 read_dir: Path | None = None) -> Completion:
-        self.calls.append({"role": role, "system": system, "prompt": prompt, "model": model, "read_dir": read_dir})
-        return Completion(data=self.reply(role, system, prompt, schema), model=model or "scripted")

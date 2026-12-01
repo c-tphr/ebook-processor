@@ -13,7 +13,7 @@ from pathlib import Path
 import pytest
 
 from ebook_processor import pipeline
-from ebook_processor.llm import ScriptedBackend, UsageLimitError
+from ebook_processor.llm import UsageLimitError
 from ebook_processor.prep.build import CHECKPOINTS_HREF
 from ebook_processor.prep.epub import load_book
 from ebook_processor.prep.validate import validate_files
@@ -25,7 +25,7 @@ from tests.helpers import SHORT, run
 from tests.paths import FIXTURE
 from tests.prep.bookmaker import make_epub, xhtml
 from tests.prep.prepkit import ok_epubcheck
-from tests.scripted import Script
+from tests.scripted import Script, ScriptedBackend
 
 def state_of(tmp_path: Path) -> dict:
     return helpers.state_of(tmp_path / "out")

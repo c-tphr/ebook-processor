@@ -17,10 +17,9 @@ import sys
 import threading
 
 from ebook_processor import cli, client
-from ebook_processor.llm import ScriptedBackend
 from tests.helpers import Terminal
 from tests.paths import FIXTURE, PREPARED, REPO
-from tests.scripted import Script
+from tests.scripted import Script, ScriptedBackend
 
 
 COMMANDS = {

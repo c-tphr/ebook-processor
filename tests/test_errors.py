@@ -23,7 +23,6 @@ from tests.scripted import Script
 # Exceptions of the tool that are not meant for the user, and why
 INTERNAL = {
     "Cancelled": "a signal: the run was stopped, and saves itself",
-    "_Halted": "a signal inside one model call",
     "Unusable": "a reply of the model that is asked again",
     "FetchError": "never leaves sources/: it becomes a SourceError",
     "UsageError": "the engine's own command line: a usage error, exit 2",
@@ -213,7 +212,7 @@ def test_a_full_disk_during_a_run_holds_back_every_waiting_book(make_web_app, mo
     import threading
 
     from ebook_processor import pipeline
-    from ebook_processor.llm import ScriptedBackend
+    from tests.scripted import ScriptedBackend
 
     gate = threading.Event()
 

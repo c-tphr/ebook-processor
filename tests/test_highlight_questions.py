@@ -14,11 +14,11 @@ import pytest
 
 from ebook_processor import highlight_questions as hq
 from ebook_processor import notes, pipeline
-from ebook_processor.llm import BackendError, Completion, ScriptedBackend
+from ebook_processor.llm import BackendError, Completion
 from ebook_processor.settings import Settings
 from ebook_processor.web import server as web
 from tests.paths import FIXTURE
-from tests.scripted import Script
+from tests.scripted import Script, ScriptedBackend
 from tests.webapp import wait_for_run
 
 

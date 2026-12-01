@@ -32,7 +32,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parents[1]))
 
 from ebook_processor import client  # noqa: E402
-from ebook_processor.llm import ScriptedBackend  # noqa: E402
+from tests.scripted import ScriptedBackend  # noqa: E402
 from tests import messenger  # noqa: E402
 from tests.paths import FIXTURE, PREPARED  # noqa: E402
 from tests.scripted import Script  # noqa: E402

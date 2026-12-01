@@ -6,12 +6,12 @@ import datetime as dt
 import json
 
 from ebook_processor import llm, usage
-from ebook_processor.llm import BackendError, Completion, ScriptedBackend
+from ebook_processor.llm import BackendError, Completion
 from ebook_processor.runner import run_book
 from ebook_processor.web import server as web
 from tests.helpers import SHORT, state_of
 from tests.paths import FIXTURE
-from tests.scripted import Script
+from tests.scripted import Script, ScriptedBackend
 from tests.webapp import wait_for_run
 
 

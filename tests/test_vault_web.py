@@ -317,7 +317,7 @@ def test_the_graph_a_neighbourhood_what_to_revisit_and_the_timeline(app):
 def helped(make_web_app):
     """The app with a stand-in for the model that answers each kind of call of the notes folder."""
     from ebook_processor import assist
-    from ebook_processor.llm import ScriptedBackend
+    from tests.scripted import ScriptedBackend
     calls: list[dict] = []
 
     def reply(role, system, prompt, schema):

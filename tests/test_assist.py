@@ -9,10 +9,11 @@ from pathlib import Path
 import pytest
 
 from ebook_processor import assist
-from ebook_processor.llm import BackendError, ScriptedBackend
+from ebook_processor.llm import BackendError
 from ebook_processor.settings import from_options
 from ebook_processor.vault import Vault
 from tests.helpers import BOOK_FILE as BOOK
+from tests.scripted import ScriptedBackend
 
 SETTINGS = from_options()
 

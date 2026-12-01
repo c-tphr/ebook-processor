@@ -198,7 +198,7 @@ def test_a_command_stopped_for_a_moment_keeps_its_mark_and_its_book(tmp_path, ma
     app_calls: list[str] = []
 
     def app_model(settings):
-        from ebook_processor.llm import ScriptedBackend
+        from tests.scripted import ScriptedBackend
         from tests.scripted import Script
 
         script = Script()
@@ -447,7 +447,7 @@ def test_stop_is_seen_at_once_while_a_name_lookup_hangs(monkeypatch):
     assert hanging.wait(5)
     cancel.set()
     started = time.monotonic()
-    assert halt() == "cancel" and time.monotonic() - started < 2
+    assert isinstance(halt(), llm.BackendCancelled) and time.monotonic() - started < 2
     assert not link.lost() and time.monotonic() - started < 2   # the last answer, at once
 
 

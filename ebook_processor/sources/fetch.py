@@ -90,32 +90,49 @@ def _checked(sock: socket.socket) -> None:
         raise FetchError("an address on this computer or the local network is not fetched", reason="private")
 
 
-def _reached(create: Any) -> Any:
-    """``socket.create_connection`` with the address it reached checked, before anything is sent on it."""
-    def connect(*args: Any, **kwargs: Any) -> socket.socket:
-        sock = create(*args, **kwargs)
-        _checked(sock)
-        return sock
-    return connect
-
-
 class _HTTP(http.client.HTTPConnection):
-    def __init__(self, *args: Any, **kwargs: Any) -> None:
-        super().__init__(*args, **kwargs)
-        self._create_connection = _reached(self._create_connection)
+    """A connection whose other end is checked as soon as it is made, before anything is sent on it."""
+
+    def connect(self) -> None:
+        super().connect()
+        _checked(self.sock)
 
 
-class _HTTPS(http.client.HTTPSConnection):
-    def __init__(self, *args: Any, **kwargs: Any) -> None:
-        super().__init__(*args, **kwargs)
-        self._create_connection = _reached(self._create_connection)
+class _HTTPS(http.client.HTTPConnection):
+    """An https connection that checks its other end before the TLS handshake, with the TLS context it is given.
+    It is an HTTPConnection that wraps its own socket: ``http.client.HTTPSConnection`` keeps the context and the
+    making of the socket under private names."""
+
+    default_port = http.client.HTTPS_PORT
+
+    def __init__(self, host: str, port: int | None = None, *, context: ssl.SSLContext, **kwargs: Any) -> None:
+        super().__init__(host, port, **kwargs)
+        self.context = context
+
+    def connect(self) -> None:
+        super().connect()
+        _checked(self.sock)
+        self.sock = self.context.wrap_socket(self.sock, server_hostname=self.host)
+
+
+class _Proxies(urllib.request.ProxyHandler):
+    """urllib's proxies, from the system's settings. A request is noted (``proxied``) at the moment this handler
+    hands it to a proxy, for each request and each redirect: its connection then reaches the proxy, which looks the
+    name up and guards the network, so the other end of that connection is not checked."""
+
+    def proxy_open(self, req, proxy, type):  # type: ignore[no-untyped-def]
+        set_proxy = req.set_proxy
+
+        def noted(host: str, kind: str) -> None:
+            req.proxied = True
+            set_proxy(host, kind)
+        req.set_proxy = noted
+        return super().proxy_open(req, proxy, type)
 
 
 def _through_proxy(req: urllib.request.Request) -> bool:
-    """Whether this request goes through a proxy (the system's settings, read by urllib's ProxyHandler for each
-    request and redirect): its connection then reaches the proxy, which looks the name up and guards the network,
-    so the other end of the connection is not checked."""
-    return req.has_proxy() or bool(getattr(req, "_tunnel_host", None))
+    """Whether ``_Proxies`` handed this request to a proxy."""
+    return bool(getattr(req, "proxied", False))
 
 
 class _Public(urllib.request.HTTPHandler):
@@ -125,10 +142,11 @@ class _Public(urllib.request.HTTPHandler):
 
 class _PublicS(urllib.request.HTTPSHandler):
     def __init__(self) -> None:
-        super().__init__(context=tls_context())
+        self.tls = tls_context()
+        super().__init__(context=self.tls)
 
     def https_open(self, req):  # type: ignore[no-untyped-def]
-        return self.do_open(http.client.HTTPSConnection if _through_proxy(req) else _HTTPS, req, context=self._context)
+        return self.do_open(http.client.HTTPSConnection if _through_proxy(req) else _HTTPS, req, context=self.tls)
 
 
 class _Guard(urllib.request.HTTPRedirectHandler):
@@ -160,7 +178,7 @@ def get(url: str, limit: int = PAGE_LIMIT, seconds: float = PAGE_SECONDS, public
     public = public_only or not is_private(urllib.parse.urlsplit(url).hostname or "")
     request = urllib.request.Request(url, headers={"User-Agent": AGENT, "Accept": accept,
                                                    "Accept-Language": "en,*;q=0.5", "Accept-Encoding": "gzip, deflate"})
-    opener = urllib.request.build_opener(_Guard(public), *([_Public(), _PublicS()] if public else
+    opener = urllib.request.build_opener(_Guard(public), *([_Proxies(), _Public(), _PublicS()] if public else
                                                             [urllib.request.HTTPSHandler(context=tls_context())]))
     until = time.monotonic() + seconds  # one limit of time for the whole answer, not for each read of it
     try:

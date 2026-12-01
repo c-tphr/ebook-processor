@@ -4,7 +4,9 @@ from __future__ import annotations
 
 import base64
 import http.server
+import socket
 import threading
+import time
 import urllib.error
 import urllib.request
 import zipfile
@@ -382,6 +384,83 @@ def test_a_redirect_that_needs_no_proxy_is_still_checked_where_it_connects(site:
         for server in servers:
             server.shutdown()
             server.server_close()
+
+
+class Listener:
+    """A port on this computer that notes what each connection sends first, and answers ``reply`` if it is given."""
+
+    def __init__(self, reply: bytes = b"") -> None:
+        self.reply, self.got = reply, []
+        self.server = socket.create_server(("127.0.0.1", 0))
+        self.port = self.server.getsockname()[1]
+        threading.Thread(target=self.serve, daemon=True).start()
+
+    def serve(self) -> None:
+        while True:
+            try:
+                conn, _ = self.server.accept()
+            except OSError:
+                return                                                  # closed
+            with conn:
+                conn.settimeout(5)
+                try:
+                    data = conn.recv(65536)
+                    if self.reply:
+                        conn.sendall(self.reply)
+                except OSError:
+                    data = b"(the connection broke)"
+                self.got.append(data)
+
+    def first(self) -> bytes:
+        for _ in range(200):
+            if self.got:
+                return self.got[0]
+            time.sleep(0.05)
+        raise AssertionError("nothing connected")
+
+
+def test_an_https_name_that_leads_to_this_computer_is_refused_before_tls(monkeypatch) -> None:
+    """3T6: the address an https connection reached is checked before the TLS handshake: nothing is sent to it."""
+    for name in ("http_proxy", "HTTP_PROXY", "https_proxy", "HTTPS_PROXY", "no_proxy", "NO_PROXY"):
+        monkeypatch.delenv(name, raising=False)
+    monkeypatch.setattr(fetch, "is_private", lambda host: False)        # the name looks public when it is checked
+    port = Listener()
+    try:
+        with pytest.raises(fetch.FetchError) as caught:
+            fetch.get(f"https://localhost:{port.port}/essay")
+        assert caught.value.reason == "private"
+        assert port.first() == b""                                      # no TLS handshake, nothing at all
+    finally:
+        port.server.close()
+
+
+def test_an_https_fetch_through_a_proxy_is_left_to_the_proxy(monkeypatch) -> None:
+    """3T6: through a proxy for https, the connection reaches the proxy, which is asked for a tunnel to the name;
+    the proxy on this computer is not taken for the local network."""
+    for name in ("http_proxy", "HTTP_PROXY", "https_proxy", "HTTPS_PROXY", "no_proxy", "NO_PROXY"):
+        monkeypatch.delenv(name, raising=False)
+    monkeypatch.setattr(fetch, "is_private", lambda host: False)
+    proxy = Listener(b"HTTP/1.1 502 Bad Gateway\r\nContent-Length: 0\r\n\r\n")
+    try:
+        monkeypatch.setenv("https_proxy", f"http://127.0.0.1:{proxy.port}")
+        with pytest.raises(fetch.FetchError) as caught:
+            fetch.get("https://localhost:9/page", public_only=True)       # it stands for a name on the web
+        assert caught.value.reason == "unreachable" and "502" in caught.value.detail   # the proxy's answer, not "private"
+        assert proxy.first().startswith(b"CONNECT localhost:9 ")
+    finally:
+        proxy.server.close()
+
+
+def test_the_guard_reads_no_private_name_of_the_standard_library() -> None:
+    """3T6: a new Python may change a private name without a word, and the guard would break with it."""
+    import ast
+    import inspect
+    tree = ast.parse(inspect.getsource(fetch))
+    private = [node.attr for node in ast.walk(tree) if isinstance(node, ast.Attribute)
+               and node.attr.startswith("_") and not node.attr.endswith("__")]
+    named = [node.value for node in ast.walk(tree) if isinstance(node, ast.Constant) and isinstance(node.value, str)
+             and node.value.startswith("_") and not node.value.endswith("__")]
+    assert private == [] and named == []
 
 
 def test_fetch_refuses_what_is_not_the_web(site: str) -> None:

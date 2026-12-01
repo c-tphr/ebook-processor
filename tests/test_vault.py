@@ -546,6 +546,18 @@ def test_a_project_gathers_notes_keeps_its_own_and_exports_its_outline(vault):
     assert vault.export(done["id"]) == "# Old talk\n"
 
 
+def test_a_books_title_that_is_no_text_is_not_written_as_a_value(vault):
+    """A book's file names its title in a property; edited by hand into something else, the text sent to a model and
+    the export name the book as the lists do, by its file's name."""
+    for n, title in enumerate(("{name: The Almanac}", "[The, Almanac]", "5", "true")):
+        vault.put_book(f"b-{n}", f"Book {n}", f"---\nid: b-{n}\nkind: book\ntitle: {title}\n---\n> The lamp is lit. ^h{n}\n")
+    note = vault.create("Mine", "".join(f"See [[Book {n}#^h{n}]].\n" for n in range(4)))
+    assert vault.plain(vault.get(note["id"]).body) == "See Book 0.\nSee Book 1.\nSee Book 2.\nSee Book 3.\n"
+    project = vault.create("Talk", "## Outline\n\n" + "".join(f"- [[Book {n}#^h{n}]]\n" for n in range(4)), "project")
+    assert vault.export(project["id"]).count("> The lamp is lit.\n>\n> (Book ") == 4
+    assert "OPAQUE" not in vault.export(project["id"]) and "[" not in vault.export(project["id"])
+
+
 def test_an_embed_shows_the_note_a_part_of_it_or_one_block(vault):
     vault.create("Whole", "First paragraph.\n\n## A part\n\nUnder the part.\n\nA block. ^b1\n\n## Another\n\nNot this.\n")
     assert vault.peek("whole", full=True)["body"].startswith("First paragraph.\n\n## A part")

@@ -277,6 +277,13 @@ def _unquoted(line: str) -> str:
     return re.sub(r"^ {0,3}(> ?)+", "", line)
 
 
+def _shown_title(note: Note) -> str:
+    """The title a text names a note by. A book's or an article's file keeps its book's title, which a file's name
+    cannot always hold, in its properties; another program may have made that no text."""
+    title = prop(note.props, "title") if note.source else None
+    return title if isinstance(title, str) and title else note.title
+
+
 def _plain_text(text: str) -> str:
     """A line or two of Markdown as words, for a list or a search result."""
     text = LINK_RE.sub(lambda m: m.group(4) or m.group(2) or m.group(3) or "", text)
@@ -771,9 +778,9 @@ class Vault:
             if m.group(4):
                 return m.group(4).strip()
             to = self.resolve(m.group(2))
-            name = (prop(to.props, "title") if to is not None and to.source else None) or (to.title if to is not None else m.group(2).strip())
+            name = _shown_title(to) if to is not None else m.group(2).strip()
             part = (m.group(3) or "").strip()
-            return str(name) if not part or part.startswith("^") else f"{name}, {part}" if name else part
+            return name if not part or part.startswith("^") else f"{name}, {part}" if name else part
         return BLOCK_RE.sub("", LINK_RE.sub(shown, text)).rstrip()
 
     def plain(self, body: str) -> str:
@@ -799,7 +806,7 @@ class Vault:
                     words = to.blocks.get(m.group(3)[1:])
                     if words:
                         out += ["> " + line if line else ">" for line in words.split("\n")]
-                        out += [">", f"> ({prop(to.props, 'title') or to.title})", ""]
+                        out += [">", f"> ({_shown_title(to)})", ""]
                     continue
                 if to is not None and not to.source:
                     if parent:

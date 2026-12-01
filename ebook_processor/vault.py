@@ -692,7 +692,7 @@ class Vault:
         self.refresh()
         with self.lock:
             joined = self._joined()
-            nodes = [{"id": n.id, "title": n.title, "kind": n.kind, "untitled": n.untitled, "tags": n.tags, "links": len(joined[n.path])}
+            nodes = [{"id": n.id, "title": n.title, "kind": n.kind, "untitled": n.untitled, "tags": n.tags}
                      for n in sorted(self.notes.values(), key=lambda n: n.path)]
             edges = sorted({tuple(sorted((self.notes[a].id, self.notes[b].id))) for a, others in joined.items() for b in others})
             return {"nodes": nodes, "edges": [list(e) for e in edges]}

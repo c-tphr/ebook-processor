@@ -525,7 +525,7 @@ def test_the_graph_joins_notes_and_books_and_a_neighbourhood_is_two_steps(vault)
     e = vault.create("E", "Cites the same book: [[The Almanac#^n81c2]].")
     alone = vault.create("Alone", "No links, to [[Nothing there]].")
     graph = vault.graph()
-    assert {n["title"]: n["links"] for n in graph["nodes"]} == {"A": 2, "B": 2, "C": 2, "D": 1, "E": 1, "Alone": 0, "The Almanac": 2}
+    assert {n["title"] for n in graph["nodes"]} == {"A", "B", "C", "D", "E", "Alone", "The Almanac"}
     book = "b-20261118-101500-almanac"
     assert sorted(map(tuple, graph["edges"])) == sorted(tuple(sorted(pair)) for pair in
                                                         [(a["id"], b["id"]), (b["id"], c["id"]), (c["id"], d["id"]), (a["id"], book), (e["id"], book)])

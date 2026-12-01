@@ -169,7 +169,8 @@ def load(folder: Path) -> dict[str, Any]:
     """One deck's cards. A member that a card lacks takes the value a new card has, and the file is not kept aside
     for it. A card that is not a card is dropped and reviews that are not reviews (without a time or a kind, which
     the line of Practice reads) are left out, so that one bad entry leaves Practice working; then the file is kept
-    aside first (``store.keep_aside``). A ``taken`` that is not an object is worked out again by ``_taken``."""
+    aside first (``store.keep_aside``), and so it is for a card of a state the app does not know, which is kept but
+    not shown (``kind_of``): the book's page says so. A ``taken`` that is not an object is worked out again by ``_taken``."""
     store = load_json(folder / FILE, VERSION, lambda: {"version": VERSION, "taken": {}, "cards": {}},
                       lambda d: isinstance(d.get("cards"), dict))
     cards, damaged = {}, False
@@ -182,6 +183,7 @@ def load(folder: Path) -> dict[str, Any]:
             whole["reviews"], damaged = [], True
         elif not all(_good_review(r) for r in whole["reviews"]):
             whole["reviews"], damaged = [r for r in whole["reviews"] if _good_review(r)], True
+        damaged = damaged or whole["state"] not in ("new", "learned")
         cards[pid] = whole
     if "taken" in store and not isinstance(store["taken"], dict):
         damaged = True

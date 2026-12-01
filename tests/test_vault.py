@@ -305,17 +305,40 @@ def test_a_property_the_page_did_not_change_is_written_as_it_was(vault):
     assert vault.save(note["id"], None, sent, note["token"])["tags"] == ["new-one"]
 
 
-def test_the_properties_of_a_file_that_holds_a_key_twice_are_not_written_over(vault):
-    """The page lists both; one the app cannot read comes back without a value, and the save must be refused as for
-    any key sent twice, not keep one of the two and lose the other."""
-    text = "---\nid: n12345678\nkind: idea\ncreated: 2026-01-01T00:00:00Z\ntags: {a: 1}\ntags: [b]\n---\nText\n"
+def test_a_note_whose_properties_hold_a_key_twice_saves_its_text_and_refuses_a_change_of_its_properties(vault):
+    """The page cannot say which of the two lines a row stands for. The rows it was given may come back with the
+    note's text, and the block is written back as it was; any change of them is refused, and nothing is written."""
+    block = "---\nid: n12345678\nkind: idea\ncreated: 2026-01-01T00:00:00Z\ntags: {a: 1}\nrating: 4.0\ntags: [b]\nstatus: x\n---\n"
     path = vault.root / "Mine.md"
-    path.write_text(text, encoding="utf-8")
+    path.write_text(block + "Text\n", encoding="utf-8")
     vault.refresh(force=True)
     note = vault.detail(vault.get("n12345678"))
-    with pytest.raises(VaultError, match="twice"):
-        vault.save(note["id"], None, as_the_page_sends(note["props"]), note["token"])
-    assert path.read_text(encoding="utf-8") == text
+    rows = as_the_page_sends(note["props"])
+    saved = vault.save(note["id"], "Typed after.\n", rows, note["token"])
+    assert path.read_text(encoding="utf-8") == block + "Typed after.\n" and saved["id"] == "n12345678"
+    twice = [n for n, row in enumerate(rows) if row["key"] == "tags"]
+    for sent in ([{**row, "value": "y"} if row["key"] == "status" else row for row in rows],      # another property
+                 [{**row, "value": ["c"]} if n == twice[1] else row for n, row in enumerate(rows)],  # one of the two
+                 rows + [{"key": "added", "value": "new"}],                                         # a new row
+                 [row for n, row in enumerate(rows) if n != twice[0]],                              # each of the two
+                 [row for n, row in enumerate(rows) if n != twice[1]]):                             # rows removed
+        with pytest.raises(VaultError) as refused:
+            vault.save(saved["id"], "Typed again.\n", sent, saved["token"])
+        assert str(refused.value) == ("This note's properties hold 'tags' twice. Keep one of the two in another program, "
+                                      "such as Obsidian, then change its properties here.")
+        assert path.read_text(encoding="utf-8") == block + "Typed after.\n"
+
+
+def test_properties_with_every_key_once_or_id_twice_are_changed_as_before(vault):
+    path = vault.root / "Mine.md"
+    for lines in ("tags: [b]\nmeta: {a: 1}", "id: n99999999\ntags: [b]"):
+        block = f"---\nid: n12345678\nkind: idea\ncreated: 2026-01-01T00:00:00Z\n{lines}\nstatus: x\n---\n"
+        path.write_text(block + "Text\n", encoding="utf-8")
+        vault.refresh(force=True)
+        note = vault.detail(vault.get("n12345678"))
+        sent = [{**row, "value": "y"} if row["key"] == "status" else row for row in as_the_page_sends(note["props"])]
+        vault.save(note["id"], None, sent, note["token"])
+        assert path.read_text(encoding="utf-8") == block.replace("status: x", "status: y") + "Text\n"
 
 
 def test_a_note_changed_on_disk_is_not_written_over(vault):

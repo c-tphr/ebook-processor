@@ -588,6 +588,10 @@ class Vault:
         return min(found, key=lambda n: (n.path.count("/"), len(n.path), n.path)) if found else None
 
     def backlinks(self, note: Note) -> list[tuple[Note, Link]]:
+        return self._links_to().get(note.path, [])
+
+    def _links_to(self) -> dict[str, list[tuple[Note, Link]]]:
+        """For each note, by path, the links to it from the other notes. Kept until a note changes."""
         if self._back is None:
             back: dict[str, list[tuple[Note, Link]]] = {}
             for other in self.notes.values():
@@ -596,7 +600,7 @@ class Vault:
                     if to is not None and to is not other:
                         back.setdefault(to.path, []).append((other, link))
             self._back = back
-        return self._back.get(note.path, [])
+        return self._back
 
     def citing(self, book: Note) -> dict[str, list[Note]]:
         """For each entry of a book's file (by block id), the notes that cite it. A citation of the note on a
@@ -697,17 +701,14 @@ class Vault:
     def _joined(self) -> dict[str, set[str]]:
         """For each note, the notes it is joined to by a link in either direction, by path. Kept until a note
         changes: the graph, a neighbourhood and Revisit all ask for it."""
-        if self._join is not None:
-            return self._join
-        joined: dict[str, set[str]] = {path: set() for path in self.notes}
-        for note in self.notes.values():
-            for link in note.links:
-                to = self.resolve(link.target)
-                if to is not None and to is not note:
-                    joined[note.path].add(to.path)
-                    joined[to.path].add(note.path)
-        self._join = joined
-        return joined
+        if self._join is None:
+            joined: dict[str, set[str]] = {path: set() for path in self.notes}
+            for to, pairs in self._links_to().items():
+                for other, _ in pairs:
+                    joined[to].add(other.path)
+                    joined[other.path].add(to)
+            self._join = joined
+        return self._join
 
     def graph(self) -> dict[str, Any]:
         """Every note and every book as a point, and each pair joined by a link, once."""

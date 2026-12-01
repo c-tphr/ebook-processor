@@ -168,12 +168,12 @@ GATHERED, OUTLINE = "Gathered", "Outline"  # the two sections of a project's fil
 def section(body: str, heading: str) -> tuple[int, int] | None:
     """The lines under a heading, up to the next heading of its level or above: (first line, line after the
     last). The heading is found in any letter case; None when it is not there."""
-    lines, masked = body.split("\n"), mask_code(body).split("\n")
+    masked = mask_code(body).split("\n")
     for n, line in enumerate(masked):
         head = head_of(line)
         if head and key(_plain_text(head[1])) == key(heading):
-            level, end = head[0], len(lines)
-            for m in range(n + 1, len(lines)):
+            level, end = head[0], len(masked)
+            for m in range(n + 1, len(masked)):
                 other = head_of(masked[m])
                 if other and other[0] <= level:
                     end = m

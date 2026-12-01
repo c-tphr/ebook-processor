@@ -828,8 +828,8 @@ class CodexBackend(_Tool):
 class Backends:
     """Claude Code and Codex side by side: each request goes to the tool its model setting names."""
 
-    claude: Any = field(default_factory=ClaudeCodeBackend)
-    codex: Any = field(default_factory=CodexBackend)
+    claude: Any
+    codex: Any
 
     def complete(self, *, role: str, system: str, prompt: str, schema: dict[str, Any], model: str | None = None,
                  read_dir: Path | None = None) -> Completion:
@@ -844,9 +844,8 @@ class Backends:
         for provider in sorted({split_model(m)[0] for m in models}):
             tool = getattr(self, provider)
             found[provider] = tool.check_available()
-            link = getattr(tool, "link", None)
-            if link is not None:
-                link.reachable()  # a first look, so that a later loss of the connection can be told from "never there"
+            if tool.link is not None:
+                tool.link.reachable()  # a first look, so that a later loss of the connection can be told from "never there"
         return found
 
 

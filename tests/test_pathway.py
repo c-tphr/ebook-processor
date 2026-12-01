@@ -316,7 +316,7 @@ def test_what_the_reader_does_with_a_quick_check_is_kept_and_is_never_a_grade():
     old = {**reading.new_state("sha"), "x_checks": {"s0001-e1": {"at": "2026-11-23T09:00:00", "outcome": "skipped"},
                                                     "s0001-e2": {"at": "2026-11-23T09:30:00", "outcome": "done"}},
            "x_helped": {"c0001-p1": "2026-11-23T09:00:00"}}
-    merged = reading.merge_state(old, state, known)
+    merged = reading.merge_state(old, state)
     assert merged["x_checks"]["s0001-e1"]["outcome"] == "done" and merged["x_checks"]["s0001-e2"]["outcome"] == "done"
     assert merged["x_helped"] == {"c0001-p1": "2026-11-23T09:00:00"}
     # and no card comes of it

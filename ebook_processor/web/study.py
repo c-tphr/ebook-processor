@@ -57,7 +57,7 @@ class Study:
             old = reading.load_state(self.folder(job_id))
             manifest = book.manifest()
             state = reading.merge_state(old, reading.clean_state(raw, book.data["book"]["source_sha256"], known, checks),
-                                        known, [c["index"] for c in manifest["chapters"]])
+                                        [c["index"] for c in manifest["chapters"]])
             state["x_progress"] = reading.progress_at(manifest, state.get("x_furthest"))  # after the merge
             write_json(self.folder(job_id) / reading.STATE_FILE, state)
         return state

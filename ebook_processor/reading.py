@@ -433,7 +433,7 @@ def clean_state(raw: Any, sha256: str, known: set[str], checks: set[str] | None 
     return state
 
 
-def _merge_attempts(old: list[dict[str, Any]], new: list[dict[str, Any]], known: set[str] | None) -> list[dict[str, Any]]:
+def _merge_attempts(old: list[dict[str, Any]], new: list[dict[str, Any]]) -> list[dict[str, Any]]:
     """The answers the app holds, with those the page sent added. An answer is known by its question and its time.
     The stored ones keep their order and a new one goes to the end, so a page may send only what is new, and a page
     opened earlier cannot take away what a later one saved. The reader overruling the app changes an answer in place:
@@ -450,13 +450,12 @@ def _merge_attempts(old: list[dict[str, Any]], new: list[dict[str, Any]], known:
     return out
 
 
-def merge_state(old: dict[str, Any] | None, new: dict[str, Any], known: set[str] | None = None,
-                order: list[int] | None = None) -> dict[str, Any]:
+def merge_state(old: dict[str, Any] | None, new: dict[str, Any], order: list[int] | None = None) -> dict[str, Any]:
     """``new`` with what ``old`` holds and a page must not take away put back.
 
-    The answers are merged (see ``_merge_attempts``; ``known`` are the book's question ids). The reading time and the
-    words read never go down, and with ``order``, the book's chapters in reading order, neither does the furthest
-    place: a second page of the same book, opened earlier, would otherwise bring back its own older numbers.
+    The answers are merged (see ``_merge_attempts``). The reading time and the words read never go down, and with
+    ``order``, the book's chapters in reading order, neither does the furthest place: a second page of the same book,
+    opened earlier, would otherwise bring back its own older numbers.
 
     A first grade is written once: the first grades ``old`` already holds are put back.
 
@@ -469,7 +468,7 @@ def merge_state(old: dict[str, Any] | None, new: dict[str, Any], known: set[str]
         restarted = {pid: at for pid, at in (old.get("x_restarted") or {}).items() if isinstance(at, str)}
         # what a page sends from before a question was started over (or deleted) is not taken in
         sent = [a for a in new.get("x_attempts") or [] if not str(a.get("at", "")) <= restarted.get(a.get("id"), "")]
-        new["x_attempts"] = _merge_attempts(old.get("x_attempts") or [], sent, known)
+        new["x_attempts"] = _merge_attempts(old.get("x_attempts") or [], sent)
         # the place: the tab that read last wins; a tab that stays open with an older place does not move it back
         if old.get("position") and earlier((new.get("x_stats") or {}).get("last_read"),
                                             (old.get("x_stats") or {}).get("last_read")):

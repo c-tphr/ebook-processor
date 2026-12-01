@@ -301,7 +301,6 @@ def test_the_tab_that_read_last_wins_across_two_zones():
 def test_answers_are_merged_so_that_a_page_cannot_take_away_what_another_saved():
     def attempt(pid, minute, grade="correct", **more):
         return {"id": pid, "at": f"2026-12-01T10:{minute:02d}:00", "grade": grade, "text": "", "where": "read", **more}
-    known = {"a", "b", "c"}
     old = reading.new_state("ab" * 32)
     old.update(x_attempts=[attempt("a", 0), attempt("gone", 1), attempt("b", 2, "incorrect")], x_furthest={"chapter": 3, "word": 50})
     old["x_stats"] = {"seconds": {"page": 1800, "scroll": 0, "rsvp": 0}, "words": {"page": 9000, "scroll": 0, "rsvp": 0},
@@ -311,7 +310,7 @@ def test_answers_are_merged_so_that_a_page_cannot_take_away_what_another_saved()
     new.update(x_attempts=[attempt("a", 0), attempt("c", 5)], x_furthest={"chapter": 2, "word": 400})
     new["x_stats"] = {"seconds": {"page": 60, "scroll": 5, "rsvp": 0}, "words": {"page": 300, "scroll": 0, "rsvp": 0},
                       "last_read": "2026-12-01T09:00:00"}
-    merged = reading.merge_state(old, new, known, [1, 2, 3])
+    merged = reading.merge_state(old, new, [1, 2, 3])
     # "gone" is a question that left the book: its answer stays, as its history
     assert [(a["id"], a["grade"]) for a in merged["x_attempts"]] == [("a", "correct"), ("gone", "correct"),
                                                                        ("b", "incorrect"), ("c", "correct")]
@@ -320,12 +319,12 @@ def test_answers_are_merged_so_that_a_page_cannot_take_away_what_another_saved()
     # a page that sends nothing new keeps everything; the reader overruling the app changes the answer that is held
     again = reading.new_state("ab" * 32)
     again["x_attempts"] = [attempt("b", 2, "correct", overruled=True)]
-    merged = reading.merge_state(merged, again, known, [1, 2, 3])
+    merged = reading.merge_state(merged, again, [1, 2, 3])
     assert [(a["id"], a["grade"]) for a in merged["x_attempts"]] == [("a", "correct"), ("gone", "correct"),
                                                                        ("b", "correct"), ("c", "correct")]
     stale = reading.new_state("ab" * 32)
     stale["x_attempts"] = [attempt("b", 2, "incorrect")]  # a page that still holds the answer as it was
-    assert reading.merge_state(merged, stale, known, [1, 2, 3])["x_attempts"][2]["overruled"] is True
+    assert reading.merge_state(merged, stale, [1, 2, 3])["x_attempts"][2]["overruled"] is True
 
 
 def test_a_second_page_of_a_book_does_not_remove_the_answers_of_the_first(app):
@@ -367,10 +366,10 @@ def test_seven_answers_keep_seven_results_and_three_texts():
 def test_a_tab_that_still_holds_every_text_brings_none_back():
     stored = reading.new_state("ab" * 32)
     stored["x_attempts"] = seven()
-    merged = reading.merge_state(None, reading.clean_state(stored, "ab" * 32, {"c0001-p1"}), {"c0001-p1"})
+    merged = reading.merge_state(None, reading.clean_state(stored, "ab" * 32, {"c0001-p1"}))
     again = reading.new_state("ab" * 32)
     again["x_attempts"] = seven()                                  # an old tab with all seven texts
-    merged = reading.merge_state(merged, reading.clean_state(again, "ab" * 32, {"c0001-p1"}), {"c0001-p1"})
+    merged = reading.merge_state(merged, reading.clean_state(again, "ab" * 32, {"c0001-p1"}))
     assert len(merged["x_attempts"]) == 7 and sum(bool(a.get("text")) for a in merged["x_attempts"]) == 3
 
 

@@ -27,4 +27,5 @@ def test_the_report_names_a_request_the_app_holds_and_where_its_thread_waits(rea
             time.sleep(0.02)
     taken = report.split("The threads of the test's process:")[0]
     assert f"PUT /api/jobs/{book.id}/reading" in taken, report
+    assert f"took PUT /api/jobs/{book.id}/reading" in report, report   # and in what the server did last
     assert "in save_reading" in threads and "with self.lock:" in threads, report   # the call and the line it waits at

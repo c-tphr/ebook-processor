@@ -190,7 +190,8 @@ def the_apps(started: float) -> list[str]:
              for ident, (method, path, came) in list(app.server.answering.items())]
     lines += [f"{came - started:7.2f} s  {method} {path}  ({now - came:.2f} s ago; {name})" for came, method, path, name in sorted(taken)] or ["  (none)"]
     lines.append("What the app's server did last, from the test's start:")
-    done = sorted((when, what) for app in list(webapp.LIVE) for when, what in list(app.happened) if when >= started)
+    apps = {*webapp.LIVE, *webapp.CLOSED}
+    done = sorted((when, what) for app in apps for when, what in list(app.happened) if when >= started)
     lines += [f"{when - started:7.2f} s  {what}" for when, what in done] or ["  (nothing)"]
     lines.append("The threads of the test's process:")
     for ident, frame in sys._current_frames().items():

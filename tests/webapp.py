@@ -76,6 +76,7 @@ class Reply:
 
 
 LIVE: set["WebApp"] = set()            # the apps running now, for the report of a failed browser test
+CLOSED: deque["WebApp"] = deque(maxlen=4)   # the apps closed last: a test that closes its own app is reported after
 
 
 class WebApp:
@@ -123,6 +124,7 @@ class WebApp:
         if not self._closed:
             self._closed = True
             LIVE.discard(self)
+            CLOSED.append(self)
             self.server.shutdown()
             self.server.server_close()
             from ebook_processor import running

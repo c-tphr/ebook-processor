@@ -399,6 +399,49 @@ def test_the_questions_file_fits_its_published_schema(tmp_path):
     assert {q["status"] for q in doc["left_out"]} == {"failed", "removed"}
 
 
+def test_the_schema_describes_every_member_the_questions_file_writes(tmp_path):
+    """A reader of the file ignores the members it does not know, so a member the schema leaves out fails nothing
+    else. Here it does: every member of every kind of question must be described."""
+    import shutil
+
+    from jsonschema import Draft202012Validator
+
+    from tests.paths import LIBRARY
+
+    schema = json.loads((Path(pipeline.__file__).parent / "schema" / "questions.schema.json").read_text(encoding="utf-8"))
+
+    def described(node: dict) -> set:
+        return set((schema["$defs"][node["$ref"].rsplit("/", 1)[1]] if "$ref" in node else node)["properties"])
+
+    # every form, the pathway's members, a question that failed and one taken out
+    run(tmp_path / "a", Script(fail={"c0003-p1": 99}), from_options(density="short", forms="all", quick_checks="linked"))
+    rebuild(tmp_path / "a" / "out", remove=["c0001-p1"])
+    # questions from highlights, and the reader's answers
+    almanac = tmp_path / "almanac"
+    shutil.copytree(next(p for p in (LIBRARY / "books").iterdir() if (p / "notes.json").is_file() and (p / "work").is_dir()), almanac)
+    rebuild(almanac)
+    docs = [json.loads(path.read_text(encoding="utf-8")) for path in (*(tmp_path / "a" / "out").glob("*.questions.json"),
+                                                                      *almanac.glob("*.questions.json"))]
+    top, questions = schema["properties"], schema["properties"]["questions"]["items"]
+    seen: set = set()
+    for doc in docs:
+        assert list(Draft202012Validator(schema).iter_errors(doc)) == []
+        assert set(doc) <= set(top) and set(doc["book"]) <= described(top["book"]) and set(doc["tool"]) <= described(top["tool"])
+        assert all(set(s) <= described(top["sections"]["items"]) for s in doc["sections"])
+        assert all(set(e) <= described(top["excluded"]["items"]) for e in doc["excluded"])
+        assert all(set(q) <= described(top["left_out"]["items"]) for q in doc["left_out"]), doc["left_out"]
+        for q in doc["questions"]:
+            assert set(q) <= described(questions), set(q) - described(questions)
+            assert set(q["check"]) <= described(questions["properties"]["check"])
+            assert all(set(p) <= described(questions["properties"]["passage"]["items"]) for p in q["passage"])
+            seen |= set(q) | {k for p in q["passage"] for k in p}
+        origins = [q.get("origin") for q in doc["questions"]]    # the questions from highlights come last
+        assert origins == sorted(origins, key=lambda origin: origin is not None)
+    assert {"choices", "truth", "accept", "earlier_paragraphs", "earlier", "reasoning", "accounts_for", "origin", "highlight",
+            "result", "reached"} <= seen
+    assert {q["status"] for doc in docs for q in doc["left_out"]} == {"failed", "removed"}
+
+
 # --------------------------------------------------------------------------
 # What the report says when the e-reader book fails, and what a build leaves
 
@@ -438,6 +481,57 @@ def test_a_book_the_firmware_cannot_hold_keeps_the_one_built_before(tmp_path, mo
     assert any("The book built before this is kept" in n for n in report["notes"])
     assert report["firmware_format_ok"] is False
     assert (out / "fixture.checkpoints.epub").is_file() and (out / "fixture.anki.apkg").is_file()
+
+
+def test_a_rebuild_of_a_run_stopped_while_drafting_says_so_and_how_to_go_on(tmp_path, capsys):
+    """Such a run has no sections yet. Its files were not changed by hand, and the command that started it goes on."""
+    from ebook_processor import cli
+
+    script = Script()
+
+    def reply(role, system, prompt, schema):
+        if role == "draft":
+            raise UsageLimitError("the plan's limit")
+        return script.reply(role, system, prompt, schema)
+    out = tmp_path / "out"
+    with pytest.raises(UsageLimitError):
+        run_book(FIXTURE, out, SHORT, backend=ScriptedBackend(reply))
+    assert helpers.state_of(out)["stage"] == "draft"
+    capsys.readouterr()
+    assert cli.main(["rebuild", str(out)]) == 1
+    said = capsys.readouterr().err
+    assert "This run stopped while its questions were being written" in said and "Give the command that started" in said
+    assert "changed by hand" not in said
+    assert sorted(p.name for p in out.iterdir()) == ["work"] and not (out / "work" / "draft.json").exists()
+
+
+def test_the_firmware_has_one_name_wherever_a_person_reads_it(tmp_path):
+    from tests.paths import REPO
+
+    run(tmp_path)
+    name = "custom CrossPoint fork firmware"
+    assert f"For the {name} and readers built for this format" in (tmp_path / "out" / "fixture.report.md").read_text(encoding="utf-8")
+    assert (REPO / "ebook_processor" / "web" / "static" / "index.html").read_text(encoding="utf-8").count(f"Book for the {name}") == 2
+    assert f"for the {name}." in (REPO / "docs" / "MANUAL.md").read_text(encoding="utf-8")
+    read = [*REPO.glob("*.md"), *(REPO / "docs").glob("*.md"), *(REPO / "ebook_processor").glob("*.py"),
+            *(REPO / "ebook_processor" / "web").rglob("*.py"), *(REPO / "ebook_processor" / "web" / "static").glob("*.html"),
+            *(REPO / "ebook_processor" / "web" / "static").glob("*.js")]
+    assert [p.name for p in read if "Picco" in p.read_text(encoding="utf-8") or "firmware of eink-learner-aid" in p.read_text(encoding="utf-8")] == []
+
+
+def test_without_genanki_the_build_stops_and_is_not_reported_as_made(tmp_path, monkeypatch):
+    """genanki is one of the tool's dependencies: an install without it is broken, and no report says otherwise."""
+    import sys
+
+    from ebook_processor import outputs
+
+    run(tmp_path)
+    report = (tmp_path / "out" / "fixture.report.json").read_bytes()
+    monkeypatch.setitem(sys.modules, "genanki", None)
+    with pytest.raises(ImportError):
+        rebuild(tmp_path / "out")
+    assert (tmp_path / "out" / "fixture.report.json").read_bytes() == report
+    assert (tmp_path / "out" / "work" / outputs.BUILDING).exists()      # built again at the next look
 
 
 def test_a_build_without_a_pathway_removes_its_file(tmp_path):

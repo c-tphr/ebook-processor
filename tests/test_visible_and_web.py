@@ -139,6 +139,20 @@ def test_a_section_ending_in_a_list_item_or_a_table_gets_a_valid_place(tmp_path)
     parse(visible.spine[0].doc.data)  # still well formed
 
 
+def test_a_section_that_ends_inside_a_figure_gets_its_checkpoint_after_it_and_a_note_only_when_text_is_passed(tmp_path):
+    """A <figure> cannot hold the checkpoint: it goes after the figure. That is the section's end unless the figure
+    holds more text, and only then does the report say so, naming the figure."""
+    body = "<p>One two three four.</p><figure><p>Five six seven eight.</p></figure><p>Nine ten eleven twelve.</p>"
+    epub = make_epub(tmp_path / "a.epub", [("text/a.xhtml", xhtml(body))])
+    _, visible, _, notes = visible_of(epub, [("d01-p001", "d01-p002"), ("d01-p003", "d01-p003")])
+    assert notes == [] and '</figure><div class="ebp-checkpoint" id="ebp-c0001">' in visible.spine[0].doc.data.decode()
+    body = "<p>One two three four.</p><figure><p>Five six seven eight.</p><p>Nine ten eleven twelve.</p></figure>"
+    epub = make_epub(tmp_path / "b.epub", [("text/a.xhtml", xhtml(body))])
+    _, _, _, notes = visible_of(epub, [("d01-p001", "d01-p002"), ("d01-p003", "d01-p003")])
+    assert notes == ["Checkpoint c0001 appears a little after the end of its section (d01-p002), because the section "
+                     "ends inside a <figure>."]
+
+
 def test_the_title_suffix_can_be_switched_off(tmp_path):
     epub = make_epub(tmp_path / "b.epub", [("text/a.xhtml", xhtml("<p>One two three.</p>"))])
     original, visible, _, _ = visible_of(epub, [("d01-p001", "d01-p001")], suffix="")

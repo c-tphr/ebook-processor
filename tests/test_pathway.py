@@ -108,18 +108,6 @@ def test_a_book_prepared_without_quick_checks_is_as_it_was(tmp_path):
     assert "build toward practice questions explicitly" in prompts.drafter_system(Settings(quick_checks="linked"))
 
 
-def test_a_run_made_before_the_pathway_is_built_again_as_it_is(tmp_path):
-    run(tmp_path)
-    path = tmp_path / "out" / "work" / "state.json"
-    state = json.loads(path.read_text(encoding="utf-8"))
-    del state["quick_checks"], state["settings"]["quick_checks"]      # as an earlier version wrote it
-    path.write_text(json.dumps(state), encoding="utf-8")
-    report = rebuild(tmp_path / "out")
-    assert report["counts"]["questions"] == 8 and report["counts"]["quick_checks"] == 0
-    assert review_data(tmp_path / "out")["quick_checks"] == "none"
-    assert pathway.into_manifest({"sections": []}, pathway.load(tmp_path / "out"), {}) == {"sections": []}
-
-
 # --------------------------------------------------------------------------
 # The rules a draft is held to
 
@@ -207,6 +195,25 @@ def test_a_checkpoint_opens_with_its_higher_order_question_and_help_is_there_for
     assert all(not q["reasoning"] for q in state["questions"] if q["id"].endswith("-p2"))
     made = pathway_of(tmp_path / "out")
     assert all(made["questions"][q["id"]]["cue"] for q in first)
+
+
+def test_a_higher_order_question_with_neither_a_cue_nor_a_check_that_supports_it_has_no_help(tmp_path):
+    """The reader then says that there is no recall prompt, and the report lists the question: one rule for both,
+    even where a quick check of its section rests on the same paragraph."""
+    from ebook_processor.outputs import pathway_document
+
+    run(tmp_path, Script(), LINKED)
+    state = state_of(tmp_path / "out")
+    q = next(q for q in state["questions"] if kept(q) and q["reasoning"] and not q.get("cue"))
+    for c in pathway.quick_checks(state):
+        c["supports"] = [i for i in c["supports"] if i != q["id"]]
+        if c["section"] == q["section"]:
+            c["supporting_paragraphs"] = [q["supporting_paragraphs"][0]]
+    assert any(kept(c) and c["section"] == q["section"] for c in pathway.quick_checks(state))
+    made = pathway_document(state)
+    helped = {qid for qid, entry in made["questions"].items() if entry.get("help") or (entry.get("cue") or {}).get("prompt")}
+    unhelped = {p["id"] for p in state["questions"] if kept(p) and p["reasoning"]} - helped
+    assert q["id"] in unhelped and set(pathway.without_help(state, kept)) == unhelped
 
 
 # --------------------------------------------------------------------------

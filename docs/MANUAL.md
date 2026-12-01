@@ -30,7 +30,7 @@ For `Book.epub`, the book's folder in your library (or the folder you name with 
 | File | What it is |
 | --- | --- |
 | `Book.checkpoints.epub` | The book with visible checkpoints, for any reading app. After each section comes a page with one question; turn the page for its answer |
-| `Book.prepared.epub` | The e-reader edition, for the firmware of eink-learner-aid. The text is not changed: the file gains invisible markers and a data file, `rsvp/checkpoints.json`. An ordinary reading app shows the plain book |
+| `Book.prepared.epub` | The e-reader edition, for the custom CrossPoint fork firmware. The text is not changed: the file gains invisible markers and a data file, `rsvp/checkpoints.json`. An ordinary reading app shows the plain book |
 | `Book.questions.json` | Every question with its answer, chapter, section, supporting passage and the checker's verdict. Its schema is `ebook_processor/schema/questions.schema.json` |
 | `Book.anki.apkg` | An Anki deck, `Books::<Title>`. Front: the question, with the book and the chapter. Back: the answer, the section and the supporting passage |
 | `Book.cards.tsv` | The same cards as tab-separated text with a header row (`id`, `question`, `answer`, `book`, `chapter`, `section`, `passage`, `tags`), for other spaced-repetition apps |
@@ -162,7 +162,7 @@ The library from a terminal:
 
 `BOOK` is a book's id, its title, the name of the file it was made from, or a part of its title or the end of its id. When a name fits two books, the command lists both and does nothing. For the commands of a book's questions, `BOOK` may also be the folder of a run made with `-o`.
 
-If a run stops (the usage limit of your plan, a closed laptop, Ctrl-C), `ebook-processor continue BOOK` goes on where it stopped. A run in a folder of its own is continued by giving the same command again.
+If a run stops (the usage limit of your plan, a closed laptop, Ctrl-C), `ebook-processor continue BOOK` goes on where it stopped. A run in a folder of its own is continued by giving the same command again. `rebuild` on a folder whose run stopped while its questions were being written builds nothing: the book has no sections yet, and the command says so.
 
 The exit status is 0 when the work is done, 1 for a problem with the input or the run, 2 for a usage error, and 3 when the run stopped before its end and can be continued.
 

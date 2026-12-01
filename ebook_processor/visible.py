@@ -43,21 +43,21 @@ KEY = "font-weight: bold; line-height: 1.4; margin: 0 0 0.8em 0; text-indent: 0;
 LETTERS = "ABCD"
 
 
-def insertion_point(block: Block, before: bool = False) -> tuple[int, Element, bool] | None:
-    """(byte offset, element whose namespace prefix the new tags take, whether the place is further out than the
-    block), or ``None`` when no element around the block may hold a ``div``. The place is after the block; with
-    ``before`` it is in front of it, for a ``div`` that goes before the first block of a section."""
+def insertion_point(block: Block, before: bool = False) -> tuple[int, Element, Element] | None:
+    """(byte offset, element whose namespace prefix the new tags take, the element the place is after or at the
+    end of: the block, or one around it), or ``None`` when no element around the block may hold a ``div``. The
+    place is after the block; with ``before`` it is in front of it, for a ``div`` that goes before the first block
+    of a section."""
     el = block.element
-    moved = False
     while True:
         parent = el.parent
         if parent is not None and parent.local in FLOW:
-            return el.start if before else el.end_end, parent, moved
+            return el.start if before else el.end_end, parent, el
         if el.local in FLOW and not el.is_empty_tag:
-            return el.start_end if before else el.end, el, moved
+            return el.start_end if before else el.end, el, el
         if parent is None:
             return None
-        el, moved = parent, True
+        el = parent
 
 
 def _paragraphs(text: str, style: str, tag: str, cls: str) -> str:
@@ -146,11 +146,11 @@ def build_visible(book: Book, draft: dict[str, Any], plan: list[PlannedSection],
             notes.append(f"Checkpoint {checkpoint['id']} is missing from the book with visible checkpoints: "
                          f"nothing around {last.ref} can hold it.")
             continue
-        offset, host, moved = point
+        offset, host, outer = point
         doc = section.doc
-        if moved and doc.stream.range_of(host)[1] > section.end:
+        if outer is not last.element and doc.stream.range_of(outer)[1] > section.end:
             notes.append(f"Checkpoint {checkpoint['id']} appears a little after the end of its section "
-                         f"({last.ref}), because the section ends inside a <{host.local}>.")
+                         f"({last.ref}), because the section ends inside a <{outer.local}>.")
         more = section.end < len(doc.words)  # text follows in this document: it must start on a new page
         # Where two insertions meet, they go in reading order: checkpoint 1, preview 2, checkpoint 2, ...
         by_doc.setdefault(doc.zip_path, []).append(

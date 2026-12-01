@@ -1,6 +1,6 @@
 # Question forms in the firmware-format book
 
-This is for whoever adds the forms of question to the Picco firmware. It says exactly what `ebook-processor` writes
+This is for whoever adds the forms of question to the custom CrossPoint fork firmware. It says exactly what `ebook-processor` writes
 into `rsvp/checkpoints.json` of a `Book.prepared.epub` for a question that is not an open question, and what a
 firmware that does not know about forms sees instead. The code is `ebook_processor/forms.py` (`to_x`, `from_x`,
 `as_text`).

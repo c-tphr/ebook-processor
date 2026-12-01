@@ -250,8 +250,7 @@ def _write_package(package: Any, path: Path) -> None:
 
 
 def write_anki(doc: dict[str, Any], path: Path, cards: str) -> None:
-    """Write the deck. Needs the ``genanki`` package."""
-    import genanki
+    import genanki  # here, where a deck is made: its import takes about 0.3 s, which every command would pay
 
     model = genanki.Model(
         ANKI_MODEL_ID, "Book checkpoint (ebook-processor)",

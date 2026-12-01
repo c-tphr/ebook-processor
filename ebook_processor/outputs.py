@@ -53,9 +53,8 @@ def pathway_document(state: dict[str, Any]) -> dict[str, Any] | None:
     quick checks, and for each kept practice question what the pathway adds to it. None for a book that
     has none of it.
 
-    ``help`` names the quick checks "Help me recall" brings back for a practice question: those that
-    support it. A higher-order question that has neither those nor a cue gets the quick checks of its own
-    section that rest on a paragraph it rests on too, so that help is there wherever the book can give it."""
+    ``help`` names the quick checks "Help me recall" brings back for a practice question: the kept ones that
+    support it, as ``pathway.without_help`` counts them, so that a question it lists has no help here either."""
     practice = {q["id"]: q for q in state["questions"] if kept(q)}
     checks = [c for c in pathway.quick_checks(state) if kept(c)]
     questions: dict[str, dict[str, Any]] = {}
@@ -64,9 +63,6 @@ def pathway_document(state: dict[str, Any]) -> dict[str, Any] | None:
         if q.get("earlier_paragraphs"):
             entry["earlier"] = list(q["earlier_paragraphs"])
         helps = [c["id"] for c in checks if qid in c["supports"]]
-        if not helps and q.get("reasoning") and not q.get("cue"):
-            mine = set(q["supporting_paragraphs"])
-            helps = [c["id"] for c in checks if c["section"] == q["section"] and mine & set(c["supporting_paragraphs"])]
         if helps:
             entry["help"] = helps
         if q.get("promoted_from"):
@@ -75,7 +71,7 @@ def pathway_document(state: dict[str, Any]) -> dict[str, Any] | None:
             questions[qid] = entry
     if not questions and not checks:
         return None
-    return {"format": pathway.FORMAT, "version": pathway.VERSION, "mode": state["settings"].get("quick_checks", "none"),
+    return {"format": pathway.FORMAT, "version": pathway.VERSION, "mode": state["settings"]["quick_checks"],
             "questions": questions,
             "quick_checks": [{"id": c["id"], "section": c["section"], "after": c["after"], "purpose": c["purpose"],
                            "prompt": c["prompt"], "answer": c["answer"], **qforms.members(c),
@@ -90,6 +86,10 @@ def build_outputs(book: Book, original: bytes, state: dict[str, Any], out_dir: P
     """Write every output file and return the report. ``prepared`` is the build of the book for the e-reader when
     the caller has made it from this very state already (``runner._fits``). ``book`` is never changed: a finished
     run's parsed original is kept between edits (``runner._open_run``)."""
+    if state["stage"] == "draft":  # the run keeps its sections only once every part is drafted
+        raise PipelineError("This run stopped while its questions were being written, before the book had its "
+                            "sections, so there are no files to build yet. Give the command that started the run "
+                            "again to continue it.")
     work = out_dir / "work"
     stem = stem_of(state["source"]["file"])
     files: dict[str, str | None] = {}
@@ -98,7 +98,7 @@ def build_outputs(book: Book, original: bytes, state: dict[str, Any], out_dir: P
     draft_raw = draft_bytes(state)
     write_bytes(work / "draft.json", draft_raw)
     draft, issues, plan = check_draft(draft_raw, book)
-    if issues:  # a run stopped while drafting has no sections yet; a state edited by hand may not fit its book
+    if issues:  # a state edited by hand may not fit its book
         raise PipelineError("The saved run no longer fits its book: its files were changed by hand.\n"
                             + "\n".join(f"  {i}" for i in issues[:20]))
     # The files are written one by one. A build cut off between two of them leaves some new and some old: this
@@ -148,7 +148,7 @@ def build_outputs(book: Book, original: bytes, state: dict[str, Any], out_dir: P
 
     name = f"{stem}.checkpoints.epub"
     visible, visible_notes = build_visible(book, draft, plan, state["settings"]["title_suffix"],
-                                           preview=bool(state["settings"].get("preview")))
+                                           preview=state["settings"]["preview"])
     write_bytes(out_dir / name, visible)
     files["visible"] = name
     notes += visible_notes
@@ -172,13 +172,8 @@ def build_outputs(book: Book, original: bytes, state: dict[str, Any], out_dir: P
         (out_dir / pathway.FILE).unlink(missing_ok=True)
     write_text(out_dir / f"{stem}.cards.tsv", exports.tsv_text(doc, cards))
     files["tsv"] = f"{stem}.cards.tsv"
-    try:
-        exports.write_anki(doc, out_dir / f"{stem}.anki.apkg", cards)
-        files["anki"] = f"{stem}.anki.apkg"
-    except ImportError:
-        files["anki"] = None
-        notes.append("The Anki deck was not written: the Python package 'genanki' is not installed "
-                     "(pip install genanki).")
+    exports.write_anki(doc, out_dir / f"{stem}.anki.apkg", cards)
+    files["anki"] = f"{stem}.anki.apkg"
 
     files["report"] = f"{stem}.report.md"
     files["report_json"] = f"{stem}.report.json"
@@ -262,7 +257,7 @@ def make_report(state: dict[str, Any], doc: dict[str, Any], files: dict[str, str
 
 
 def _steer(state: dict[str, Any]) -> dict[str, Any] | None:
-    steer = Steer.from_json(state.get("steer"))
+    steer = Steer.from_json(state["steer"])
     if steer.empty:
         return None
     return {"confirmed": steer.reading is not None, "focus": steer.focus(), "style": steer.manner(),
@@ -319,12 +314,12 @@ def report_markdown(r: dict[str, Any]) -> str:
     f = r["files"]
     lines += ["## Files", ""]
     rows = [
-        (f["prepared"] or "(not built)", "For the Picco firmware and readers built for this format: invisible "
+        (f["prepared"] or "(not built)", "For the custom CrossPoint fork firmware and readers built for this format: invisible "
                                            "markers and a checkpoint data file; the text is untouched."
          + ("" if r["firmware_format_ok"] or not f["prepared"] else " **Its structure checks did not all pass; see below.**")),
         (f["visible"], "For any other reading app: each question on its own page, its answer on the next."),
         (f["questions"], "The questions as structured data."),
-        (f["anki"] or "(not written)", "Anki deck: one card per question, with the supporting passage on the back."),
+        (f["anki"], "Anki deck: one card per question, with the supporting passage on the back."),
         (f["tsv"], "The same cards as tab-separated text, for other spaced-repetition apps."),
     ]
     lines += _table(("File", "What it is"), rows)
@@ -345,7 +340,7 @@ def report_markdown(r: dict[str, Any]) -> str:
     if r["without_cue"]:
         lines += ["## Kept without a recall prompt", "",
                   "These higher-order questions have no prompt for \"Help me recall\": the model gave none that could be used.", ""]
-        lines += _table(("Id", "Section", "Question"), [(q["id"], q["section"], q["question"]) for q in r["without_cue"]])
+        lines += _table(("Id", "Section", "Question"), [(q["id"], r["section_labels"][q["section"]], q["question"]) for q in r["without_cue"]])
     if r["unchecked"] and r["settings"]["rounds"] > 0:
         lines += ["## Kept without a check", ""]
         lines += _table(("Id", "Question", "Why"), [(q["id"], q["question"], q["why"]) for q in r["unchecked"]])
@@ -387,9 +382,9 @@ def report_markdown(r: dict[str, Any]) -> str:
         ("Tables, code, formulas, figures", {"prose": "not shown to the model", "text": "shown as text; figures by caption only",
                                              "figures": "shown as text; figures viewed"}[s["content"]]),
         ("Kind of book", s["kind"]),
-        ("Quick checks", pathway.MODE_WORDS.get(s.get("quick_checks", "none"), "none")),
+        ("Quick checks", pathway.MODE_WORDS[s["quick_checks"]]),
         ("Checks per question", "none" if s["rounds"] == 0 else f"up to {s['rounds']}"),
-        ("Question previews", "a page before each section, in the book with visible checkpoints" if s.get("preview") else "none"),
+        ("Question previews", "a page before each section, in the book with visible checkpoints" if s["preview"] else "none"),
         ("Instructions version", _versions(r)),
         ("Models", models),
         ("Calls to the models", f"{u['calls']} ({u['input_tokens']:,} tokens in, {u['output_tokens']:,} out; "

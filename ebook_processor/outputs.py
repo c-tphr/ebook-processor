@@ -180,9 +180,7 @@ def build_outputs(book: Book, original: bytes, state: dict[str, Any], out_dir: P
     # 3. the questions on their own
     read = reading.load_state(out_dir)
     met = {a["id"] for a in (read or {}).get("x_attempts", [])}
-    doc = exports.questions_document(book, state, reading.results(read), met)
-    # the reader's own questions, made from highlights in the app
-    exports.add_from_highlights(doc, book, hq.accepted(notes_mod.load(out_dir)), reading.results(read), met)
+    doc = exports.questions_document(book, state, hq.accepted(notes_mod.load(out_dir)), reading.results(read), met)
     cards = state.get("cards", "all")
     if cards != "all":
         chosen = len(exports.selected_cards(doc, cards))

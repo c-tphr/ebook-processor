@@ -22,7 +22,7 @@ from .bookinfo import authors, chapter_titles
 from .content import passage_text
 from .pipeline import KEPT as KEPT_STATUSES, BookIndex, kept
 from .store import TEMPORARY, now, private, put_in_place
-from .prep.epub import Book
+from .prep.epub import Book, SpineDoc
 
 QUESTIONS_FORMAT = "ebook-processor-questions"
 QUESTIONS_VERSION = 1
@@ -74,13 +74,21 @@ def selected_cards(doc: dict[str, Any], cards: str = "all") -> list[dict[str, An
     return doc["questions"]
 
 
-def questions_document(book: Book, state: dict[str, Any], results: dict[str, str] | None = None,
-                       reached: set[str] | None = None) -> dict[str, Any]:
-    """``results`` (question id -> correct or missed) and ``reached`` come from reading the book in the app."""
-    results, reached = results or {}, reached or set()
+def questions_document(book: Book, state: dict[str, Any], asked: list[dict[str, Any]], results: dict[str, str],
+                       reached: set[str]) -> dict[str, Any]:
+    """``asked`` are the reader's accepted questions from highlights: they come after the book's own, and their
+    passage is the paragraphs the highlight lies in. ``results`` (question id -> correct or missed) and ``reached``
+    come from reading the book in the app."""
     index = BookIndex(book)
     titles = chapter_titles(book)
     book_tag = slug(state["source"]["title"])
+
+    def practice(qid: str, sd: SpineDoc, *tags: str) -> dict[str, Any]:
+        """A question's result and place in reading, and its tags."""
+        return {"result": results.get(qid), "reached": qid in reached or qid in results,
+                "tags": [book_tag, f"{book_tag}::ch{sd.index:02d}", *tags]
+                + ([f"recall::{results[qid]}"] if qid in results else ["recall::unseen"] if results else [])}
+
     sections = {}
     section_rows = []
     for order, s in enumerate(state["sections"], start=1):
@@ -119,9 +127,27 @@ def questions_document(book: Book, state: dict[str, Any], results: dict[str, str
             "check": {"criteria": q["criteria"], "citations": q["citations"], "evidence": q["evidence"],
                       "minor_note": q["minor_note"], "times_checked": q["checks"],
                       "revisions": len(q["history"])},
-            "result": results.get(q["id"]), "reached": q["id"] in reached or q["id"] in results,
-            "tags": [book_tag, f"{book_tag}::ch{sd.index:02d}"]
-            + ([f"recall::{results[q['id']]}"] if q["id"] in results else ["recall::unseen"] if results else []),
+            **practice(q["id"], sd),
+        })
+    for q in asked:
+        sd = next((d for d in book.spine if d.index == q["chapter"] and d.doc is not None), None)
+        if sd is None:
+            continue
+        blocks = [b for b in sd.blocks if b.start < q["end"] and q["start"] < b.end]
+        section, _ = sections.get(q["section"], (None, None))
+        checked = q.get("checked") or {}
+        questions.append({
+            "id": q["id"], "order": len(questions) + 1,
+            "checkpoint": section["checkpoint"] if section and q["ask"] == "checkpoint" else None,
+            "section": section["id"] if section else None, "section_label": section["label"] if section else "",
+            "chapter_href": sd.href, "chapter": titles[sd.href], "question": q["question"], "answer": q["answer"],
+            "form": qforms.form_of(q), **{k: v for k, v in qforms.members(q).items() if k != "form"},
+            "supporting_paragraphs": [b.ref for b in blocks],
+            "passage": [{"ref": b.ref, "text": passage_text(b)} for b in blocks],
+            "status": "passed" if checked.get("passed") else "unchecked",
+            "check": {"criteria": checked.get("criteria") or {}, "citations": [], "evidence": "", "minor_note": "",
+                      "times_checked": 1 if checked else 0, "revisions": 0},
+            "origin": "highlight", "highlight": q["text"], **practice(q["id"], sd, "from::highlight"),
         })
     return {
         "format": QUESTIONS_FORMAT,
@@ -140,42 +166,6 @@ def questions_document(book: Book, state: dict[str, Any], results: dict[str, str
         "excluded": [{k: e[k] for k in ("chapter_href", "first_paragraph", "last_paragraph", "reason")}
                      for e in state["excluded"]],
     }
-
-
-def add_from_highlights(doc: dict[str, Any], book: Book, asked: list[dict[str, Any]], results: dict[str, str] | None = None,
-                        reached: set[str] | None = None) -> int:
-    """Add the reader's accepted questions from highlights to the questions document, after the book's own.
-    Their passage is the paragraphs the highlight lies in. Returns how many were added."""
-    results, reached = results or {}, reached or set()
-    titles = chapter_titles(book)
-    book_tag = slug(doc["book"]["title"])
-    sections = {s["id"]: s for s in doc["sections"]}
-    added = 0
-    for q in asked:
-        sd = next((d for d in book.spine if d.index == q["chapter"] and d.doc is not None), None)
-        if sd is None:
-            continue
-        blocks = [b for b in sd.blocks if b.start < q["end"] and q["start"] < b.end]
-        section = sections.get(q["section"])
-        checked = q.get("checked") or {}
-        doc["questions"].append({
-            "id": q["id"], "order": len(doc["questions"]) + 1,
-            "checkpoint": section["checkpoint"] if section and q["ask"] == "checkpoint" else None,
-            "section": section["id"] if section else None, "section_label": section["label"] if section else "",
-            "chapter_href": sd.href, "chapter": titles[sd.href], "question": q["question"], "answer": q["answer"],
-            "form": qforms.form_of(q), **{k: v for k, v in qforms.members(q).items() if k != "form"},
-            "supporting_paragraphs": [b.ref for b in blocks],
-            "passage": [{"ref": b.ref, "text": passage_text(b)} for b in blocks],
-            "status": "passed" if checked.get("passed") else "unchecked",
-            "check": {"criteria": checked.get("criteria") or {}, "citations": [], "evidence": "", "minor_note": "",
-                      "times_checked": 1 if checked else 0, "revisions": 0},
-            "origin": "highlight", "highlight": q["text"],
-            "result": results.get(q["id"]), "reached": q["id"] in reached or q["id"] in results,
-            "tags": [book_tag, f"{book_tag}::ch{sd.index:02d}", "from::highlight"]
-            + ([f"recall::{results[q['id']]}"] if q["id"] in results else ["recall::unseen"] if results else []),
-        })
-        added += 1
-    return added
 
 
 PASSAGE_MAX = 4000  # characters of a card's passage: a chapter read as one paragraph would give the whole chapter

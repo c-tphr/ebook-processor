@@ -331,29 +331,6 @@ def kind_of(card: dict[str, Any], today: _dt.date) -> str | None:
     return "first" if card.get("last") == day(today) else "due"
 
 
-def queue(store: dict[str, Any], today: _dt.date, order: dict[str, int], new_left: int | None) -> list[str]:
-    """Question ids to practise now: due cards (most overdue first, the same day's in random order), then the
-    re-review queue (forgotten longest ago first), then new cards up to the day's limit, then the cards learned
-    today, for their same-day first review, and last the new cards already forgotten today. ``order`` gives
-    reading order and drops cards whose question is no longer in the book."""
-    groups: dict[str, list[str]] = {"due": [], "again": [], "new": [], "first": [], "later": []}
-    cards = {pid: c for pid, c in store["cards"].items() if pid in order}
-    for pid, c in cards.items():
-        kind = kind_of(c, today)
-        if kind:
-            groups[kind].append(pid)
-    last_at = lambda pid: cards[pid]["reviews"][-1]["at"] if cards[pid]["reviews"] else ""  # noqa: E731
-    groups["due"].sort(key=lambda pid: (cards[pid]["due"], shuffle_key(pid, today)))
-    groups["again"].sort(key=lambda pid: (last_at(pid), order[pid]))
-    groups["new"].sort(key=lambda pid: (len(cards[pid]["reviews"]), last_at(pid), order[pid]))
-    groups["first"].sort(key=lambda pid: shuffle_key(pid, today))
-    groups["later"].sort(key=lambda pid: (last_at(pid), order[pid]))
-    if new_left is not None:
-        groups["new"] = groups["new"][:max(0, new_left)]
-        groups["later"] = groups["later"][:max(0, new_left - len(groups["new"]))]
-    return groups["due"] + groups["again"] + groups["new"] + groups["first"] + groups["later"]
-
-
 def deck_line(store: dict[str, Any], today: _dt.date, order: dict[str, int]) -> dict[str, Any]:
     """What one deck gives Practice today, as plain data: its counts (``counts``), how many new cards it showed
     today (``new_done``) and its cards by kind, each as ``(due, key, pid)``: ``key`` orders cards within a kind
@@ -361,11 +338,17 @@ def deck_line(store: dict[str, Any], today: _dt.date, order: dict[str, int]) -> 
     ``order`` is the place of each question the deck's book still has; the cards of other questions are left out.
     ``last`` holds each card's last answer in Practice (not at a checkpoint): its time, and whether it was a miss."""
     kinds: dict[str, list[tuple[str, str, str]]] = {"due": [], "new": [], "again": [], "first": [], "later": []}
-    for pid in queue(store, today, order, None):
-        card = store["cards"][pid]
-        kind = kind_of(card, today)
-        key = shuffle_key(pid, today) if kind in ("due", "first") else card["reviews"][-1]["at"] if card["reviews"] else ""
-        kinds[kind].append((card["due"] or "", key, pid))
+    for pid, card in store["cards"].items():
+        kind = kind_of(card, today) if pid in order else None
+        if kind:
+            key = shuffle_key(pid, today) if kind in ("due", "first") else card["reviews"][-1]["at"] if card["reviews"] else ""
+            kinds[kind].append((card["due"] or "", key, pid))
+    # The order inside the deck that join_lines keeps (it sorts the due cards and the first reviews itself): new
+    # cards met fewest times first, then by their last answer; re-reviews and new cards forgotten today by their last
+    # answer. The book's order breaks a tie.
+    kinds["new"].sort(key=lambda t: (len(store["cards"][t[2]]["reviews"]), t[1], order[t[2]]))
+    for kind in ("again", "later"):
+        kinds[kind].sort(key=lambda t: (t[1], order[t[2]]))
     last = {}
     for pid, card in store["cards"].items():
         mine = [r for r in card["reviews"] if r.get("kind") != "checkpoint"] if pid in order else []

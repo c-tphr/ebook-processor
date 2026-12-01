@@ -108,14 +108,18 @@ def test_a_checkpoint_answer_is_the_cards_first_answer():
     assert not srs.take_in(store, reading_state, S, D) and len(a["reviews"]) == 1  # nothing is taken in twice
     assert srs.counts(store, D) == {"due": 2, "again": 0, "new": 2, "cards": 4, "next_due": None, "next_count": 0}
     order = {k: n for n, k in enumerate("abcd")}
-    line = srs.queue(store, D, order, None)
+
+    def queue(order: dict, new_left: int | None) -> list[str]:
+        """The line of Practice of this one deck."""
+        return [pid for _, pid in srs.join_lines([("deck", srs.deck_line(store, D, order))], D, new_left)["line"]]
+    line = queue(order, None)
     assert set(line[:2]) == {"a", "b"} and line[2:] == ["c", "d"]  # due first; then new, the untouched one before the missed
-    assert srs.queue(store, D, order, 1)[2:] == ["c"] and srs.queue(store, D, {"b": 0}, None) == ["b"]
-    assert srs.queue(store, D, order, None) == line  # the day's order does not change between calls
+    assert queue(order, 1)[2:] == ["c"] and queue({"b": 0}, None) == ["b"]
+    assert queue(order, None) == line  # the day's order does not change between calls
     srs.answer(a, False, D, S, "2026-12-01T09:00:00")
-    assert srs.queue(store, D, order, None) == ["b", "a", "c", "d"]  # due, then the re-review, then new
+    assert queue(order, None) == ["b", "a", "c", "d"]  # due, then the re-review, then new
     srs.answer(c, True, D, S, "2026-12-01T09:05:00")
-    assert srs.queue(store, D, order, None) == ["b", "a", "d", "c"]  # learned today: its first review comes last
+    assert queue(order, None) == ["b", "a", "d", "c"]  # learned today: its first review comes last
 
 
 @pytest.fixture
@@ -585,6 +589,20 @@ def test_a_file_that_counted_answers_is_left_for_its_conversion(tmp_path):
                                      encoding="utf-8")
     store = srs.load(tmp_path)
     assert "taken" not in store and store["seen"] == 2 and not list(tmp_path.glob("srs.unreadable-*"))
+
+
+def test_a_learned_card_that_lost_its_due_date_leaves_practice_and_the_library_working(make_web_app):
+    """A file that lost a learned card's due date, beside another due card: the library lists its books, and
+    Practice shows both cards, the one without a date as due."""
+    app = make_web_app(model=None, today=D)
+    jid = app.import_fixture()
+    due = {**FIRST_VERSION_CARD, "due": "2026-11-30", "last": "2026-11-27"}
+    lost = {k: v for k, v in due.items() if k != "due"}
+    (app.data / jid / srs.FILE).write_text(json.dumps({"version": 1, "taken": {}, "cards": {"c0001-p1": due, "c0002-p1": lost}}),
+                                           encoding="utf-8")
+    assert app.call("GET", "/api/jobs").status == 200
+    shown = app.call("GET", "/api/practice")
+    assert shown.status == 200 and shown.data["left"] == 2
 
 
 @pytest.mark.parametrize("damage", [

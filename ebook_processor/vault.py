@@ -915,14 +915,16 @@ class Vault:
         if not isinstance(incoming, list) or len(incoming) > 60:
             raise VaultError("properties are a list of names and values")
         out: dict[str, Prop] = {}
+        named: set[str] = set()  # every name sent: one sent without a value is not always kept in out
         for item in incoming:
             if not isinstance(item, dict) or not isinstance(item.get("key"), str):
                 raise VaultError("a property has a name")
             name = item["key"].strip()
-            if not re.match(r"^\w[^:#\n]*$", name) or len(name) > 60 or name in out:
+            if not re.match(r"^\w[^:#\n]*$", name) or len(name) > 60 or name in named:
                 raise VaultError(f"'{name}' cannot be the name of a property, or is there twice")
             if name in PROTECTED:
                 continue
+            named.add(name)
             had = old.get(name)
             if "value" not in item:  # one the app does not read: kept as it was
                 if had is not None and had.value is OPAQUE:

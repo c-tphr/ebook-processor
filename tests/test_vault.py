@@ -305,6 +305,19 @@ def test_a_property_the_page_did_not_change_is_written_as_it_was(vault):
     assert vault.save(note["id"], None, sent, note["token"])["tags"] == ["new-one"]
 
 
+def test_the_properties_of_a_file_that_holds_a_key_twice_are_not_written_over(vault):
+    """The page lists both; one the app cannot read comes back without a value, and the save must be refused as for
+    any key sent twice, not keep one of the two and lose the other."""
+    text = "---\nid: n12345678\nkind: idea\ncreated: 2026-01-01T00:00:00Z\ntags: {a: 1}\ntags: [b]\n---\nText\n"
+    path = vault.root / "Mine.md"
+    path.write_text(text, encoding="utf-8")
+    vault.refresh(force=True)
+    note = vault.detail(vault.get("n12345678"))
+    with pytest.raises(VaultError, match="twice"):
+        vault.save(note["id"], None, as_the_page_sends(note["props"]), note["token"])
+    assert path.read_text(encoding="utf-8") == text
+
+
 def test_a_note_changed_on_disk_is_not_written_over(vault):
     made = vault.create("A note", "Loaded text")
     path = vault.root / "A note.md"

@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import json
 import time
-import urllib.error
 import urllib.parse
 import urllib.request
 
@@ -253,7 +252,7 @@ def test_index_notes_and_projects_over_http(app):
     saved = app("PUT", f"/api/vault/notes/{pid}", json_body={"body": now["body"] + "\n- Opening\n  - [[Decide once]]\n", "token": now["token"],
                                                              "props": [p if p["key"] != "status" else {"key": "status", "value": "finished"} for p in now["props"]]})[1]
     assert saved["project"]["status"] == "finished" and app("GET", "/api/vault")[1]["projects"][0]["status"] == "finished"
-    request = urllib.request.Request(app.jobs and f"http://127.0.0.1:{app.port}/api/vault/notes/{pid}/export.md")
+    request = urllib.request.Request(f"http://127.0.0.1:{app.port}/api/vault/notes/{pid}/export.md")
     with urllib.request.urlopen(request, timeout=30) as response:
         assert response.headers["Content-Disposition"] == "attachment; filename=\"Talk on habits.md\"; filename*=UTF-8''Talk%20on%20habits.md"
         assert response.read().decode() == "# Talk on habits\n\n## Opening\n\nA decision made in advance is cheaper.\n"
@@ -396,12 +395,11 @@ def test_the_model_finds_connections_answers_from_the_notes_and_writes_a_notes_q
 
 def test_a_question_on_a_note_from_another_program_keeps_its_card_when_the_note_is_saved(make_web_app):
     import os
-    import time as clock
 
     app = make_web_app(model=None)
     app.notes_folder.mkdir(parents=True, exist_ok=True)
     (app.notes_folder / "Dropped.md").write_text("A note written in Obsidian.\n", encoding="utf-8")
-    old = clock.time() - 5
+    old = time.time() - 5
     os.utime(app.notes_folder / "Dropped.md", (old, old))
     app.jobs.vault().refresh(force=True)
     nid = next(n.id for n in app.jobs.vault().notes.values() if n.title == "Dropped")

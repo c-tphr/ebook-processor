@@ -99,6 +99,16 @@ def test_the_notebook_follows_the_book_and_the_export_leaves_out_what_is_empty(b
     assert notes.markdown(notes.notebook(book, empty(), None)) == "# The Lighthouse Keeper's Almanac\n\nMara Ellery Quill\n"
 
 
+def test_a_highlight_after_a_checkpoint_answer_is_in_the_export(book):
+    store = empty()
+    last = book.manifest()["sections"][-1]
+    notes.add_highlight(store, book, last["chapter"], last["start"] + 1, last["start"] + 3)
+    state = {"grades": {"c0001-p1": {"first": "incorrect", "at": "t"}},
+             "x_attempts": [{"id": "c0001-p1", "at": "t", "grade": "incorrect", "text": "what I said"}]}
+    md = notes.markdown(notes.notebook(book, store, state))
+    assert "(missed)" in md and "> " + store["highlights"][0]["text"] in md
+
+
 @pytest.fixture
 def app(make_web_app):
     """The answers with their headers, and what is no JSON as text."""

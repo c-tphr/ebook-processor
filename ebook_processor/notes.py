@@ -260,8 +260,8 @@ def markdown(data: dict[str, Any], answers: bool = True) -> str:
             if q["status"] != "accepted":
                 continue
             state = {"correct": "recalled", "incorrect": "missed"}.get(q["first"] or "", "not asked yet")
-            asked, reference = qforms.as_text(q, q["question"], q["answer"])
-            out += [f"- **{asked}** ({state})", "  - Reference: " + reference.replace("\n", " ")]
+            question, reference = qforms.as_text(q, q["question"], q["answer"])
+            out += [f"- **{question}** ({state})", "  - Reference: " + reference.replace("\n", " ")]
         return out + [""] if out else out
 
     def items(rows: list[dict[str, Any]]) -> list[str]:
@@ -293,8 +293,8 @@ def markdown(data: dict[str, Any], answers: bool = True) -> str:
                 part += ["**Checkpoint**", ""]
                 for a in s["answers"]:
                     grade = {"correct": "recalled", "incorrect": "missed"}.get(a["first"] or "", "not graded")
-                    asked, reference = qforms.as_text(a, a["question"], a["answer"])
-                    part += [f"- **{asked}** ({grade}{', previewed' if a.get('previewed') else ''}{', with a recall prompt' if a.get('helped') else ''})"]
+                    question, reference = qforms.as_text(a, a["question"], a["answer"])
+                    part += [f"- **{question}** ({grade}{', previewed' if a.get('previewed') else ''}{', with a recall prompt' if a.get('helped') else ''})"]
                     typed = next((t["text"] for t in a["attempts"] if t["text"]), "")
                     if typed:
                         part += ["  - Answered: " + typed.replace("\n", " ")]

@@ -76,25 +76,20 @@ def is_private(host: str) -> bool:
     return any(private_address(entry[4][0]) for entry in found)
 
 
-def _checked(sock: socket.socket) -> None:
-    """The address a connection really reached: a name may lead elsewhere the second time it is looked up."""
-    if private_address(sock.getpeername()[0]):
-        sock.close()
-        raise FetchError("an address on this computer or the local network is not fetched", reason="private")
-
-
 class _HTTP(http.client.HTTPConnection):
-    """A connection whose other end is checked as soon as it is made, before anything is sent on it."""
+    """A connection whose other end is checked as soon as it is made, before anything is sent on it: a name may
+    lead elsewhere the second time it is looked up."""
 
     def connect(self) -> None:
         super().connect()
-        _checked(self.sock)
+        if private_address(self.sock.getpeername()[0]):
+            self.sock.close()
+            raise FetchError("an address on this computer or the local network is not fetched", reason="private")
 
 
-class _HTTPS(http.client.HTTPConnection):
-    """An https connection that checks its other end before the TLS handshake, with the TLS context it is given.
-    It is an HTTPConnection that wraps its own socket: ``http.client.HTTPSConnection`` keeps the context and the
-    making of the socket under private names."""
+class _HTTPS(_HTTP):
+    """Checked like ``_HTTP`` before the TLS handshake, then wrapped in the TLS context it is given: the standard
+    ``HTTPSConnection`` keeps the context and the making of the socket under private names."""
 
     default_port = http.client.HTTPS_PORT
 
@@ -104,7 +99,6 @@ class _HTTPS(http.client.HTTPConnection):
 
     def connect(self) -> None:
         super().connect()
-        _checked(self.sock)
         self.sock = self.context.wrap_socket(self.sock, server_hostname=self.host)
 
 

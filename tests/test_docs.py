@@ -35,12 +35,14 @@ def spans(doc: str) -> list[str]:
 
 @pytest.mark.parametrize("doc", KEPT)
 def test_every_path_of_the_repository_named_in_a_document_exists(doc):
-    """A token in backticks whose first part is a top-level file or folder of the repository is a path of it."""
+    """A token in backticks whose first part is a top-level file or folder of the repository is a path of it. What
+    npm makes (``node_modules``) is not of the repository: a fresh clone does not have it."""
     missing = []
     for span in spans(doc):
         for token in span.split():
             path = re.split(r"::|:\d", token.strip(",.;()"))[0].rstrip("/")
-            if path.split("/")[0] in TOP and not re.search(r"[<>*{]", path) and not (REPO / path).exists():
+            if (path.split("/")[0] in TOP and not re.search(r"[<>*{]", path) and "node_modules" not in path.split("/")
+                    and not (REPO / path).exists()):
                 missing.append(path)
     assert missing == []
 

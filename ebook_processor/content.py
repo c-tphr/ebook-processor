@@ -50,33 +50,26 @@ def nonprose_text(block: Block) -> str | None:
     return _clip(text) if text.strip() else None
 
 
-def image_sources(book: Book, sd: SpineDoc, block: Block) -> list[tuple[str, str]]:
-    """(zip path, file extension) of each raster image inside ``block`` that the archive holds."""
-    by_path = {m.zip_path: m.media_type for m in book.manifest}
-    out = []
-    for el in block.element.iter():
-        src = el.get("src") if el.local == "img" else (el.get(XLINK_HREF) or el.get("href")) if el.local == "image" else None
-        if not src or ":" in src.split("/")[0]:
-            continue
-        path = posixpath.normpath(posixpath.join(posixpath.dirname(sd.zip_path), src.split("#")[0]))
-        ext = IMAGE_TYPES.get(by_path.get(path, ""))
-        if ext and path in book.archive.by_name:
-            out.append((path, ext))
-    return out
-
-
 def export_images(book: Book, folder: Path) -> dict[str, list[str]]:
-    """Write every figure's images to ``folder``; return block reference -> file names."""
+    """Write each raster image of a figure that the archive holds to ``folder``; return block reference -> file
+    names. A link with a scheme (the web, data) is left out."""
     folder.mkdir(parents=True, exist_ok=True, mode=0o700)
+    types = {m.zip_path: m.media_type for m in book.manifest}
     out: dict[str, list[str]] = {}
     for sd in book.spine:
         for block in sd.blocks:
             if block.kind != "image":
                 continue
-            for n, (path, ext) in enumerate(image_sources(book, sd, block), start=1):
-                name = f"{block.ref}{'' if n == 1 else f'-{n}'}{ext}"
-                write_bytes(folder / name, book.archive.read(path))
-                out.setdefault(block.ref, []).append(name)
+            for el in block.element.iter():
+                src = el.get("src") if el.local == "img" else (el.get(XLINK_HREF) or el.get("href")) if el.local == "image" else None
+                if not src or ":" in src.split("/")[0]:
+                    continue
+                path = posixpath.normpath(posixpath.join(posixpath.dirname(sd.zip_path), src.split("#")[0]))
+                ext = IMAGE_TYPES.get(types.get(path, ""))
+                if ext and path in book.archive.by_name:
+                    names = out.setdefault(block.ref, [])
+                    names.append(f"{block.ref}{f'-{len(names) + 1}' if names else ''}{ext}")
+                    write_bytes(folder / names[-1], book.archive.read(path))
     return out
 
 

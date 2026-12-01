@@ -6,7 +6,7 @@ import json
 
 from playwright.sync_api import Page, expect
 
-from tests.browser.helpers import App, Reader
+from tests.browser.helpers import App, Reader, setting_saved
 from tests.paths import FIXTURE
 
 
@@ -27,12 +27,13 @@ def test_colours_and_text_settings_apply_at_once_and_are_kept(reader: Reader, pa
     before = page.evaluate(size)
     page.locator("#b-set").click()
     expect(page.locator(".stg nav [aria-selected=true]")).to_have_text("Reader")
-    page.locator(".stg .st-row", has_text="Size").get_by_role("button", name="Larger").click()
+    with setting_saved(page):
+        page.locator(".stg .st-row", has_text="Size").get_by_role("button", name="Larger").click()
     assert page.evaluate(size) == before + 1   # the text behind the window follows
     page.locator(".stg nav button", has_text="General").click()
-    page.locator(".stg .st-row", has_text="Colours").get_by_role("button", name="Dark").click()
+    with setting_saved(page):
+        page.locator(".stg .st-row", has_text="Colours").get_by_role("button", name="Dark").click()
     assert page.evaluate("() => document.documentElement.dataset.theme") == "dark"
-    page.wait_for_timeout(300)
     assert book.call("GET", "/settings") == {"size": before + 1, "theme": "dark"}
     page.goto(book.url + "/")                  # every page of the app takes the colours
     assert page.evaluate("() => document.documentElement.dataset.theme") == "dark"

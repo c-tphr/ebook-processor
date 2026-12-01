@@ -8,7 +8,7 @@ import json
 import pytest
 from playwright.sync_api import Page, expect
 
-from tests.browser.helpers import ASKED, App, Reader, highlight, next_checkpoint
+from tests.browser.helpers import ASKED, App, Reader, highlight, next_checkpoint, setting_saved
 
 
 @pytest.fixture
@@ -183,6 +183,7 @@ def test_a_highlights_own_question_can_be_of_any_kind_and_the_passage_is_set_in_
     assert edited.call("GET", f"/jobs/{edited.id}/questions")["questions"][0]["form"] == "truefalse"
     page.locator("#b-settings").click()
     page.locator(".stg nav button", has_text="Your questions").click()
-    page.locator(".stg .st-row", has_text="Its passage").get_by_role("button", name="I pick the paragraphs").click()
+    with setting_saved(page):
+        page.locator(".stg .st-row", has_text="Its passage").get_by_role("button", name="I pick the paragraphs").click()
     page.wait_for_function("() => AppSettings.values.own_passage === 'pick'")
     assert edited.call("GET", "/settings")["own_passage"] == "pick"

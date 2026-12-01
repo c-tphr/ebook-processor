@@ -152,6 +152,12 @@ SELECT = """([from, to]) => {
 }"""
 
 
+def setting_saved(page: Page):
+    """``with setting_saved(page): ...``: wait until the app has answered the save of a setting that the block makes.
+    A page made after it then reads the setting as saved."""
+    return page.expect_response(lambda r: r.request.method == "PUT" and r.url.split("?")[0].endswith("/api/settings"))
+
+
 def highlight(reader: Reader, first: int = 2, last: int = 7) -> dict:
     """Highlight words of the first paragraph on show, and wait until the app's answer is drawn: one highlight more
     than before. (A wait for "a highlight" let a second one go on with its answer still on its way: run 167.)"""

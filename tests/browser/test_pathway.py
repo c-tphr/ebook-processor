@@ -17,7 +17,7 @@ from playwright.sync_api import Page, expect
 from playwright.sync_api import TimeoutError as PlaywrightTimeout
 
 from tests import messenger
-from tests.browser.helpers import READY, App
+from tests.browser.helpers import READY, App, setting_saved
 from tests.webapp import WebApp, start_web_app
 
 ROAD, FORGERY, GATE = "s0001-e1", "s0001-e2", "s0001-e3"   # the quick checks of the book prepared for attention
@@ -145,11 +145,13 @@ def test_the_reader_chooses_how_many_questions_are_asked_while_reading(page: Pag
     app = prepared("attention")
     reading = Reading(page, app)
     assert reading.on()["check"]["id"] == ROAD
-    page.locator(".cp.qc [data-freq=fewer]").click()           # on the question itself
+    with setting_saved(page):
+        page.locator(".cp.qc [data-freq=fewer]").click()       # on the question itself
     expect(page.locator(".cp.qc [data-freq=fewer]")).to_have_attribute("aria-pressed", "true")
     reading.key("Enter"), reading.key("Enter")
     assert reading.on()["check"]["id"] == GATE                 # every second one: the question between is left out
-    page.locator(".cp.qc [data-freq=off]").click()
+    with setting_saved(page):                                  # before the page is made anew (Experiment run 2)
+        page.locator(".cp.qc [data-freq=off]").click()
     page.locator("#qc-skip").click()
     stop = reading.on()
     assert stop["check"] is None and stop["question"] == REACTIONS

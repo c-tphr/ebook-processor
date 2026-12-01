@@ -9,7 +9,7 @@ import json
 import pytest
 from playwright.sync_api import Page, expect
 
-from tests.browser.helpers import App, Reader, highlight, next_checkpoint
+from tests.browser.helpers import App, Reader, highlight, next_checkpoint, setting_saved
 
 
 @pytest.fixture
@@ -140,8 +140,10 @@ def test_the_kinds_are_ticked_in_settings_and_a_highlights_question_can_be_edite
     expect(open_box).to_be_checked()
     page.locator("#b-settings").click()
     ticks = page.locator(".stg .st-ticks[aria-label='Practice questions']")
-    ticks.locator("label", has_text="Multiple choice").click()
-    ticks.locator("label", has_text="Open").click()
+    with setting_saved(page):
+        ticks.locator("label", has_text="Multiple choice").click()
+    with setting_saved(page):
+        ticks.locator("label", has_text="Open").click()
     page.wait_for_function("() => AppSettings.values.add_forms === 'choice'")
     page.locator(".stg header button").click()
     expect(page.locator("#app form .st-ticks[aria-label='Practice questions'] input[value=choice]")).to_be_checked()   # the form on the page follows

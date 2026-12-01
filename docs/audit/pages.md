@@ -18,6 +18,7 @@ Line numbers are those of commit `211abd0`. Each entry has a line for the owner'
 | `ebook_processor/web/static/notebook.js` | 1 to 224 (all) | AU-notes-page-008, 009, 012 to 014 |
 | `ebook_processor/web/static/notes.js` | 1 to 778 (all) | AU-notes-page-008, 010, 011, 015 to 019 |
 | `ebook_processor/web/static/forms.js` | 1 to 539 (all) | AU-forms-page-001 to 006 |
+| `ebook_processor/web/static/reader.html` | 1 to 1689 (all) | AU-reader-001 to 025 |
 
 ## Entries
 
@@ -303,4 +304,106 @@ Line numbers are those of commit `211abd0`. Each entry has a line for the owner'
 | AU-forms-page-004 | `forms.js` lines 201 to 219, `sending()`: one send at a time; the buttons come back when the work throws | "A refused save leaves the form as it is, says the sentence under it, and gives the keyboard back to the field (the rule of E1). One send at a time (Enter in a field sends too), and the buttons come back also when the work throws." | Plan or reviewer, never put to the owner: E1 (K102) and S11 of `REMEDIATION.md`, mended in R16 | Sound, clean. The comment cites a plan id | [ ] keep [ ] not valid [ ] simplify |
 | AU-forms-page-005 | `forms.js` lines 255 to 265, `reference()` and `several()`: a question with more than one defensible answer shows its evidence and tells the reader how to grade themselves | "A question that several answers can meet lists the evidence a well-supported answer accounts for, and gives one such answer under it." | Owner accepted a recommendation: the approved `docs/COMPREHENSION-PLAN.md`; and `DEFERRED.md`, "A model's reading of your typed answer ... not built (owner's decision, 2026-11-23)" | Sound, clean | [ ] keep [ ] not valid [ ] simplify |
 | AU-forms-page-006 | `forms.js` lines 220 to 227, `confirmRemoveHighlight()`: one function asks the reader and the notebook whether a highlight goes and whether its accepted questions stay | "The reader and the notebook ask it alike." | Plan or reviewer, never put to the owner: N14 of `REMEDIATION.md` (two copies), mended in R20 | Sound, clean | [ ] keep [ ] not valid [ ] simplify |
+
+### The reader (`reader`)
+
+### AU-reader-001: The reader's save: 700 ms after a change, only the new answers, `keepalive` only as the page is left and under 60,000 bytes, a line after two failures
+
+- **Where:** `ebook_processor/web/static/reader.html`, `save()`, `unsaved()`, `sentAttempts`, `attemptKey` (lines 309 to 337), the `pagehide` listener (line 357).
+- **The comment said:** "A request that may outlive the page can carry 64 KiB at most, and a browser refuses a larger one without a word. So only the save made as the page is left asks for that, and only when it fits." "after two saves in a row that did not arrive, say so until one does" "the app keeps the answers it already has".
+- **Kind:** assumption about browsers (a size limit); decision of a review.
+- **Origin:** Plan or reviewer, never put to the owner: `REVIEW-redteam.md` M2 and `docs/reviews/PLAN.md` 1.2 ("keepalive is used only for the save when the page is left, and only when the body is under 60,000 characters"; "after two failures the foot of the page says ..."; "Second step ... The page sends only the attempts the app has not yet confirmed").
+- **What the code does for it:** a set of the answers the app has confirmed, a retry after 5 s, a line at the top after two failures, a byte count of the body when the page is left.
+- **Is it true?** Yes for Chromium: the probe for AU-app-page-001 shows the refusal above 65,536 bytes, counted in bytes. This place counts bytes, as it should; `base.js` counts characters.
+- **Soundness:** sound.
+- **Cleanness:** clean. The only fault is that the same rule is written twice, in two measures (AU-app-page-001).
+- **A simpler form:** this function could use `App.api` with `keepalive`, once `base.js` measures bytes. Size: small.
+- **Owner:** [ ] valid, keep  [ ] not valid  [ ] valid, but simplify  Note:
+
+### AU-reader-002: The tab that read last wins: each save carries the local time with its zone
+
+- **Where:** `reader.html`, `stamp()` and `zoned()` (lines 250 to 254), `setPos()` line 348 (`S.x_stats.last_read = zoned()`). The rule that compares them is `reading.merge_state` (Core's lot).
+- **The comment said:** "local time: Practice counts in local days" and "local time with its zone: the tab that moved last is found across zones".
+- **Kind:** decision of the owner; assumption about clocks.
+- **Origin:** Owner accepted a recommendation: `ANSWERS.md` Q2, "The tab that read last wins (option b)". Option (b) of `CONSOLIDATED.md` Q2: "each save carries the time you last read in that tab; a save from a tab whose reading time is older than the stored one does not move your place". The zone: Plan or reviewer, never put to the owner (`REMEDIATION.md` S6, mended in R16 for "two zones, not two clocks").
+- **What the code does for it:** two small functions; the zone is added to the stamp.
+- **Is it true?** Two computers whose clocks differ can still choose the wrong tab; `DEFERRED.md` lists this ("Two clocks"). Within one computer the rule holds.
+- **Soundness:** sound for one computer; doubtful across devices with different clocks, as recorded.
+- **Cleanness:** clean.
+- **A simpler form:** none needed on the page.
+- **Owner:** [ ] valid, keep  [ ] not valid  [ ] valid, but simplify  Note:
+
+### AU-reader-003: In the scroll view the place moves only when another block comes first into view
+
+- **Where:** `reader.html`, `scrollView()`, lines 761 to 773 (`first`, `seen`, `tick`) and `reveal()` line 779 (`seen = first()`).
+- **The comment said:** "The place moves when the reader scrolls to another block. The view's own scrolls (the first one, reveal) and a change of the layout leave the same block first in view, so they keep the word the place is at."
+- **Kind:** decision of a reviewer, after a fault.
+- **Origin:** Plan or reviewer, never put to the owner: `REMEDIATION-3.md` 3T1 ("A view's own first drawing never moves the place"), under the owner's word that every item of that brief is "resolved in full". Test: `tests/browser/test_place.py`.
+- **What the code does for it:** the block first in view is remembered; a scroll moves the place only when that block changes, 200 ms after the scroll.
+- **Is it true?** Yes. The fault was shown in Chromium by the reviewer (`REMEDIATION-3.md` 1.1): a reader opened at a word lost it 600 ms later.
+- **Soundness:** sound.
+- **Cleanness:** clean.
+- **A simpler form:** none needed.
+- **Owner:** [ ] valid, keep  [ ] not valid  [ ] valid, but simplify  Note:
+
+### AU-reader-004: The top bar puts its less used buttons into "More" between 560 and 1,240 pixels of the reader's own width
+
+- **Where:** `reader.html`, styles lines 43 to 53 (`#b-more`, `.more-in`, the container query), the markup line 237, and `closeMore()` and its listeners lines 1565 to 1569; Escape closes the menu first (line 1584).
+- **The comment said:** "Between 560 and 1,240 pixels of the reader's own width, the less used buttons go into a "More" menu, so that the bar stays one row with the title in it. Not in the reader beside the notebook, which hides most of them. Every fixed element of the reader is put on the body, so the container does not move any."
+- **Kind:** decision of the owner; layout numbers from a reviewer.
+- **Origin:** Owner accepted a recommendation: `ANSWERS.md` Q28, "The corrected top bar, with a "More" menu on narrow windows; no step for phones (option a)". The widths: Plan or reviewer (`CONSOLIDATED.md` K109, "rt-pages' corrected style (a container query from 560 to 1,240 pixels, and not in the side reader)").
+- **What the code does for it:** a container query, a menu button, three listeners.
+- **Is it true?** The code follows option (a): no step below 560 pixels. The test pins window widths 820 to 1,240 and 1,300 up (`PROGRESS.md`, E5).
+- **Soundness:** sound.
+- **Cleanness:** clean.
+- **A simpler form:** none needed.
+- **Owner:** [ ] valid, keep  [ ] not valid  [ ] valid, but simplify  Note:
+
+### AU-reader-005: A checkpoint takes both pairs of keys, and a press of 1, 2 or 3 within 600 ms after it closes does nothing
+
+- **Where:** `reader.html`, `cpClosed` (line 273, set in `closeCp` and `startReread`), the keys at a checkpoint (line 1610, `{ c: 0, 2: 0, x: 1, 1: 1 }`), and the guard (line 1625). The buttons show "c or 2" and "x or 1" (lines 1028 to 1029).
+- **The comment said:** "when the last checkpoint closed: a quick second press of 1, 2 or 3 does not change the view", "the keys of Practice too" and "a second press meant for the checkpoint".
+- **Kind:** decision of the owner.
+- **Origin:** Owner, in their own words, against the recommendation: `ANSWERS.md` Q16, "Keep the words of each place; both places take both pairs of keys: x or 1 for not recalled, c or 2 for recalled (option b)", with the note "To be built with a guard: in the reader the key 2 also switches the view, and a moment after a checkpoint closes a second quick press must not change the view". The report had recommended (a).
+- **What the code does for it:** one map of keys and one line of guard. The 600 ms is the agent's (commit 0e29851). The guard also covers 3, which grades nothing.
+- **Is it true?** It follows the words. Whether 600 ms is long enough for a "quick second press" is not measured.
+- **Soundness:** sound.
+- **Cleanness:** clean.
+- **A simpler form:** none needed.
+- **Owner:** [ ] valid, keep  [ ] not valid  [ ] valid, but simplify  Note:
+
+### AU-reader-006: A question from a highlight is reworded at the checkpoint, keeping its grade and its card
+
+- **Where:** `reader.html`, `rewordOwn()` and `editLink()` (lines 1299 to 1314). The same in Practice is in `index.html` (see AU-app-page entries).
+- **The comment said:** "A question from a highlight is reworded where it is met, in the form of the notebook; its grade and its card stay."
+- **Kind:** decision of the owner.
+- **Origin:** Owner, in their own words: `ANSWERS.md` Q18 (i), ""Edit question" at a checkpoint and in Practice also works for a question from a highlight, keeping the grade and the card." (ii) "No change of kind".
+- **What the code does for it:** the open checkpoint is replaced by the notebook's form (`QForms.ownForm`) and drawn again after the save.
+- **Is it true?** It follows the words. The form offers no change of kind, as (ii) says.
+- **Soundness:** sound.
+- **Cleanness:** clean.
+- **A simpler form:** none needed.
+- **Owner:** [ ] valid, keep  [ ] not valid  [ ] valid, but simplify  Note:
+
+| Id | Where | The comment said | Kind and origin | Rating | Owner |
+| --- | --- | --- | --- | --- | --- |
+| AU-reader-007 | `reader.html` lines 465 to 473, `checksOf()`: "Fewer" asks every second quick check of the chapter; the one whose passage the reader went back to is asked again whatever the setting | "the one whose passage the reader went back to is asked again whatever the setting, or that look would never end" | The approved `COMPREHENSION-PLAN.md` says only "The reader can adjust the frequency"; "every second one" is the agent's own | Sound, clean | [ ] keep [ ] not valid [ ] simplify |
+| AU-reader-008 | `reader.html` lines 630 and 663 to 675: "Quick check 1 of 3" when several meet at one turn of the page, counted in the page view only | "the quick checks met at one turn of the page, for "Quick check 1 of 3"" | Owner accepted a recommendation: `ANSWERS.md` Q29, "Keep all, and say "1 of 3" in the question's head (option c)". Page view only: agent's own (`PROGRESS.md`, E7), which fits the question (one turn of the page) | Sound, clean | [ ] keep [ ] not valid [ ] simplify |
+| AU-reader-009 | `reader.html` lines 1184 to 1191 and 1553 to 1554, `withLists()`: an answer without both lists is taken as unreadable | "The book's highlights and notes, as an answer of the app gives them; null for an answer without their lists." "what is drawn stays: the notebook says so again at its next change" | Plan or reviewer, never put to the owner: R25 of `REMEDIATION.md` (fault F16). Since then `App.api` throws on an unreadable answer (AU-app-page-002), and the app always sends both lists (`REMEDIATION-3.md` 1.4) | Sound. Heavier than its reason: a second guard for a case the first now covers. Simpler: drop `withLists`; small | [ ] keep [ ] not valid [ ] simplify |
+| AU-reader-010 | `reader.html` lines 1084 to 1122, `SEP`, `BLOCKY`, `wordMap()`: the page splits a block into words "as the engine does" | "In the page and scroll views the words are found in the text by splitting it as the engine does, block by block" | Assumption that the page and `prep/words.py` agree. Compared here: the separators, the dashes and the dropped characters match; the page's block list lacks five of the engine's boundary elements (`nav`, `hgroup`, `details`, `summary`, `image`). Whether these can occur inside a `[data-w]` block was not checked. Agent's own | Sound for the usual blocks; a second copy of an engine rule with no test that ties them | [ ] keep [ ] not valid [ ] simplify |
+| AU-reader-011 | `reader.html` styles lines 121 to 133 and `draw()` lines 811 to 821: the RSVP focus letter is centred on a fixed point, its width measured as drawn | "WebKit rounds it up to a whole pixel, which put the letter up to half a pixel off" | Assumption about browsers (WebKit's rounding), not checked here (WebKit not installed). Agent's own (commit e23674c, measured over 400 words in Chromium) | Sound, clean | [ ] keep [ ] not valid [ ] simplify |
+| AU-reader-012 | `reader.html` lines 442 to 445, `render()`: the view is drawn for the chapter the place is in once it is fetched | "the place can move while its chapter is being fetched (a key pressed meanwhile)" | Agent's own, after CI run 162 (`PROGRESS.md`, "Departures": "the likely cause ... not a proved one") | Sound, clean | [ ] keep [ ] not valid [ ] simplify |
+| AU-reader-013 | `reader.html` lines 364 to 373: the mode buttons are made once and only marked afterwards; lines 1574 to 1579: a pressed button gives the keyboard back | "a button made anew between a press and its release would lose the click" "Left on it, Space would press it again in place of playing" | Agent's own, from 2R7 (`PROGRESS.md`, "Departures in the second remediation": "the mended cause") | Sound, clean | [ ] keep [ ] not valid [ ] simplify |
+| AU-reader-014 | `reader.html` lines 1614 to 1616: Space and Enter on a focused button are left to the button | "Firefox presses the button when the key comes up, whatever was done with the key going down." | Assumption about browsers. Not checked here (Firefox not installed). Agent's own | Sound, clean | [ ] keep [ ] not valid [ ] simplify |
+| AU-reader-015 | `reader.html` line 626: the page view's box is scrolled back to 0 on every scroll | "find-in-page must not shift the columns" | Assumption about browsers. Agent's own | Sound, clean | [ ] keep [ ] not valid [ ] simplify |
+| AU-reader-016 | `reader.html` lines 645 to 652, `endAt()`: a quick check is asked before the page its paragraph ends on is turned, found from the paragraph's last box | "the page each quick check's paragraph ends on: the question is asked before that page is turned" | Assumption about browsers (the order of `getClientRects()` in columns). `DEFERRED.md` lists it under "To verify" ("Tested in Chromium here, and by the GitHub jobs in Firefox and WebKit"). Agent's own | Sound, clean | [ ] keep [ ] not valid [ ] simplify |
+| AU-reader-017 | `reader.html` lines 259 to 263 and `PANE` checks throughout: beside the notebook nothing is saved, no checkpoint stops, two views only | "Beside the notebook the page is a place to look a passage up: nothing about your reading is changed or saved, no checkpoint stops you" | Decision of an agent (commit 1dfe6c5). Origin not found in a document of the owner's answers | Sound, clean | [ ] keep [ ] not valid [ ] simplify |
+| AU-reader-018 | `reader.html` line 1276, `syncPrompts()`: a question kept from a quick check is not asked at the checkpoint | "one kept from a quick check is a card, not asked here" | Decision of the owner as recorded in `DEFERRED.md` ("A promoted question at the checkpoint ... (owner's decision)"); the owner's words are not quoted there | Sound, clean | [ ] keep [ ] not valid [ ] simplify |
+| AU-reader-019 | `reader.html` lines 976 to 977: "There is no recall prompt for this question." | (a text of the page) | Owner, in their own words, against the recommendation: `ANSWERS.md` Q19, "Ask the model for a cue during the run, and check it (option c)". The line shows when no cue was made. No browser test (`REMEDIATION.md` G5) | Sound, clean | [ ] keep [ ] not valid [ ] simplify |
+| AU-reader-020 | `reader.html` lines 999 to 1013: "I was right" only for a typed blank | "a typed answer the app judged wrong and the reader knows to be right" | A choice of the interviews (`DEFERRED.md`, "Overruling any verdict ... exists for typed answers only"); the owner's words are not recorded | Sound, clean | [ ] keep [ ] not valid [ ] simplify |
+| AU-reader-021 | `reader.html` line 1571: the Practice button saves, then leaves after 150 ms | (no comment) | A time chosen by judgement. Agent's own. `save(true)` returns the request's promise; the `pagehide` save sends it again | Doubtful (a fixed wait where the promise could be awaited); clean | [ ] keep [ ] not valid [ ] simplify |
+| AU-reader-022 | `reader.html` lines 1646 to 1648: missing members of an older reading state are filled in | "a state saved before previews existed" "... and before the questions inside a section" | Rule of `00-START-HERE.md` 3.4: "A newer version must read every library of today". The comment holds history | Sound, clean | [ ] keep [ ] not valid [ ] simplify |
+| AU-reader-023 | `reader.html` lines 1652 to 1657: the questions being written are asked for after the highlights | "One finished between the two requests is in this second answer only, so its list is always the one that is kept." | A fault mended (the same as AU-notes-page-012). Agent's own | Sound, clean | [ ] keep [ ] not valid [ ] simplify |
+| AU-reader-024 | `reader.html` lines 1217 to 1224, `keepNote()`: a note typed in the highlight panel is saved before "Make a question" | "a note typed here is saved before the panel changes; a refusal keeps it open" | Plan or reviewer, never put to the owner: E1 (K102, "the reader's highlight panel saves the note before "Make a question"") | Sound, clean | [ ] keep [ ] not valid [ ] simplify |
+| AU-reader-025 | `reader.html` lines 1505 to 1507, `contents()`: the keyboard goes to the current row; Space no longer turns the page while the contents are open | "Space, while the contents are open, no longer turns the page: the row has it, as a button has it." | Plan or reviewer, never put to the owner: E2 (K104 with the red team's change) | Sound, clean | [ ] keep [ ] not valid [ ] simplify |
 

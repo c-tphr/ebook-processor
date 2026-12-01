@@ -3,7 +3,8 @@
 The schedule is the one docs/MANUAL.md describes under Practice; its numbers are settings (``DEFAULTS``,
 ``LIMITS``). Three rules the manual does not spell out: remembering an overdue card multiplies the longer of its
 interval and the days it waited; an answer to a learned card before it is due (a checkpoint read again) is logged
-and moves nothing; a due date moves by up to ``FUZZ_SHARE`` of the interval, either way.
+and moves nothing; a due date moves by whole days, up to ``FUZZ_SHARE`` of the interval either way, so that the
+date of an interval of 10 days or less does not move.
 
 A card is made when the reader meets its question at the checkpoint, and that answer is its first (``take_in``).
 

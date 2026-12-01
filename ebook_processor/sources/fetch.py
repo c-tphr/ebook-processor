@@ -128,7 +128,10 @@ class _Guard(urllib.request.HTTPRedirectHandler):
 
 
 def check(url: str, public_only: bool) -> None:
-    parts = urllib.parse.urlsplit(url)
+    try:
+        parts = urllib.parse.urlsplit(url)
+    except ValueError as exc:  # brackets that hold no IP address, as in http://[your-server]/
+        raise FetchError("the address could not be read", reason="unreachable") from exc
     if parts.scheme.lower() not in ("http", "https") or not parts.hostname:
         raise FetchError("only addresses that begin with http:// or https:// can be fetched", reason="scheme")
     if public_only and is_private(parts.hostname):

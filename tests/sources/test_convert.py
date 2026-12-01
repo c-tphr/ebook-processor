@@ -81,6 +81,29 @@ def test_an_address_python_cannot_read_is_no_link_and_no_fault() -> None:
     assert "the console" in shown(made) and "your-server" not in shown(made) and made.pictures == {"kept": 0, "missing": 1}
 
 
+@pytest.mark.parametrize("where", ["canonical", "og:url", "markdown"])
+def test_an_address_python_cannot_read_that_a_file_gives_for_itself_is_left_out(where: str) -> None:
+    bad = "http://[your-server:8080/essay"
+    head = {"canonical": f'<link rel="canonical" href="{bad}">', "og:url": f'<meta property="og:url" content="{bad}">'}
+    if where == "markdown":
+        made = sources.convert("essay.md", f"---\nurl: {bad}\n---\n# Essay\n\n{body(300)}".encode(), web=False)
+    else:
+        made = sources.convert("essay.html", f"<html><head>{head[where]}</head><body><h1>Essay</h1><p>{body(300)}</p></body></html>".encode(), web=False)
+    assert made.title == "Essay" and made.origin["url"] is None
+
+
+def test_a_typed_address_python_cannot_read_is_said(monkeypatch) -> None:
+    """The guard of the tests reads an address before the check does, so the check is taken from a fresh copy of its module."""
+    import importlib.util
+    import sys
+    spec = importlib.util.spec_from_file_location("fresh_fetch", fetch.__file__)
+    fresh = importlib.util.module_from_spec(spec)
+    monkeypatch.setitem(sys.modules, "fresh_fetch", fresh)
+    spec.loader.exec_module(fresh)
+    with pytest.raises(fresh.FetchError, match="could not be read"):
+        fresh.check("http://[your-server:8080/essay", public_only=False)
+
+
 def test_characters_xml_refuses_are_dropped() -> None:
     assert cleaned("<p>a\x00b\x0bc￾</p>") == "<p>abc</p>"
 

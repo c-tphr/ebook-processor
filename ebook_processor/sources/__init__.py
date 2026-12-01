@@ -231,7 +231,9 @@ def convert(name: str, data: bytes, *, url: str | None = None, folder: Path | No
                 how["page"] = True  # what an address gave is a page, however plain: the reader may choose how much of it
             if how["lost"]:
                 warnings.append("The article could not be told from the rest of the page, so the whole page was taken.")
-    said_url = facts.get("url") if isinstance(facts.get("url"), str) and facts["url"].startswith(("http://", "https://")) else None
+    said_url = facts.get("url")
+    if not (isinstance(said_url, str) and said_url.startswith(("http://", "https://")) and C.readable(said_url, None)):
+        said_url = None
     address = url or said_url  # what relative links and pictures are joined to
     listed = tidy(said_url or url) if (said_url or url) else None  # the address the entry goes by
     root = C.clean(html, address)

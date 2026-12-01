@@ -3,6 +3,7 @@ calls one). A setting the app does not keep is not shown as kept, and a full dis
 
 from __future__ import annotations
 
+import re
 import json
 
 import pytest
@@ -101,6 +102,7 @@ def test_a_list_of_the_library_cut_short_is_said_and_asked_again(page: Page, boo
     page.route("**/api/jobs", lambda route: route.fulfill(status=200, content_type="application/json", body='{"jobs": [{"id": "2'))
     page.evaluate("() => { location.hash = '#/x'; location.hash = '#/'; }")
     expect(page.locator("#lost")).to_contain_text("The app gave an unreadable answer.")
-    assert "ebook-processor: an unreadable answer to /api/jobs" in said     # the line the page fixture looks for
+    why = next(line for line in said if line.startswith("ebook-processor: an unreadable answer to /api/jobs"))   # the line the page fixture looks for
+    assert re.search(r"\(SyntaxError: .+; status 200; Content-Length \d+; page being left: no; frame in a page: yes\)$", why), why   # 3T4: the reason is kept
     page.unroute("**/api/jobs")
     expect(page.locator("#lost")).to_have_count(0, timeout=15000)                 # the page asked again, and was answered

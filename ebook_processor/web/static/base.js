@@ -7,7 +7,9 @@
                                   `options.json` is sent as JSON. An answer that is an error is thrown, with the
                                   app's message, its `status` and its `data`. An answer that worked but cannot be
                                   read is thrown too, and written to the console ("ebook-processor: an unreadable
-                                  answer to " and the path).
+                                  answer to " and the path), with the reason: the error's name and message, the
+                                  status, the length the answer named, and whether the page was being left or its
+                                  frame was no longer in a page.
      App.put(el, ...kids)         put these children in place of the element's own; arrays are flattened, and null
                                   and false are left out.
      App.notice(text, options)    a quiet notice at the edge of the window, in place of an alert: what failed, or
@@ -30,16 +32,26 @@ window.App = (() => {
     for (const kid of kids.flat(Infinity)) if (kid != null && kid !== false) el.append(kid.nodeType ? kid : document.createTextNode(String(kid)));
     return el;
   }
+  let leaving = false;                  // the page is being left: what it asked for may be cut off
+  addEventListener("pagehide", () => { leaving = true; });
+  addEventListener("pageshow", () => { leaving = false; });
   async function api(path, options = {}) {
     const headers = { "X-Ebook-Processor": "1", ...(options.headers || {}) };
     if (options.json !== undefined) { options.body = JSON.stringify(options.json); headers["Content-Type"] = "application/json"; }
     if (options.keepalive && options.body && options.body.length > 60000) options.keepalive = false;   // browsers refuse more on a page that is closing
     const response = await fetch("/api" + path, { ...options, headers });
     let data;
-    try { data = await response.json(); } catch {
+    try { data = await response.json(); } catch (error) {
       // An answer that worked but cannot be read was cut off on its way: a failure for the caller, as if the app
-      // had not answered, never an answer. The console says so, with the path: the browser tests fail on that line.
-      if (response.ok) { console.warn("ebook-processor: an unreadable answer to /api" + path); throw new Error("The app gave an unreadable answer."); }
+      // had not answered, never an answer. The console says so, with the path and why: the browser tests fail on
+      // that line.
+      if (response.ok) {
+        const framed = window.parent === null ? "no" : "yes";   // a frame taken out of its page has no parent
+        console.warn(`ebook-processor: an unreadable answer to /api${path} (${error && error.name}: ${error && error.message};`
+          + ` status ${response.status}; Content-Length ${response.headers.get("Content-Length")}; page being left: ${leaving ? "yes" : "no"};`
+          + ` frame in a page: ${framed})`);
+        throw new Error("The app gave an unreadable answer.");
+      }
       data = { error: "The app gave an unreadable answer." };
     }
     if (!response.ok) throw Object.assign(new Error(data.error || response.statusText), { status: response.status, data });

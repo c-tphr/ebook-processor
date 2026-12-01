@@ -1,0 +1,105 @@
+# Experiments of the third brief (docs/implementation/REMEDIATION-3.md), removed again when they are done. The
+# record (PROGRESS.md, "The third brief") says what each was and what each run showed.
+#
+# saves   3T3: the saves not answered on Windows. The tests of test_pathway.py and test_forms.py in Chromium on
+#         Windows, 40 jobs in each of two arms: A with the app's queue of connections at 5 (EXPERIMENT_QUEUE),
+#         B at 128. A failed test's report says what the app was doing.
+# cut     3T4 step 3: each way an answer that worked can be cut off, in the three browsers. Each result is printed.
+# run167  3T4 step 4: the test of run 167 in WebKit, 30 times in each of 10 jobs.
+name: Experiment
+
+on:
+  push:
+    branches: ["claude/dreamy-allen-6un3tt"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: experiment-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  saves:
+    name: saves on Windows, arm ${{ matrix.arm }}, run ${{ matrix.run }}
+    runs-on: windows-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        arm: [A, B]
+        run: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20,
+              21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: pyproject.toml
+      - name: Install
+        run: python -m pip install -e ".[browser]"
+      - name: Install the browser
+        run: python -m playwright install chromium
+      - name: Test
+        run: python -m pytest tests/browser/test_pathway.py tests/browser/test_forms.py -q -s --browser chromium
+        env:
+          EXPERIMENT_QUEUE: ${{ matrix.arm == 'A' && '5' || '' }}
+
+  cut:
+    name: cut answers in ${{ matrix.browser }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-latest, browser: chromium }
+          - { os: ubuntu-latest, browser: firefox }
+          - { os: macos-latest, browser: webkit }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: pyproject.toml
+      - name: Install
+        run: python -m pip install -e ".[browser]"
+      - name: Install the browser
+        run: python -m playwright install --with-deps ${{ matrix.browser }}
+      - name: Test
+        run: python -m pytest tests/browser/test_zz_cut_answers.py -q -s --browser ${{ matrix.browser }}
+
+  run167:
+    name: the test of run 167 in WebKit, job ${{ matrix.job }} of 10
+    runs-on: macos-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        job: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: pyproject.toml
+      - name: Install
+        run: python -m pip install -e ".[browser]"
+      - name: Install the browser
+        run: python -m playwright install --with-deps webkit
+      - name: Test, 30 times
+        shell: bash
+        run: |
+          failed=0
+          for n in $(seq 30); do
+            if python -m pytest -q --browser webkit "tests/browser/test_typed_text.py::test_a_press_that_works_does_not_draw_over_a_note_being_typed"; then
+              echo "3T4 RUN167 job ${{ matrix.job }} try $n: passed"
+            else
+              echo "3T4 RUN167 job ${{ matrix.job }} try $n: FAILED"; failed=$((failed + 1))
+            fi
+          done
+          echo "3T4 RUN167 job ${{ matrix.job }}: $failed of 30 failed"
+          [ "$failed" -eq 0 ]

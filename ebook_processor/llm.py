@@ -320,14 +320,6 @@ def _halter(cancel: threading.Event | None, link: Connection | None) -> Callable
     return halt
 
 
-def _given_up(halted: _Halted, link: Connection | None, timeout: float) -> BackendError:
-    if halted.reason == "cancel":
-        return BackendCancelled("the run was stopped")
-    if halted.reason == "network":
-        return _transient(f"the connection to {link.name} was lost")  # _halter says "network" only with a link
-    return _transient(f"no answer within {int(timeout)} seconds")
-
-
 def _with_retries(tool: str, role: str, retries: int, backoff: tuple[float, ...], sleep: Callable[[float], None],
                   once: Callable[[], "Completion"], link: Connection | None = None,
                   cancel: threading.Event | None = None) -> "Completion":
@@ -399,6 +391,34 @@ def extract_json(text: str) -> dict[str, Any] | None:
     return None
 
 
+@dataclass
+class _Tool:
+    """What Claude Code and Codex share: the limits of a call, and what gives it up."""
+
+    executable: str = ""
+    effort: str | None = None
+    timeout: float = 1800.0  # seconds for one call
+    retries: int = 3  # further attempts after a failure that looks temporary
+    backoff: tuple[float, ...] = (15.0, 60.0, 180.0)
+    sleep: Callable[[float], None] = field(default=time.sleep, repr=False)
+    cancel: threading.Event | None = field(default=None, repr=False)  # set: calls are given up at once
+    link: Connection | None = field(default=None, repr=False)  # watches whether the tool's service can be reached
+
+    def _run(self, name: str, cmd: list[str], prompt: str, cwd: str) -> subprocess.CompletedProcess[str]:
+        """One try of a call: ``run_process``, ended by a stop, a lost connection or the time limit with the
+        error that ``_with_retries`` reads."""
+        try:
+            return run_process(cmd, prompt, cwd, self.timeout, _halter(self.cancel, self.link))
+        except FileNotFoundError as exc:
+            raise BackendUnavailable(f"{name} was not found ('{self.executable}' is not on PATH)") from exc
+        except _Halted as halted:
+            if halted.reason == "cancel":
+                raise BackendCancelled("the run was stopped") from None
+            if halted.reason == "network":  # _halter says so only with a link
+                raise _transient(f"the connection to {self.link.name} was lost") from None
+            raise _transient(f"no answer within {int(self.timeout)} seconds") from None
+
+
 # How Claude Code is held to the folder of a book's pictures in figures mode. "rule": its Read tool is allowed only
 # under that folder (a permission rule); "restricted": its own --restricted option. Which form the installed Claude
 # Code accepts together with -p is not confirmed (docs/OWNER-CHECKS.md).
@@ -406,17 +426,10 @@ FIGURES_FORM = "rule"
 
 
 @dataclass
-class ClaudeCodeBackend:
+class ClaudeCodeBackend(_Tool):
     """Claude Code in print mode, one process per call."""
 
     executable: str = "claude"
-    effort: str | None = None
-    timeout: float = 1800.0  # seconds for one call
-    retries: int = 3  # further attempts after a failure that looks temporary
-    backoff: tuple[float, ...] = (15.0, 60.0, 180.0)
-    sleep: Callable[[float], None] = field(default=time.sleep, repr=False)
-    cancel: threading.Event | None = field(default=None, repr=False)  # set: calls are given up at once
-    link: Connection | None = field(default=None, repr=False)  # watches whether Claude can be reached
     version: str | None = field(default=None, repr=False)  # as ``check_available`` found it
 
     def program(self) -> str:
@@ -513,13 +526,7 @@ class ClaudeCodeBackend:
         started = time.monotonic()
         # An empty folder as the working directory, so that no project file of the caller reaches the session.
         with tempfile.TemporaryDirectory(prefix="ebook-processor-", ignore_cleanup_errors=True) as tmp:
-            try:
-                proc = run_process(cmd, prompt, str(read_dir) if read_dir else tmp, self.timeout,
-                                   _halter(self.cancel, self.link))
-            except FileNotFoundError as exc:
-                raise BackendUnavailable(f"Claude Code was not found ('{self.executable}' is not on PATH)") from exc
-            except _Halted as halted:
-                raise _given_up(halted, self.link, self.timeout) from None
+            proc = self._run("Claude Code", cmd, prompt, str(read_dir) if read_dir else tmp)
         seconds = time.monotonic() - started
         try:
             result = json.loads(proc.stdout)
@@ -595,7 +602,7 @@ _CODEX_TRANSIENT_RE = re.compile(r"stream disconnected|reconnect|overloaded|high
 
 
 @dataclass
-class CodexBackend:
+class CodexBackend(_Tool):
     """OpenAI's Codex in its non-interactive mode (``codex exec``), one process per call.
 
     Codex is a coding agent, and it cannot be run with no tools at all. A call is kept as close to a plain
@@ -606,13 +613,6 @@ class CodexBackend:
     """
 
     executable: str = "codex"
-    effort: str | None = None
-    timeout: float = 1800.0  # seconds for one call
-    retries: int = 3  # further attempts after a failure that looks temporary
-    backoff: tuple[float, ...] = (15.0, 60.0, 180.0)
-    sleep: Callable[[float], None] = field(default=time.sleep, repr=False)
-    cancel: threading.Event | None = field(default=None, repr=False)  # set: calls are given up at once
-    link: Connection | None = field(default=None, repr=False)  # watches whether Codex's service can be reached
     models_note: str = field(default="", repr=False)  # why ``list_models`` last came back empty
 
     def program(self) -> str:
@@ -769,13 +769,7 @@ class CodexBackend:
             (folder / "schema.json").write_text(json.dumps(schema), encoding="utf-8")
             (folder / "empty").mkdir()  # the working folder, unless pictures are to be looked at (figures mode)
             cmd = self.command(folder / "instructions.md", folder / "schema.json", folder / "answer.txt", model, read_dir)
-            try:
-                proc = run_process(cmd, prompt, str(read_dir) if read_dir else str(folder / "empty"), self.timeout,
-                                   _halter(self.cancel, self.link))
-            except FileNotFoundError as exc:
-                raise BackendUnavailable(f"Codex was not found ('{self.executable}' is not on PATH)") from exc
-            except _Halted as halted:
-                raise _given_up(halted, self.link, self.timeout) from None
+            proc = self._run("Codex", cmd, prompt, str(read_dir) if read_dir else str(folder / "empty"))
             try:
                 answer = (folder / "answer.txt").read_text(encoding="utf-8")
             except OSError:

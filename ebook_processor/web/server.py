@@ -147,7 +147,6 @@ class Jobs(Library, Runs, Study, Questions, NotesFolder):
                 self._store(job)
             self.jobs[job["id"]] = job
         remove_old_temporary(self.data)  # what writes cut off by a stop left behind
-        self.trim_answers_once()  # a library made before only three typed answers of a question were kept
         self.private_once()  # a library made before everything the tool writes was private
         # entries made before they kept the SHA-256 of their file: filled once, without holding up the start
         threading.Thread(target=self.fingerprint_once, name="fingerprints", daemon=True).start()

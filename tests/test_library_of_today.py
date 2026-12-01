@@ -125,22 +125,6 @@ def test_the_highest_question_numbers_are_counted_once_for_a_run_made_before_the
     assert made["id"] == f"c0001-p{highest['s0001'] + 1}"
 
 
-def test_the_answers_are_trimmed_once_and_every_result_stays(library, make_web_app):
-    almanac = next(p for p in (library / "books").iterdir() if (p / "reading.json").is_file() and (p / "work").is_dir())
-    before = json.loads((almanac / "reading.json").read_text(encoding="utf-8"))
-    cards_before = json.loads((almanac / "srs.json").read_text(encoding="utf-8"))
-    make_web_app(data=library / "books", today=LATER, model=None)
-    after = json.loads((almanac / "reading.json").read_text(encoding="utf-8"))
-    assert after["trimmed"] == 1
-    assert [(a["id"], a["at"], a["grade"]) for a in after["x_attempts"]] == [(a["id"], a["at"], a["grade"]) for a in before["x_attempts"]]
-    cards_after = json.loads((almanac / "srs.json").read_text(encoding="utf-8"))
-    assert cards_after["trimmed"] == 1 and {k: [(r["at"], r["remembered"]) for r in c["reviews"]] for k, c in cards_after["cards"].items()} \
-        == {k: [(r["at"], r["remembered"]) for r in c["reviews"]] for k, c in cards_before["cards"].items()}
-    stamp = (almanac / "reading.json").stat().st_mtime_ns
-    make_web_app(data=library / "books", today=LATER, model=None)               # a second start changes nothing
-    assert (almanac / "reading.json").stat().st_mtime_ns == stamp
-
-
 def test_a_question_from_a_highlight_keeps_its_paragraphs_from_its_first_showing(app, library):
     almanac = entries(app)["The Lighthouse Keeper's Almanac"]
     path = library / "books" / almanac["id"] / "notes.json"

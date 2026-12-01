@@ -11,8 +11,7 @@ library at the same moment may both run a step; a step writes each file whole (`
 second finds nothing to do. A file that cannot be read is left for ``store.keep_aside`` (the reader of that file
 copies it aside) and is not converted.
 
-``docs/STORED-FILES.md`` lists every step, under "Conversions", with the date it was made. Another one-time pass
-of a start keeps its mark in the same file: the trim of typed answers (``web/study.py``, ``answers_trimmed``).
+``docs/STORED-FILES.md`` lists every step, under "Conversions", with the date it was made.
 
 The steps:
 

@@ -13,7 +13,7 @@ import json
 from http import HTTPStatus
 from typing import Any
 
-from .. import assist, conversions, notes, pathway, reading, srs
+from .. import assist, notes, pathway, reading, srs
 from .. import forms as qforms
 from .. import highlight_questions as hq
 from ..errors import UserError
@@ -22,7 +22,6 @@ from ..store import stamp as stamp_of
 from ..store import write_json
 from .common import ApiError
 
-ANSWERS_TRIMMED = "answers_trimmed"  # the name of the trim of typed answers in the library's steps done once
 SRS_SETTINGS = "srs-settings.json"
 
 
@@ -71,37 +70,6 @@ class Study:
                 raise ApiError(HTTPStatus.BAD_REQUEST, str(exc)) from exc
             reading.save_state(self.folder(job_id), state)
         return state
-
-    def trim_answers_once(self) -> None:
-        """What was typed is kept for three answers of a question (``reading.trim_texts``). Each ``reading.json``
-        and ``srs.json`` of the library that does not say ``trimmed`` is trimmed and marked so; a book a command is
-        processing is left to that command. When every book was trimmed, the library is marked so
-        (``ANSWERS_TRIMMED`` in ``conversions.DONE_FILE``), and later starts read none of these files. A book that
-        is gone meanwhile is passed by."""
-        if ANSWERS_TRIMMED in conversions.done(self.data):
-            return
-        whole = not self.elsewhere
-        for folder in [self.folder(i) for i in self.jobs if i not in self.elsewhere] + [self.data / assist.FOLDER]:
-            try:
-                state = reading.load_state(folder)
-                if state is not None and state.get("trimmed") != 1:
-                    state["x_attempts"] = reading.trim_texts(state.get("x_attempts") or [])
-                    state["trimmed"] = 1
-                    reading.save_state(folder, state)
-                if (folder / srs.FILE).is_file():
-                    cards = srs.load(folder)
-                    if cards.get("trimmed") != 1:
-                        for card in cards["cards"].values():
-                            srs.trim_reviews(card)
-                        cards["trimmed"] = 1
-                        write_json(folder / srs.FILE, cards, sync=True)
-            except OSError:
-                whole = False  # tried again at the next start
-        if whole:
-            try:
-                conversions.mark_done(self.data, ANSWERS_TRIMMED)
-            except OSError:
-                pass  # a library that cannot be written now: the files are looked at again at the next start
 
     def notes_do(self, job_id: str, change: Any = None, text: bool = False) -> dict[str, Any]:
         """The book's highlights and notes, after ``change(store, book)`` when one is given. ``text``: the change

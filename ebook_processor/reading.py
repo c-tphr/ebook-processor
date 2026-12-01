@@ -505,7 +505,6 @@ def merge_state(old: dict[str, Any] | None, new: dict[str, Any], order: list[int
         if restarted:  # a page never sends it (clean_state): only the app starts a question over
             new["x_restarted"] = restarted
     new["x_attempts"] = trim_texts(new.get("x_attempts") or [])  # after the merge: an old tab brings no text back
-    new["trimmed"] = 1
     return new
 
 

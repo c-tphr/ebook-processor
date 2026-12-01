@@ -276,7 +276,7 @@ def render_chapter(book: Book, sd: SpineDoc) -> str:
 
     def walk(el: Element, in_sup: bool) -> None:
         name = el.local.lower()
-        if name in DROP or is_invisible(el):
+        if name in DROP or (is_invisible(el) and name != "body"):  # a hidden body is shown: a link from another chapter may open a note in it
             return
         # A picture or a formula that stands by itself is a block of its own, as one inside a figure is the
         # figure's: it says where it lies too, or the views that go by position could not show it.
@@ -337,16 +337,7 @@ def render_chapter(book: Book, sd: SpineDoc) -> str:
 
     body = next((c for c in sd.doc.root.elements() if c.local == "body"), None)
     if body is not None:
-        whole = id(body) in blocks  # loose words in the body make the whole chapter one block
-        if whole:
-            out.append(f"<div{marks(body)}>")
-        for child in body.children:
-            if isinstance(child, str):
-                out.append(escape(child, quote=False))
-            else:
-                walk(child, False)
-        if whole:
-            out.append("</div>")
+        walk(body, False)
     return "".join(out)
 
 

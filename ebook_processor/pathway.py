@@ -42,12 +42,12 @@ MODE_WORDS = {
     "attention": "to help sustain attention generally",
     "linked": "to build toward practice questions explicitly",
 }
-REASONING = ("explain", "infer", "compare", "synthesize", "apply", "predict", "example", "evaluate")
 REASONING_WORDS = {
     "explain": "explain a mechanism", "infer": "infer or interpret", "compare": "compare and distinguish",
     "synthesize": "synthesize across passages", "apply": "apply to a new case", "predict": "predict an outcome",
     "example": "give an example", "evaluate": "evaluate a claim",
 }
+REASONING = tuple(REASONING_WORDS)
 EXTRAS = ("reasoning", "earlier_paragraphs", "accounts_for", "cue")  # what a practice question may carry
 
 CHECK_PROMPT_MAX = 200  # characters of a quick check, and of a cue

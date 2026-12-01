@@ -460,8 +460,8 @@ def merge_state(old: dict[str, Any] | None, new: dict[str, Any], order: list[int
 
     Two things change a first grade after it was written. The reader overrules the app's verdict on a typed answer:
     the attempt of that moment then says so, and the grade the page sends is taken. And the reader starts a
-    question over (``x_restarted`` names the grade that was taken away): a page that still holds that grade does not
-    bring it back.
+    question over (``x_restarted`` holds, for the question, a time no earlier than anything that was taken away): a
+    page that still holds that grade does not bring it back.
     """
     if old:
         restarted = {pid: at for pid, at in (old.get("x_restarted") or {}).items() if isinstance(at, str)}
@@ -539,7 +539,6 @@ def instant(stamp: Any) -> _dt.datetime:
 
 
 def earlier(stamp: Any, than: Any) -> bool:
-    """Whether a stamp of ``last_read`` is earlier than another, as instants (``instant``)."""
     return instant(stamp) < instant(than)
 
 

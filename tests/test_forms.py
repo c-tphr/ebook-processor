@@ -3,6 +3,7 @@ is kept, what each output shows, and the app's side. No test calls a model."""
 
 from __future__ import annotations
 
+import datetime as dt
 import json
 import time
 import urllib.error
@@ -324,7 +325,7 @@ def test_the_app_processes_reads_practises_and_notes_the_forms(app):
     review = app("GET", f"/jobs/{job_id}/review")[1]
     assert review["sections"][1]["questions"][0]["form"] == "choice" and "correct" in review["sections"][1]["questions"][0]
     # answered in the reader: a card in Practice with its form, an answer in the notebook with its form
-    stamp = "2026-12-01T10:00:00"
+    stamp = f"{dt.date.today() - dt.timedelta(days=1)}T10:00:00"   # answered in the reader on a day before this one
     choice, cloze = asked[1], asked[3]
     state = {"format": "rsvp-state", "version": 1, "position": {"chapter": 4, "word": 0, "mode": "page"}, "x_furthest": {"chapter": 4, "word": 0},
              "grades": {choice["id"]: {"first": "incorrect", "at": stamp}, cloze["id"]: {"first": "correct", "at": stamp}},
@@ -333,6 +334,8 @@ def test_the_app_processes_reads_practises_and_notes_the_forms(app):
     current = app("GET", f"/jobs/{job_id}/reading")[1]
     assert app("PUT", f"/jobs/{job_id}/reading", json_body={**current, **state})[0] == 200
     card = app("GET", "/practice")[1]["card"]
+    if card["id"] == cloze["id"]:       # answered right a day ago, it is due before the one answered wrong
+        card = app("POST", "/practice/answer", json_body={"job": job_id, "id": card["id"], "remembered": True})[1]["card"]
     assert card["form"] == "choice" and card["choices"] == choice["choices"] and card["correct"] == choice["correct"]
     notebook = app("GET", f"/jobs/{job_id}/notebook")[1]
     answers = [a for c in notebook["chapters"] for s in c["sections"] for a in s["answers"]]

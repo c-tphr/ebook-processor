@@ -3,6 +3,7 @@ shown in the notebook and on a book's page, and edited where they come from high
 
 from __future__ import annotations
 
+import datetime as dt
 import json
 
 import pytest
@@ -97,7 +98,7 @@ def test_practice_asks_in_the_same_form_and_grades_the_card(page: Page, formed: 
     sections = formed.call("GET", f"/jobs/{formed.id}/book")["sections"]
     choice = next(p for s in sections for p in s["prompts"] if p.get("form") == "choice")
     cloze = next(p for s in sections for p in s["prompts"] if p.get("form") == "cloze")
-    stamp = "2026-12-01T10:00:00"
+    stamp = f"{dt.date.today() - dt.timedelta(days=1)}T10:00:00"   # answered in the reader on a day before this one
     state = formed.reading()
     state.update(grades={choice["id"]: {"first": "incorrect", "at": stamp}, cloze["id"]: {"first": "incorrect", "at": stamp}},
                  x_attempts=[{"id": choice["id"], "at": stamp, "grade": "incorrect", "text": "x", "where": "read"},

@@ -777,3 +777,192 @@ Each departure is a choice an implementing agent made and recorded, so its origi
 | AU-unanchored-152 | 3T5 and 3T6: the stand-in for `systemd-inhibit` gives its command its own input; a request is noted by wrapping its `set_proxy` for the one call of `ProxyHandler.proxy_open` | Tests (Core's lot); `sources/fetch._Proxies` | AU-sources-002 | [ ] valid [ ] not valid [ ] simplify |
 | AU-unanchored-153 | Follow-up of the third brief: browser tests wait for the save of a setting (`setting_saved`) before a new page reads it | `tests/browser/` (Pages' lot) | Not rated here | [ ] valid [ ] not valid [ ] simplify |
 
+## Area: rejected ("Considered and not chosen for now" in `DEFERRED.md`)
+
+One row for each item of that part of `DEFERRED.md`, in its order, shortened to what it is. The column "Recorded as" repeats only what `DEFERRED.md` or `ANSWERS.md` says of the item; it adds no judgement. Mark each row to keep it as a roadmap item or to drop it.
+
+| Id | Where in `DEFERRED.md` | The item | Recorded as | Owner |
+| --- | --- | --- | --- | --- |
+| AU-rejected-001 | Reading | Reading on a phone, a tablet or an e-ink browser |  | [ ] roadmap [ ] drop |
+| AU-rejected-002 | Reading | A reader with no server that opens a prepared EPUB from the device and keeps progress there |  | [ ] roadmap [ ] drop |
+| AU-rejected-003 | Reading | Reading an EPUB that has no checkpoints, with a button to process it later |  | [ ] roadmap [ ] drop |
+| AU-rejected-004 | Reading | Export and import of the Picco's saved-state file, so that place and grades move between the app and the device |  | [ ] roadmap [ ] drop |
+| AU-rejected-005 | Reading | A log of every reading session (date, length, sections, pace), with a view by day |  | [ ] roadmap [ ] drop |
+| AU-rejected-006 | Reading | Grades of four steps at a checkpoint (Again, Hard, Good, Easy) |  | [ ] roadmap [ ] drop |
+| AU-rejected-007 | Reading | The model compares a typed answer with the reference answer and proposes a grade |  | [ ] roadmap [ ] drop |
+| AU-rejected-008 | Preparing books | A second wording of each question, for flashcards only |  | [ ] roadmap [ ] drop |
+| AU-rejected-009 | Preparing books | Books not in English | Later decided as a warning only (Q7) | [ ] roadmap [ ] drop |
+| AU-rejected-010 | Preparing books | Calling the Anthropic API directly, with a key, in place of Claude Code |  | [ ] roadmap [ ] drop |
+| AU-rejected-011 | Preparing books | Retiring the copy of the engine in eink-learner-aid, or pointing that repository at this one |  | [ ] roadmap [ ] drop |
+| AU-rejected-012 | Settings and the side reader | A way back to where you were after "Full reader" |  | [ ] roadmap [ ] drop |
+| AU-rejected-013 | Settings and the side reader | The reader beside the notebook remembered as open |  | [ ] roadmap [ ] drop |
+| AU-rejected-014 | Settings and the side reader | The same side reader on the Practice page, for "Reread the section" |  | [ ] roadmap [ ] drop |
+| AU-rejected-015 | Settings and the side reader | Settings per book |  | [ ] roadmap [ ] drop |
+| AU-rejected-016 | Practice | FSRS, Mochi's other scheduler |  | [ ] roadmap [ ] drop |
+| AU-rejected-017 | Practice | Schedule settings per book |  | [ ] roadmap [ ] drop |
+| AU-rejected-018 | Practice | Retiring a card once it reaches the longest interval |  | [ ] roadmap [ ] drop |
+| AU-rejected-019 | Highlights and notes | Colours or named kinds of highlight |  | [ ] roadmap [ ] drop |
+| AU-rejected-020 | Highlights and notes | Export for other tools: a Readwise CSV, and JSON |  | [ ] roadmap [ ] drop |
+| AU-rejected-021 | Highlights and notes | Links between notes resolved in the per-book notebook |  | [ ] roadmap [ ] drop |
+| AU-rejected-022 | Highlights and notes | A summary required at every checkpoint |  | [ ] roadmap [ ] drop |
+| AU-rejected-023 | Questions from highlights | A question proposed for every new highlight without asking |  | [ ] roadmap [ ] drop |
+| AU-rejected-024 | Questions from highlights | Questions from highlights in the checkpoints of the exported books and the firmware edition |  | [ ] roadmap [ ] drop |
+| AU-rejected-025 | Questions from highlights | Accepting all proposals of "Propose for all" without review |  | [ ] roadmap [ ] drop |
+| AU-rejected-026 | Questions from highlights | A model setting of their own for questions from highlights |  | [ ] roadmap [ ] drop |
+| AU-rejected-027 | Editing questions | Changing a question's kind | The owner later said no (Q18 (ii)) | [ ] roadmap [ ] drop |
+| AU-rejected-028 | Editing questions | Editing the questions of a book added as a ready-made prepared EPUB |  | [ ] roadmap [ ] drop |
+| AU-rejected-029 | Editing questions | The model suggesting a new question for a section |  | [ ] roadmap [ ] drop |
+| AU-rejected-030 | Editing questions | A check of every edit, not only on "Save and check" |  | [ ] roadmap [ ] drop |
+| AU-rejected-031 | Editing questions | Edits collected until "Rebuild files" |  | [ ] roadmap [ ] drop |
+| AU-rejected-032 | Editing questions | Editing a highlight's question from Practice or a checkpoint | The owner later said yes (Q18 (i)) | [ ] roadmap [ ] drop |
+| AU-rejected-033 | Editing questions | Editing questions from the command line | Listed as built | [ ] roadmap [ ] drop |
+| AU-rejected-034 | Kinds of question | A balance or exact shares of the kinds of question |  | [ ] roadmap [ ] drop |
+| AU-rejected-035 | Kinds of question | Multiple choice with several right choices |  | [ ] roadmap [ ] drop |
+| AU-rejected-036 | Kinds of question | Three or five choices in place of four |  | [ ] roadmap [ ] drop |
+| AU-rejected-037 | Kinds of question | More than one blank in a statement |  | [ ] roadmap [ ] drop |
+| AU-rejected-038 | Kinds of question | Blanks answered by picking words |  | [ ] roadmap [ ] drop |
+| AU-rejected-039 | Kinds of question | The book's own sentence as a blank |  | [ ] roadmap [ ] drop |
+| AU-rejected-040 | Kinds of question | A second try after a wrong answer |  | [ ] roadmap [ ] drop |
+| AU-rejected-041 | Kinds of question | "I was right" for any verdict, not only for typed answers |  | [ ] roadmap [ ] drop |
+| AU-rejected-042 | Kinds of question | A multiple-choice or true-or-false card asked without its choices in Practice |  | [ ] roadmap [ ] drop |
+| AU-rejected-043 | Kinds of question | Writing your own question in the new kinds | Listed as built | [ ] roadmap [ ] drop |
+| AU-rejected-044 | Kinds of question | Choosing the kind when asking for a highlight's question |  | [ ] roadmap [ ] drop |
+| AU-rejected-045 | Kinds of question | Native Anki cloze and graded Anki cards |  | [ ] roadmap [ ] drop |
+| AU-rejected-046 | What you want from a book | Questions about your own work, not answered by the book |  | [ ] roadmap [ ] drop |
+| AU-rejected-047 | What you want from a book | Fewer or no questions for parts you care less about |  | [ ] roadmap [ ] drop |
+| AU-rejected-048 | What you want from a book | Several named profiles, one picked per book |  | [ ] roadmap [ ] drop |
+| AU-rejected-049 | What you want from a book | The independent check judging whether a question follows your wishes |  | [ ] roadmap [ ] drop |
+| AU-rejected-050 | What you want from a book | Writing a processed book's questions again after its purpose changes |  | [ ] roadmap [ ] drop |
+| AU-rejected-051 | What you want from a book | A wish with every request for a highlight's question |  | [ ] roadmap [ ] drop |
+| AU-rejected-052 | What you want from a book | A trial of part of a very long chapter |  | [ ] roadmap [ ] drop |
+| AU-rejected-053 | What you want from a book | Editing the model's reading of your wishes on the command line |  | [ ] roadmap [ ] drop |
+| AU-rejected-054 | What you want from a book | A wish of its own for "Propose for all" |  | [ ] roadmap [ ] drop |
+| AU-rejected-055 | Narration | Listening away from the computer: audiobook files, a podcast feed, audio for the Picco |  | [ ] roadmap [ ] drop |
+| AU-rejected-056 | Narration | Spoken checkpoints, answered or graded by voice |  | [ ] roadmap [ ] drop |
+| AU-rejected-057 | Narration | Spoken descriptions of tables and pictures |  | [ ] roadmap [ ] drop |
+| AU-rejected-058 | Narration | Expressive voices for fiction |  | [ ] roadmap [ ] drop |
+| AU-rejected-059 | Narration | A private local voice as a fallback |  | [ ] roadmap [ ] drop |
+| AU-rejected-060 | The notes folder | Emptying the trash from the app |  | [ ] roadmap [ ] drop |
+| AU-rejected-061 | The notes folder | A button that moves the notes to another folder |  | [ ] roadmap [ ] drop |
+| AU-rejected-062 | The notes folder | An idea note started from RSVP |  | [ ] roadmap [ ] drop |
+| AU-rejected-063 | The notes folder | Citing a second passage with one click from a search result or the reader |  | [ ] roadmap [ ] drop |
+| AU-rejected-064 | The notes folder | A full, sortable list of every note |  | [ ] roadmap [ ] drop |
+| AU-rejected-065 | The notes folder | Checkpoint answers and questions in a book's file | Recorded as the owner's choice | [ ] roadmap [ ] drop |
+| AU-rejected-066 | The notes folder | Aliases for highlights that were merged |  | [ ] roadmap [ ] drop |
+| AU-rejected-067 | The notes folder | Watching the folder for changes |  | [ ] roadmap [ ] drop |
+| AU-rejected-068 | The notes folder | Full YAML in a note's properties |  | [ ] roadmap [ ] drop |
+| AU-rejected-069 | Processing | Going through items one at a time, a passage filling the page | Recorded as the owner's choice of a list | [ ] roadmap [ ] drop |
+| AU-rejected-070 | Processing | An offer in the reader to process a chapter just finished |  | [ ] roadmap [ ] drop |
+| AU-rejected-071 | Processing | A standing count of what waits, at the top of every page |  | [ ] roadmap [ ] drop |
+| AU-rejected-072 | Processing | Marking an item done by hand |  | [ ] roadmap [ ] drop |
+| AU-rejected-073 | Processing | Checkpoint answers as items to process |  | [ ] roadmap [ ] drop |
+| AU-rejected-074 | Processing | The reader beside the Process view |  | [ ] roadmap [ ] drop |
+| AU-rejected-075 | Processing | Better relatedness: word stems, phrases, other languages |  | [ ] roadmap [ ] drop |
+| AU-rejected-076 | Index notes and projects | "Add to an index" on a note |  | [ ] roadmap [ ] drop |
+| AU-rejected-077 | Index notes and projects | An index as a managed, draggable list |  | [ ] roadmap [ ] drop |
+| AU-rejected-078 | Index notes and projects | Gathering a passage with a button in search, Process or the reader |  | [ ] roadmap [ ] drop |
+| AU-rejected-079 | Index notes and projects | A search box on the project page that gathers notes |  | [ ] roadmap [ ] drop |
+| AU-rejected-080 | Index notes and projects | Several outlines per project |  | [ ] roadmap [ ] drop |
+| AU-rejected-081 | Index notes and projects | Choosing what an export holds (an outline only) |  | [ ] roadmap [ ] drop |
+| AU-rejected-082 | Index notes and projects | Projects steering the questions | Recorded as the owner's earlier decision | [ ] roadmap [ ] drop |
+| AU-rejected-083 | Index notes and projects | Editing table cells in place |  | [ ] roadmap [ ] drop |
+| AU-rejected-084 | Index notes and projects | Formatting inside a drawn table or an embed |  | [ ] roadmap [ ] drop |
+| AU-rejected-085 | Index notes and projects | Drawing embedded pictures |  | [ ] roadmap [ ] drop |
+| AU-rejected-086 | Index notes and projects | Colours, icons and folding for kinds of callout |  | [ ] roadmap [ ] drop |
+| AU-rejected-087 | Index notes and projects | Footnotes numbered and listed under the note |  | [ ] roadmap [ ] drop |
+| AU-rejected-088 | Seeing and revisiting | A graph whose layout you keep |  | [ ] roadmap [ ] drop |
+| AU-rejected-089 | Seeing and revisiting | Tags as points of the graph |  | [ ] roadmap [ ] drop |
+| AU-rejected-090 | Seeing and revisiting | The neighbourhood always beside a note |  | [ ] roadmap [ ] drop |
+| AU-rejected-091 | Seeing and revisiting | "Not seen for long" by when a note was last opened |  | [ ] roadmap [ ] drop |
+| AU-rejected-092 | Seeing and revisiting | Notes that link out but cannot be reached, counted as unlinked |  | [ ] roadmap [ ] drop |
+| AU-rejected-093 | Seeing and revisiting | A history of a note's changes |  | [ ] roadmap [ ] drop |
+| AU-rejected-094 | Seeing and revisiting | A quick note's own day after it became an idea note |  | [ ] roadmap [ ] drop |
+| AU-rejected-095 | Seeing and revisiting | Reading sessions on the timeline |  | [ ] roadmap [ ] drop |
+| AU-rejected-096 | Seeing and revisiting | Choosing a point of the graph with the keyboard |  | [ ] roadmap [ ] drop |
+| AU-rejected-097 | The model in the notes folder | The model drafting notes, or writing its reason into a note | Recorded as the owner's decision | [ ] roadmap [ ] drop |
+| AU-rejected-098 | The model in the notes folder | Sending the whole folder to find connections |  | [ ] roadmap [ ] drop |
+| AU-rejected-099 | The model in the notes folder | Answers from general knowledge when the notes do not answer |  | [ ] roadmap [ ] drop |
+| AU-rejected-100 | The model in the notes folder | A log of questions and answers |  | [ ] roadmap [ ] drop |
+| AU-rejected-101 | The model in the notes folder | A queue of their own for the cards of notes |  | [ ] roadmap [ ] drop |
+| AU-rejected-102 | The model in the notes folder | A note's question checked against the passages it cites |  | [ ] roadmap [ ] drop |
+| AU-rejected-103 | The model in the notes folder | Pausing a card when its note changes |  | [ ] roadmap [ ] drop |
+| AU-rejected-104 | The model in the notes folder | Connections for many notes at once |  | [ ] roadmap [ ] drop |
+| AU-rejected-105 | The model in the notes folder | Follow-up questions to "Ask" |  | [ ] roadmap [ ] drop |
+| AU-rejected-106 | The model in the notes folder | The notes' questions in the Anki deck |  | [ ] roadmap [ ] drop |
+| AU-rejected-107 | The model in the notes folder | Choosing the sources of an answer, or letting the model search |  | [ ] roadmap [ ] drop |
+| AU-rejected-108 | Other sources than EPUB | PDF files |  | [ ] roadmap [ ] drop |
+| AU-rejected-109 | Other sources than EPUB | A browser extension, or taking pages from one that exists |  | [ ] roadmap [ ] drop |
+| AU-rejected-110 | Other sources than EPUB | Pasted text |  | [ ] roadmap [ ] drop |
+| AU-rejected-111 | Other sources than EPUB | Several files at once (other than EPUB) |  | [ ] roadmap [ ] drop |
+| AU-rejected-112 | Other sources than EPUB | Fetching a page again to see what changed |  | [ ] roadmap [ ] drop |
+| AU-rejected-113 | Other sources than EPUB | Articles spread over several pages |  | [ ] roadmap [ ] drop |
+| AU-rejected-114 | Other sources than EPUB | Safari's `.webarchive` |  | [ ] roadmap [ ] drop |
+| AU-rejected-115 | Other sources than EPUB | `.rtf` and `.odt` files |  | [ ] roadmap [ ] drop |
+| AU-rejected-116 | Other sources than EPUB | Pandoc for Word files, as an optional extra |  | [ ] roadmap [ ] drop |
+| AU-rejected-117 | Other sources than EPUB | A route a browser extension may call, with a key shown in Settings |  | [ ] roadmap [ ] drop |
+| AU-rejected-118 | Other sources than EPUB | A page's caption lines kept as captions tied to their pictures |  | [ ] roadmap [ ] drop |
+| AU-rejected-119 | Other sources than EPUB | A way round sites that refuse the app |  | [ ] roadmap [ ] drop |
+| AU-rejected-120 | Other sources than EPUB | The article's address and "open the original" in the reader's top bar |  | [ ] roadmap [ ] drop |
+| AU-rejected-121 | Other sources than EPUB | "Article" in place of "book" in Settings, help, the reader and the Process view |  | [ ] roadmap [ ] drop |
+| AU-rejected-122 | Other sources than EPUB | A section length of its own for articles |  | [ ] roadmap [ ] drop |
+| AU-rejected-123 | Other sources than EPUB | Formulas (MathML) kept as formulas |  | [ ] roadmap [ ] drop |
+| AU-rejected-124 | Other sources than EPUB | Chapters at two levels (parts and chapters) |  | [ ] roadmap [ ] drop |
+| AU-rejected-125 | Other sources than EPUB | A short first document joined to the next |  | [ ] roadmap [ ] drop |
+| AU-rejected-126 | Other sources than EPUB | SVG pictures from files that are no EPUB |  | [ ] roadmap [ ] drop |
+| AU-rejected-127 | Other sources than EPUB | Dropping pictures under 2 KB, as the plan said |  | [ ] roadmap [ ] drop |
+| AU-rejected-128 | Other sources than EPUB | `--as book\|article` on the command line | Listed as built as `--type` | [ ] roadmap [ ] drop |
+| AU-rejected-129 | Other sources than EPUB | Tables that arrange a page, told from real tables in another way |  | [ ] roadmap [ ] drop |
+| AU-rejected-130 | Other sources than EPUB | Indented blocks of a text file kept in another way |  | [ ] roadmap [ ] drop |
+| AU-rejected-131 | The review of November 2026 | One long document drafted in parallel |  | [ ] roadmap [ ] drop |
+| AU-rejected-132 | The review of November 2026 | The app listening before the tools are asked |  | [ ] roadmap [ ] drop |
+| AU-rejected-133 | The review of November 2026 | Pages kept by the browser |  | [ ] roadmap [ ] drop |
+| AU-rejected-134 | The review of November 2026 | Checks of one file in the notes folder in place of the walk |  | [ ] roadmap [ ] drop |
+| AU-rejected-135 | The review of November 2026 | Only the shown items sent to the Process view |  | [ ] roadmap [ ] drop |
+| AU-rejected-136 | The review of November 2026 | Pictures fetched side by side |  | [ ] roadmap [ ] drop |
+| AU-rejected-137 | The review of November 2026 | Slow input inside the libraries (a Markdown or HTML file made to be slow) |  | [ ] roadmap [ ] drop |
+| AU-rejected-138 | The review of November 2026 | `GET /api/vault` not making the notes folder |  | [ ] roadmap [ ] drop |
+| AU-rejected-139 | The review of November 2026 | One shared card for a highlight's questions, one style sheet for both pages, the side panels of a note's page as functions |  | [ ] roadmap [ ] drop |
+| AU-rejected-140 | The review of November 2026 | What no review looked at: Windows and macOS in real use, real tools and pages, the engine's logic, the matching of a typed answer, a hostile Word file |  | [ ] roadmap [ ] drop |
+| AU-rejected-141 | The remediation of November 2026 | A kept parsed book dropped after 15 minutes of no use (J8 (c)) |  | [ ] roadmap [ ] drop |
+| AU-rejected-142 | The remediation of November 2026 | EPUB chapters in Windows-1252 and other declared encodings (J4 (b)) |  | [ ] roadmap [ ] drop |
+| AU-rejected-143 | The remediation of November 2026 | A failed browser test run once more (J15 (b)) |  | [ ] roadmap [ ] drop |
+| AU-rejected-144 | The remediation of November 2026 | Two computers whose clocks differ (S6) |  | [ ] roadmap [ ] drop |
+| AU-rejected-145 | The remediation of November 2026 | A library path with ")" or a space in figures mode (S16) |  | [ ] roadmap [ ] drop |
+| AU-rejected-146 | The remediation of November 2026 | The engine's five imports from the tool |  | [ ] roadmap [ ] drop |
+| AU-rejected-147 | The remediation of November 2026 | The command line in layers (K18) |  | [ ] roadmap [ ] drop |
+| AU-rejected-148 | The second remediation | A false warning "This book does not look English." (2S4) |  | [ ] roadmap [ ] drop |
+| AU-rejected-149 | The second remediation | Disks that keep times to a second or two (2S6) |  | [ ] roadmap [ ] drop |
+| AU-rejected-150 | The second remediation | Messages with no test |  | [ ] roadmap [ ] drop |
+| AU-rejected-151 | The batch | Files other than EPUB in a batch | Recorded as the owner's decision | [ ] roadmap [ ] drop |
+| AU-rejected-152 | The batch | A purpose text for the whole batch | Recorded as the owner's decision | [ ] roadmap [ ] drop |
+| AU-rejected-153 | The batch | The batch as a thing of its own, with a page and a stop for all | Recorded as the owner's decision | [ ] roadmap [ ] drop |
+| AU-rejected-154 | The batch | A batch from the command line | Listed as built | [ ] roadmap [ ] drop |
+| AU-rejected-155 | The batch | Starting held books by itself when the usage limit resets |  | [ ] roadmap [ ] drop |
+| AU-rejected-156 | The batch | A batch larger than 50 files |  | [ ] roadmap [ ] drop |
+| AU-rejected-157 | The command line | Reading, Practice, highlights, questions on highlights and the notes folder from the command line | Recorded as the owner's decision | [ ] roadmap [ ] drop |
+| AU-rejected-158 | The command line | A session that walks through a book's questions | Recorded as the owner's choice of options and the editor | [ ] roadmap [ ] drop |
+| AU-rejected-159 | The command line | `--part-words` and `--title-suffix` kept in Settings |  | [ ] roadmap [ ] drop |
+| AU-rejected-160 | The command line | A command that copies a book's files elsewhere |  | [ ] roadmap [ ] drop |
+| AU-rejected-161 | The command line | A stand-alone folder that follows the library |  | [ ] roadmap [ ] drop |
+| AU-rejected-162 | The command line | Following a detached run |  | [ ] roadmap [ ] drop |
+| AU-rejected-163 | The command line | Several commands processing at one time without the app |  | [ ] roadmap [ ] drop |
+| AU-rejected-164 | The command line | An estimate through the app |  | [ ] roadmap [ ] drop |
+| AU-rejected-165 | The command line | How long the app and a command take to start on the owner's Mac | A check, not a choice | [ ] roadmap [ ] drop |
+| AU-rejected-166 | The command line | Ctrl-C on Windows while a command follows the app |  | [ ] roadmap [ ] drop |
+| AU-rejected-167 | The graduated pathway | Quick checks in the firmware-format book and the book with visible checkpoints |  | [ ] roadmap [ ] drop |
+| AU-rejected-168 | The graduated pathway | Quick checks added to a book that has none |  | [ ] roadmap [ ] drop |
+| AU-rejected-169 | The graduated pathway | The model reading your typed answer against the evidence | Recorded as the owner's decision | [ ] roadmap [ ] drop |
+| AU-rejected-170 | The graduated pathway | Questions that connect parts far apart in the book |  | [ ] roadmap [ ] drop |
+| AU-rejected-171 | The graduated pathway | Changing which questions a quick check supports |  | [ ] roadmap [ ] drop |
+| AU-rejected-172 | The graduated pathway | Taking a quick check out of a book for good |  | [ ] roadmap [ ] drop |
+| AU-rejected-173 | The graduated pathway | A promoted question asked at the checkpoint in the app | Recorded as the owner's decision | [ ] roadmap [ ] drop |
+| AU-rejected-174 | The graduated pathway | A choice of how many questions of each kind |  | [ ] roadmap [ ] drop |
+| AU-rejected-175 | The graduated pathway | Converting a practice question to another kind |  | [ ] roadmap [ ] drop |
+| AU-rejected-176 | The graduated pathway | The default of `--quick-check-forms` following `--forms` for an older run | Recorded as the owner's choice of open only | [ ] roadmap [ ] drop |
+| AU-rejected-177 | The graduated pathway | A quick check kept open when the window closes |  | [ ] roadmap [ ] drop |
+| AU-rejected-178 | Stored files that cannot be read | Salvage of a file with one bad entry | Recorded as: the owner wants to return to this | [ ] roadmap [ ] drop |
+| AU-rejected-179 | Stored files that cannot be read | Guarding an older version of the tool on a newer library | Recorded as the owner's decision: not guarded | [ ] roadmap [ ] drop |
+| AU-rejected-180 | Scripts that are not Latin | Chinese, Japanese, Korean and other scripts that are not Latin | Recorded as: the owner wants to return to this | [ ] roadmap [ ] drop |
+| AU-rejected-181 | Checking and revising questions | A stricter, adjustable check, as a project of its own | Recorded as: the owner wants to return to this | [ ] roadmap [ ] drop |
+| AU-rejected-182 | Checking and revising questions | Smaller second tries, more enforced rules, a stricter checker sentence | Held until the project decides | [ ] roadmap [ ] drop |
+

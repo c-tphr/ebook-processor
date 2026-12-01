@@ -1,5 +1,5 @@
-"""Fewer looks: the pass that writes every book's file in the notes folder walks the folder once, and a command
-that follows many books asks for the list once a round and does not ask a waiting book in full."""
+"""The pass that writes every book's file in the notes folder walks the folder once, and a command that follows
+many books asks for the list once a round and does not ask a waiting book in full."""
 
 from __future__ import annotations
 
@@ -24,7 +24,7 @@ def test_the_first_look_at_the_notes_folder_walks_it_once_for_every_book(make_we
     home = app.call("GET", "/api/vault").data
     assert len(home["books"]) == 3 and sorted(b["job"] for b in home["books"]) == sorted(ids)
     assert len(list((app.notes_folder / "Books").glob("*.md"))) == 3
-    assert len(walks) == 2, walks                     # the pass walks once, and the page once; before: 4 for 3 books
+    assert len(walks) == 2, walks                     # the pass walks once, and the page once
 
 
 class Recording:

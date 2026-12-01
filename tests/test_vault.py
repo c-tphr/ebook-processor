@@ -564,8 +564,9 @@ def test_unlinked_and_old_notes_are_brought_back_a_few_each_day(vault):
 
 
 def test_no_line_pattern_takes_long_on_a_long_run_of_one_character():
-    """A heading line with 2,000 spaces took 11 seconds, and nothing else ran meanwhile. Every pattern that reads
-    a line of a note, a text file or a Markdown file is tried on long runs of the characters that have a meaning."""
+    """A pattern that tries every place of a long run of one character takes a time that grows as a power of the
+    run's length, and nothing else runs meanwhile. Every pattern that reads a line of a note, a text file or a
+    Markdown file is tried on long runs of the characters that have a meaning."""
     import re
     import time
 
@@ -587,7 +588,7 @@ def test_no_line_pattern_takes_long_on_a_long_run_of_one_character():
         from_text._marked(line)
         for pattern in patterns:
             pattern.search(line)
-    assert time.monotonic() - began < 4  # about 0.3 s here; the old heading pattern alone would take hours
+    assert time.monotonic() - began < 4  # well under a second; the bound leaves room for a slow machine
 
 
 def test_a_title_is_limited_by_the_bytes_of_its_file_name():

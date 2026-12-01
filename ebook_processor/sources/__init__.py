@@ -35,7 +35,7 @@ MAX_BYTES = 50 * 1024 * 1024  # of text or HTML; a whole library in one file is 
 BOOK_WORDS, BOOK_CHAPTERS = 20000, 3
 
 
-class SourceError(UserError, ValueError):
+class SourceError(UserError):
     """The file cannot be taken in, said in words the reader can act on."""
 
 

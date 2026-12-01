@@ -12,7 +12,6 @@ running app has taken and not answered yet, and the stack of every thread of the
 
 from __future__ import annotations
 
-import os
 import time
 import urllib.parse
 from collections import deque
@@ -23,13 +22,6 @@ from playwright.sync_api import Error as PlaywrightError
 from playwright.sync_api import Page
 
 from tests.browser.helpers import App, Reader, start_app, the_apps
-
-
-# An experiment of 3T3 only, removed when it is done: arm A runs the app's server with Python's queue of 5.
-if os.environ.get("EXPERIMENT_QUEUE"):
-    from ebook_processor.web import server as _server
-    _server.AppServer.request_queue_size = int(os.environ["EXPERIMENT_QUEUE"])
-    print(f"3T3 EXPERIMENT: the app's queue holds {_server.AppServer.request_queue_size}", flush=True)
 
 
 @pytest.fixture(scope="session")

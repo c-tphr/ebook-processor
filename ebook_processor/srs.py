@@ -170,7 +170,8 @@ def load(folder: Path) -> dict[str, Any]:
     for it. A card that is not a card is dropped and reviews that are not reviews (without a time or a kind, which
     the line of Practice reads) are left out, so that one bad entry leaves Practice working; then the file is kept
     aside first (``store.keep_aside``), and so it is for a card of a state the app does not know, which is kept but
-    not shown (``kind_of``): the book's page says so. A ``taken`` that is not an object is worked out again by ``_taken``."""
+    not shown (``kind_of``): the book's page says so. A ``taken`` that is not an object is worked out again by
+    ``_taken``."""
     store = load_json(folder / FILE, VERSION, lambda: {"version": VERSION, "taken": {}, "cards": {}},
                       lambda d: isinstance(d.get("cards"), dict))
     cards, damaged = {}, False
@@ -196,8 +197,8 @@ def load(folder: Path) -> dict[str, Any]:
 def _taken(store: dict[str, Any], reading_state: dict[str, Any] | None) -> dict[str, str]:
     """Which answers of ``reading.json`` the cards have taken in, by question and time.
 
-    When the record is damaged, every answer counts as taken in, so that none moves its card a second time; an answer
-    given since the damage is missed. One that was graded, whose question has no card and was not started over, is
+    When the record is damaged or missing, every answer counts as taken in, so that none moves its card a second
+    time; an answer given since the record was lost is missed. One that was graded, whose question has no card and was not started over, is
     not counted: it makes its card again (a damaged file may have lost the card)."""
     if not isinstance(store.get("taken"), dict):
         state = reading_state or {}

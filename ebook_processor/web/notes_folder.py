@@ -24,10 +24,6 @@ from ..vault import SOURCES as SOURCE_KINDS
 from ..vault import Conflict, Missing, Vault, VaultError, clean_title, compose
 from .common import CITED, NOTES_FOLDER, ApiError, _text, home_path
 
-# The locks, as in every part of ``Jobs``: a book's lock (``self.booked(id)``) is taken first, the library's lock
-# (``self.lock``) second and for moments only, never across a call to a model or while a book's files are built. The
-# whole rule is in ``Jobs.__init__`` (server.py).
-
 
 class NotesFolder:
     """What ``Jobs`` does with the notes folder (see vault.py, bookfile.py, process.py and assist.py)."""

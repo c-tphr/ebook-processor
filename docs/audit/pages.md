@@ -4,6 +4,68 @@ Written by the Pages agent for section 5 of `docs/CLEANUP-BRIEF.md`. The lot: `e
 
 Line numbers are those of commit `211abd0`. Each entry has a line for the owner's mark.
 
+## How to mark
+
+A full entry ends with `Owner: [ ] valid, keep  [ ] not valid  [ ] valid, but simplify  Note:`. A row of a table has the same three boxes in its last column. Tick one box, and write a note where you want one.
+
+## This section in numbers
+
+117 entries.
+
+| Area | Entries |
+| --- | --- |
+| `app-page` (the library page, the Add form, Practice, the book's page, and `base.js`) | 32 |
+| `reader` | 25 |
+| `browser-tests` (with `tests/webapp.py`) | 22 |
+| `notes-page` (Notes, Process, the graph, the notebook, `notes.js`) | 19 |
+| `settings-page` | 8 |
+| `forms-page` | 6 |
+| `editor` | 5 |
+
+| Origin | Entries |
+| --- | --- |
+| Owner, in their own words (`ANSWERS.md`, or the answers of an interview recorded in `docs/KNOWLEDGE-PLAN.md`) | 12 |
+| Owner accepted a recommendation (an option of `CONSOLIDATED.md`, an approved plan, the owner's rules of `00-START-HERE.md`) | 15 |
+| Owner's decision recorded without the owner's words (`DEFERRED.md` says "owner's decision"; the merger may file these under one of the four) | 3 |
+| Plan or reviewer, never put to the owner | 35 |
+| Agent's own assumption | 49 |
+| Origin not found | 3 |
+
+Where an entry has parts of two origins, it is counted under the origin of the part that is rated.
+
+| Rating | Soundness | Cleanness |
+| --- | --- | --- |
+| sound / clean | 105 | 100 |
+| doubtful / heavier than its reason | 11 | 15 |
+| unsound / contorted | 1 | 2 (one case: AU-settings-page-001 and its tests, AU-browser-tests-014) |
+
+### The cases rated contorted or unsound, and the next worst, worst first
+
+1. AU-settings-page-001: a second store of settings per tab, sent again by the next page, gated on a guessed "page being left". A reviewer closed it "without a choice for the owner", for a case met in tests that reload at once. Contorted.
+2. AU-app-page-001: the `keepalive` limit counted in characters, not bytes, and described as a limit of a closing page; for its one large caller it protects nothing. Unsound.
+3. AU-app-page-003: two seconds, guessed, now decide whether a failed setting is taken back and said, or kept and sent again.
+4. AU-browser-tests-001 with AU-app-page-002: every browser test fails on a console line that a harmless case writes in Firefox and WebKit only; the line keeps five fields of a finished investigation.
+5. AU-browser-tests-003: `AppServer.answering` in the product is written on every request and read only by the tests' report.
+6. AU-settings-page-002: a second copy of every allowed setting value in the page, for a file edited by hand.
+7. AU-browser-tests-013: the page can show lists older than a note just saved; a test steps around it.
+8. AU-forms-page-002: the `promote_kind` setting with three modes, origin not found.
+9. AU-browser-tests-012 and AU-browser-tests-004: fixed waits in the shared helpers and in a second copy of the reader helper; one assertion that cannot fail.
+10. AU-reader-009: a second guard (`withLists`) for a case `App.api` now covers.
+
+Also heavier than their reason: AU-app-page-004 (class names kept for test locators), AU-browser-tests-005 (an adapter for old test call shapes), AU-browser-tests-007 (the pages keep global names for the tests).
+
+### Assumptions that could not be confirmed here
+
+AU-app-page-001 in Firefox and WebKit (Chromium only was probed); AU-app-page-003 (the two seconds); AU-settings-page-001 (whether Safari finishes a `keepalive` save); AU-reader-002 (two devices with different clocks); AU-reader-005 (whether 600 ms is long enough); AU-reader-010 (whether `nav`, `details` and the like occur inside a text block); AU-reader-011 (WebKit's rounding); AU-reader-014 (Firefox and Space); AU-reader-016 (column boxes in Firefox and WebKit); AU-editor-003 (Obsidian's callouts and tables); AU-browser-tests-019 (Safari and Tab); AU-browser-tests-020 (Firefox and `networkidle`).
+
+### The owner's decisions that the code follows differently, or goes beyond
+
+- AU-app-page-006 (Q22): the filter is hidden for eight entries or fewer, a plan default the owner was never asked about; it also matches the author.
+- AU-notes-page-010 (Knowledge plan, Phase 5): "the title and first line of every other note" is cut to the newest 400 (in `assist.py`, Core's lot).
+- AU-settings-page-002 (Q1): the comment guards against "another version", which the owner said does not matter now.
+- AU-settings-page-001: the record had left the case to the owner; a reviewer decided it.
+- AU-app-page-008 (Q5), AU-app-page-028 (Q1), AU-reader-005 (Q16): small additions beyond the words, each said in its entry.
+
 ## Progress
 
 | File | Lines done | Entries |
@@ -24,6 +86,28 @@ Line numbers are those of commit `211abd0`. Each entry has a line for the owner'
 | `editor/build.mjs`, `editor/package.json` | all | AU-editor-004, 005 |
 | `editor/THIRD-PARTY.md` | all (licence texts) | none (see AU-editor-004) |
 | `editor/package-lock.json` | the licences and versions only | none |
+| `tests/browser/__init__.py` | empty | none |
+| `tests/browser/test_notices.py` | 1 to 207 (all) | AU-browser-tests-012, 014 to 017 |
+| `tests/browser/test_place.py` | 1 to 95 (all) | AU-browser-tests-012, 022 |
+| `tests/browser/test_report.py` | 1 to 31 (all) | AU-browser-tests-018 |
+| `tests/browser/test_terminal.py` | 1 to 36 (all) | none |
+| `tests/browser/test_app.py` | 1 to 255 (all) | AU-browser-tests-012, 020 |
+| `tests/browser/test_batch.py` | 1 to 232 (all) | none (the decisions it tests are AU-app-page-010, 017, 019) |
+| `tests/browser/test_editing.py` | 1 to 189 (all) | none |
+| `tests/browser/test_forms.py` | 1 to 184 (all) | AU-browser-tests-012 (and the tie of AU-forms-page-003) |
+| `tests/browser/test_keyboard.py` | 1 to 121 (all) | AU-browser-tests-019 |
+| `tests/browser/test_one_form.py` | 1 to 91 (all) | none |
+| `tests/browser/test_knowledge.py` | 1 to 722 (all) | AU-browser-tests-012 |
+| `tests/browser/test_pathway.py` | 1 to 593 (all) | AU-browser-tests-012 (the decisions it tests: AU-forms-page-002, AU-reader-007, 008, 018, 019) |
+| `tests/browser/test_library_list.py` | 1 to 97 (all) | none |
+| `tests/browser/test_top_bar.py` | 1 to 95 (all) | none |
+| `tests/browser/test_notes.py` | 1 to 90 (all) | AU-browser-tests-013 |
+| `tests/browser/test_questions.py` | 1 to 224 (all) | AU-browser-tests-012 |
+| `tests/browser/test_small_defects.py` | 1 to 145 (all) | AU-browser-tests-021 |
+| `tests/browser/test_reading.py` | 1 to 251 (all) | AU-browser-tests-012 |
+| `tests/browser/test_sources.py` | 1 to 245 (all) | none (it closes the gap named in AU-app-page-007) |
+| `tests/browser/test_steer.py` | 1 to 141 (all) | none |
+| `tests/browser/test_typed_text.py` | 1 to 173 (all) | none (the rule it tests: AU-notes-page-008) |
 
 ## Entries
 
@@ -305,7 +389,7 @@ Line numbers are those of commit `211abd0`. Each entry has a line for the owner'
 
 | Id | Where | The comment said | Kind and origin | Rating | Owner |
 | --- | --- | --- | --- | --- | --- |
-| AU-forms-page-003 | `forms.js` line 53, `plain()`: an explanation of a true-or-false question that opens with the verdict is shown as it is | "an explanation that opens with the verdict; forms.py as_text has the same rule" | Decision of an agent; a second copy of a rule in `ebook_processor/forms.py` (Core's lot), with no test that ties them | Sound, clean | [ ] keep [ ] not valid [ ] simplify |
+| AU-forms-page-003 | `forms.js` line 53, `plain()`: an explanation of a true-or-false question that opens with the verdict is shown as it is | "an explanation that opens with the verdict; forms.py as_text has the same rule" | Decision of an agent; a second copy of a rule in `ebook_processor/forms.py` (Core's lot). A test ties the two: `tests/browser/test_forms.py::test_the_page_words_a_question_as_plain_text_as_the_files_do` | Sound, clean | [ ] keep [ ] not valid [ ] simplify |
 | AU-forms-page-004 | `forms.js` lines 201 to 219, `sending()`: one send at a time; the buttons come back when the work throws | "A refused save leaves the form as it is, says the sentence under it, and gives the keyboard back to the field (the rule of E1). One send at a time (Enter in a field sends too), and the buttons come back also when the work throws." | Plan or reviewer, never put to the owner: E1 (K102) and S11 of `REMEDIATION.md`, mended in R16 | Sound, clean. The comment cites a plan id | [ ] keep [ ] not valid [ ] simplify |
 | AU-forms-page-005 | `forms.js` lines 255 to 265, `reference()` and `several()`: a question with more than one defensible answer shows its evidence and tells the reader how to grade themselves | "A question that several answers can meet lists the evidence a well-supported answer accounts for, and gives one such answer under it." | Owner accepted a recommendation: the approved `docs/COMPREHENSION-PLAN.md`; and `DEFERRED.md`, "A model's reading of your typed answer ... not built (owner's decision, 2026-11-23)" | Sound, clean | [ ] keep [ ] not valid [ ] simplify |
 | AU-forms-page-006 | `forms.js` lines 220 to 227, `confirmRemoveHighlight()`: one function asks the reader and the notebook whether a highlight goes and whether its accepted questions stay | "The reader and the notebook ask it alike." | Plan or reviewer, never put to the owner: N14 of `REMEDIATION.md` (two copies), mended in R20 | Sound, clean | [ ] keep [ ] not valid [ ] simplify |
@@ -404,7 +488,7 @@ Line numbers are those of commit `211abd0`. Each entry has a line for the owner'
 | AU-reader-016 | `reader.html` lines 645 to 652, `endAt()`: a quick check is asked before the page its paragraph ends on is turned, found from the paragraph's last box | "the page each quick check's paragraph ends on: the question is asked before that page is turned" | Assumption about browsers (the order of `getClientRects()` in columns). `DEFERRED.md` lists it under "To verify" ("Tested in Chromium here, and by the GitHub jobs in Firefox and WebKit"). Agent's own | Sound, clean | [ ] keep [ ] not valid [ ] simplify |
 | AU-reader-017 | `reader.html` lines 259 to 263 and `PANE` checks throughout: beside the notebook nothing is saved, no checkpoint stops, two views only | "Beside the notebook the page is a place to look a passage up: nothing about your reading is changed or saved, no checkpoint stops you" | Decision of an agent (commit 1dfe6c5). Origin not found in a document of the owner's answers | Sound, clean | [ ] keep [ ] not valid [ ] simplify |
 | AU-reader-018 | `reader.html` line 1276, `syncPrompts()`: a question kept from a quick check is not asked at the checkpoint | "one kept from a quick check is a card, not asked here" | Decision of the owner as recorded in `DEFERRED.md` ("A promoted question at the checkpoint ... (owner's decision)"); the owner's words are not quoted there | Sound, clean | [ ] keep [ ] not valid [ ] simplify |
-| AU-reader-019 | `reader.html` lines 976 to 977: "There is no recall prompt for this question." | (a text of the page) | Owner, in their own words, against the recommendation: `ANSWERS.md` Q19, "Ask the model for a cue during the run, and check it (option c)". The line shows when no cue was made. No browser test (`REMEDIATION.md` G5) | Sound, clean | [ ] keep [ ] not valid [ ] simplify |
+| AU-reader-019 | `reader.html` lines 976 to 977: "There is no recall prompt for this question." | (a text of the page) | Owner, in their own words, against the recommendation: `ANSWERS.md` Q19, "Ask the model for a cue during the run, and check it (option c)". The line shows when no cue was made. Tested: `test_pathway.py::test_a_higher_order_question_without_help_says_that_it_has_no_recall_prompt` | Sound, clean | [ ] keep [ ] not valid [ ] simplify |
 | AU-reader-020 | `reader.html` lines 999 to 1013: "I was right" only for a typed blank | "a typed answer the app judged wrong and the reader knows to be right" | A choice of the interviews (`DEFERRED.md`, "Overruling any verdict ... exists for typed answers only"); the owner's words are not recorded | Sound, clean | [ ] keep [ ] not valid [ ] simplify |
 | AU-reader-021 | `reader.html` line 1571: the Practice button saves, then leaves after 150 ms | (no comment) | A time chosen by judgement. Agent's own. `save(true)` returns the request's promise; the `pagehide` save sends it again | Doubtful (a fixed wait where the promise could be awaited); clean | [ ] keep [ ] not valid [ ] simplify |
 | AU-reader-022 | `reader.html` lines 1646 to 1648: missing members of an older reading state are filled in | "a state saved before previews existed" "... and before the questions inside a section" | Rule of `00-START-HERE.md` 3.4: "A newer version must read every library of today". The comment holds history | Sound, clean | [ ] keep [ ] not valid [ ] simplify |
@@ -436,7 +520,7 @@ These are in `ebook_processor/web/static/index.html`.
 - **Kind:** decision of the owner.
 - **Origin:** Owner, in their own words, against the recommendation: `ANSWERS.md` Q10, "A tick on the form for each file: "Fetch the pictures from the web" (option c)", note: "The tick is off when the form opens: nothing is fetched unless the owner asks. A book processed without it has descriptions where its web pictures would be".
 - **What the code does for it:** a tick that is shown only when the file has web pictures, is cleared for each new file, and is sent as `web_pictures`.
-- **Is it true?** It follows the words, label included. No browser test (`REMEDIATION.md` G5 named this gap).
+- **Is it true?** It follows the words, label included. The gap `REMEDIATION.md` G5 named is closed: `tests/browser/test_sources.py::test_web_pictures_of_a_file_are_fetched_only_when_the_tick_asks`.
 - **Soundness:** sound.
 - **Cleanness:** clean.
 - **A simpler form:** none needed.
@@ -515,4 +599,44 @@ These are in `ebook_processor/web/static/index.html`.
 | AU-editor-003 | `editor/src/index.js` lines 233 to 240: a callout `> [!note]` is drawn as a labelled box; line 103: a bar inside a link in a table is written `\\|` | "a labelled box, as Obsidian draws it" "In a table a bar inside a link is written \\|, as Markdown asks." | Assumption about Obsidian. Not checked here; `DEFERRED.md` ("More of Markdown, compared with Obsidian") says it "was not compared side by side". The owner's plan asked that the folder open in Obsidian (`docs/KNOWLEDGE-PLAN.md`) | Doubtful until compared in Obsidian; clean | [ ] keep [ ] not valid [ ] simplify |
 | AU-editor-004 | `editor/build.mjs` lines 21 to 24: the banner of `editor.js` says the packages are "all under the MIT licence" | "It contains these packages, all under the MIT licence (the texts are in editor/THIRD-PARTY.md)" | Assumption written into the build, not checked by it. Checked here: every package in `editor/package-lock.json` names MIT. `editor/THIRD-PARTY.md` also lists `crelt`, which the bundle's banner does not (it is not in the bundle). Agent's own | Sound today; the build would print the same words for a package of another licence | [ ] keep [ ] not valid [ ] simplify |
 | AU-editor-005 | `editor/package.json`: every dependency at an exact version; `build.mjs` line 3 | "The versions come from package-lock.json, so the same source always gives the same file." | Rule of `00-START-HERE.md` 3.3 ("`editor.js` is built from `editor/` and is never edited by hand ... the built file is committed with its source") | Sound, clean | [ ] keep [ ] not valid [ ] simplify |
+
+### The browser tests, continued (`browser-tests`)
+
+### AU-browser-tests-012: Fixed waits in the browser test files
+
+- **Where:** `tests/browser/test_pathway.py`, class `Reading` (lines 71 to 101): a second copy of the `Reader` helper, with 200 ms after each key and 300 ms before reading the saved state; `test_app.py` line 90 (300 ms after "Remembered", then `assert cards["cards"] == 2 and cards["due"] + cards["new"] + cards["again"] >= 0`, whose second half cannot fail); `test_forms.py` line 122 (300 ms); `test_notices.py` line 134 (300 ms); `test_knowledge.py` `accept()` lines 31 to 35 (250 ms) and line 682 (400 ms); `test_place.py` `SETTLED` (1,000 ms); `test_reading.py` line 174 (700 ms); `test_questions.py` line 160 (2,000 ms).
+- **The comment said:** "For a moment after the list appears the editor does not take Enter for it, so that a line break typed just then is not swallowed; a person is slower than that." "past the scroll listener's 200 ms; nothing is waited for, so a time must pass" "longer than the wait between two looks" "the answer is read; on the code before F16's change, NB was replaced by now".
+- **Kind:** assumption about times.
+- **Origin:** Agent's own assumption in each case. `test_place.py`'s wait is stated in `PROGRESS.md` ("the absence of a move cannot be waited for by state").
+- **What the code does for it:** sleeps of fixed length.
+- **Is it true?** Two kinds. A wait for something not to happen (`test_place.py`, `test_knowledge.py` line 682, `test_reading.py` line 174, `test_questions.py` line 160) cannot be replaced by a wait on state; its length is tied to a number of the product (200 ms, 600 ms, 1.5 s). A wait for something to happen (`Reading.saved`, `test_app.py` line 90, `test_forms.py` line 122) has the shape of the failure the record shows for run 171 ("a fixed wait; on Windows the answer was not stored yet").
+- **Soundness:** doubtful for the waits on something that happens; sound for the waits on an absence. `CodeMirror`'s own delay before Enter picks an option (`interactionDelay`) is 75 ms by default, so 250 ms holds.
+- **Cleanness:** heavier than its reason: `Reading` repeats `Reader` with other waits.
+- **A simpler form:** `Reading` uses `helpers.Reader`; the waits on something that happens wait for the response (`expect_response`) or the state. The half assertion of `test_app.py` line 92 goes. Size: small to medium.
+- **Owner:** [ ] valid, keep  [ ] not valid  [ ] valid, but simplify  Note:
+
+### AU-browser-tests-013: A test writes two notes one after the other, because the page keeps the lists of whichever answer comes last
+
+- **Where:** `tests/browser/test_notes.py`, `test_a_highlight_with_a_note_is_removed_after_one_question_in_the_reader_and_the_notebook`, lines 103 to 106. The page side: `reader.html` `notesCall()` (lines 1186 to 1196), `NB = got`.
+- **The comment said:** "one after the other: the reader takes its lists from the last answer"
+- **Kind:** assumption about the product, written into a test.
+- **Origin:** Agent's own (`PROGRESS.md`, run 177: "the reader takes its lists from the answer that comes last, which can be the one computed before the other note was stored ... Mended: the test writes them one after the other").
+- **What the code does for it:** the test avoids the case; the page is not changed.
+- **Is it true?** Yes, by reading: `notesCall` replaces `NB` with each answer as it arrives. Two saves sent close together can be answered in either order, and the page then shows the older lists until the next change. The app keeps both notes; only the page is behind.
+- **Soundness:** doubtful, for the product: the page can show a list that misses a note just saved. What would settle it: a test that sends two saves at once and checks what the page shows.
+- **Cleanness:** clean in the test; the case it steps around is left in the page.
+- **A simpler form:** the page keeps the answer of the request sent last (a counter, as `notes.js` `findRelated` does with `relatedTurn`). Size: small.
+- **Owner:** [ ] valid, keep  [ ] not valid  [ ] valid, but simplify  Note:
+
+| Id | Where | The comment said | Kind and origin | Rating | Owner |
+| --- | --- | --- | --- | --- | --- |
+| AU-browser-tests-014 | `tests/browser/test_notices.py` lines 43 to 88: the three tests of the unsent settings and of `keepalive` | "the page was made anew before the app had taken the save of a setting, the browser cut the save off" "A tab that is closed has no next page" | Tests that exist only for AU-settings-page-001. Plan or reviewer, never put to the owner ("F2, closed by the reviewer") | See AU-settings-page-001 | [ ] keep [ ] not valid [ ] simplify |
+| AU-browser-tests-015 | `tests/browser/test_notices.py` line 31 (asserts the class `nt-toast`), and the locators `.toast` and `.nt-toast` in `test_notices.py`, `test_questions.py`, `test_pathway.py`, `test_knowledge.py` | (no comment) | The tests that keep the old class names alive (AU-app-page-004). Plan E3 | Heavier than its reason; small | [ ] keep [ ] not valid [ ] simplify |
+| AU-browser-tests-016 | `tests/browser/test_notices.py` `test_a_list_of_the_library_cut_short_is_said_and_asked_again` line 148: the exact form of the console line | "3T4: the reason is kept" | Test of AU-app-page-002's five fields. Plan or reviewer, never put to the owner | Sound; goes with AU-app-page-002 | [ ] keep [ ] not valid [ ] simplify |
+| AU-browser-tests-017 | `tests/browser/test_notices.py` `halves()` lines 153 to 175: a copy of the server's `send_json` that sends an answer in two halves | "as a slow connection gives them" | Decision of an agent (3T4). The copy repeats the server's headers (`Content-Type`, `Content-Length`, `Cache-Control`) and must follow them | Sound, clean | [ ] keep [ ] not valid [ ] simplify |
+| AU-browser-tests-018 | `tests/browser/test_report.py`: a test of the failed-test report itself | "What the report of a failed browser test says about the app (3T3)" | Exists only for AU-browser-tests-003. Plan or reviewer (3T3 step 1) | Sound; goes with AU-browser-tests-003 | [ ] keep [ ] not valid [ ] simplify |
+| AU-browser-tests-019 | `tests/browser/test_keyboard.py` `tab()` lines 15 to 18: Alt+Tab in WebKit | "Safari moves to a link with Tab only when Option is held (a system setting); the other browsers always." | Assumption about Safari and WebKit. Plan: E2 ("In WebKit, Tab may skip links unless Alt is held: read the first CI run of the WebKit job and adjust the test's key, not the page"). Not checked here (WebKit not installed) | Sound, clean | [ ] keep [ ] not valid [ ] simplify |
+| AU-browser-tests-020 | `tests/browser/test_app.py` line 214: wait for `networkidle` | "every answer is in (seen late in Firefox)" | Assumption about Firefox. Agent's own. Not checked here | Sound, clean | [ ] keep [ ] not valid [ ] simplify |
+| AU-browser-tests-021 | `tests/browser/test_small_defects.py` line 16: a bad stored setting is written by hand | "written by hand: the app refuses such values (E15)" | Confirms AU-settings-page-002: only a file edited by hand can hold such a value | Goes with AU-settings-page-002 | [ ] keep [ ] not valid [ ] simplify |
+| AU-browser-tests-022 | `tests/browser/test_place.py` lines 22 and 52 to 54: two frames and 1 s after the view is ready | "past the scroll listener's 200 ms; nothing is waited for, so a time must pass" | Agent's own (3T1). A wait on an absence; tied to the 200 ms of `scrollView` | Sound, clean | [ ] keep [ ] not valid [ ] simplify |
 

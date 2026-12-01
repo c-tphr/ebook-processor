@@ -8,7 +8,10 @@ One file per book, ``notes.json`` beside ``reading.json``:
      "notes": [{"id": "n81c2", "on": "place", "chapter": 3, "word": 200, "text": "...", ...},
                {"id": "n77aa", "on": "section", "section": "s0007", "text": "...", ...},
                {"id": "n01bd", "on": "chapter", "chapter": 3, "text": "...", ...},
-               {"id": "n5e10", "on": "book", "text": "...", ...}]}
+               {"id": "n5e10", "on": "book", "text": "...", ...}],
+     "questions": [...]}
+
+``questions`` are the questions made from highlights (``highlight_questions.py``); a file may lack the member.
 
 A highlight is a run of words of one chapter, ``[start, end)`` in the chapter's word stream: the positions the
 reader's three views share. They do not move when a book is processed again, because processing never changes the
@@ -167,9 +170,6 @@ def marked(store: dict[str, Any], chapter: int, start: int, end: int) -> list[tu
             if h["chapter"] == chapter and h["start"] < end and start < h["end"]]
 
 
-# --------------------------------------------------------------------------
-# The notebook
-
 
 def notebook(book: ReadingBook, store: dict[str, Any], reading_state: dict[str, Any] | None,
              sources: dict[str, dict[str, int]] | None = None) -> dict[str, Any]:
@@ -255,7 +255,7 @@ def markdown(data: dict[str, Any], answers: bool = True) -> str:
         lines += [data["note"]["text"], ""]
 
     def asked(rows: list[dict[str, Any]]) -> list[str]:
-        """The accepted questions made from a highlight. Proposals are not part of the notebook yet."""
+        """The accepted questions made from a highlight; proposals are left out."""
         out: list[str] = []
         for q in rows:
             if q["status"] != "accepted":

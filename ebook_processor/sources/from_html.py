@@ -147,7 +147,7 @@ def article(html: str, url: str | None) -> tuple[str | None, dict[str, Any]]:
     return inner, known
 
 
-def read(html: str, whole: bool | None = None, url: str | None = None) -> tuple[str, dict[str, Any], dict[str, Any], dict[str, bytes]]:
+def read(html: str, whole: bool | None, url: str | None) -> tuple[str, dict[str, Any], dict[str, Any], dict[str, bytes]]:
     """The HTML to clean; what is known of the piece; how it was taken: ``page`` (it looks like a page of a
     site), ``whole`` (all of it was taken) and ``lost`` (an article was looked for and not found); and the
     pictures that were written into the page, by the addresses they now have."""

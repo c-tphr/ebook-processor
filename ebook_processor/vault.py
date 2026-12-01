@@ -305,19 +305,6 @@ def read_text(text: str, path: str, stamp: tuple[int, int]) -> Note:
     masked = mask_code(body)
     lines, plain = masked.split("\n"), body.split("\n")
     note.tags = clean_tags(clean_tags(prop(props, "tags")) + [m.group(1) for m in TAG_RE.finditer(masked)])
-    for n, line in enumerate(lines):
-        for m in LINK_RE.finditer(line):
-            note.links.append(Link(_nfc(m.group(2).strip()), (m.group(3) or "").strip(), (m.group(4) or "").strip(),
-                                   bool(m.group(1)), _plain_text(_unquoted(plain[n]))[:300]))
-        head = head_of(line)
-        if head and head[1]:
-            note.headings.append(_plain_text(head[1]))
-    for held in props:  # links kept in a property count as links of the note
-        for item in held.value if isinstance(held.value, list) else [held.value] if isinstance(held.value, str) else []:
-            for m in LINK_RE.finditer(item):
-                target, anchor = _nfc(m.group(2).strip()), (m.group(3) or "").strip()
-                if not any(k.target == target and k.anchor == anchor for k in note.links):
-                    note.links.append(Link(target, anchor, "", False, ""))
     # paragraphs: runs of lines with no empty line between them
     heading, para, pending, before = "", [], [], ""
 
@@ -353,15 +340,26 @@ def read_text(text: str, path: str, stamp: tuple[int, int]) -> Note:
                 pending.clear()
 
     for n, line in enumerate(lines):
+        for m in LINK_RE.finditer(line):
+            note.links.append(Link(_nfc(m.group(2).strip()), (m.group(3) or "").strip(), (m.group(4) or "").strip(),
+                                   bool(m.group(1)), _plain_text(_unquoted(plain[n]))[:300]))
         head = head_of(line)
         if head or not plain[n].strip():
             close()
             if head:
                 heading = _plain_text(head[1])
+                if head[1]:
+                    note.headings.append(heading)
                 pending.clear()
         else:
             para.append(plain[n])
     close()
+    for held in props:  # links kept in a property count as links of the note
+        for item in held.value if isinstance(held.value, list) else [held.value] if isinstance(held.value, str) else []:
+            for m in LINK_RE.finditer(item):
+                target, anchor = _nfc(m.group(2).strip()), (m.group(3) or "").strip()
+                if not any(k.target == target and k.anchor == anchor for k in note.links):
+                    note.links.append(Link(target, anchor, "", False, ""))
     words = [_plain_text(_unquoted(line)) for line in plain if line.strip() and not head_of(line)]
     note.excerpt = " ".join(w for w in words if w and not w.startswith("[!"))[:280]
     created = prop(props, "created")

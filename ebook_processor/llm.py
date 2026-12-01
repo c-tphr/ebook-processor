@@ -347,7 +347,7 @@ def _with_retries(tool: str, role: str, retries: int, backoff: tuple[float, ...]
             raise BackendCancelled("the run was stopped")
         try:
             done = once()
-            if failed and isinstance(done, Completion):
+            if failed:
                 done.failed = failed + done.failed
             return done
         except (UsageLimitError, BackendUnavailable, BackendCancelled):

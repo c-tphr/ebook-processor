@@ -70,7 +70,7 @@ def _entry(text: str, block: str) -> list[str]:
     last = lines[-1] if lines else ""
     if not last.strip():
         return []
-    fenced = sum(1 for line in lines if FENCE_RE.match(line)) % 2 == 1 or bool(FENCE_RE.match(last))
+    fenced = sum(1 for line in lines if FENCE_RE.match(line)) % 2 == 1
     if fenced or STRUCTURE_RE.match(last) or BLOCK_RE.search(last):
         return lines + ["", f"^{block}", ""]  # after a list, a quote or code, the id stands on a line of its own
     return lines[:-1] + [f"{last.rstrip()} ^{block}", ""]

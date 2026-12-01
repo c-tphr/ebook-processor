@@ -44,9 +44,9 @@ tfoot tr td th caption colgroup col pre code kbd samp var br hr figure figcaptio
 aside header footer main a img del ins mark ruby rt rp time address""".split())
 DROP = frozenset("""script style head title link meta iframe object embed video audio canvas form input button select
 textarea nav template noscript""".split())
-VOID = frozenset({"br", "hr", "img", "col"})
-ATTRS = {"td": ("colspan", "rowspan"), "th": ("colspan", "rowspan", "scope"), "ol": ("start", "type"), "img": ("alt",),
-         "col": ("span",), "colgroup": ("span",)}
+VOID = frozenset({"br", "hr", "col"})
+ATTRS = {"td": ("colspan", "rowspan"), "th": ("colspan", "rowspan", "scope"), "ol": ("start", "type"), "col": ("span",),
+         "colgroup": ("span",)}
 IMAGE_TYPES = ("image/png", "image/jpeg", "image/gif", "image/webp", "image/svg+xml")
 XLINK_HREF = "{http://www.w3.org/1999/xlink}href"
 EXTERNAL = re.compile(r"^(https?|mailto):", re.I)

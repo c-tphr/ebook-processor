@@ -118,10 +118,6 @@ def test_a_checkpoint_answer_is_the_cards_first_answer():
     assert srs.queue(store, D, order, None) == ["b", "a", "d", "c"]  # learned today: its first review comes last
 
 
-# --------------------------------------------------------------------------
-# The routes
-
-
 @pytest.fixture
 def app(make_web_app):
     clock = {"today": D}
@@ -186,10 +182,6 @@ def test_practice_settings_and_the_daily_limit(app):
     assert after["card"]["id"] == limited["card"]["id"] and after["card"]["first"]  # and it waits for its same-day first review
 
 
-# --------------------------------------------------------------------------
-# Answers are known by their question and time, not by their place in a list
-
-
 def _attempt(pid: str, minute: int, grade: str = "correct", **more) -> dict:
     return {"id": pid, "at": f"2026-11-30T10:{minute:02d}:00", "grade": grade, **more}
 
@@ -232,10 +224,6 @@ def test_an_answer_overruled_after_it_was_taken_in_puts_the_card_right():
     a, b = store["cards"]["a"], store["cards"]["b"]
     assert a["state"] == "learned" and [r["remembered"] for r in a["reviews"]] == [True] and a["reviews"][0]["text"] == "lighthouse"
     assert [r["remembered"] for r in b["reviews"]] == [False, True] and not srs.take_in(store, state, S, D)
-
-
-# --------------------------------------------------------------------------
-# Practice across several books
 
 
 def met_at_its_checkpoint(call, jid: str, qid: str, day: dt.date, grade: str = "correct") -> None:
@@ -356,10 +344,6 @@ def test_one_bad_card_or_grade_leaves_practice_and_the_notebook_working(app):
     assert list((call.app.data / first).glob("srs.unreadable-*.json")) and list((call.app.data / first).glob("reading.unreadable-*.json"))
 
 
-# --------------------------------------------------------------------------
-# The line of Practice, without the app
-
-
 def deck_of(**cards) -> dict:
     return {"version": 1, "taken": {}, "cards": cards}
 
@@ -388,10 +372,6 @@ def test_lines_are_joined_most_overdue_first_and_the_limit_counts_over_every_dec
     assert joined["line"] == [("two", "b"), ("one", "a"), ("two", "r"), ("one", "n1")]   # one new card today
     assert joined["counts"]["due"] == 2 and joined["counts"]["new"] == 1 and joined["counts"]["cards"] == 5
     assert srs.join_lines([("one", one), ("two", two)], D, None)["line"][-1] == ("two", "n2")
-
-
-# --------------------------------------------------------------------------
-# The daily limit, the count on the button, the settings
 
 
 def many_new(call, jid: str, n: int) -> None:
@@ -498,10 +478,6 @@ def test_cards_remembered_in_re_review_on_one_day_get_varied_due_dates():
         srs.answer(card, True, D, settings, "2026-12-01T10:00:00", "review", rng=rng)
         dues.add(card["due"])
     assert len(dues) > 1
-
-
-# --------------------------------------------------------------------------
-# Undo for the last answer
 
 
 def test_an_answer_is_taken_back_and_the_card_is_as_it_was(app):

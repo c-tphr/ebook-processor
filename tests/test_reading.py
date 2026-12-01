@@ -146,10 +146,6 @@ def test_results_tag_the_cards_and_choose_which_are_exported(tmp_path):
     assert len(json.loads((out / "fixture.questions.json").read_text(encoding="utf-8"))["questions"]) == 8
 
 
-# --------------------------------------------------------------------------
-# The routes
-
-
 @pytest.fixture
 def app(web_app):
     return web_app.function()
@@ -345,10 +341,6 @@ def test_the_reading_speed_is_kept_within_its_range():
     for wpm, kept in ((59, 240), (1201, 240), (True, 240), (60, 60), (1200, 1200), (320, 320)):
         state = reading.clean_state({"overrides": {"wpm": wpm}}, "sha", set())
         assert state["overrides"]["wpm"] == kept, wpm
-
-
-# --------------------------------------------------------------------------
-# What is kept of the answers: every result, and the typed text of three
 
 
 def seven(pid: str = "c0001-p1") -> list[dict]:

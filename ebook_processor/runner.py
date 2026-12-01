@@ -15,9 +15,9 @@ from . import pathway, sources
 from .bookinfo import chapter_titles
 from .exports import CARD_CHOICES
 from .llm import PROVIDERS, Backend, Backends, ClaudeCodeBackend, CodexBackend, Completion, Connection, service_urls
-from .outputs import build_outputs, try_build
-from .pipeline import KEPT, SOURCE_COPY, STATE_FILE, PipelineError, Progress, kept, load_state, process, steer_key
-from .prep.build import BuildResult
+from .outputs import build_outputs
+from .pipeline import KEPT, SOURCE_COPY, STATE_FILE, PipelineError, Progress, draft_bytes, kept, load_state, process, steer_key
+from .prep.build import BuildError, BuildResult, build_bytes
 from .prep.epub import EpubError, load_book_bytes
 from .prep.limits import MAX_PROMPTS, MAX_PROMPTS_PER_CHECKPOINT
 from .settings import Settings
@@ -250,11 +250,11 @@ def _fits(book: Any, state: dict[str, Any]) -> BuildResult:
     if sum(in_section.values()) > MAX_PROMPTS:
         raise PipelineError(f"A book can have {MAX_PROMPTS:,} questions, the most the e-reader's file holds, and this "
                             f"one would have {sum(in_section.values()):,}. Take a question out first.")
-    problems, prepared = try_build(book, state)
-    if problems or prepared is None:
+    try:
+        return build_bytes(book, draft_bytes(state))
+    except BuildError as exc:
         raise PipelineError("This change cannot be kept, because the book for the e-reader could not be made with it: "
-                            + "; ".join(p[:200] for p in problems[:3]))
-    return prepared
+                            + "; ".join(str(i)[:200] for i in exc.issues[:3])) from exc
 
 
 def _count_numbers_given(out_dir: Path, state: dict[str, Any]) -> None:

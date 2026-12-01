@@ -48,17 +48,6 @@ def _epubcheck_line(name: str, folder: Path) -> str:
     return f"EPUBCheck {report.version}: no errors, {len(report.warnings)} warning(s)."
 
 
-def try_build(book: Book, state: dict[str, Any]) -> tuple[list[str], BuildResult | None]:
-    """Make the book for the e-reader from this state, in memory: (why it cannot be made, the build). A change to a
-    finished run is tried here before it is written, so that a change the format cannot hold is refused and not
-    kept. The build that comes out (its bytes and the book as parsed) is handed to ``build_outputs``, which then
-    does not make it a second time."""
-    try:
-        return [], build_bytes(book, draft_bytes(state))
-    except BuildError as exc:
-        return [str(i) for i in exc.issues[:5]], None
-
-
 def pathway_document(state: dict[str, Any]) -> dict[str, Any] | None:
     """What the app's reader is given of the graduated pathway (``pathway.into_manifest`` reads it): the kept
     quick checks, and for each kept practice question what the pathway adds to it. None for a book that
@@ -99,7 +88,7 @@ def pathway_document(state: dict[str, Any]) -> dict[str, Any] | None:
 def build_outputs(book: Book, original: bytes, state: dict[str, Any], out_dir: Path,
                   epubcheck: bool = False, prepared: BuildResult | None = None) -> dict[str, Any]:
     """Write every output file and return the report. ``prepared`` is the build of the book for the e-reader when
-    the caller has made it from this very state already (``try_build``). ``book`` is never changed: a finished
+    the caller has made it from this very state already (``runner._fits``). ``book`` is never changed: a finished
     run's parsed original is kept between edits (``runner._open_run``)."""
     work = out_dir / "work"
     stem = stem_of(state["source"]["file"])

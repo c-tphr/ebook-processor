@@ -478,11 +478,15 @@ def test_a_trial_of_another_book_is_not_taken_over(tmp_path):
 
 def test_a_change_the_e_reader_book_cannot_hold_is_refused_and_nothing_is_written(tmp_path, monkeypatch):
     from ebook_processor import editing, runner
+    from ebook_processor.prep.build import BuildError
 
     run(tmp_path)
     state_file = tmp_path / "out" / "work" / "state.json"
     before = state_file.read_bytes()
-    monkeypatch.setattr(runner, "try_build", lambda book, state: (["the string pool is full"], None))
+
+    def full(book, raw):
+        raise BuildError(["the string pool is full"])
+    monkeypatch.setattr(runner, "build_bytes", full)
     with pytest.raises(PipelineError, match="This change cannot be kept, because the book for the e-reader could not be made"):
         runner.change_run(tmp_path / "out", lambda book, state: editing.edit(state, book, "c0001-p1", {"question": "Why?"}))
     assert state_file.read_bytes() == before
@@ -505,9 +509,8 @@ def test_a_book_holds_at_most_1024_questions(tmp_path, monkeypatch):
         state["questions"].append(q)
     (folder / "work" / "state.json").write_text(json.dumps(state), encoding="utf-8")
     # The made-up book has 8 sections: the book's limit is reached only past the limit of one section, which is
-    # lifted here so that the book's own limit is the one met. Nothing is built.
+    # lifted here so that the book's own limit is the one met.
     monkeypatch.setattr(runner, "MAX_PROMPTS_PER_CHECKPOINT", 1024)
-    monkeypatch.setattr(runner, "try_build", lambda book, state: ([], b""))
     sections = [s["id"] for s in sections]
     before = (folder / "work" / "state.json").read_bytes()
     with pytest.raises(PipelineError, match="A book can have 1,024 questions"):

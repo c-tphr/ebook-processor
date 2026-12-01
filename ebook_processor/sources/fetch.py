@@ -189,10 +189,8 @@ def get(url: str, limit: int = PAGE_LIMIT, seconds: float = PAGE_SECONDS, public
         raise
     except urllib.error.HTTPError as exc:
         raise FetchError(f"the site answered {exc.code}", status=exc.code) from exc
-    except (TimeoutError, socket.timeout) as exc:
-        raise FetchError(f"the site did not answer in {seconds:g} seconds", reason="timeout") from exc
     except (urllib.error.URLError, OSError, ValueError) as exc:
         reason = getattr(exc, "reason", exc)
-        if isinstance(reason, (TimeoutError, socket.timeout)):
+        if isinstance(reason, TimeoutError):
             raise FetchError(f"the site did not answer in {seconds:g} seconds", reason="timeout") from exc
         raise FetchError("the address could not be reached", reason="unreachable", detail=str(reason)) from exc

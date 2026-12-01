@@ -339,7 +339,7 @@ class Study:
         out = []
         for entry in refs:
             place = book.blocks.get(entry["ref"])  # None for a picture, a table or a listing
-            marks = list(notes.marked(store, place[0], place[1], place[2])) if place else []
+            marks = notes.marked(store, *place) if place else []
             if not marks:  # nothing in it is highlighted: the text as the files hold it, and the book is not read
                 out.append([{"t": entry["text"], "h": False}])
                 continue

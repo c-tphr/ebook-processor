@@ -87,8 +87,7 @@ def tidy(url: str) -> str:
 
 
 def fetch_page(url: str) -> Page:
-    """What comes back is converted like a file, by ``convert`` with the page's ``url``, ``fetched`` and
-    ``charset``."""
+    """What comes back is converted by ``convert_page``."""
 
     url = url.strip()
     if url and "://" not in url and re.match(r"^[\w.-]+\.[a-z]{2,}(/|$)", url, re.I):
@@ -164,6 +163,10 @@ def _not_too_deep(fn: Callable[..., Any]) -> Callable[..., Any]:
         except RecursionError:
             raise SourceError("This file is nested too deeply to be read.") from None
     return inner
+
+
+def convert_page(page: Page, **how: Any) -> Made:
+    return convert(page.name, page.data, url=page.url, fetched=page.fetched, charset=page.charset, **how)
 
 
 @_not_too_deep

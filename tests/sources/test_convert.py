@@ -470,8 +470,7 @@ def test_addresses_are_tidied() -> None:
 
 
 def from_address(url: str, **how) -> sources.Made:
-    page = sources.fetch_page(url)
-    return sources.convert(page.name, page.data, url=page.url, fetched=page.fetched, charset=page.charset, **how)
+    return sources.convert_page(sources.fetch_page(url), **how)
 
 
 def test_an_article_from_a_web_address(the_web: str) -> None:

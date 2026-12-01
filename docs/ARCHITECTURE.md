@@ -98,7 +98,7 @@ Every module of `ebook_processor/`, by part. `tests/test_docs.py` fails when a m
 
 | Module | What it holds |
 | --- | --- |
-| `ebook_processor/sources/__init__.py` | The way in: `is_source()`, `fetch_page()`, `convert()` |
+| `ebook_processor/sources/__init__.py` | The way in: `is_source()`, `fetch_page()`, `convert()`, and `convert_page()` for what `fetch_page()` gave |
 | `ebook_processor/sources/fetch.py` | One web request, with limits, and the guard against this computer and the local network |
 | `ebook_processor/sources/chars.py` | Bytes of unknown encoding, as text |
 | `ebook_processor/sources/clean.py` | Any HTML, as the small set of markup the app reads |

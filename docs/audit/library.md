@@ -966,3 +966,123 @@ One row for each item of that part of `DEFERRED.md`, in its order, shortened to 
 | AU-rejected-181 | Checking and revising questions | A stricter, adjustable check, as a project of its own | Recorded as: the owner wants to return to this | [ ] roadmap [ ] drop |
 | AU-rejected-182 | Checking and revising questions | Smaller second tries, more enforced rules, a stricter checker sentence | Held until the project decides | [ ] roadmap [ ] drop |
 
+## Summary of this section, for the merge
+
+### Counts
+
+| Area | Entries | Full entries |
+| --- | --- | --- |
+| notes | 33 | 7 |
+| library | 30 | 7 |
+| exports | 14 | 1 |
+| sources | 38 | 5 |
+| cli | 27 | 4 |
+| install | 14 | 2 |
+| ci | 8 | 1 |
+| unanchored | 153 | 2 |
+| rejected | 182 | 0 |
+| **All** | **499** | **29** |
+
+Origins of the 164 entries of the seven areas of files (where an entry names two origins, the first counted is the owner's): Owner, in their own words 22; Owner accepted a recommendation 9 (each without a word: J and 2J points); Plan or reviewer, never put to the owner 78; Agent's own assumption 23; origin not found 32.
+
+Ratings of the same 164 entries. Soundness: sound 144, doubtful 18, unsound 2. Cleanness: contorted 3, heavier than its reason 3 (one of them in a small part of an entry otherwise clean), clean the rest.
+
+The 153 decisions of the documents: 77 followed, 3 followed differently in the tables (AU-unanchored-011, 074, 078) and 2 more in full entries (AU-unanchored-007, 035), 24 in other lots and not rated here, 49 departures of the agents.
+
+### Contorted or unsound, worst first
+
+1. AU-sources-002: the separate path for proxies in the guard against the local network: about 30 lines, a handler that swaps a method on urllib's request, three rounds of review, for a reviewer's guess that "the owner likely has no proxy". J11 (b) is one line.
+2. AU-install-002: `beta` guards commits of the installed copy's own with refs in `.git`, a parser of git's reflog file and ten tests, for a case never met; J6 (c) is about five lines.
+3. AU-ci-001: one workflow with two jobs, the list of paths written three times, a job that reads what a push changed; the reason of the WebKit job (2J5) is closed by its own rule.
+4. AU-sources-016 (unsound): a Project Gutenberg text's language other than English is dropped and the made book says `en` (shown by a probe).
+5. AU-sources-017 (unsound as stated): "lxml mends broken markup the way a browser does" is false in two of three probe cases; harmless.
+6. AU-sources-004 (heavier than its reason): rules of text headings for sentences the reviewers made up, "mix" among them.
+7. AU-install-003 (heavier than its reason): the path for an app started before `update` existed.
+8. AU-library-005 (a small part heavier than its reason): "a file holds both names (written by two versions)", which the owner said needs no protection.
+
+### Assumptions that could not be confirmed here
+
+AU-notes-004 (Obsidian's rules), AU-notes-009, AU-notes-010 (Windows and macOS letter case), AU-notes-013 and AU-library-016 (Windows refuses a file held open), AU-notes-022 (processing never changes a book's words), AU-notes-025 (file times of two folders), AU-library-021 (page breaks in reading apps), AU-library-030 (short files as front or back matter), AU-exports-003 (Anki's import by guid), AU-exports-008 (the advice of a longer section length), AU-exports-012 ("Nothing needs doing"), AU-exports-013 (what Codex reports), AU-sources-003 (the Windows-1252 rule), AU-sources-023 (a fixed browser name), AU-sources-025 (certificates on the Mac), AU-cli-004 (a reading confirmed in a script), AU-cli-010 (the model "seldom writes more than"), AU-cli-017 (`--epubcheck` ignored for a library book), AU-ci-008 (tools nobody runs).
+
+### Decisions of the owner that the code follows differently, or goes beyond
+
+- AU-unanchored-011 and AU-library-002: Q9 said "the notes included"; notes written before the change keep their mode.
+- AU-unanchored-035: Q33 said "while a run is processing"; the computer is held from the moment a book is in line, and the switch is on by default.
+- AU-unanchored-007: Q5; a "likely" case is refused as well as a certain one.
+- AU-library-005: Q1 said "No protection against an older version"; the conversion keeps the new name where a file holds both.
+- AU-unanchored-029: Q27; the books' states were converted too (the owner left this open to propose).
+- AU-sources-003: a decision of `CONSOLIDATED.md` table 6.9 (io-F6), put before the owner to overrule, is followed differently by the agent's own rule.
+- AU-cli-004: for one book in a script the model's reading is used without a word, where the owner's rule for a trial chapter is to stop and print.
+
+## Files read, with the number of entries each gave
+
+Entries named in two files are counted once, in the first file named here; "and N shared" counts entries of another file that name this one too.
+
+| File | Entries |
+| --- | --- |
+| `ebook_processor/vault.py` | 16 |
+| `ebook_processor/notetext.py` | 1, and 1 shared |
+| `ebook_processor/frontmatter.py` | 2 |
+| `ebook_processor/notes.py` | 3 |
+| `ebook_processor/web/notes_folder.py` | 8 |
+| `tests/test_vault.py` | 2, and 2 shared |
+| `tests/test_vault_web.py` | 0, and 1 shared |
+| `tests/test_notes.py` | 0 |
+| `tests/test_outline.py` | 1 |
+| `ebook_processor/web/library.py` | 10, and 3 shared |
+| `ebook_processor/web/library_entry.py` | 1 |
+| `ebook_processor/store.py` | 8 |
+| `ebook_processor/conversions.py` | 1 |
+| `ebook_processor/bookfile.py` | 0, and 2 shared |
+| `ebook_processor/bookinfo.py` | 1 |
+| `ebook_processor/visible.py` | 3 |
+| `ebook_processor/errors.py` | 0 |
+| `tests/test_store.py` | 0, and 2 shared |
+| `tests/test_library_entry.py` | 0, and 2 shared |
+| `tests/test_library_of_today.py` | 1, and 2 shared |
+| `tests/test_locks.py` | 1 |
+| `tests/test_private.py` | 0, and 2 shared |
+| `tests/test_bookfile.py` | 0 |
+| `tests/test_visible_and_web.py` | 3, and 2 shared |
+| `tests/test_added_before.py` | 0, and 1 shared |
+| `tests/test_too_large.py` | 1, and 1 shared |
+| `ebook_processor/exports.py` | 5 |
+| `ebook_processor/outputs.py` | 9 |
+| `ebook_processor/sources/__init__.py` | 12 |
+| `ebook_processor/sources/chars.py` | 2 |
+| `ebook_processor/sources/clean.py` | 5 |
+| `ebook_processor/sources/fetch.py` | 4 |
+| `ebook_processor/sources/from_docx.py` | 2 |
+| `ebook_processor/sources/from_html.py` | 2, and 1 shared |
+| `ebook_processor/sources/from_markdown.py` | 1 |
+| `ebook_processor/sources/from_text.py` | 2, and 2 shared |
+| `ebook_processor/sources/language.py` | 1 |
+| `ebook_processor/sources/pack.py` | 2, and 1 shared |
+| `ebook_processor/sources/saved.py` | 1, and 1 shared |
+| `ebook_processor/sources/split.py` | 1 |
+| `tests/sources/__init__.py` (empty) | 0 |
+| `tests/sources/makers.py` | 1 |
+| `tests/sources/test_convert.py` | 1, and 9 shared |
+| `tests/sources/test_sources_web.py` | 1, and 1 shared |
+| `ebook_processor/cli.py` | 7, and 3 shared |
+| `ebook_processor/cli_library.py` | 8 |
+| `ebook_processor/cli_questions.py` | 5, and 1 shared |
+| `ebook_processor/client.py` | 3, and 1 shared |
+| `ebook_processor/run_editor.py` | 1 |
+| `tests/test_cli.py` | 0, and 3 shared |
+| `tests/test_cli_library.py` | 1, and 4 shared |
+| `tests/test_cli_parity.py` | 1 |
+| `tests/test_cli_questions.py` (lines 330 to 945 read by their tests, comments and docstrings) | 0, and 2 shared |
+| `tests/test_command_lines.py` | 1 |
+| `ebook_processor/update.py` | 8 |
+| `install.sh` | 1 |
+| `install.ps1` | 1, and 1 shared |
+| `pyproject.toml` | 3, and 1 shared |
+| `tests/test_update.py` | 1, and 1 shared |
+| `.github/workflows/tests.yml` | 6 |
+| `.github/workflows/repeated.yml` | 1 |
+| `tools/lint/eslint.config.mjs`, `tools/lint/package.json` | 0, and 1 shared |
+| `tools/measure/practice.py`, `library.py`, `edit.py` | 1 |
+| `tools/lint/package-lock.json` | not read: a lock file, with no prose |
+
+History read for the unanchored part, as section 5.2 asks: `docs/proposals/ANSWERS.md` in full; `CONSOLIDATED.md` section 6; `docs/implementation/00-START-HERE.md` in full; `REMEDIATION.md` sections 1, 2.1 to 2.4, 4, 5, 6 and 7; `REMEDIATION-2.md` sections 4 to 8; `REMEDIATION-3.md` in full; `PROGRESS.md` "Departures from the plan", "Where the plan or its sources were wrong about the code" and "Waiting for the owner"; `DEFERRED.md` in full. Other documents were searched only for the ids and phrases the entries name.

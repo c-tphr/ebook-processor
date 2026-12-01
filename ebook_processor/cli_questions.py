@@ -50,7 +50,6 @@ COMMANDS = ("questions", "question")
 KIND_WORDS = {"open": "an open question", "choice": "a multiple-choice question", "truefalse": "a true-or-false question",
               "cloze": "a fill-in-the-blank question"}
 PASSAGE_WORDS = {"section": "section", "model": "model", "model-review": "model_review", "model_review": "model_review"}
-PROMOTE_KINDS = ("keep", "rewrite", "ask")  # the saved setting promote_kind
 
 
 def at_terminal() -> bool:
@@ -943,21 +942,7 @@ def _practice_kind(args: argparse.Namespace, book: Any, shown: dict[str, Any]) -
         if args.in_practice_kind:
             note(f"{shown['id']} is {KIND_WORDS[own]}, which is one of the book's practice kinds already. It keeps its kind.")
         return False
-    if args.in_practice_kind:
-        return True
-    setting = book.saved().get("promote_kind")
-    setting = setting if setting in PROMOTE_KINDS else "keep"
-    if setting != "ask":
-        return setting == "rewrite"
-    if not at_terminal():
-        return False
-    book.release()
-    note(f"The quick check {shown['id']} is {KIND_WORDS[own]}. This book's practice questions are of these kinds: "
-         + ", ".join(qforms.NAMES[f] for f in practice) + ".")
-    answer = ask("Enter: keep its kind   r: have the model rewrite it in a practice kind >")
-    if answer is None:
-        raise editing.EditError(f"Nothing was kept: the input ended before {shown['id']} could be kept.")
-    return answer.lower().startswith("r")
+    return bool(args.in_practice_kind)
 
 
 def cmd_keep(args: argparse.Namespace) -> int:

@@ -22,7 +22,6 @@ const DEFAULTS = {
   nb_beside: true, nb_side: "left", nb_view: "scroll", nb_split: 0.5,            // notebook and its side reader
   steer_about: "", steer_style: "", steer_confirm: true,                         // what the question writers are told about you
   own_passage: "section",                                                        // the passage of a question you add yourself
-  promote_kind: "keep",                     // a quick check kept for Practice in a kind the book's practice questions do not take: keep, rewrite, ask
   keep_awake: true,                         // the computer stays awake while books are processed
 };
 const RUN_KEYS = ["density", "max_questions", "kind", "content", "rounds", "model", "checker_model", "effort", "jobs", "epubcheck", "preview", "forms", "quick_checks", "quick_check_forms"];
@@ -374,9 +373,6 @@ const DRAW = {
       el("h4", {}, "A question you add yourself"),
       row("Its passage", choice("own_passage", [["section", "The whole section"], ["pick", "I pick the paragraphs"], ["model_review", "The model picks, I confirm"], ["model", "The model picks"]]),
         "On a book's page you can write a question of your own for a section. Its passage is what is shown with the card under \u201cFrom the book\u201d. The whole section is always right but long. Picking is precise. The model can pick for you in one short call, with or without showing you its choice first. A question written on a highlight has the highlight as its passage."),
-      el("h4", {}, "A question you keep from those asked while reading"),
-      row("When its kind is not a practice kind", choice("promote_kind", [["keep", "Keep its kind"], ["rewrite", "Rewrite it"], ["ask", "Ask me each time"]]),
-        "A book can ask its quick checks in other kinds than its practice questions. When you keep such a question for Practice, it can keep its own kind, or the model can rewrite it in one of the kinds of the book's practice questions. You see the rewrite and can change it before you keep it. Ask me each time offers both ways."),
       el("h4", {}, "Before a run"),
       row("Show me how my wishes were read", choice("steer_confirm", [[true, "On"], [false, "Off"]]),
         "On: before a book or a trial chapter is processed, the model states in its own words what it will favour and how it will write, with a look at the book's chapters. You correct it, answer its questions if it has any, and confirm. One short call. Off: your words go to the question writers as they are.")];

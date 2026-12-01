@@ -174,7 +174,7 @@ Every page has a **Settings** button. It opens one window with a tab for each pa
 | --- | --- |
 | General | The colours (as the system, light, dark), keeping the computer awake, the version and where your books are kept |
 | Add a book | What the Add form and the commands start from |
-| Your questions | What the models are told about you and how you like questions; whether you are shown how your wishes were read; how a question you add yourself gets its passage; what happens to a quick check of a kind that is not a practice kind |
+| Your questions | What the models are told about you and how you like questions; whether you are shown how your wishes were read; how a question you add yourself gets its passage |
 | Reader | Typeface, size, line spacing, column width, the view a new book opens in, how many quick checks are asked, question previews, and what happens to a question you ask for on a highlight |
 | Notebook | Where **Open** shows a passage (beside the notebook or in the full reader), which side, and whether it scrolls or turns pages |
 | Practice | The numbers of the schedule, and a notice after each answer |
@@ -220,7 +220,7 @@ By default a book's questions come at the end of each section. The graduated pat
 - **A higher-order question** opens the checkpoint where the text rewards one: a question that asks you to explain, interpret, compare, apply or judge. It may draw on paragraphs before its section, which the drafter was shown; Practice shows them with the card.
 - **Help me recall**, at the checkpoint, shows a short recall prompt and returns you to the same question. With links it is the quick check that supports the question; without links it is a cue written for it. A question with neither says so.
 - **More than one defensible answer.** For such a question the reveal shows the evidence a well-supported answer accounts for, and one such answer.
-- **Keep for Practice** makes a practice question of a quick check: as it is written, as you change it, or as the model rewrites it to what you want to remember. It is a new card in Practice at once. When its kind is not one of the book's practice kinds, Settings decides: keep its kind, have it rewritten, or ask each time.
+- **Keep for Practice** makes a practice question of a quick check: as it is written, as you change it, or as the model rewrites it to what you want to remember. It is a new card in Practice at once. When its kind is not one of the book's practice kinds, it keeps its kind unless you press **Rewrite in a practice kind** (`--in-practice-kind` on the command line).
 - **In the files.** Quick checks are for the app's reader only. The other outputs hold the practice questions.
 
 Books you have already processed are not changed. To read a book with quick checks, add it again.

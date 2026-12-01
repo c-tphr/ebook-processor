@@ -97,8 +97,9 @@ def test_the_settings_come_back_as_stored(app, library):
     assert {"add_ephemeral", "add_ephemeral_forms"} <= set(stored)        # the kept library is of before the rename to quick checks
     stored = conversions.renamed(stored)[0]                               # the start converted the two names once
     shown = app.call("GET", "/api/settings").data
-    # the kept file holds two values no control of the pages has ("mixed", "balanced"): a page is not sent those
-    assert {k for k in stored if k not in shown} == {"add_kind", "add_content"}
+    # the kept file holds two values no control of the pages has ("mixed", "balanced"), and a name that is a setting
+    # no more (promote_kind): a page is not sent those
+    assert {k for k in stored if k not in shown} == {"add_kind", "add_content", "promote_kind"}
     assert {k: v for k, v in stored.items() if k in shown} == {k: shown[k] for k in shown if k in stored}
     assert {k for k in stored if k.startswith("add_")} == {
         "add_density", "add_max_questions", "add_kind", "add_content", "add_rounds", "add_model", "add_checker_model",
@@ -159,4 +160,5 @@ def test_every_file_of_the_library_is_made_the_owners_only_at_the_first_start(li
     settings = json.loads((books / "reader-settings.json").read_text(encoding="utf-8"))
     make_web_app(data=books, today=LATER, model=None)
     assert {str(p) for p in books.rglob("*") if p.is_file() and stat.S_IMODE(p.stat().st_mode) != 0o600} == set()
-    assert json.loads((books / "reader-settings.json").read_text(encoding="utf-8")) == {**conversions.renamed(settings)[0], "private": 2}
+    kept = {k: v for k, v in conversions.renamed(settings)[0].items() if k != "promote_kind"}   # a name that is a setting no more
+    assert json.loads((books / "reader-settings.json").read_text(encoding="utf-8")) == {**kept, "private": 2}

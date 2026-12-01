@@ -180,21 +180,21 @@ def test_a_command_starts_from_the_saved_settings_and_its_options_win(form, caps
 def test_the_defaults_command_shows_sets_and_takes_away(form, capsys):
     assert run("defaults", data=form) == 0
     shown = capsys.readouterr().out
-    assert "(not set; the tool's own: medium)" in shown and "promote-kind" in shown
-    assert run("defaults", "about-me=I keep a lighthouse.", "confirm-reading=off", "promote-kind=ask", "quick-checks=attention",
+    assert "(not set; the tool's own: medium)" in shown and "own-passage" in shown
+    assert run("defaults", "about-me=I keep a lighthouse.", "confirm-reading=off", "own-passage=pick", "quick-checks=attention",
                "quick-check-forms=choice,truefalse", data=form) == 0
     capsys.readouterr()
     assert run("defaults", "--json", data=form) == 0
     saved = json.loads(capsys.readouterr().out)
-    assert saved["about-me"] == "I keep a lighthouse." and saved["confirm-reading"] is False and saved["promote-kind"] == "ask"
+    assert saved["about-me"] == "I keep a lighthouse." and saved["confirm-reading"] is False and saved["own-passage"] == "pick"
     assert saved["quick-checks"] == "attention" and saved["quick-check-forms"] == "choice,truefalse"
     assert client.saved_settings(form)["steer_about"] == "I keep a lighthouse."      # the file the Add form reads too
     assert run("defaults", "about-me=", "quick-checks=", data=form) == 0
     capsys.readouterr()
     assert run("defaults", "--json", data=form) == 0
     saved = json.loads(capsys.readouterr().out)
-    assert not saved["about-me"] and not saved["quick-checks"] and saved["promote-kind"] == "ask"
-    for wrong in ("nonsense=1", "density", "max-questions=many", "promote-kind=never", "confirm-reading=perhaps", "forms=essay"):
+    assert not saved["about-me"] and not saved["quick-checks"] and saved["own-passage"] == "pick"
+    for wrong in ("nonsense=1", "density", "max-questions=many", "own-passage=never", "promote-kind=ask", "confirm-reading=perhaps", "forms=essay"):
         with pytest.raises(SystemExit) as exc:
             run("defaults", wrong, data=form)
         assert exc.value.code == 2

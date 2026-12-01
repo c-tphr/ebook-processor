@@ -260,8 +260,7 @@ def make_parser() -> argparse.ArgumentParser:
                                    "under Settings. NAME=VALUE sets one, NAME= takes it away. Names: the options of a "
                                    "run without the dashes in front (density, max-questions, forms, quick-checks, "
                                    "quick-check-forms, content, kind, rounds, model, checker-model, effort, jobs, epubcheck, "
-                                   "preview), about-me, question-style, confirm-reading (on or off), own-passage and "
-                                   "promote-kind.")
+                                   "preview), about-me, question-style, confirm-reading (on or off) and own-passage.")
     p.add_argument("set", nargs="*", metavar="NAME=VALUE")
     p.add_argument("--json", action="store_true", help="print the settings as JSON")
     add_library_options(p)

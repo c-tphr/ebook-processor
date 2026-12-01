@@ -28,7 +28,7 @@ EXIT_OK, EXIT_INPUT, EXIT_STOPPED = 0, 1, 3
 # The options of a run that the app's settings keep as what a new book starts with (``add_<name>``), and the
 # other things the settings hold that a command reads: name on the command line -> key in the settings file.
 OTHER_KEYS = {"about-me": "steer_about", "question-style": "steer_style", "confirm-reading": "steer_confirm",
-              "own-passage": "own_passage", "promote-kind": "promote_kind"}
+              "own-passage": "own_passage"}
 CHOICES = {"own-passage": ("section", "pick", "model_review", "model"), "promote-kind": ("keep", "rewrite", "ask")}
 
 

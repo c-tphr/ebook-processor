@@ -380,9 +380,8 @@ async function openEditor({ job, id, onChange }) {
 }
 
 // Keep a quick check for Practice: as it is written, as changed here, or as the model rewrites it to a wish.
-// A book can ask its quick checks in other kinds than its practice questions. For such a question the
-// setting promote_kind says what the window does: keep its kind (the default), have the model rewrite it in one of
-// the practice kinds at once, or offer both ways. The reader sees a rewrite in the form before it is kept.
+// A book can ask its quick checks in other kinds than its practice questions. For such a question the window
+// also offers a rewrite by the model in one of the practice kinds; the reader sees it in the form before it is kept.
 const KIND_WORDS = { open: "an open question", choice: "a multiple-choice question", truefalse: "a true-or-false question", cloze: "a fill-in-the-blank question" };
 const MEMBER_KEYS = ["form", "choices", "correct", "truth", "accept"];
 async function openPromoter({ job, id, onChange }) {
@@ -391,8 +390,6 @@ async function openPromoter({ job, id, onChange }) {
   try { shown = await api(base); } catch (e) { App.notice(e.message, { bad: true }); return; }
   const w = windowFor("Keep for Practice", shown.section.label);
   const practice = shown.practice_forms || [form(shown)];
-  const setting = window.AppSettings && AppSettings.values.promote_kind;
-  const how = practice.includes(form(shown)) ? "keep" : ["rewrite", "ask"].includes(setting) ? setting : "keep";
   const own = Object.fromEntries(Object.entries(shown).filter(([k]) => !MEMBER_KEYS.includes(k)));   // the question without its kind
   const kinds = practice.map((k) => (KINDS.find(([v]) => v === k) || [k, k])[1]).join(", ");
   let current = null;                   // reads the form as it is now
@@ -410,10 +407,10 @@ async function openPromoter({ job, id, onChange }) {
     };
     wish.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); rewrite(wishButton); } });
     const wishButton = el("button", { type: "button", id: "qf-rewrite", onclick: (e) => rewrite(e.currentTarget) }, "Rewrite");
-    const foreign = how !== "keep" && !practice.includes(form(q));
-    const kind = how === "keep" ? null : el("div", { class: "qf-kind", id: "qf-kind" },
+    const foreign = !practice.includes(form(q));
+    const kind = practice.includes(form(shown)) ? null : el("div", { class: "qf-kind", id: "qf-kind" },
       el("p", { class: "qf-hint" }, `This quick check is ${KIND_WORDS[form(shown)]}. This book's practice questions are of these kinds: ${kinds}.`
-        + (form(q) !== form(shown) ? ` In the form it is now ${KIND_WORDS[form(q)]}.` : how === "ask" ? " Keep it in its own kind, or have the model rewrite it in a practice kind." : "")),
+        + (form(q) !== form(shown) ? ` In the form it is now ${KIND_WORDS[form(q)]}.` : " Keep it in its own kind, or have the model rewrite it in a practice kind.")),
       el("span", { class: "qf-side" },
         foreign ? el("button", { type: "button", id: "qf-convert", onclick: (e) => convert(e.currentTarget) }, "Rewrite in a practice kind") : null,
         form(q) !== form(shown) ? el("button", { type: "button", class: "quiet", id: "qf-own", onclick: () => draw(null, "The question is back in its own kind.") }, "Back to its own kind") : null));
@@ -437,7 +434,6 @@ async function openPromoter({ job, id, onChange }) {
     else w.say(`The model could not rewrite it in a practice kind: ${(failed || "no answer").replace(/\.?$/, ".")} You can keep it in its own kind.`, true);
   }
   draw(null);
-  if (how === "rewrite") convert(w.body.querySelector("#qf-convert"));
 }
 
 async function openAdder({ job, section, onChange }) {

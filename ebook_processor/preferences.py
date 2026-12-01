@@ -54,9 +54,8 @@ TABLE: dict[str, tuple[Any, tuple[Any, ...]]] = {
     "steer_about": ("", ("text", 2000)),
     "steer_style": ("", ("text", 2000)),
     "steer_confirm": (True, ("yes or no",)),
-    # the passage of a question the reader adds, and a quick check kept in a kind the practice questions do not take
+    # the passage of a question the reader adds
     "own_passage": ("section", ("one of", ("section", "pick", "model_review", "model"))),
-    "promote_kind": ("keep", ("one of", ("keep", "rewrite", "ask"))),
     # the computer stays awake while books are processed (awake.py)
     "keep_awake": (True, ("yes or no",)),
     # the Notes area

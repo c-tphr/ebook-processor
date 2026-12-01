@@ -528,7 +528,7 @@ def test_the_add_form_has_ticks_of_their_own_for_the_quick_checks_and_a_book_kee
     road.call("PUT", "/api/settings", json={"add_quick_checks": None, "add_quick_check_forms": None})   # the form remembers the choice: put it back
 
 
-def test_a_question_of_a_kind_the_practice_questions_do_not_take_is_kept_rewritten_or_as_the_reader_chooses(page: Page, road: WebApp):
+def test_a_question_of_a_kind_the_practice_questions_do_not_take_is_kept_in_its_kind_or_rewritten(page: Page, road: WebApp):
     app = graded(road)
     page.goto(f"{app.url}/#/run/{app.id}")
     window = page.locator(".qf-dlg[open]")
@@ -537,24 +537,19 @@ def test_a_question_of_a_kind_the_practice_questions_do_not_take_is_kept_rewritt
         page.get_by_role("button", name=f"Keep {eid} for Practice").click()
         expect(window.locator("header b")).to_have_text("Keep for Practice")
 
-    def setting(button: str) -> None:                           # Settings, Your questions
-        page.evaluate("() => AppSettings.open('questions')")
-        page.locator(".stg").get_by_role("button", name=button).click()
-        page.locator(".stg header button", has_text="Close").click()
-
     def kept(eid: str, qid: str) -> dict[str, Any]:
         window.locator("#qf-save").click()
         expect(page.locator(f"[data-check='{eid}']")).to_contain_text(f"Kept for Practice as {qid}")
         return app.call("GET", f"/jobs/{app.id}/book-questions/{qid}")
 
-    # by default it keeps its kind, as before, and the window says nothing more
+    # the window offers both ways, and the question keeps its kind unless the reader asks for the rewrite
     promoter(ROAD)
-    expect(window.locator("#qf-kind")).to_have_count(0)
+    expect(window.locator("#qf-kind")).to_contain_text("Keep it in its own kind, or have the model rewrite it in a practice kind.")
     expect(window.get_by_label("Choice 1", exact=True)).to_be_visible()
     assert kept(ROAD, "c0001-p2")["form"] == "choice"
-    # rewritten: the model writes it as a practice kind at once, and the reader sees it in the form before keeping it
-    setting("Rewrite it")
+    # rewritten: the reader sees the model's question in the form before keeping it
     promoter(FORGERY)
+    window.locator("#qf-convert").click()
     expect(window.locator(".qf-note")).to_contain_text("The model rewrote it as an open question")
     expect(window.get_by_label("Choice 1", exact=True)).to_have_count(0)
     expect(window.get_by_label("Answer", exact=True)).to_be_visible()   # the fields of an open question
@@ -566,19 +561,13 @@ def test_a_question_of_a_kind_the_practice_questions_do_not_take_is_kept_rewritt
     WITHDRAW.add(GATE)
     try:
         promoter(GATE)
+        window.locator("#qf-convert").click()
         expect(window.locator(".qf-note.bad")).to_contain_text("The model could not rewrite it in a practice kind")
         expect(window.locator(".qf-note.bad")).to_contain_text("You can keep it in its own kind.")
         expect(window.get_by_label("Choice 1", exact=True)).to_be_visible()
-        window.locator("header button", has_text="Close").click()
-        # asked each time: both ways are offered, and the reader can go back to the question's own kind
-        setting("Ask me each time")
-        promoter(GATE)
-        expect(window.locator("#qf-kind")).to_contain_text("Keep it in its own kind, or have the model rewrite it in a practice kind.")
-        expect(window.get_by_label("Choice 1", exact=True)).to_be_visible()
-        window.locator("#qf-convert").click()
-        expect(window.locator(".qf-note.bad")).to_contain_text("could not rewrite it")
     finally:
         WITHDRAW.clear()
+    # and the reader can go back from a rewrite to the question's own kind
     window.locator("#qf-convert").click()
     expect(window.locator(".qf-note")).to_contain_text("The model rewrote it as an open question")
     expect(window.get_by_label("Choice 1", exact=True)).to_have_count(0)
@@ -587,4 +576,3 @@ def test_a_question_of_a_kind_the_practice_questions_do_not_take_is_kept_rewritt
     expect(window.locator("#qf-convert")).to_be_visible()
     assert kept(GATE, "c0001-p4")["form"] == "choice"
     assert set(app.web.jobs.cards(app.id)["cards"]) == {"c0001-p2", "c0001-p3", "c0001-p4"}
-    page.evaluate("() => AppSettings.set('promote_kind', null)")

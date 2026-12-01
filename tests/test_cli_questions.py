@@ -601,60 +601,34 @@ def test_a_quick_check_is_changed_in_the_editor_before_it_is_kept(make_kit, caps
 
 
 @pytest.mark.parametrize("where", WHERE)
-def test_a_question_of_another_kind_than_the_practice_kinds_is_kept_as_the_settings_say(make_kit, capsys, monkeypatch, where):
+def test_a_question_of_another_kind_than_the_practice_kinds_keeps_its_kind_unless_the_rewrite_is_asked_for(make_kit, capsys, where):
     kit = letter(make_kit, where, **GRADED_CHECKS)
     road, forgery, gate = "s0001-e1", "s0001-e2", "s0001-e3"
-    # with no setting, and with "keep", it keeps its kind
     assert kit.q("keep", road, "--as-written") == 0
     kept = kit.question("c0001-p2")
     assert kept["form"] == "choice" and len(kept["choices"]) == 4 and "rewrite it in a practice kind" not in capsys.readouterr().err
-    # "rewrite": the model rewrites it in a practice kind, and that is what is kept
-    kit.saved(promote_kind="rewrite")
-    assert kit.q("keep", forgery, "--as-written") == 0
+    # --in-practice-kind: the model rewrites it in a practice kind, and that is what is kept
+    assert kit.q("keep", forgery, "--as-written", "--in-practice-kind") == 0
     said = capsys.readouterr()
     assert "Asking the model to rewrite s0001-e2 in a practice kind ..." in said.err and "The model's rewrite of s0001-e2, as an open question:" in said.out
     made = kit.question("c0001-p3")
     assert qforms.form_of(made) == "open" and "choices" not in made and made["promoted_from"] == forgery
     # when the model cannot do it, the command says so and the question keeps its own kind
     kit.model = lambda s: Script(withdraw={gate}).backend()
-    assert kit.q("keep", gate, "--as-written") == 0
+    assert kit.q("keep", gate, "--as-written", "--in-practice-kind") == 0
     said = capsys.readouterr()
     assert "The model could not rewrite it in a practice kind: " in said.err and "could not rewrite the question that way. It keeps its own kind." in said.err
     assert kit.question("c0001-p4")["form"] == "choice"
-    # "ask": at a terminal the reader chooses; with nobody there it keeps its kind (the numbers go on: none is given twice)
-    for qid in ("c0001-p2", "c0001-p3", "c0001-p4"):
-        assert kit.q("delete", qid) == 0
+    # also together with a wish
+    assert kit.q("delete", "c0001-p4") == 0
     kit.model = lambda s: messenger.script().backend()
-    kit.saved(promote_kind="ask")
-    assert kit.q("keep", road, "--as-written") == 0 and kit.question("c0001-p5")["form"] == "choice"
-    monkeypatch.setattr(cli_questions, "at_terminal", lambda: True)
-    answers = ["r", ""]
-    monkeypatch.setattr("builtins.input", lambda *a: answers.pop(0))
-    capsys.readouterr()
-    assert kit.q("keep", forgery, "--as-written") == 0
-    said = capsys.readouterr()
-    assert ("The quick check s0001-e2 is a multiple-choice question. This book's practice questions are of these kinds: open question.\n"
-            "Enter: keep its kind   r: have the model rewrite it in a practice kind >") in said.err
-    assert qforms.form_of(kit.question("c0001-p6")) == "open"
-    assert kit.q("keep", gate, "--as-written") == 0 and kit.question("c0001-p7")["form"] == "choice" and answers == []
-    # the end of the input keeps nothing: it is not "Enter"
-    assert kit.q("delete", "c0001-p7") == 0
-    monkeypatch.setattr("builtins.input", ended)
-    capsys.readouterr()
-    with pytest.raises(editing.EditError, match="the input ended"):          # cli.main says it and exits with 1
-        kit.q("keep", gate, "--as-written")
-    assert "c0001-p8" not in kit.ids()
-    # --in-practice-kind asks for the rewrite whatever the setting says, also together with a wish
-    monkeypatch.setattr(cli_questions, "at_terminal", lambda: False)
-    kit.saved(promote_kind="keep")
     assert kit.q("keep", gate, "--in-practice-kind", "--wish", "the lie at the gate") == 0
-    made = kit.question("c0001-p8")
+    made = kit.question("c0001-p5")
     assert qforms.form_of(made) == "open" and made["answer"].endswith("(as asked: the lie at the gate)")
 
 
 def test_a_question_that_is_of_a_practice_kind_keeps_it_whatever_is_asked(make_kit, capsys):
     kit = letter(make_kit, "folder", **LETTER)
-    kit.saved(promote_kind="rewrite")
     assert kit.q("keep", "s0001-e1", "--as-written", "--in-practice-kind") == 0
     said = capsys.readouterr()
     assert "s0001-e1 is an open question, which is one of the book's practice kinds already. It keeps its kind." in said.err
@@ -881,15 +855,13 @@ def test_the_commands_reach_a_book_through_the_running_app(make_kit, capsys, tmp
     assert kit.q("check", "c0002-p2") == 0 and kit.q("restore", "c0002-p1") == 0 and kit.q("delete", "c0002-p2") == 0
     assert kit.q("rewrite", "c0002-p1", "--wish", "name the count", "--keep") == 0
     assert app.call("GET", f"/api/jobs/{kit.book}/book-questions/c0002-p1").data["answer"].endswith("(as asked: name the count)")
-    # promotion, with the app's saved setting, makes a card in the app's Practice
-    assert app.call("PUT", "/api/settings", json={"promote_kind": "rewrite"}).status == 200
+    # promotion, rewritten in a practice kind, makes a card in the app's Practice
     capsys.readouterr()
-    assert kit.q("keep", "s0001-e1", "--as-written") == 0
+    assert kit.q("keep", "s0001-e1", "--as-written", "--in-practice-kind") == 0
     assert "Kept s0001-e1 as the question c0001-p2. It is a card in Practice now.\n" in capsys.readouterr().out
     assert "form" not in app.call("GET", f"/api/jobs/{kit.book}/book-questions/c0001-p2").data
     assert app.jobs.cards(kit.book)["cards"]["c0001-p2"]["state"] == "new"
     # the editor
-    assert app.call("PUT", "/api/settings", json={"promote_kind": "keep"}).status == 200
     editor("text = text.replace('Who knows that the letter Tomas carries was forged?', 'Who knows of the forgery?')")
     assert kit.q("keep", "s0001-e2") == 0
     kept = app.call("GET", f"/api/jobs/{kit.book}/book-questions/c0001-p3").data

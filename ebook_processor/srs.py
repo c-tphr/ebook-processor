@@ -107,10 +107,6 @@ def new_card() -> dict[str, Any]:
     return {"state": "new", "interval": 0.0, "due": None, "last": None, "again": False, "reviews": []}
 
 
-def is_due(card: dict[str, Any], today: _dt.date) -> bool:
-    return card["state"] == "learned" and (card["again"] or (card["due"] or "") <= day(today))
-
-
 def waited(card: dict[str, Any], today: _dt.date) -> int:
     """Days since the card was last scheduled."""
     try:
@@ -130,15 +126,15 @@ def answer(card: dict[str, Any], remembered: bool, today: _dt.date, settings: di
             card.update(state="learned", interval=first, due=due, last=day(today), again=False)
         _log(card, at, remembered, "new" if kind == "review" else kind, text)  # Forgot: it stays new
         return card
+    if kind_of(card, today) is None:  # not due yet (met early, rereading a section), or a state unknown: nothing moves
+        _log(card, at, remembered, "early", text)
+        return card
     if card["again"]:  # re-review of a card forgotten earlier
         if remembered:
             card.update(again=False, due=due_date(today, card["interval"], settings, rng), last=day(today))
         else:  # forgotten twice: down to one day
             card.update(interval=RESET_INTERVAL, due=day(today), last=day(today))
         _log(card, at, remembered, "rereview" if kind == "review" else kind, text)
-        return card
-    if not is_due(card, today):  # met early (rereading a section): nothing moves
-        _log(card, at, remembered, "early", text)
         return card
     if remembered:  # an overdue card is credited with the time actually waited
         base = max(card["interval"], float(waited(card, today)), first)
@@ -324,6 +320,8 @@ def kind_of(card: dict[str, Any], today: _dt.date) -> str | None:
     when it is not to be shown."""
     if card["state"] == "new":
         return "later" if card["reviews"] and card["reviews"][-1]["at"][:10] == day(today) else "new"
+    if card["state"] != "learned":  # a state the app does not know (a damaged file, a later version): left alone
+        return None
     if card["again"]:
         return "again"
     if (card["due"] or "") > day(today):

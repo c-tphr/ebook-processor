@@ -61,6 +61,18 @@ def test_an_early_answer_is_logged_and_moves_nothing():
     assert card["reviews"][-1]["kind"] == "early" and srs.kind_of(card, D) is None
 
 
+def test_a_card_of_a_state_the_app_does_not_know_is_left_alone():
+    """A damaged file, or one a later version wrote, may hold another state. Such a card is not shown, and an
+    answer to it (at a checkpoint) moves nothing: before, it came back after every answer."""
+    store = {"version": 1, "taken": {}, "cards": {"a": {**learned(10, D - dt.timedelta(days=2)), "state": "suspended"},
+                                                 "b": {**learned(10, D - dt.timedelta(days=2)), "state": "suspended", "again": True}}}
+    assert srs.join_lines([("deck", srs.deck_line(store, D, {"a": 0, "b": 1}))], D, None)["line"] == []
+    for pid in "ab":
+        before = {k: v for k, v in store["cards"][pid].items() if k != "reviews"}
+        srs.answer(store["cards"][pid], True, D, S, "t", "checkpoint")
+        assert {k: v for k, v in store["cards"][pid].items() if k != "reviews"} == before
+
+
 def test_due_dates_vary_slightly_when_asked():
     import random
     days = set()

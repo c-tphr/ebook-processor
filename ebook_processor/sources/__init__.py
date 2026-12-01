@@ -269,7 +269,7 @@ def convert(name: str, data: bytes, *, url: str | None = None, folder: Path | No
     # the pictures on the web that were not fetched are not missing: the reader may ask for them
     if skipped:
         web_uses = sum(uses[a] for a in skipped)
-        counts = {**counts, "missing": max(0, counts["missing"] - web_uses), "web": web_uses}
+        counts = {**counts, "missing": counts["missing"] - web_uses, "web": web_uses}
     docs = split.split(root, final, split_how)
     if len(docs) > 1 and found is None:
         found = {"rule": "headings", "count": len(docs), "example": docs[-1].title}

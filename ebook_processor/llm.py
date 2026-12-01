@@ -667,7 +667,7 @@ class CodexBackend(_Tool):
         lines: queue.Queue[str | None] = queue.Queue()
 
         def read() -> None:
-            for line in proc.stdout or []:
+            for line in proc.stdout:
                 lines.put(line)
             lines.put(None)
 
@@ -675,7 +675,6 @@ class CodexBackend(_Tool):
         deadline = time.monotonic() + timeout
 
         def ask(request_id: int, method: str, params: dict[str, Any]) -> dict[str, Any]:
-            assert proc.stdin is not None
             proc.stdin.write(json.dumps({"id": request_id, "method": method, "params": params}) + "\n")
             proc.stdin.flush()
             while True:  # notifications come in between; the reply is the message with our id
@@ -697,7 +696,6 @@ class CodexBackend(_Tool):
         try:
             from . import __version__
             ask(0, "initialize", {"clientInfo": {"name": "ebook-processor", "title": "ebook-processor", "version": __version__}})
-            assert proc.stdin is not None
             proc.stdin.write(json.dumps({"method": "initialized"}) + "\n")
             found, cursor = [], None
             for page in range(1, 21):  # the list comes in pages
@@ -707,7 +705,7 @@ class CodexBackend(_Tool):
                 if not cursor:
                     break
         finally:
-            for close in (lambda: proc.stdin and proc.stdin.close(), proc.terminate):
+            for close in (proc.stdin.close, proc.terminate):
                 try:
                     close()
                 except OSError:

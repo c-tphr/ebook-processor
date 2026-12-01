@@ -5,8 +5,13 @@ from __future__ import annotations
 import csv
 import hashlib
 import io
+import itertools
+import json
 import re
 import secrets
+import sqlite3
+import time
+import zipfile
 from html import escape
 from pathlib import Path
 from typing import Any
@@ -236,6 +241,32 @@ ANKI_BACK = ('{{FrontSide}}\n<hr id="answer">\n<div class="a">{{Answer}}</div>\n
              '{{#Passage}}<div class="passage">{{Passage}}</div>{{/Passage}}')
 
 
+def _write_package(package: Any, path: Path) -> None:
+    """genanki's ``write_to_file``, with the deck's database made in memory and written to its file in one step.
+    genanki makes each table of its schema in a transaction of its own on a file, and leaves that file in the
+    system's temporary folder. On Windows that took more than 5 seconds at times, inside a save of a book's
+    questions (3T3)."""
+    stamp = time.time()
+    memory = sqlite3.connect(":memory:")
+    try:
+        package.write_to_db(memory.cursor(), stamp, itertools.count(int(stamp * 1000)))
+        memory.commit()
+        database = path.with_name(path.name + ".anki2")
+        target = sqlite3.connect(database)
+        try:
+            memory.backup(target)
+        finally:
+            target.close()
+    finally:
+        memory.close()
+    try:
+        with zipfile.ZipFile(path, "w") as packed:
+            packed.write(database, "collection.anki2")
+            packed.writestr("media", json.dumps({}))   # the deck has no pictures or sounds
+    finally:
+        database.unlink(missing_ok=True)
+
+
 def write_anki(doc: dict[str, Any], path: Path, cards: str = "all") -> int:
     """Write the deck; return the number of notes. Needs the ``genanki`` package."""
     import genanki
@@ -264,7 +295,7 @@ def write_anki(doc: dict[str, Any], path: Path, cards: str = "all") -> int:
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.with_name(f"{TEMPORARY}{secrets.token_hex(4)}{path.suffix}")  # through a temporary file, as every output is
     try:
-        genanki.Package(deck).write_to_file(str(tmp))
+        _write_package(genanki.Package(deck), tmp)
         private(tmp)
         put_in_place(str(tmp), path)
     finally:

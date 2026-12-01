@@ -4,6 +4,8 @@ question of the reader's own, the model's help on request, and the app's side of
 from __future__ import annotations
 
 import json
+import sqlite3
+import time
 import zipfile
 from pathlib import Path
 
@@ -276,6 +278,35 @@ def app(make_web_app):
     call = make_web_app(model=Script()).function("/api")
     call.id = call.process_fixture(density="short", forms="all")["id"]
     return call
+
+
+def test_a_saved_question_is_answered_when_each_write_to_a_database_file_is_slow(app, monkeypatch, tmp_path):
+    """3T3: a save of a book's questions builds the book's files again, the Anki deck among them. On Windows a save
+    was once not answered within 5 seconds: the report showed the thread writing the deck's database, in genanki's
+    schema, which makes each table in a transaction of its own on a file. Here each statement run on a database
+    file takes 0.2 seconds, as on a slow disk; the deck's database is made in memory and written to its file at
+    once, so the save is answered as before."""
+    connect = sqlite3.connect
+
+    def slow(database, *args, **kwargs):  # type: ignore[no-untyped-def]
+        conn = connect(database, *args, **kwargs)
+        if str(database) != ":memory:":
+            conn.set_trace_callback(lambda statement: time.sleep(0.2))
+        return conn
+    monkeypatch.setattr(sqlite3, "connect", slow)
+    started = time.monotonic()
+    status, saved = app("PUT", f"/jobs/{app.id}/book-questions/c0002-p1", json_body={"answer": "Saved on a slow disk."})
+    assert status == 200 and saved["status"] == "edited" and time.monotonic() - started < 3
+    monkeypatch.undo()
+    with zipfile.ZipFile(app.data / app.id / "fixture.anki.apkg") as deck:
+        assert set(deck.namelist()) == {"collection.anki2", "media"} and json.loads(deck.read("media")) == {}
+        (tmp_path / "c.anki2").write_bytes(deck.read("collection.anki2"))
+    db = sqlite3.connect(tmp_path / "c.anki2")
+    try:
+        assert any("Saved on a slow disk." in flds for (flds,) in db.execute("select flds from notes"))
+        assert db.execute("select count(*) from col").fetchone() == (1,)
+    finally:
+        db.close()
 
 
 def test_the_app_edits_adds_checks_and_rewrites(app):

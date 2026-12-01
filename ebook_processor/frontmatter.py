@@ -170,7 +170,7 @@ def _plain(text: str) -> bool:
         return False
     if text[0] in "!&*-?[]{}|>@`\"'#%,:" or ": " in text or " #" in text or text.endswith(":"):
         return False
-    return _scalar(text) == text and isinstance(_scalar(text), str)
+    return _scalar(text) == text
 
 
 def _quoted(text: str) -> str:

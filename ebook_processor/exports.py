@@ -41,14 +41,12 @@ def slug(text: str) -> str:
     return re.sub(r"[\W_]+", "-", text.lower()).strip("-")[:60] or "book"
 
 
-def left_out_reason(q: dict[str, Any]) -> str:
-    if q["status"] in KEPT_STATUSES and q.get("removed"):
-        return LEFT_OUT_REASONS["removed"]
-    if q["status"] == "failed" and q.get("revision_refused"):
+def left_out_reason(q: dict[str, Any], status: str) -> str:
+    if status == "failed" and q.get("revision_refused"):
         checks = q["checks"]
         return (f"It failed the check ({checks} check{'s' if checks != 1 else ''}), and its revision could not be used: "
                 f"{q['revision_refused'].rstrip('.')}.")
-    return LEFT_OUT_REASONS.get(q["status"], q["status"])
+    return LEFT_OUT_REASONS.get(status, status)
 
 
 CARD_CHOICES = ("all", "missed", "reached")
@@ -107,8 +105,8 @@ def questions_document(book: Book, state: dict[str, Any], asked: list[dict[str, 
                 "chapter_href": sd.href, "chapter": titles[sd.href],
                 **qforms.as_question(q), "form": qforms.form_of(q)}  # the form is named for an open question too
         if not kept(q):
-            left_out.append({**base, "status": "removed" if q.get("removed") and q["status"] in KEPT_STATUSES
-                             else q["status"], "reason": left_out_reason(q), "problem": q["problem"],
+            status = "removed" if q.get("removed") and q["status"] in KEPT_STATUSES else q["status"]
+            left_out.append({**base, "status": status, "reason": left_out_reason(q, status), "problem": q["problem"],
                              "failed_criteria": [c for c, ok in q["criteria"].items() if not ok],
                              "history": q["history"]})
             continue

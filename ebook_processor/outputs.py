@@ -13,7 +13,7 @@ from . import forms as qforms
 from . import highlight_questions as hq
 from . import notes as notes_mod
 from .content import one_paragraph_warnings
-from .pipeline import DRAFT_ATTEMPTS, KEPT, PipelineError, draft_bytes, kept
+from .pipeline import DRAFT_ATTEMPTS, PipelineError, draft_bytes, kept
 from .store import now, write_bytes, write_json, write_text
 from .prompts import CRITERIA_WORDS
 from .prep import epubcheck as epubcheck_mod
@@ -208,7 +208,7 @@ def make_report(state: dict[str, Any], doc: dict[str, Any], files: dict[str, str
         "left_out": len(questions) - len(kept_questions),
         "failed": sum(q["status"] == "failed" for q in questions),
         "withdrawn": sum(q["status"] == "withdrawn" for q in questions),
-        "removed": sum(bool(q.get("removed")) and q["status"] in KEPT for q in questions),
+        "removed": sum(q["status"] == "removed" for q in doc["left_out"]),
         "from_highlights": sum(q.get("origin") == "highlight" for q in doc["questions"]),
         "words_in_sections": sum(s["word_count"] for s in doc["sections"]),
         "words": state["source"]["words"],

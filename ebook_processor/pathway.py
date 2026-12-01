@@ -62,11 +62,6 @@ FORMAT = "ebook-processor-pathway"
 VERSION = 1
 
 
-def quick_checks(state: dict[str, Any]) -> list[dict[str, Any]]:
-    """The quick checks of a run. A run made before there were any has none."""
-    return state.get("quick_checks") or []
-
-
 def is_quick_check(q: dict[str, Any]) -> bool:
     return "after" in q
 
@@ -98,7 +93,7 @@ def extras(raw: Any, clean: Callable[[Any], str]) -> dict[str, Any]:
 def without_help(state: dict[str, Any], kept: Callable[[dict[str, Any]], bool]) -> list[str]:
     """The ids of kept higher-order questions that have neither a cue of their own nor a kept quick check
     that supports them: "Help me recall" would have nothing to show."""
-    supported = {pid for c in quick_checks(state) if kept(c) for pid in c.get("supports") or []}
+    supported = {pid for c in state["quick_checks"] if kept(c) for pid in c["supports"]}
     return [q["id"] for q in state["questions"]
             if kept(q) and q.get("reasoning") and not (q.get("cue") or {}).get("prompt") and q["id"] not in supported]
 

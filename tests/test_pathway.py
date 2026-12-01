@@ -205,11 +205,11 @@ def test_a_higher_order_question_with_neither_a_cue_nor_a_check_that_supports_it
     run(tmp_path, Script(), LINKED)
     state = state_of(tmp_path / "out")
     q = next(q for q in state["questions"] if kept(q) and q["reasoning"] and not q.get("cue"))
-    for c in pathway.quick_checks(state):
+    for c in state["quick_checks"]:
         c["supports"] = [i for i in c["supports"] if i != q["id"]]
         if c["section"] == q["section"]:
             c["supporting_paragraphs"] = [q["supporting_paragraphs"][0]]
-    assert any(kept(c) and c["section"] == q["section"] for c in pathway.quick_checks(state))
+    assert any(kept(c) and c["section"] == q["section"] for c in state["quick_checks"])
     made = pathway_document(state)
     helped = {qid for qid, entry in made["questions"].items() if entry.get("help") or (entry.get("cue") or {}).get("prompt")}
     unhelped = {p["id"] for p in state["questions"] if kept(p) and p["reasoning"]} - helped

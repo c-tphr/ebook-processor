@@ -311,7 +311,7 @@ def review_data(out_dir: Path) -> dict[str, Any]:
             "supporting_paragraphs": q["supporting_paragraphs"]})
     known = {q["id"]: q for q in state["questions"]}
     inside: dict[str, list[dict[str, Any]]] = {}
-    for c in pathway.quick_checks(state):  # the graduated pathway: the questions asked inside a section
+    for c in state["quick_checks"]:  # the graduated pathway: the questions asked inside a section
         promoted = c.get("promoted") if c.get("promoted") in known and kept(known[c["promoted"]]) else None
         inside.setdefault(c["section"], []).append({
             "id": c["id"], **qforms.as_question(c), "status": c["status"], "kept": kept(c), "after": c["after"],

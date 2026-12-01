@@ -53,7 +53,7 @@ def find(state: dict[str, Any], qid: str) -> dict[str, Any]:
 
 
 def find_quick_check(state: dict[str, Any], eid: Any) -> dict[str, Any]:
-    for c in pathway.quick_checks(state):
+    for c in state["quick_checks"]:
         if c["id"] == eid:
             return c
     raise EditError("There is no quick check with this id in the book.")
@@ -249,7 +249,7 @@ def delete(state: dict[str, Any], qid: str) -> dict[str, Any]:
     if not q.get("added"):
         raise EditError("Only a question you added can be deleted. Take this one out of the book instead.")
     state["questions"].remove(q)
-    for c in pathway.quick_checks(state):
+    for c in state["quick_checks"]:
         if c.get("promoted") == qid:
             c["promoted"] = None
     return q
@@ -348,7 +348,7 @@ def rewrite(backend: Backend, book: Book, state: dict[str, Any], qid: str, wish:
     of the forms of the book's practice questions (``settings.forms``), is rewritten in one of those; the model
     chooses which, and the wish may be empty. For a practice question of a book prepared for the graduated pathway
     the result also has ``accounts_for`` and ``cue``, as the rewrite needs them."""
-    check = next((c for c in pathway.quick_checks(state) if c["id"] == qid), None)
+    check = next((c for c in state["quick_checks"] if c["id"] == qid), None)
     q = check or find(state, qid)
     wish = one_line(wish)
     if convert and check is None:

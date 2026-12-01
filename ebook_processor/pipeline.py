@@ -539,7 +539,7 @@ def carried_ranges(trial: dict[str, Any], book: Book) -> dict[str, list[dict[str
                 **qforms.members(q), "carried": {k: copy.deepcopy(q[k]) for k in found}}
 
     checks: dict[str, list[dict[str, Any]]] = {}
-    for c in pathway.quick_checks(trial):
+    for c in trial["quick_checks"]:
         checks.setdefault(c["section"], []).append(c)
     for s in trial["sections"]:
         base = {k: s[k] for k in ("chapter_href", "first_paragraph", "last_paragraph")}
@@ -656,7 +656,7 @@ class Run:
 
     def every(self) -> list[dict[str, Any]]:
         """Every question of the run: the practice questions, then the quick checks."""
-        return self.state["questions"] + pathway.quick_checks(self.state)
+        return self.state["questions"] + self.state["quick_checks"]
 
     def practice(self) -> dict[str, dict[str, Any]] | None:
         """The practice questions by id, for the tasks that show a quick check with those it supports."""
@@ -927,7 +927,7 @@ class Run:
         sort_questions(state)
         if checks or "quick_checks" in state:
             position = {s["id"]: n for n, s in enumerate(state["sections"])}
-            state["quick_checks"] = sorted(pathway.quick_checks(state) + checks, key=lambda c: (
+            state["quick_checks"] = sorted(state["quick_checks"] + checks, key=lambda c: (
                 position[c["section"]], self.index.where[c["after"]][1], int(c["id"].rsplit("-e", 1)[1])))
 
     def assemble(self) -> None:
@@ -939,7 +939,7 @@ class Run:
             raise PipelineError("the assembled draft does not fit the book (a fault of this tool, not of the book):\n"
                                 + "\n".join(f"  {i}" for i in issues[:20]))
         self.save()
-        inside = len(pathway.quick_checks(self.state))
+        inside = len(self.state["quick_checks"])
         self.emit("draft", f"drafted {len(self.state['sections'])} sections and {len(self.state['questions'])} "
                            "questions" + (f", with {inside} quick check{'s' if inside != 1 else ''} inside the sections"
                                           if self.settings.pathway else ""))

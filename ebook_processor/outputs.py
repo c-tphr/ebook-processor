@@ -56,7 +56,7 @@ def pathway_document(state: dict[str, Any]) -> dict[str, Any] | None:
     ``help`` names the quick checks "Help me recall" brings back for a practice question: the kept ones that
     support it, as ``pathway.without_help`` counts them, so that a question it lists has no help here either."""
     practice = {q["id"]: q for q in state["questions"] if kept(q)}
-    checks = [c for c in pathway.quick_checks(state) if kept(c)]
+    checks = [c for c in state["quick_checks"] if kept(c)]
     questions: dict[str, dict[str, Any]] = {}
     for qid, q in practice.items():
         entry: dict[str, Any] = {k: q[k] for k in ("reasoning", "accounts_for", "cue") if q.get(k)}
@@ -190,7 +190,7 @@ def make_report(state: dict[str, Any], doc: dict[str, Any], files: dict[str, str
     sections = state["sections"]
     kept_questions = [q for q in questions if kept(q)]
     asked = {q["section"] for q in kept_questions}
-    inside = pathway.quick_checks(state)
+    inside = state["quick_checks"]
     counts = {
         "sections": len(sections),
         "checkpoints": len(asked),

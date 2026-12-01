@@ -64,7 +64,7 @@ class Study:
                 or isinstance(raw["chapter"], bool) or isinstance(raw["word"], bool):
             raise ApiError(HTTPStatus.BAD_REQUEST, "a place needs a chapter and a word")
         with self.lock:
-            state = reading.load_state(self.folder(job_id)) or reading.new_state(book.data["book"]["source_sha256"])
+            state = self.reading_state(job_id)
             try:
                 reading.place(state, book.manifest(), raw["chapter"], raw["word"])
             except ValueError as exc:

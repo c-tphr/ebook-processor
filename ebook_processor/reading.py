@@ -357,6 +357,15 @@ def _position(value: Any, need_mode: bool = True) -> dict[str, Any] | None:
 CHECK_OUTCOMES = ("done", "skipped")
 
 
+def _good_grade(g: Any) -> bool:
+    return isinstance(g, dict) and g.get("first") in ("correct", "incorrect") and isinstance(g.get("at"), str)
+
+
+def _good_attempt(a: Any) -> bool:
+    return isinstance(a, dict) and isinstance(a.get("id"), str) and isinstance(a.get("at"), str) \
+        and a.get("grade") in ("correct", "incorrect", "skipped")
+
+
 def clean_state(raw: Any, sha256: str, known: set[str], checks: set[str] | None = None) -> dict[str, Any]:
     """The state as it is stored: what the page sent, with anything malformed dropped.
 
@@ -381,11 +390,10 @@ def clean_state(raw: Any, sha256: str, known: set[str], checks: set[str] | None 
     if isinstance(raw.get("x_progress"), (int, float)) and 0 <= raw["x_progress"] <= 1:
         state["x_progress"] = round(float(raw["x_progress"]), 4)
     for pid, g in (raw.get("grades") if isinstance(raw.get("grades"), dict) else {}).items():
-        if pid in known and isinstance(g, dict) and g.get("first") in ("correct", "incorrect") and isinstance(g.get("at"), str):
+        if pid in known and _good_grade(g):
             state["grades"][pid] = {"first": g["first"], "at": g["at"][:32]}
     for a in raw.get("x_attempts") if isinstance(raw.get("x_attempts"), list) else []:
-        if isinstance(a, dict) and a.get("id") in known and a.get("grade") in ("correct", "incorrect", "skipped") \
-                and isinstance(a.get("at"), str):
+        if _good_attempt(a) and a["id"] in known:
             state["x_attempts"].append({"id": a["id"], "at": a["at"][:32], "grade": a["grade"],
                                         "text": str(a.get("text") or "")[:4000],
                                         "where": a.get("where") if a.get("where") in ("read", "review") else "read",
@@ -591,14 +599,12 @@ def load_state(folder: Path) -> dict[str, Any] | None:
 
 
 def _drop_malformed(state: dict[str, Any]) -> bool:
-    """Take out of a stored state the grades and answers of a shape the app cannot use (``clean_state`` does the
-    same at every save). True when something was taken out."""
+    """Take out of a stored state the grades and answers of a shape the app cannot use, by the rules
+    ``clean_state`` applies at every save. True when something was taken out."""
     grades = state.get("grades")
-    good = {pid: g for pid, g in grades.items() if isinstance(g, dict) and g.get("first") in ("correct", "incorrect")
-            and isinstance(g.get("at"), str)} if isinstance(grades, dict) else {}
+    good = {pid: g for pid, g in grades.items() if _good_grade(g)} if isinstance(grades, dict) else {}
     attempts = state.get("x_attempts")
-    kept = [a for a in attempts if isinstance(a, dict) and isinstance(a.get("id"), str) and isinstance(a.get("at"), str)
-            and a.get("grade") in ("correct", "incorrect", "skipped")] if isinstance(attempts, list) else []
+    kept = [a for a in attempts if _good_attempt(a)] if isinstance(attempts, list) else []
     changed = ("grades" in state and good != grades) or ("x_attempts" in state and kept != attempts)
     if "grades" in state:
         state["grades"] = good

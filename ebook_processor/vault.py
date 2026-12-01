@@ -673,8 +673,7 @@ class Vault:
 
     def brief(self, note: Note) -> dict[str, Any]:
         return {"id": note.id, "title": note.title, "kind": note.kind, "inbox": note.inbox, "untitled": note.untitled,
-                "tags": note.tags, "excerpt": note.excerpt, "created": note.created, "modified": note.modified,
-                "links": len(note.links), "backlinks": len({o.path for o, _ in self.backlinks(note)})}
+                "tags": note.tags, "excerpt": note.excerpt, "created": note.created, "modified": note.modified}
 
     def peek(self, target: str, anchor: str = "", inside: Note | None = None, full: bool = False) -> dict[str, Any]:
         """What a link leads to, for showing it without opening it. ``full`` adds ``body``: the text an embed

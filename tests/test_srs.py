@@ -229,6 +229,21 @@ def test_a_file_that_counted_answers_is_brought_over_and_finds_the_answers_it_lo
     assert not srs.take_in(store, state, S, D)
 
 
+def test_a_damaged_record_of_what_was_taken_in_moves_no_card(tmp_path):
+    """A file whose "taken" is damaged: the reader's answers, taken in before, are not applied to the cards again.
+    A card in re-review stays there."""
+    state = {"x_attempts": [_attempt("a", 0)]}
+    store = {"version": srs.VERSION, "taken": {}, "cards": {}}
+    srs.take_in(store, state, S, dt.date(2026, 11, 30))
+    srs.answer(store["cards"]["a"], True, dt.date(2026, 11, 30), S, "2026-11-30T11:00:00")   # its first review
+    srs.answer(store["cards"]["a"], False, D, S, "2026-12-01T11:00:00")                       # forgotten: re-review
+    before = json.loads(json.dumps(store["cards"]["a"]))
+    (tmp_path / srs.FILE).write_text(json.dumps({**store, "taken": "damaged"}), encoding="utf-8")
+    again = srs.load(tmp_path)
+    srs.take_in(again, state, S, D)
+    assert again["cards"]["a"] == before and list(tmp_path.glob("srs.unreadable-*"))
+
+
 def test_an_answer_overruled_after_it_was_taken_in_puts_the_card_right():
     state = {"x_attempts": [_attempt("a", 0, "incorrect", text="lighthouse"), _attempt("b", 1, "incorrect")]}
     store = srs.load(PREPARED.parent / "nowhere")

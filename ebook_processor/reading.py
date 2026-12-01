@@ -207,7 +207,7 @@ class Outline:
         self._load = load
 
     def manifest(self) -> dict[str, Any]:
-        return json.loads(self._manifest)  # a copy of its own for each caller: several add to it
+        return json.loads(self._manifest)  # a copy of its own for each caller: none can change the kept one
 
     @property
     def book(self) -> Book:

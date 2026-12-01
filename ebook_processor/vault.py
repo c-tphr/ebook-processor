@@ -44,7 +44,7 @@ from pathlib import Path
 from typing import Any, Iterator
 
 from .frontmatter import OPAQUE, Prop, clean_tags, compose, parse_props, prop, set_prop, split
-from .notetext import BLOCK_RE, FENCE_RE, LINK_RE, TAG_RE, entry_of, head_of, mask_code, unescape
+from .notetext import BLOCK_RE, LINK_RE, TAG_RE, entry_of, head_of, mask_code, unescape
 from .store import RESERVED, now, private, put_in_place
 from .errors import UserError
 
@@ -207,7 +207,7 @@ def outline(body: str, heading: str = OUTLINE) -> list[dict[str, Any]]:
     stack: list[int] = []
     masked = mask_code(body).split("\n")
     for n, line in enumerate(body.split("\n")[found[0]:found[1]], found[0]):
-        if not line.strip() or (FENCE_RE.match(line) or not masked[n].strip()):  # empty, or code
+        if not masked[n].strip():  # empty, or code
             continue
         m = ITEM_RE.match(line)
         if not m:

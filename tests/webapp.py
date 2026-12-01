@@ -16,6 +16,7 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
+from collections import deque
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Callable
@@ -91,10 +92,32 @@ class WebApp:
         self.jobs: web.Jobs = server.jobs
         self.notes_folder = data.parent / web.NOTES_FOLDER
         self._closed = False
+        self.happened: deque[tuple[float, str]] = deque(maxlen=80)   # what the server did last, for a failed test's report
+        self._note_what_happens()
         LIVE.add(self)
         # A short poll: shutdown() waits for it, and the tests close an app many times
         threading.Thread(target=server.serve_forever, kwargs={"poll_interval": 0.02}, daemon=True,
                          name=f"test-app-{self.port}").start()
+
+    def _note_what_happens(self) -> None:
+        """Note, with the time, each connection the server takes and each request it begins and ends to answer."""
+        server, happened = self.server, self.happened
+        take = server.process_request
+
+        def process_request(request: Any, client_address: Any) -> None:
+            happened.append((time.monotonic(), f"connection taken from port {client_address[1]}"))
+            take(request, client_address)
+        server.process_request = process_request
+        handler = server.RequestHandlerClass
+        answer = handler.dispatch
+
+        def dispatch(self: Any, method: str) -> None:
+            happened.append((time.monotonic(), f"took {method} {self.path} (port {self.client_address[1]})"))
+            try:
+                answer(self, method)
+            finally:
+                happened.append((time.monotonic(), f"answered {method} {self.path} (port {self.client_address[1]})"))
+        handler.dispatch = dispatch
 
     def close(self) -> None:
         if not self._closed:

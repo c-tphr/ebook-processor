@@ -99,8 +99,8 @@ def _listen(page: Page, request: pytest.FixtureRequest) -> list[str]:
     page.on("requestfinished", lambda r: waiting.pop(r, None))
 
     def gone(r: Any) -> None:
-        waiting.pop(r, None)
-        failed.append(f"{at()}  {r.method} {path(r.url)}: {r.failure}")
+        sent = waiting.pop(r, "").split(" s ", 1)[0].strip()
+        failed.append(f"{at()}  {r.method} {path(r.url)}: {r.failure} (sent at {sent} s)")
     page.on("requestfailed", gone)
     page.on("response", lambda r: answers.append(f"{at()}  {r.status} {r.request.method} {path(r.url)}"))
 

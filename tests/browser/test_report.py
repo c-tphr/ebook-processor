@@ -18,11 +18,13 @@ def test_the_report_names_a_request_the_app_holds_and_where_its_thread_waits(rea
             page.evaluate("() => { save(true); }")
         assert sent.value.method == "PUT"
         deadline = time.monotonic() + 30
-        while not any(path.endswith("/reading") for _, path, _ in list(book.web.server.answering.values())):
-            assert time.monotonic() < deadline, "the app did not take the save within 30 seconds"
+        while True:                                        # until the save's thread waits at the lock
+            report = "\n".join(the_apps(started))
+            threads = report.split("The threads of the test's process:")[1]
+            if "in save_reading" in threads and "with self.lock:" in threads:
+                break
+            assert time.monotonic() < deadline, f"the save did not come to the lock within 30 seconds:\n{report}"
             time.sleep(0.02)
-        report = "\n".join(the_apps(started))
     taken = report.split("The threads of the test's process:")[0]
     assert f"PUT /api/jobs/{book.id}/reading" in taken, report
-    threads = report.split("The threads of the test's process:")[1]
     assert "in save_reading" in threads and "with self.lock:" in threads, report   # the call and the line it waits at

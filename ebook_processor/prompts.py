@@ -530,13 +530,13 @@ def _context(sd: SpineDoc, index: int, side: str) -> str:
     return "(the document starts here)" if side == "before" else "(the document ends here)"
 
 
-def section_view(sd: SpineDoc, section: dict[str, Any], blocks: list[Block], first: int, last: int,
-                 settings: Settings, images: dict[str, list[str]] | None) -> list[str]:
-    words = sum(b.word_count for b in blocks)
+def section_view(item: dict[str, Any], settings: Settings, images: dict[str, list[str]] | None) -> list[str]:
+    """A section as a task shows it. ``item`` has ``doc``, ``section``, ``blocks``, ``first`` and ``last``."""
+    sd, section, blocks = item["doc"], item["section"], item["blocks"]
     return [
-        f"=== SECTION {section['id']}: \"{section['label']}\" ({sd.prefix} {sd.href}, {words} words) ===",
-        f"Just before it: {_context(sd, first - 1, 'before')}",
-        f"Just after it: {_context(sd, last + 1, 'after')}",
+        f"=== SECTION {section['id']}: \"{section['label']}\" ({sd.prefix} {sd.href}, {sum(b.word_count for b in blocks)} words) ===",
+        f"Just before it: {_context(sd, item['first'] - 1, 'before')}",
+        f"Just after it: {_context(sd, item['last'] + 1, 'after')}",
         "",
         render_blocks(sd, blocks, settings.content, images),
         "",
@@ -561,7 +561,7 @@ def cue_message(book: Book, items: list[dict[str, Any]], settings: Settings, ima
         parts += ["", feedback_block(feedback)]
     parts.append("")
     for item in items:
-        parts += section_view(item["doc"], item["section"], item["blocks"], item["first"], item["last"], settings, images)
+        parts += section_view(item, settings, images)
         for q in item["questions"]:
             parts += [f"QUESTION [{q['id']}]", q["prompt"], f"Its answer: {q['answer']}"]
         parts.append("")
@@ -581,8 +581,7 @@ def check_message(book: Book, items: list[dict[str, Any]], settings: Settings,
         parts += ["", feedback_block(feedback)]
     parts.append("")
     for item in items:
-        parts += section_view(item["doc"], item["section"], item["blocks"], item["first"], item["last"], settings,
-                              images)
+        parts += section_view(item, settings, images)
         parts.append(f"JUDGE THE BREAK of {item['section']['id']}: {'yes' if item['judge_break'] else 'no'}")
         if not item["questions"]:
             parts.append("QUESTIONS: none to judge in this section.")
@@ -618,8 +617,7 @@ def revise_message(book: Book, items: list[dict[str, Any]], settings: Settings,
         parts += ["", feedback_block(feedback)]
     parts.append("")
     for item in items:
-        parts += section_view(item["doc"], item["section"], item["blocks"], item["first"], item["last"], settings,
-                              images)
+        parts += section_view(item, settings, images)
         for q in item["others"]:
             parts += [f"OTHER QUESTION OF THIS SECTION (do not change or repeat it): {q['prompt']}"]
         parts += earlier_view(book, item["failed"], settings, images)
@@ -655,7 +653,7 @@ def rewrite_message(book: Book, item: dict[str, Any], settings: Settings, wish: 
                 "`cue_prompt` and `cue_answer`, as a practice question in a draft has: give them as they should be "
                 "after the change (of the earlier paragraphs only those shown with the question).")
              + (" " + note if note else ""), ""]
-    parts += section_view(item["doc"], item["section"], item["blocks"], item["first"], item["last"], settings, None)
+    parts += section_view(item, settings, None)
     parts += earlier_view(book, [q], settings, None)
     for other in item["others"]:
         parts += [f"OTHER QUESTION OF THIS SECTION (do not change or repeat it): {other['prompt']}"]
@@ -678,7 +676,7 @@ PASSAGE_SCHEMA = _obj(supporting_paragraphs=_REFS)
 
 def passage_message(book: Book, item: dict[str, Any], settings: Settings) -> str:
     return "\n".join([book_header(book, {item["doc"].index}), "",
-                      *section_view(item["doc"], item["section"], item["blocks"], item["first"], item["last"], settings, None),
+                      *section_view(item, settings, None),
                       *question_lines(item["question"], "THE READER'S QUESTION"), "",
                       "List the paragraphs the answer rests on. Reply with the JSON object only."])
 

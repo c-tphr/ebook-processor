@@ -124,12 +124,9 @@ def clean_title(raw: Any) -> str:
 def safe_title(text: str, fallback: str = "Untitled", limit: int = TITLE_MAX) -> str:
     """A title made from any text, for the names the app chooses itself. Never fails."""
     out = "".join(" " if c in FORBIDDEN or ord(c) < 32 or ord(c) == 127 else c for c in _nfc(text))
-    out = " ".join(out.split())[:limit]
-    while len(out.encode("utf-8")) > TITLE_BYTES:
-        out = out[:-1]
-    out = out.strip(" .")
+    out = " ".join(out.split())[:limit].encode("utf-8")[:TITLE_BYTES].decode("utf-8", "ignore").strip(" .")
     if not out or title_problem(out):
-        out = (out + " -").strip() if out and out.split(".")[0].strip().casefold() in RESERVED else fallback
+        out = out + " -" if out and out.split(".")[0].strip().casefold() in RESERVED else fallback
     return out
 
 

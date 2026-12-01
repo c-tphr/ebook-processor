@@ -22,7 +22,6 @@ from ..prep.epub import EpubError, load_book_bytes
 from ..store import now, safe_stem
 from . import clean as C
 from . import chars, fetch, pack, split
-from .chars import declared_in_html
 from ..errors import UserError
 
 FORMATS = {".md": "markdown", ".markdown": "markdown", ".txt": "text", ".text": "text", ".html": "html",
@@ -128,14 +127,6 @@ def fetch_page(url: str) -> Page:
     return Page(name, got.data, tidy(got.url), got.charset, now())
 
 
-def _read_text(data: bytes, declared: str | None, read_as: list[str]) -> str:
-    """The text of a file; when its encoding had to be guessed, its name is added to ``read_as``."""
-    text, guessed = chars.decoded(data, declared)
-    if guessed:
-        read_as.append(chars.encoding_name(guessed))
-    return text
-
-
 def _getter(folder: Path | None, web: bool, parts: dict[str, bytes], skipped: set[str]) -> Callable[[str], bytes | None]:
     """How the bytes of a picture are had: kept in a saved page, written into the text, beside the file, or on
     the web. An address is as ``clean`` left it: whole, when the text has an address of its own. A picture on the
@@ -212,17 +203,11 @@ def convert(name: str, data: bytes, *, url: str | None = None, folder: Path | No
         raise SourceError(f"The file is larger than {MAX_BYTES // (1024 * 1024)} MB. Text of that size is not taken.")
     found = None
     how: dict[str, bool] | None = None
-    parts: dict[str, bytes] | None = None
+    parts: dict[str, bytes] = {}
     warnings: list[str] = []
-    read_as: list[str] = []
+    read_as = None
     signs: dict[str, Any] = {}
-    if kind == "markdown":
-        from . import from_markdown
-        html, facts = from_markdown.read(_read_text(data, charset, read_as))
-    elif kind == "text":
-        from . import from_text
-        html, facts, found = from_text.read(_read_text(data, charset, read_as))
-    elif kind == "docx":
+    if kind == "docx":
         from . import from_docx
         try:
             html, facts, unknown = from_docx.read(data)
@@ -231,25 +216,33 @@ def convert(name: str, data: bytes, *, url: str | None = None, folder: Path | No
         if unknown:
             warnings.append("Some formatting of the Word file was not recognised and was kept as plain paragraphs.")
     else:
-        from . import from_html
+        page = data
         if kind == "saved":
             from . import saved
             try:
-                data_html, charset, address_saved, parts = saved.read(data)
+                page, charset, address_saved, parts = saved.read(data)
             except saved.NotSaved as exc:
                 raise SourceError(str(exc)) from exc
             url = url or address_saved
-            text = _read_text(data_html, charset or declared_in_html(data_html), read_as)
+        if kind in ("html", "saved"):
+            charset = charset or chars.declared_in_html(page)
+        text, guessed = chars.decoded(page, charset)
+        read_as = chars.encoding_name(guessed) if guessed else None
+        if kind == "markdown":
+            from . import from_markdown
+            html, facts = from_markdown.read(text)
+        elif kind == "text":
+            from . import from_text
+            html, facts, found = from_text.read(text)
         else:
-            text = _read_text(data, charset or declared_in_html(data), read_as)
-        html, facts, how, written = from_html.read(text, whole, url)
-        if written:
-            parts = {**(parts or {}), **written}
-        signs = from_html.signs(text)
-        if fetched is not None:
-            how["page"] = True  # what an address gave is a page, however plain: the reader may choose how much of it
-        if how["lost"]:
-            warnings.append("The article could not be told from the rest of the page, so the whole page was taken.")
+            from . import from_html
+            html, facts, how, written = from_html.read(text, whole, url)
+            parts = {**parts, **written}
+            signs = from_html.signs(text)
+            if fetched is not None:
+                how["page"] = True  # what an address gave is a page, however plain: the reader may choose how much of it
+            if how["lost"]:
+                warnings.append("The article could not be told from the rest of the page, so the whole page was taken.")
     said_url = facts.get("url") if isinstance(facts.get("url"), str) and facts["url"].startswith(("http://", "https://")) else None
     address = url or said_url  # what relative links and pictures are joined to
     listed = tidy(said_url or url) if (said_url or url) else None  # the address the entry goes by
@@ -276,7 +269,7 @@ def convert(name: str, data: bytes, *, url: str | None = None, folder: Path | No
         if top is not None and C.plain(extra) == C.plain(top) and not (extra.tail or "").strip():
             extra.getparent().remove(extra)
     skipped: set[str] = set()
-    getter = _getter(folder, web, parts or {}, skipped)
+    getter = _getter(folder, web, parts, skipped)
     uses = Counter(image.get("src") or "" for image in root.iter("img"))  # as missing ones are counted: by use
     files, counts = pack.pictures(root, pictures(getter) if pictures else getter)
     # the pictures on the web that were not fetched are not missing: the reader may ask for them
@@ -325,5 +318,4 @@ def convert(name: str, data: bytes, *, url: str | None = None, folder: Path | No
     site = facts.get("site") or (urllib.parse.urlsplit(listed).hostname if listed else None)
     origin = {"format": "web" if from_web else kind, "url": listed, "site": site, "published": facts.get("published"),
               "fetched": fetched, "original": Path(name.replace("\\", "/")).name, "sha256": hashlib.sha256(data).hexdigest()}
-    return Made(epub, _file_name(final), final, by, guess, words, origin, found, counts, warnings, book, how,
-                read_as[0] if read_as else None)
+    return Made(epub, _file_name(final), final, by, guess, words, origin, found, counts, warnings, book, how, read_as)

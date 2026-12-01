@@ -518,23 +518,17 @@ class Vault:
 
         When two files hold one id (a copy made by hand, "Name 1.md"), the id stays with the file that had it
         before: the one known under it until now, or else the older file. The other is a note without an id."""
-        before = {note.id: note.path for note in getattr(self, "by_id", {}).values()}
+        before = {note.id: note.path for note in self.by_id.values()}
         self.by_id, self.by_name, self._back, self._df, self._join = {}, {}, None, None, None
-        owner: dict[str, str] = {}
-
-        def own(path: str) -> str | None:
-            said = prop(self.notes[path].props, "id")
-            return said if isinstance(said, str) and ID_RE.match(said) else None
-        for path in self.notes:  # first the file each id was known by
-            if own(path) is not None and before.get(own(path)) == path:
-                owner[own(path)] = path
-        for path in sorted(self.notes, key=lambda p: (self.notes[p].stamp[0], p)):  # then the older file
-            if own(path) is not None:
-                owner.setdefault(own(path), path)
+        said = {path: prop(note.props, "id") for path, note in self.notes.items()}
+        own = {path: i for path, i in said.items() if isinstance(i, str) and ID_RE.match(i)}
+        owner = {i: path for path, i in own.items() if before.get(i) == path}  # first the file each id was known by
+        for path in sorted(own, key=lambda p: (self.notes[p].stamp[0], p)):  # then the older file
+            owner.setdefault(own[path], path)
         for path in sorted(self.notes):
             note = self.notes[path]
-            if own(path) is not None and owner[own(path)] == path:
-                note.id, note.provisional = own(path), False
+            if path in own and owner[own[path]] == path:
+                note.id, note.provisional = own[path], False
             else:  # none, or one that another file holds
                 note.id, note.provisional = "x" + hashlib.sha1(key(path).encode("utf-8")).hexdigest()[:10], True
             self.by_id[note.id] = note

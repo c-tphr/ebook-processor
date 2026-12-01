@@ -378,11 +378,6 @@ def queue(store: dict[str, Any], today: _dt.date, order: dict[str, int], new_lef
 # The line of Practice: what each deck gives, and the line across decks
 
 
-def last_answers(lines: list[tuple[str, dict[str, Any]]]) -> dict[str, dict[str, tuple[str, bool]]]:
-    """The last answer of each card, by deck, as ``deck_line`` noted it: its time, and whether it was a miss."""
-    return {deck: line.get("last", {}) for deck, line in lines}
-
-
 def deck_line(store: dict[str, Any], today: _dt.date, order: dict[str, int]) -> dict[str, Any]:
     """What one deck gives Practice today, as plain data: its counts (``counts``), how many new cards it showed
     today (``new_done``) and its cards by kind, each as ``(due, key, pid)``: ``key`` orders cards within a kind
@@ -433,7 +428,7 @@ def join_lines(lines: list[tuple[str, dict[str, Any]]], today: _dt.date, new_per
     # The card just forgotten does not come straight back while another card waits: one other card comes between,
     # so that its answer has to be recalled and is not still in view. With several forgotten cards they already
     # take turns.
-    answered = {(deck, pid): seen for deck, cards in last_answers(lines).items() for pid, seen in cards.items()}
+    answered = {(deck, pid): seen for deck, line in lines for pid, seen in line["last"].items()}
     latest = max((at for at, _ in answered.values()), default="")
     if len(line) > 1:
         at, missed = answered.get((line[0][2], line[0][3]), ("", False))

@@ -124,4 +124,5 @@ def clipped(block: Block) -> str:
     """One line of context: the block's reference and its first 60 words."""
     if block.placeholder is not None:
         return f"[{block.ref}] {block.placeholder}"
-    return f"[{block.ref}] {' '.join(block.words[:60])}{' ...' if len(block.words) > 60 else ''}"
+    shown = block.words[:60]
+    return f"[{block.ref}] {' '.join(shown)}{' ...' if len(block.words) > len(shown) else ''}"

@@ -314,7 +314,7 @@ def report_markdown(r: dict[str, Any]) -> str:
     f = r["files"]
     lines += ["## Files", ""]
     rows = [
-        (f["prepared"] or "(not built)", "For the Picco firmware and readers built for this format: invisible "
+        (f["prepared"] or "(not built)", "For the custom CrossPoint fork firmware and readers built for this format: invisible "
                                            "markers and a checkpoint data file; the text is untouched."
          + ("" if r["firmware_format_ok"] or not f["prepared"] else " **Its structure checks did not all pass; see below.**")),
         (f["visible"], "For any other reading app: each question on its own page, its answer on the next."),

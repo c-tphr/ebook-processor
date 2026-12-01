@@ -505,6 +505,20 @@ def test_a_rebuild_of_a_run_stopped_while_drafting_says_so_and_how_to_go_on(tmp_
     assert sorted(p.name for p in out.iterdir()) == ["work"] and not (out / "work" / "draft.json").exists()
 
 
+def test_the_firmware_has_one_name_wherever_a_person_reads_it(tmp_path):
+    from tests.paths import REPO
+
+    run(tmp_path)
+    name = "custom CrossPoint fork firmware"
+    assert f"For the {name} and readers built for this format" in (tmp_path / "out" / "fixture.report.md").read_text(encoding="utf-8")
+    assert (REPO / "ebook_processor" / "web" / "static" / "index.html").read_text(encoding="utf-8").count(f"Book for the {name}") == 2
+    assert f"for the {name}." in (REPO / "docs" / "MANUAL.md").read_text(encoding="utf-8")
+    read = [*REPO.glob("*.md"), *(REPO / "docs").glob("*.md"), *(REPO / "ebook_processor").glob("*.py"),
+            *(REPO / "ebook_processor" / "web").rglob("*.py"), *(REPO / "ebook_processor" / "web" / "static").glob("*.html"),
+            *(REPO / "ebook_processor" / "web" / "static").glob("*.js")]
+    assert [p.name for p in read if "Picco" in p.read_text(encoding="utf-8") or "firmware of eink-learner-aid" in p.read_text(encoding="utf-8")] == []
+
+
 def test_without_genanki_the_build_stops_and_is_not_reported_as_made(tmp_path, monkeypatch):
     """genanki is one of the tool's dependencies: an install without it is broken, and no report says otherwise."""
     import sys

@@ -379,7 +379,7 @@ const STATUS_LAB = { queued: "lab", running: "lab blue", done: "lab inv", failed
 const STAGES = [["draft", "Draft"], ["check", "Check"], ["revise", "Revise"], ["build", "Build"]];
 const FILES = [
   ["visible", "Book with visible checkpoints", "For any reading app: each question on its own page, its answer on the next."],
-  ["prepared", "Book for the Picco firmware", "Invisible markers and a checkpoint data file. The text is untouched."],
+  ["prepared", "Book for the custom CrossPoint fork firmware", "Invisible markers and a checkpoint data file. The text is untouched."],
   ["anki", "Anki deck", "One card per question, with the supporting passage on the back."],
   ["tsv", "Cards as text", "Tab-separated, for other spaced-repetition apps."],
   ["questions", "Questions as data", "Structured JSON: sections, questions, answers, passages, check results."],
@@ -1632,7 +1632,7 @@ async function showRun(id) {
       h("div", { class: "stats" }, [[c.questions, "Questions"], [c.checkpoints, "Checkpoints"], [c.sections, "Sections"]].map(([n, t]) =>
         h("div", { class: "stat" }, h("b", {}, fmt(n || 0)), h("span", { class: "m" }, t)))),
       band("This book", h("p", { class: "lede" }, "Added as a prepared book. It can be read with its checkpoints. Taking questions out and the Anki deck need a run made in this app from the original EPUB."),
-        h("div", { class: "files" }, h("div", { class: "file" }, h("b", {}, "Book for the Picco firmware"), h("small", {}, "The file you added."),
+        h("div", { class: "files" }, h("div", { class: "file" }, h("b", {}, "Book for the custom CrossPoint fork firmware"), h("small", {}, "The file you added."),
           h("a", { class: "btn", href: `/api/jobs/${id}/files/${encodeURIComponent(name)}`, download: name }, "Download")))),
       wantsBand());
   }

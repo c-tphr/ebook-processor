@@ -187,7 +187,7 @@ Inside the app, a book's lock (`Jobs.booked(id)`) is taken first, the library's 
 - `pipeline.Run` keeps everything in `work/state.json`. A state of another format or version is refused.
 - `outputs.build_outputs` writes every file from the state and can be run again at will. A rebuild, an edit of a question and a change of the reader's wishes all end in it.
 - `runner` is the one place where the commands and the app run a book, try a chapter, rebuild, and change a finished run. `runner.change_run` refuses a change that the e-reader's format cannot hold.
-- The engine builds the prepared EPUB and validates it against the original. The format (`rsvp/checkpoints.json` and the `rsvp-<section>-start` and `-end` markers) is the one eink-learner-aid's firmware reads. A member whose name starts with `x_` is the tool's own; a firmware ignores it.
+- The engine builds the prepared EPUB and validates it against the original. The format (`rsvp/checkpoints.json` and the `rsvp-<section>-start` and `-end` markers) is the one the custom CrossPoint fork firmware reads. A member whose name starts with `x_` is the tool's own; a firmware ignores it.
 
 ### The model
 

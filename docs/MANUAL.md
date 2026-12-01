@@ -30,7 +30,7 @@ For `Book.epub`, the book's folder in your library (or the folder you name with 
 | File | What it is |
 | --- | --- |
 | `Book.checkpoints.epub` | The book with visible checkpoints, for any reading app. After each section comes a page with one question; turn the page for its answer |
-| `Book.prepared.epub` | The e-reader edition, for the firmware of eink-learner-aid. The text is not changed: the file gains invisible markers and a data file, `rsvp/checkpoints.json`. An ordinary reading app shows the plain book |
+| `Book.prepared.epub` | The e-reader edition, for the custom CrossPoint fork firmware. The text is not changed: the file gains invisible markers and a data file, `rsvp/checkpoints.json`. An ordinary reading app shows the plain book |
 | `Book.questions.json` | Every question with its answer, chapter, section, supporting passage and the checker's verdict. Its schema is `ebook_processor/schema/questions.schema.json` |
 | `Book.anki.apkg` | An Anki deck, `Books::<Title>`. Front: the question, with the book and the chapter. Back: the answer, the section and the supporting passage |
 | `Book.cards.tsv` | The same cards as tab-separated text with a header row (`id`, `question`, `answer`, `book`, `chapter`, `section`, `passage`, `tags`), for other spaced-repetition apps |

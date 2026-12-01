@@ -16,6 +16,8 @@
                                   what was done. `options`: `label` and `action` (a button), `bad` (a refusal or a
                                   failure), `at` (its place: a notice replaces the one of the same place, so two of
                                   different places may stand at once), `ms` (how long it stays).
+     App.leaving()                whether the page is being left: a request that fails then was cut off with the
+                                  page, not refused by the app.
 
    Loaded first by both pages. Each script takes what it needs under its own short names (h or el; api or call). */
 "use strict";
@@ -82,5 +84,5 @@ window.App = (() => {
     return box;
   }
   const put = (el, ...kids) => el.replaceChildren(...kids.flat(Infinity).filter((k) => k != null && k !== false));
-  return { h, api, put, notice };
+  return { h, api, put, notice, leaving: () => leaving };
 })();

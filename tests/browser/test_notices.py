@@ -9,9 +9,12 @@ import time
 from http import HTTPStatus
 
 import pytest
+from playwright.sync_api import Error as PlaywrightError
 from playwright.sync_api import Page, Route, expect
 
-from tests.browser.helpers import SELECT, App, Reader, highlight, side
+from tests.browser.helpers import READY, SELECT, App, Reader, highlight, side
+
+UNSENT = "() => sessionStorage.getItem('ep-unsent-settings')"   # the changes of settings whose save has no answer yet
 
 
 def test_a_refused_change_in_the_reader_is_said_in_a_notice(reader: Reader):
@@ -46,6 +49,43 @@ def test_a_setting_the_app_does_not_keep_is_said_and_taken_back(page: Page, book
     expect(page.locator(".toast[role=alert]")).to_contain_text("The setting was not saved")
     assert page.evaluate("() => AppSettings.values.nb_beside") == before
     assert book.call("GET", "/settings").get("nb_beside", before) == before
+    assert page.evaluate(UNSENT) is None                                 # and is not sent again by the next page
+
+
+def test_a_setting_whose_save_was_cut_off_with_the_page_is_sent_again_by_the_next_page(page: Page, book: App):
+    """Experiment run 2 (Firefox on Windows): the page was made anew before the app had taken the save of a setting,
+    the browser cut the save off, and the new page showed the old value. Here the save waits in the browser (held by
+    the test) while the page is left, and never reaches the app. The page that follows in the tab shows the change
+    and sends it again."""
+    page.goto(f"{book.url}/read/{book.id}?go=2:0")
+    page.wait_for_function(READY)
+    held: list[Route] = []
+    page.route("**/api/settings", lambda route: held.append(route) if route.request.method == "PUT" and not held else route.continue_())
+    page.evaluate("() => { AppSettings.set('read_checks', 'off'); }")
+    for _ in range(100):
+        if held:
+            break
+        page.wait_for_timeout(20)
+    assert held, "the save was not sent"
+    with page.expect_response(lambda r: r.request.method == "PUT" and r.url.endswith("/api/settings"), timeout=10000):
+        page.goto(f"{book.url}/#/")
+        try:
+            held[0].abort()            # a save that outlives the page (keepalive) is cut off here; WebKit did it already
+        except PlaywrightError:
+            pass
+    page.wait_for_function("() => AppSettings.values.read_checks === 'off'")
+    assert book.call("GET", "/settings").get("read_checks") == "off"
+    page.wait_for_function(f"() => ({UNSENT})() === null")              # answered: nothing is left to send again
+
+
+def test_the_save_of_a_setting_outlives_its_page(page: Page, book: App):
+    """A tab that is closed has no next page: the save is sent as one the browser finishes after the page is gone."""
+    page.add_init_script("""(() => { const real = window.fetch; window.sent = [];
+      window.fetch = (url, options = {}) => { window.sent.push([options.method || "GET", String(url), options.keepalive === true]); return real(url, options); }; })()""")
+    page.goto(f"{book.url}/#/")
+    page.wait_for_function("() => AppSettings.values.theme !== undefined")
+    page.evaluate("() => AppSettings.set('read_checks', 'fewer')")
+    assert ["PUT", "/api/settings", True] in page.evaluate("() => window.sent")
 
 
 def test_a_full_disk_is_said_as_such_and_not_as_a_lost_app(page: Page, book: App):

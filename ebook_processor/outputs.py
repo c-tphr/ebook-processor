@@ -129,7 +129,7 @@ def build_outputs(book: Book, original: bytes, state: dict[str, Any], out_dir: P
             ours = dataclasses.replace(prepared.book, source_name=name)
             outcome = validate_bytes(original, state["source"]["file"], prepared.data, name, draft_raw, "draft.json",
                                      epubcheck=None if epubcheck else _no_epubcheck, created=now(),
-                                     original_book=book if book.source_name == state["source"]["file"] else None,
+                                     original_book=dataclasses.replace(book, source_name=state["source"]["file"]),
                                      prepared_book=ours)
             write_json(work / "validation.json", outcome.result)
             checks = outcome.result["checks"]

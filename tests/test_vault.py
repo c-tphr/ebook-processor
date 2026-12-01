@@ -272,7 +272,7 @@ def test_rename_moves_the_file_and_rewrites_every_link(vault):
     assert out["path"] == "A thought.md" and not out["inbox"] and out["kind"] == "quick"
     assert "About [[A thought]]." in vault.get(linker["id"]).body
     dropped = drop(vault, "Inbox/from outside.md", "text")
-    moved = vault.rename(vault.listing(inbox=True)[0]["id"], "From outside, titled")
+    moved = vault.rename(next(r["id"] for r in vault.listing() if r["inbox"]), "From outside, titled")
     assert not dropped.exists() and moved["path"] == "From outside, titled.md" and moved["id"].startswith("n")
 
 

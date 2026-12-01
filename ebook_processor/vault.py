@@ -860,12 +860,10 @@ class Vault:
         return {**self.brief(note), "path": note.path, "body": note.body, "props": props, "token": note.token,
                 "headings": note.headings, "backlinks": back, "links": links}
 
-    def listing(self, kind: str | None = None, tag: str | None = None, inbox: bool | None = None) -> list[dict[str, Any]]:
+    def listing(self, kind: str | None = None) -> list[dict[str, Any]]:
         self.refresh()
         with self.lock:
-            rows = [n for n in self.notes.values()
-                    if (kind is None or n.kind == kind) and (inbox is None or n.inbox == inbox)
-                    and (tag is None or key(tag) in {key(t) for t in n.tags})]
+            rows = [n for n in self.notes.values() if kind is None or n.kind == kind]
             return [self.brief(n) for n in sorted(rows, key=lambda n: n.modified, reverse=True)]
 
     def tags(self) -> list[dict[str, Any]]:

@@ -355,6 +355,8 @@ def _anchors(root: Any) -> None:
             el.set("id", wanted[anchor])
         else:
             del el.attrib["id"]
+            if el.tag == "a" and el.get("href") is None:  # an anchor that nothing points to
+                el.drop_tag()
     for link in list(root.iter("a")):
         href = link.get("href") or ""
         if not href.startswith("#"):
@@ -366,9 +368,6 @@ def _anchors(root: Any) -> None:
             del link.attrib["href"]
             if not link.get("id"):
                 link.drop_tag()
-    for el in list(root.iter("a")):  # an empty anchor that nothing points to any more
-        if not el.get("href") and not el.get("id"):
-            el.drop_tag()
 
 
 def _tidy(root: Any) -> None:

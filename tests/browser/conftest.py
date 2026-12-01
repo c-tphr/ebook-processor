@@ -6,7 +6,8 @@ put back to "never opened": no place, no grades, no highlights, no cards, defaul
 
 A test that fails has what its page said added to its report, which CI prints in the job's log: the page's console
 lines and script errors, the requests that failed, the last 20 answers of the app with their status and path, and
-the requests not answered yet.
+the requests not answered yet. The report also says what the app was doing at the failure (3T3): the requests each
+running app has taken and not answered yet, and the stack of every thread of the test's process, where the apps run.
 """
 
 from __future__ import annotations
@@ -20,7 +21,7 @@ import pytest
 from playwright.sync_api import Error as PlaywrightError
 from playwright.sync_api import Page
 
-from tests.browser.helpers import App, Reader, start_app
+from tests.browser.helpers import App, Reader, start_app, the_apps
 
 
 @pytest.fixture(scope="session")
@@ -98,7 +99,8 @@ def _listen(page: Page, request: pytest.FixtureRequest) -> list[str]:
     def told() -> str:
         return "\n".join(["The page's console:", *(console or ["  (nothing)"]), "Requests that failed:",
                           *(failed or ["  (none)"]), "The last answers of the app:", *(answers or ["  (none)"]),
-                          "Requests not answered yet, since:", *(list(waiting.values()) or ["  (none)"])])
+                          "Requests not answered yet, since:", *(list(waiting.values()) or ["  (none)"]),
+                          *the_apps(started)])
     request.node.stash[TOLD] = told
     return unreadable
 

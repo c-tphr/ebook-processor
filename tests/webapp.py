@@ -74,6 +74,9 @@ class Reply:
         return self.raw.decode()
 
 
+LIVE: set["WebApp"] = set()            # the apps running now, for the report of a failed browser test
+
+
 class WebApp:
     """One running app with a library of its own.
 
@@ -88,6 +91,7 @@ class WebApp:
         self.jobs: web.Jobs = server.jobs
         self.notes_folder = data.parent / web.NOTES_FOLDER
         self._closed = False
+        LIVE.add(self)
         # A short poll: shutdown() waits for it, and the tests close an app many times
         threading.Thread(target=server.serve_forever, kwargs={"poll_interval": 0.02}, daemon=True,
                          name=f"test-app-{self.port}").start()
@@ -95,6 +99,7 @@ class WebApp:
     def close(self) -> None:
         if not self._closed:
             self._closed = True
+            LIVE.discard(self)
             self.server.shutdown()
             self.server.server_close()
             from ebook_processor import running

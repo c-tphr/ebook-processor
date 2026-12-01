@@ -3,11 +3,16 @@ steps several files take. The fixtures are in ``conftest.py``."""
 
 from __future__ import annotations
 
+import sys
+import threading
+import time
+import traceback
 from pathlib import Path
 from typing import Any
 
 from playwright.sync_api import Page
 
+from tests import webapp
 from tests.scripted import Script
 from tests.webapp import WebApp, start_web_app
 
@@ -170,3 +175,19 @@ def next_checkpoint(reader: Reader) -> dict:
     reader.dismiss_offer()
     reader.read_to_checkpoint()
     return reader.page.evaluate(ASKED)
+
+
+def the_apps(started: float) -> list[str]:
+    """What the apps of the test's process were doing: the requests each has taken and not answered (``AppServer.
+    answering``), with the time each came from the test's start, and the stack of every thread."""
+    now = time.monotonic()
+    names = {t.ident: t.name for t in threading.enumerate()}
+    lines = ["Requests the app has taken and not answered yet (came at, from the test's start; thread):"]
+    taken = [(came, method, path, names.get(ident, ident)) for app in list(webapp.LIVE)
+             for ident, (method, path, came) in list(app.server.answering.items())]
+    lines += [f"{came - started:7.2f} s  {method} {path}  ({now - came:.2f} s ago; {name})" for came, method, path, name in sorted(taken)] or ["  (none)"]
+    lines.append("The threads of the test's process:")
+    for ident, frame in sys._current_frames().items():
+        lines.append(f"  {names.get(ident, ident)}:")
+        lines += ["    " + line for entry in traceback.format_stack(frame)[-12:] for line in entry.rstrip().splitlines()]
+    return lines

@@ -1203,13 +1203,11 @@ class Vault:
                 rel = f"{folder}/{note.path.rsplit('/', 1)[-1]}"
                 if (self.root / rel).exists():
                     rel = self._free(folder, safe_title(title, "Article"))
-                self._inside(rel).parent.mkdir(parents=True, exist_ok=True)
                 self._move(self._inside(note.path), self._inside(rel))
                 self.refresh(force=True)
                 note = self.book(book_id)
             rel = note.path if note is not None else self._free(folder, safe_title(title, "Book" if kind == "book" else "Article"))
             path = self._inside(rel)
-            path.parent.mkdir(parents=True, exist_ok=True)
             if not path.is_file() or path.read_bytes().decode("utf-8", errors="replace") != text:
                 self._write(path, text)
                 self._reread(rel)

@@ -78,7 +78,7 @@ def test_the_reader_beside_the_notebook_keeps_the_word_it_was_opened_at_and_sent
     word = middle(long_text)
     fresh(long_text, nb_view=view)
     page.goto(f"{long_text.url}/#/notebook/{long_text.id}")
-    page.wait_for_function("() => typeof sideOpen === 'function'")
+    page.locator(".nb").wait_for()     # the page's own start closes a reader beside it: it is over once the notebook is drawn
     page.evaluate("([id, w]) => sideOpen(id, 1, w)", [long_text.id, word])
     frame = side(page)
     assert frame.evaluate("() => [PANE, mode, pos.word]") == [True, view, word]

@@ -24,22 +24,19 @@ def decoded(data: bytes, declared: str | None = None) -> tuple[str, str | None]:
             return data.decode(name), None
         except (LookupError, UnicodeError):  # a name Python does not know, or one it refuses ('undefined')
             pass
-    try:
-        from charset_normalizer import from_bytes
-        found = from_bytes(data)
-        best = found.best()  # the detector's best answer: always preferring Windows-1252 garbled Czech or Turkish
-        western = next((m for m in found if m.encoding == "cp1252"), None)
-        if best is not None and western is not None and best.encoding != "cp1252":
-            # Windows-1252 still wins when the two readings differ in a few letters only (a French "é" here and
-            # there), where the detector's guess is often a Baltic or Central European page
-            one, two = str(best), str(western)
-            letters = sum(c.isalpha() for c in two) or 1
-            if len(one) == len(two) and sum(a != b for a, b in zip(one, two)) / letters < 0.02:
-                best = western
-        if best is not None:
-            return str(best), best.encoding
-    except Exception:  # noqa: BLE001 - a guess that fails must not stop the reading
-        pass
+    from charset_normalizer import from_bytes
+    found = from_bytes(data)
+    best = found.best()  # the detector's answer: Windows-1252 for every guess garbles Czech and Turkish text
+    western = next((m for m in found if m.encoding == "cp1252"), None)
+    if best is not None and western is not None and best.encoding != "cp1252":
+        # Windows-1252 still wins when the two readings differ in a few letters only (a French "é" here and
+        # there), where the detector's guess is often a Baltic or Central European page
+        one, two = str(best), str(western)
+        letters = sum(c.isalpha() for c in two) or 1
+        if len(one) == len(two) and sum(a != b for a, b in zip(one, two)) / letters < 0.02:
+            best = western
+    if best is not None:
+        return str(best), best.encoding
     return data.decode("cp1252", errors="replace"), "cp1252"
 
 

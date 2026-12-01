@@ -288,3 +288,10 @@ Texts kept in `prompts.py` (the instruction files are further down):
 | AU-prompts-013 | `prompts.py` `draft_message` (lines 526-529) | A part that stops inside a long document: "end your last range at the last natural boundary you are sure of, in the second half of this text, and leave out what follows it" | Rule of the windows of a long document (see AU-runs for `pipeline.py`). Origin not found | sound; clean | [ ] valid [ ] not valid [ ] simplify |
 
 ## Area: tests
+
+## Comments found untrue (no entry; for the rewrite of the comments)
+
+These comments do not state an assumption or a decision, so they get no entry, but they are not true of the code now. They are listed so that the rewrite of section 6 of the brief does not keep them.
+
+- `ebook_processor/running.py` line 16: "`client.py` and `update.py` use these and keep their old names for them." R20 of REM1 removed the old names (PROGRESS line 110); `client.py` and `update.py` say `running.` now.
+- `ebook_processor/awake.py` line 3: "`hold()` when a run takes its turn". `web/runs.py` `Runs._work` holds from the moment the book is in line (its own comment, lines 527-528).

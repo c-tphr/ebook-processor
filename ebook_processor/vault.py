@@ -1017,7 +1017,7 @@ class Vault:
             merged = self._stamp_props(note, self._merge(note, props))
             text = compose(merged, new_body)
             was = note.id
-            if text != compose(note.props, note.body) or note.provisional:
+            if text != compose(note.props, note.body):
                 self._write(self._inside(note.path), text)
                 self._reread(note.path)
             note = self.notes[note.path]

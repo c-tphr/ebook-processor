@@ -236,6 +236,36 @@ def _paragraph(group: list[Any]) -> Any:
     return p
 
 
+def _contents(el: Any) -> list[Any]:
+    """Take out what ``el`` holds: its texts and its children, in their order."""
+    items: list[Any] = [el.text or ""]
+    for k in list(el):
+        items += [k, k.tail or ""]
+        k.tail = None
+        el.remove(k)
+    el.text = None
+    return items
+
+
+def _grouped(items: list[Any], strip: bool) -> list[Any]:
+    """The blocks among ``items``, and the texts and inline elements between them as paragraphs (``strip``:
+    without the space a paragraph opens with)."""
+    out: list[Any] = []
+    group: list[Any] = []
+    for item in items + [None]:
+        if item is None or (not isinstance(item, str) and item.tag in BLOCK):
+            if any(not isinstance(x, str) or x.strip() for x in group):
+                out.append(_paragraph(group))
+                if strip:
+                    out[-1].text = (out[-1].text or "").lstrip() or None
+            group = []
+            if item is not None:
+                out.append(item)
+        else:
+            group.append(item)
+    return out
+
+
 def _breaks(root: Any) -> None:
     """Two line breaks in a row mean a new paragraph in pages written without ``p``."""
 
@@ -246,12 +276,7 @@ def _breaks(root: Any) -> None:
         kids = list(el)
         if not any(a.tag == "br" and b.tag == "br" and not (a.tail or "").strip() for a, b in zip(kids, kids[1:])):
             continue
-        items: list[Any] = [el.text or ""]
-        for k in kids:
-            items += [k, k.tail or ""]
-            k.tail = None
-            el.remove(k)
-        el.text = None
+        items = _contents(el)
         runs: list[list[Any]] = [[]]
         i = 0
         while i < len(items):
@@ -265,18 +290,7 @@ def _breaks(root: Any) -> None:
             else:
                 runs[-1].append(items[i])
                 i += 1
-        made: list[Any] = []
-        for run in runs:
-            group: list[Any] = []
-            for item in run + [None]:
-                if item is None or (not isinstance(item, str) and item.tag in BLOCK):
-                    if any(not isinstance(x, str) or x.strip() for x in group):
-                        made.append(_paragraph(group))
-                    group = []
-                    if item is not None:
-                        made.append(item)
-                else:
-                    group.append(item)
+        made = [block for run in runs for block in _grouped(run, strip=False)]
         parent = el.getparent()
         if el.tag == "p" and el is not root and parent is not None:
             at, tail = parent.index(el), el.tail
@@ -386,24 +400,8 @@ def _tidy(root: Any) -> None:
 
 def loose(root: Any) -> None:
     """Words and inline markup that stand loose between the blocks of the body go into paragraphs."""
-    items: list[Any] = [root.text or ""]
-    for k in list(root):
-        items += [k, k.tail or ""]
-        k.tail = None
-        root.remove(k)
-    root.text = None
-    group: list[Any] = []
-    for item in items + [None]:
-        if item is None or (not isinstance(item, str) and item.tag in BLOCK):
-            if any(not isinstance(x, str) or x.strip() for x in group):
-                p = _paragraph(group)
-                root.append(p)
-                p.text = (p.text or "").lstrip() or None
-            group = []
-            if item is not None:
-                root.append(item)
-        else:
-            group.append(item)
+    for block in _grouped(_contents(root), strip=True):
+        root.append(block)
 
 
 def clean(html: str, base: str | None = None) -> Any:

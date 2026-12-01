@@ -19,6 +19,7 @@ Line numbers are those of commit `211abd0`. Each entry has a line for the owner'
 | `ebook_processor/web/static/notes.js` | 1 to 778 (all) | AU-notes-page-008, 010, 011, 015 to 019 |
 | `ebook_processor/web/static/forms.js` | 1 to 539 (all) | AU-forms-page-001 to 006 |
 | `ebook_processor/web/static/reader.html` | 1 to 1689 (all) | AU-reader-001 to 025 |
+| `ebook_processor/web/static/index.html` | 1 to 1829 (all) | AU-app-page-006 to 032 |
 
 ## Entries
 
@@ -406,4 +407,98 @@ Line numbers are those of commit `211abd0`. Each entry has a line for the owner'
 | AU-reader-023 | `reader.html` lines 1652 to 1657: the questions being written are asked for after the highlights | "One finished between the two requests is in this second answer only, so its list is always the one that is kept." | A fault mended (the same as AU-notes-page-012). Agent's own | Sound, clean | [ ] keep [ ] not valid [ ] simplify |
 | AU-reader-024 | `reader.html` lines 1217 to 1224, `keepNote()`: a note typed in the highlight panel is saved before "Make a question" | "a note typed here is saved before the panel changes; a refusal keeps it open" | Plan or reviewer, never put to the owner: E1 (K102, "the reader's highlight panel saves the note before "Make a question"") | Sound, clean | [ ] keep [ ] not valid [ ] simplify |
 | AU-reader-025 | `reader.html` lines 1505 to 1507, `contents()`: the keyboard goes to the current row; Space no longer turns the page while the contents are open | "Space, while the contents are open, no longer turns the page: the row has it, as a button has it." | Plan or reviewer, never put to the owner: E2 (K104 with the red team's change) | Sound, clean | [ ] keep [ ] not valid [ ] simplify |
+
+### The library page, the Add form, Practice and the book's page (`app-page`, continued)
+
+These are in `ebook_processor/web/static/index.html`.
+
+### AU-app-page-006: The library's filter, order and the time under a repeated title
+
+- **Where:** `index.html`, `showLibrary()` lines 811 to 827 (filter, order, `sift`), 881 to 889 (when the controls show, the order), 906 to 909 (`added()`), and `runRow()` line 920 (`data-find` holds the title and the author) and line 921 (the time under a repeated title).
+- **The comment said:** "A filter by title or author (shown for more than eight entries) and an order, kept in this browser." and ""29 November, 09:16" in the local time: under a title the library holds more than once, it tells the entries apart."
+- **Kind:** decision of the owner, with a default of the plan.
+- **Origin:** Owner accepted a recommendation: `ANSWERS.md` Q22, "Build three: a filter by title; the time of adding under a title that occurs more than once; a choice of order (added, last read, title)". The threshold: Plan or reviewer, never put to the owner (`E-pages-speed-tidiness-rename.md` section 4, open point 3: "E6, when the filter shows. From nine entries on. The other choice: always." The plan's rule was "Build the default. Do not wait.").
+- **What the code does for it:** the three things the owner chose, plus: the filter row is hidden for eight entries or fewer, and the order label for fewer than two; the filter also matches the author; Escape clears it; the order is kept in `localStorage`.
+- **Is it true?** The three parts follow the words. Beyond the words: the threshold of eight, which the owner was never asked; and the author, which the owner's words ("a filter by title") do not name, though the example of option (a) in `CONSOLIDATED.md` ("you type "Paine"") suggests it. A book's entry has no author (`runRow` line 919), so the author matches only for articles.
+- **Soundness:** sound.
+- **Cleanness:** clean. The threshold adds two conditions, and a rule a user must learn (the filter appears only later).
+- **A simpler form:** show the filter always, as the plan's other choice says. Two lines go. Size: small.
+- **Owner:** [ ] valid, keep  [ ] not valid  [ ] valid, but simplify  Note:
+
+### AU-app-page-007: "Fetch the pictures from the web" is a tick, off for every file
+
+- **Where:** `index.html`, `showAdd()`: `webPictures` (line 552), its reset on each new look (line 654), the tick and its hint (lines 525 to 528), and `submit()` (lines 763 to 764).
+- **The comment said:** "pictures on the web are fetched only when asked: opening a file must not tell its author (off for each file)" and "unticked for every file that is looked at".
+- **Kind:** decision of the owner.
+- **Origin:** Owner, in their own words, against the recommendation: `ANSWERS.md` Q10, "A tick on the form for each file: "Fetch the pictures from the web" (option c)", note: "The tick is off when the form opens: nothing is fetched unless the owner asks. A book processed without it has descriptions where its web pictures would be".
+- **What the code does for it:** a tick that is shown only when the file has web pictures, is cleared for each new file, and is sent as `web_pictures`.
+- **Is it true?** It follows the words, label included. No browser test (`REMEDIATION.md` G5 named this gap).
+- **Soundness:** sound.
+- **Cleanness:** clean.
+- **A simpler form:** none needed.
+- **Owner:** [ ] valid, keep  [ ] not valid  [ ] valid, but simplify  Note:
+
+### AU-app-page-008: A book too large for the e-reader: the form stops before any call and asks
+
+- **Where:** `index.html`, `askTooLarge()` (lines 690 to 704), `submit()` line 777 (code `too_large`), the batch's tick `batchTooLarge` (lines 555 to 556, 733).
+- **The comment said:** "A book too large for the e-reader's checkpoint file: the app stops before any call and asks (code too_large)" and "only then a longer section length gives fewer".
+- **Kind:** decision of the owner.
+- **Origin:** Owner, in their own words, against the recommendation: `ANSWERS.md` Q5, "Stop before the first model call and ask (option c)", note: "The Add form asks whether to go on without the e-reader edition or to change the section length. A command refuses unless it is told to go on, so it needs an option for that."
+- **What the code does for it:** a box with two buttons; "Change the section length" opens Advanced and gives the length the focus. Beyond the words: the second button is left out, with "No section length helps with this book.", when no longer length would help; a batch gets a tick in place of the question (`PROGRESS.md`, "Where the plan ... was wrong": "only the tick and the option were needed").
+- **Is it true?** It follows the words. The two additions keep a choice from being offered when it cannot work, and keep a batch from stopping on one book.
+- **Soundness:** sound.
+- **Cleanness:** clean.
+- **A simpler form:** none needed.
+- **Owner:** [ ] valid, keep  [ ] not valid  [ ] valid, but simplify  Note:
+
+### AU-app-page-009: Practice: "Undo last answer" on the next card, and a notice after each answer when the setting is on
+
+- **Where:** `index.html`, `showPractice()`: `undo()` (lines 1324 to 1330), `told()` (lines 1331 to 1335, 5 s), the button in the head and on the "Nothing is due" screen (lines 1357, 1365), the key `u` (line 1420); `route()` line 410 removes the notice when the page changes. The setting is in `settings.js` line 498; the rule of what Undo puts back is in `web/study.py` (Core's lot).
+- **The comment said:** "Undo: the last answer is taken back, and its card is shown again as it was" and "what the answer did, for five seconds, with Undo".
+- **Kind:** decision of the owner.
+- **Origin:** Owner, in their own words: `ANSWERS.md` Q15, "An "Undo" button on the next card, for the last answer. And a setting, off by default, that shows a notice after every answer (what the answer did, with Undo)", "The owner's own combination of options (b) and (c)". The five seconds and the key `u`: Plan or reviewer (`C-study-data-and-practice.md` C9). The removal on a change of page: N9 of `REMEDIATION.md`.
+- **What the code does for it:** two functions, a button in two places, a key.
+- **Is it true?** It follows the words.
+- **Soundness:** sound.
+- **Cleanness:** clean.
+- **A simpler form:** none needed.
+- **Owner:** [ ] valid, keep  [ ] not valid  [ ] valid, but simplify  Note:
+
+### AU-app-page-010: A batch left with one book becomes the form for one book, with the settings kept
+
+- **Where:** `index.html`, `drawBatch()`, the Remove button, lines 600 to 605.
+- **The comment said:** "one book left: the form is the form of a single book again, with the settings already chosen"
+- **Kind:** decision of the owner.
+- **Origin:** Owner accepted a recommendation: `ANSWERS.md` Q24, "The form turns back into the form for a single book, keeping the chosen settings (option b)".
+- **What the code does for it:** when one book is left and it could be read, the batch is left and the file is chosen again as a single book.
+- **Is it true?** It follows the words. A last book that could not be read stays a batch of one, which the words do not cover.
+- **Soundness:** sound.
+- **Cleanness:** clean.
+- **A simpler form:** none needed.
+- **Owner:** [ ] valid, keep  [ ] not valid  [ ] valid, but simplify  Note:
+
+| Id | Where | The comment said | Kind and origin | Rating | Owner |
+| --- | --- | --- | --- | --- | --- |
+| AU-app-page-011 | `index.html` lines 357 to 367, `lost()`, `found()`: a request the app did not answer leaves what is drawn and says so; a full disk has its own sentence | "A request the app did not answer at all (it is being started again, or the computer woke up): a line says so above `el`, what is drawn stays, and the caller asks again." | Plan or reviewer, never put to the owner: E3 ("`lost()` shows a 507 with its own sentence (code `disk_full`)") | Sound, clean | [ ] keep [ ] not valid [ ] simplify |
+| AU-app-page-012 | `index.html` lines 373 to 375, `readTime()`: the time a book was last read is compared as an instant | "the times carry their zone, and text would order 10:00 in Paris after 09:30 in London" | Plan or reviewer, never put to the owner: 2S5 of `REMEDIATION-2.md`, mended in 2R8. Serves the owner's Q2 (AU-reader-002) | Sound, clean | [ ] keep [ ] not valid [ ] simplify |
+| AU-app-page-013 | `index.html` lines 394 to 403, `refreshView()`: a view looks again when its tab comes back, at most once in 2 s, never while something is typed | "at most once in two seconds, and never while something is being typed in it" | Plan or reviewer, never put to the owner: E4 item 2 (K106, pages-U7 item 5: "at most once in two seconds, keeps ticks that are not built yet, and never draws over an open form") | Sound, clean | [ ] keep [ ] not valid [ ] simplify |
+| AU-app-page-014 | `index.html` lines 1551 to 1563 and 1529: what is typed in "How your wishes were read" is kept for the tab (`reading:<id>`); lines 1651 to 1665 and 1813: the unticked questions not yet rebuilt are kept for the tab (`removed:<id>`) | "What is typed here is kept for this tab until it is sent, so that a reload does not lose it" "Ticks not yet in the files are kept for this tab (sessionStorage)" | Plan or reviewer, never put to the owner: `PLAN-pages-and-functionality.md` U7 items 4 and 10, through E4 (K106) | Sound, clean | [ ] keep [ ] not valid [ ] simplify |
+| AU-app-page-015 | `index.html` lines 461 to 469, `estimateText()`: the page says the estimate stops rising once the maximum is above what "the model seldom writes more than" | "The estimate stops rising once the cap is above what sections of this length are usually given (`usual`), and the page says so." | Assumption about the model, made in `steer.py` (Core's lot). `DEFERRED.md` says the estimate "was fitted to two expository books" | Sound on the page; the assumption is Core's to rate | [ ] keep [ ] not valid [ ] simplify |
+| AU-app-page-016 | `index.html` line 481, `BATCH_MAX = 50` | "the most files of one batch (web/common.py has the same number)" | A number chosen by judgement, in two places with no test that ties them. Origin not found (`DEFERRED.md` states it; `CONSOLIDATED.md` Q22 says "A batch can add up to 50 books at once") | Sound, clean | [ ] keep [ ] not valid [ ] simplify |
+| AU-app-page-017 | `index.html` lines 548 to 550 and 565, 577: a batch has no text of what you want, no reading to confirm, no trial chapter; a file that is not an EPUB is left out of a batch | "There is no text of what you want from each book, no reading to confirm and no trial chapter: what Settings says about you applies." | Decision of the owner as recorded in `DEFERRED.md` ("Several books at one time": "(owner's decision)" three times); the owner's words are not quoted | Sound, clean | [ ] keep [ ] not valid [ ] simplify |
+| AU-app-page-018 | `index.html` line 567: the files of a batch are looked at one after another | "one after another: fifty uploads at once help nobody" | Agent's own | Sound, clean | [ ] keep [ ] not valid [ ] simplify |
+| AU-app-page-019 | `index.html` lines 646 to 648 (`waitLook`) and 722 to 724: Process waits while a look is under way; the estimate stands under the buttons | "What a look draws comes above the buttons: Process waits while a look is under way, so that it does not move between a press and its release" | A fault mended, with tests: F1 of the third brief's follow-up (`PROGRESS.md`). Plan or reviewer, never put to the owner | Sound, clean | [ ] keep [ ] not valid [ ] simplify |
+| AU-app-page-020 | `index.html` lines 890 to 896 and 905: the library replaces only the rows whose data changed; it asks every 2.5 s while a run goes on | "Only the rows whose data changed are replaced: a row that has the keyboard's place keeps it" | Plan or reviewer, never put to the owner: `docs/reviews/PLAN.md` 4.3 (`speed/P3`) | Sound, clean | [ ] keep [ ] not valid [ ] simplify |
+| AU-app-page-021 | `index.html` line 900: `window.libraryLook = refresh` | "for the tests: one more look at the list, as the page takes during a run" | Product code that serves only the tests. Agent's own (commit 5d9de17) | Sound, clean (one line) | [ ] keep [ ] not valid [ ] simplify |
+| AU-app-page-022 | `index.html` lines 842 to 843: "This library is also open on the computer 'NAME'. Close one of the two." | (a text of the page) | Owner accepted a recommendation: `ANSWERS.md` Q4 (iii), "Each app leaves a mark in the library's folder that names its computer, and the other computer refuses (option b)". The mark is in `running.py` (Core's or Library's lot) | Sound, clean | [ ] keep [ ] not valid [ ] simplify |
+| AU-app-page-023 | `index.html` lines 873 to 880: "Continue all N" for books held back, shown only when more than one is held | "N books were held back and wait to go on. Each says why." | Decision of an agent; `DEFERRED.md` ("Waiting for the usage limit by itself") states the behaviour, origin of the threshold not found | Sound, clean | [ ] keep [ ] not valid [ ] simplify |
+| AU-app-page-024 | `index.html` lines 927 to 957, `mdInline()` and `md()`: a small Markdown for notes, links only to `http(s)` addresses, text set as text | "a small, safe Markdown: paragraphs, lists, quotes, code, emphasis, links" | Decision of an agent | Sound, clean | [ ] keep [ ] not valid [ ] simplify |
+| AU-app-page-025 | `index.html` lines 964 to 966 and 1023: the reader beside the notebook needs a window of 1,100 px; its share is held between 28 % (or 380 px) and 70 % (or 440 px left) | (no comment on the numbers) | Numbers chosen by judgement. Agent's own (commit 1dfe6c5) | Sound, clean | [ ] keep [ ] not valid [ ] simplify |
+| AU-app-page-026 | `index.html` lines 1213 to 1216, `askNow`: a question in the address only fills the box; only the Notes page's Ask button asks at once | "A question in the address only fills the box: a reload, Back or a link from elsewhere must not ask a model." | Plan or reviewer, never put to the owner: `docs/reviews/PLAN.md` 1.9 (`redteam/M8`) | Sound, clean | [ ] keep [ ] not valid [ ] simplify |
+| AU-app-page-027 | `index.html` lines 1168 to 1212, `showAsk()`: an answer only from the notes, with its sources; kept only on request, as a quick note marked as written by the model; "up to 16 notes and 10 passages" | "A source that was not sent is not accepted as one. The answer is kept only when asked for, as a quick note that says who wrote it." | Owner, in their own words, as recorded: `docs/KNOWLEDGE-PLAN.md` 6f ("An answer to a question: Shown with its citations. "Keep as a quick note" puts it in the inbox, marked as written by the model ... Otherwise nothing is kept"; "When the notes do not answer: It says so, names what is missing and lists what comes closest"). The numbers 16 and 10 are set in `assist.py` (Core's lot) | Sound, clean | [ ] keep [ ] not valid [ ] simplify |
+| AU-app-page-028 | `index.html` lines 1446 to 1448, `drawKept()`; `settings.js` lines 534 to 536: a file of the reader's work that could not be read is said on the book's page, with the name of its copy; the settings file in the settings window | "a file of the reader's work that could not be read: it was copied aside before anything was written over it" | Owner, in their own words: `ANSWERS.md` Q1, "Keep a copy beside the file, and say so on the book's page (option b')". The settings window is the agent's extension for a file that has no book's page | Sound, clean | [ ] keep [ ] not valid [ ] simplify |
+| AU-app-page-029 | `index.html` line 1428 (Practice takes c and x) and lines 1339 to 1378 (a card from a highlight is reworded in Practice, its grade, interval and due day kept) | "the keys of a checkpoint too" "the form of the notebook; the card's grade, interval and due day stay" | Owner, in their own words: `ANSWERS.md` Q16 and Q18 (i). See AU-reader-005 and AU-reader-006 | Sound, clean | [ ] keep [ ] not valid [ ] simplify |
+| AU-app-page-030 | `index.html` lines 1346 to 1348: "Reread the section" in Practice opens the full reader | "where a card comes from, to go back to: its section in the book, or the note it was made from" | Owner accepted a recommendation: `ANSWERS.md` Q17, "Leave the link to the full reader (option a)" | Sound, clean | [ ] keep [ ] not valid [ ] simplify |
+| AU-app-page-031 | `index.html` line 1444, `worded()`: "book" is replaced by "article" in two texts of an article's page, by a regular expression | "an article is not called a book where it shows" | Decision of an agent (`DEFERRED.md`, "Book" in the wording, from the sources plan) | Sound for the two texts it is used on; clean | [ ] keep [ ] not valid [ ] simplify |
+| AU-app-page-032 | `index.html` lines 863 to 865: the count on the Practice button takes in the cards made from notes | "the cards made from notes are practised with those of the books" | Owner, in their own words, as recorded: `docs/KNOWLEDGE-PLAN.md` 6f, "Cards made from notes: Practised in the one queue, with the cards of books, on the same schedule" | Sound, clean | [ ] keep [ ] not valid [ ] simplify |
 

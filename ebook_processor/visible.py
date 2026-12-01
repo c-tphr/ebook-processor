@@ -2,7 +2,7 @@
 
 After the last paragraph of each section that has a checkpoint, the chapter gets one block per question: the
 question alone on a page, then its answer on the next page. Pages are forced with CSS page breaks written as inline
-styles, which every mainstream reading system honours and which need no stylesheet added to the book.
+styles, so that no stylesheet is added to the book.
 
 With previews switched on, each of those sections also begins with a page that lists its questions, to read with
 them in mind.
@@ -73,7 +73,6 @@ def checkpoint_html(host: Element, checkpoint: dict[str, Any], label: str, numbe
         form = qforms.form_of(q)
         count = f"Question {n} of {len(prompts)}" if len(prompts) > 1 else "Question"
         kicker = f"Checkpoint {number} · {label}" if label else f"Checkpoint {number}"
-        # the question as this form shows it, and what the reader is to do before turning the page
         shown, hint = _paragraphs(q["prompt"], QUESTION, p, "ebp-prompt"), "Recall your answer, then turn the page."
         key = ""
         if form == "choice":

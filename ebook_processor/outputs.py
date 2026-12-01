@@ -1,14 +1,5 @@
-"""From a run's state to the files the user gets. No call to Claude happens here, so it can be repeated at will.
-
-In the output folder, for ``Book.epub``:
-
-    Book.prepared.epub     the firmware format: invisible markers and rsvp/checkpoints.json, text untouched
-    Book.checkpoints.epub  visible question and answer pages, for any reading app
-    Book.questions.json    the questions as structured data
-    Book.anki.apkg         an Anki deck
-    Book.cards.tsv         the same cards as tab-separated text, for other apps
-    Book.report.md/.json   what was made, what was left out and why
-"""
+"""Every file a book gives, and its report, made from the run's saved state. No model is called here, so a build
+can be repeated at will."""
 
 from __future__ import annotations
 
@@ -113,19 +104,18 @@ def build_outputs(book: Book, original: bytes, state: dict[str, Any], out_dir: P
     work = out_dir / "work"
     stem = stem_of(state["source"]["file"])
     files: dict[str, str | None] = {}
-    notes: list[str] = list(book.warnings) + one_paragraph_warnings(book)  # what reading the book found
+    notes: list[str] = list(book.warnings) + one_paragraph_warnings(book)
 
     draft_raw = draft_bytes(state)
     write_bytes(work / "draft.json", draft_raw)
     draft, issues, plan = check_draft(draft_raw, book)
-    if issues:  # cannot happen after a completed run; a hand-edited state can do it
+    if issues:  # a run stopped while drafting has no sections yet; a state edited by hand may not fit its book
         raise PipelineError("The saved run no longer fits its book: its files were changed by hand.\n"
                             + "\n".join(f"  {i}" for i in issues[:20]))
     # The files are written one by one. A build cut off between two of them leaves some new and some old: this
-    # mark says so, and the app builds them again at the next download or change (see Library.load).
+    # mark says so, and the app builds them again at the next download or change (``Jobs.__init__``).
     write_bytes(work / BUILDING, b"")
 
-    # 1. the firmware format
     checks: list[dict[str, Any]] = []
     prepared_ok = False
     name = f"{stem}.prepared.epub"
@@ -163,11 +153,10 @@ def build_outputs(book: Book, original: bytes, state: dict[str, Any], out_dir: P
                     written = (out_dir / name).stat()
                     full = reading.reading_book_of(ours, name)
                 except (OSError, reading.ReadingError):
-                    pass  # the app reads the file at the next look, as before
+                    pass  # the app makes the outline from the file at its next look
                 else:
                     reading.save_outline(out_dir, [written.st_mtime_ns, written.st_size], reading.outline_of(full))
 
-    # 2. visible checkpoints
     name = f"{stem}.checkpoints.epub"
     visible, visible_notes = build_visible(book, draft, plan, state["settings"]["title_suffix"],
                                            preview=bool(state["settings"].get("preview")))
@@ -177,7 +166,6 @@ def build_outputs(book: Book, original: bytes, state: dict[str, Any], out_dir: P
     if epubcheck:
         notes.append(f"{name}: " + _epubcheck_line(name, out_dir))
 
-    # 3. the questions on their own
     read = reading.load_state(out_dir)
     met = {a["id"] for a in (read or {}).get("x_attempts", [])}
     doc = exports.questions_document(book, state, hq.accepted(notes_mod.load(out_dir)), reading.results(read), met)
@@ -235,7 +223,6 @@ def make_report(state: dict[str, Any], doc: dict[str, Any], files: dict[str, str
         "from_highlights": sum(q.get("origin") == "highlight" for q in doc["questions"]),
         "words_in_sections": sum(s["word_count"] for s in doc["sections"]),
         "words": state["source"]["words"],
-        # the graduated pathway: the questions asked inside the sections, and the questions that ask for reasoning
         "quick_checks": sum(kept(c) for c in inside),
         "quick_checks_left_out": sum(not kept(c) for c in inside),
         "quick_checks_promoted": sum(bool(c.get("promoted")) for c in inside),
@@ -263,7 +250,7 @@ def make_report(state: dict[str, Any], doc: dict[str, Any], files: dict[str, str
         "left_out": doc["left_out"],
         "without_cue": [{"id": q["id"], "section": q["section"], "question": q["prompt"]}
                         for q in state["questions"] if q["id"] in set(state.get("without_cue") or [])],
-        # questions the drafter did not correct in three tries: never questions of the run
+        # questions the drafter did not correct in its tries: never questions of the run
         "dropped": [{"section_label": labels.get(d["section"], ""),
                      "question": d["prompt"], "fault": d["fault"]} for d in state.get("dropped", [])],
         "minor_notes": [{"id": q["id"], "section": q["section"], "question": q["prompt"], "note": q["minor_note"]}

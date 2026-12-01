@@ -285,6 +285,28 @@ def test_a_save_works_when_a_restart_time_sorts_after_every_time():
     assert merged["x_restarted"] == {"c0001-p1": "~"} and merged["grades"] == {}
 
 
+def restarted_page(**members) -> dict:
+    """What a reader's tab sends, with members of question "q"."""
+    return reading.clean_state({**reading.new_state("ab" * 32), **members}, "ab" * 32, {"q"})
+
+
+def test_a_tab_left_open_across_a_restart_does_not_bring_back_its_help():
+    """The question was started over from another tab or a command while this tab stayed open. Its "Help me recall"
+    from before must not come back: the next answer would be marked as helped."""
+    stored = {**reading.new_state("ab" * 32), "x_restarted": {"q": "2026-12-01T10:05:00"}}
+    stored = reading.merge_state(stored, restarted_page(x_helped={"q": "2026-12-01T10:00:00"}))
+    assert stored["x_helped"] == {}
+
+
+def test_a_tab_left_open_across_a_restart_does_not_take_away_a_later_preview():
+    """A second tab previewed the question after it was started over; the tab left open still holds its preview
+    from before. The later preview stays."""
+    stored = {**reading.new_state("ab" * 32), "x_restarted": {"q": "2026-12-01T10:05:00"}}
+    stored = reading.merge_state(stored, restarted_page(x_previewed={"q": "2026-12-01T10:07:00"}))
+    stored = reading.merge_state(stored, restarted_page(x_previewed={"q": "2026-12-01T10:00:00"}))
+    assert stored["x_previewed"] == {"q": "2026-12-01T10:07:00"}
+
+
 def test_the_tab_that_read_last_wins_across_two_zones():
     """The times are compared as instants, not as text. Under --host a phone may write its times in another zone than
     the computer's: 09:30 in London is later than 10:00 in Paris."""

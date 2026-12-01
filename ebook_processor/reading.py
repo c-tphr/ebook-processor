@@ -461,12 +461,19 @@ def merge_state(old: dict[str, Any] | None, new: dict[str, Any], order: list[int
     Two things change a first grade after it was written. The reader overrules the app's verdict on a typed answer:
     the attempt of that moment then says so, and the grade the page sends is taken. And the reader starts a
     question over (``x_restarted`` holds, for the question, a time no earlier than anything that was taken away): a
-    page that still holds that grade does not bring it back.
+    page that still holds that grade, or a preview or a help from before, does not bring it back.
     """
     if old:
         restarted = {pid: at for pid, at in (old.get("x_restarted") or {}).items() if isinstance(at, str)}
-        # what a page sends from before a question was started over (or deleted) is not taken in
+        # what a page sends from before a question was started over (or deleted) is not taken in: its answers, its
+        # grade, and when it was previewed or helped
         sent = [a for a in new.get("x_attempts") or [] if not str(a.get("at", "")) <= restarted.get(a.get("id"), "")]
+        for part in ("grades", "x_previewed", "x_helped"):
+            marks = new.get(part) or {}
+            for pid in [p for p, v in marks.items() if p in restarted and str(v.get("at") if part == "grades" else v) <= restarted[p]]:
+                del marks[pid]
+                if part == "grades":
+                    new.get("x_cleared", {}).pop(pid, None)
         new["x_attempts"] = _merge_attempts(old.get("x_attempts") or [], sent)
         # the place: the tab that read last wins; a tab that stays open with an older place does not move it back
         if old.get("position") and earlier((new.get("x_stats") or {}).get("last_read"),
@@ -498,14 +505,6 @@ def merge_state(old: dict[str, Any] | None, new: dict[str, Any], order: list[int
             if mine and mine.get("at") == grade.get("at") and (pid, grade.get("at")) in overruled:
                 continue
             new["grades"][pid] = grade
-        shown = new.get("x_previewed", {})
-        for pid, at in restarted.items():  # a grade, or a preview, from before the question was started over
-            grade = new["grades"].get(pid)
-            if grade is not None and pid not in old.get("grades", {}) and str(grade.get("at")) <= at:
-                del new["grades"][pid]
-                new.get("x_cleared", {}).pop(pid, None)
-            if pid in shown and str(shown[pid]) <= at:
-                del shown[pid]
         if restarted:  # a page never sends it (clean_state): only the app starts a question over
             new["x_restarted"] = restarted
     new["x_attempts"] = trim_texts(new.get("x_attempts") or [])  # after the merge: an old tab brings no text back

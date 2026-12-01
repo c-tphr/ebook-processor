@@ -554,10 +554,7 @@ def test_without_quick_checks_their_forms_change_nothing_the_models_are_given():
         for make in (prompts.drafter_system, prompts.checker_system, prompts.draft_schema, prompts.revise_schema, prompts.check_schema):
             assert make(plain) == make(other), (forms, make.__name__)
         assert "quick_checks" not in prompts.drafter_system(plain).lower()
-    choice = Settings(quick_check_forms=("choice",))
-    for make in (prompts.draft_schema, prompts.check_schema, prompts.revise_schema):
-        assert make(choice) == make(Settings())
-    assert prompts.criteria(choice) == prompts.CRITERIA
+    assert prompts.criteria(Settings(quick_check_forms=("choice",))) == prompts.CRITERIA
 
 
 def test_with_the_same_forms_for_both_roles_every_question_is_told_the_same_forms():

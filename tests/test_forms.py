@@ -126,8 +126,11 @@ def test_the_form_travels_in_the_firmware_format_book_beside_the_plain_text():
 def test_with_open_questions_only_nothing_about_forms_is_said():
     plain = from_options()
     assert "Forms of question" not in prompts.drafter_system(plain) and "one_right_answer" not in prompts.checker_system(plain)
-    assert prompts.draft_schema(plain) is prompts.DRAFT_SCHEMA and prompts.check_schema(plain) is prompts.CHECK_SCHEMA
-    assert prompts.revise_schema(plain) is prompts.REVISE_SCHEMA and prompts.criteria(plain) == prompts.CRITERIA
+    draft = prompts.draft_schema(plain)["properties"]["ranges"]["items"]["properties"]["prompts"]["items"]["required"]
+    check = prompts.check_schema(plain)["properties"]["prompts"]["items"]["required"]
+    assert draft == ["prompt", "answer", "supporting_paragraphs"] and prompts.criteria(plain) == prompts.CRITERIA
+    assert check == ["id", *prompts.CRITERIA, "citations", "evidence", "problem", "suggested_fix", "minor_note"]
+    assert prompts.revise_schema(plain)["properties"]["revisions"]["items"]["required"] == ["id", "action", *draft]
     assert hq.propose_schema(plain) is hq.PROPOSE_SCHEMA and "The form of the question" not in hq.system(plain)
     assert "no multiple choice" in steer.reading_system(plain) and "Practice questions" in steer.reading_system(plain)
     assert "it is the only form of question" in prompts.drafter_system(plain, steer.Steer(purpose="x"))

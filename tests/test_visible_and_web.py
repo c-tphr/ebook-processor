@@ -202,9 +202,9 @@ print(json.dumps({"structured_output": {"instructions": text, "task": sys.stdin.
 ''')
     system = prompts.drafter_system(Settings()) + "\nA line with other letters: Brontë, “quoted”, 100 % & more."
     assert len(system) > 8191
-    done = ClaudeCodeBackend(executable=exe).complete(role="draft", system=system, prompt="THE TASK", schema=prompts.DRAFT_SCHEMA)
+    done = ClaudeCodeBackend(executable=exe).complete(role="draft", system=system, prompt="THE TASK", schema=prompts.draft_schema(Settings()))
     assert done.data["instructions"] == system and done.data["task"] == "THE TASK"
-    assert done.data["schema"] == prompts.DRAFT_SCHEMA  # the schema, with its quotes and braces, arrives whole
+    assert done.data["schema"] == prompts.draft_schema(Settings())  # the schema, with its quotes and braces, arrives whole
     assert done.data["command_line"] < 4000
 
 

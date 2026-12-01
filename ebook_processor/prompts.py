@@ -382,22 +382,6 @@ def _obj(**props: Any) -> dict[str, Any]:
     return {"type": "object", "additionalProperties": False, "required": list(props), "properties": props}
 
 
-_PROMPT = _obj(prompt=_STR, answer=_STR, supporting_paragraphs=_REFS)
-DRAFT_SCHEMA = _obj(ranges={"type": "array", "items": _obj(
-    kind={"type": "string", "enum": ["section", "excluded"]}, first_paragraph=_STR, last_paragraph=_STR, label=_STR,
-    reason=_STR, prompts={"type": "array", "items": _PROMPT})})
-CHECK_SCHEMA = _obj(
-    prompts={"type": "array", "items": _obj(
-        id=_STR, supported_by_section=_BOOL, accepts_paraphrase=_BOOL, answerable_from_section=_BOOL,
-        does_not_give_away_answer=_BOOL, stands_alone=_BOOL, citations=_REFS, evidence=_STR, problem=_STR,
-        suggested_fix=_STR, minor_note=_STR)},
-    sections={"type": "array", "items": _obj(id=_STR, natural_boundary=_BOOL, evidence=_STR)})
-REVISE_SCHEMA = _obj(revisions={"type": "array", "items": _obj(
-    id=_STR, action={"type": "string", "enum": ["revise", "withdraw"]}, prompt=_STR, answer=_STR,
-    supporting_paragraphs=_REFS)})
-EXCLUSION_SCHEMA = _obj(exclusions={"type": "array", "items": _obj(
-    index={"type": "integer"}, acceptable=_BOOL, evidence=_STR)})
-
 CRITERIA = ("supported_by_section", "accepts_paraphrase", "answerable_from_section", "does_not_give_away_answer",
             "stands_alone")
 ONE_RIGHT = "one_right_answer"
@@ -429,8 +413,6 @@ def _question_members(forms: tuple[str, ...], **more: Any) -> dict[str, Any]:
 
 
 def draft_schema(settings: Settings) -> dict[str, Any]:
-    if settings.open_only and not settings.pathway:
-        return DRAFT_SCHEMA
     prompt = _obj(**_question_members(settings.forms, **({"key": _STR, **_PATHWAY_MEMBERS} if settings.pathway else {})))
     checks = {"checks": {"type": "array", "items": _obj(**_question_members(settings.quick_check_forms, after_paragraph=_STR,
                                                                             supports=_REFS))}} if settings.pathway else {}
@@ -440,18 +422,21 @@ def draft_schema(settings: Settings) -> dict[str, Any]:
 
 
 def check_schema(settings: Settings) -> dict[str, Any]:
-    if settings.all_forms == ("open",):
-        return CHECK_SCHEMA
-    entry = CHECK_SCHEMA["properties"]["prompts"]["items"]["properties"]
-    return _obj(prompts={"type": "array", "items": _obj(**{**entry, ONE_RIGHT: _BOOL})}, sections=CHECK_SCHEMA["properties"]["sections"])
+    sixth = {} if settings.all_forms == ("open",) else {ONE_RIGHT: _BOOL}
+    return _obj(prompts={"type": "array", "items": _obj(
+        id=_STR, **dict.fromkeys(CRITERIA, _BOOL), citations=_REFS, evidence=_STR, problem=_STR, suggested_fix=_STR,
+        minor_note=_STR, **sixth)},
+        sections={"type": "array", "items": _obj(id=_STR, natural_boundary=_BOOL, evidence=_STR)})
 
 
 def revise_schema(settings: Settings) -> dict[str, Any]:
-    if settings.open_only and not settings.pathway:
-        return REVISE_SCHEMA
     return _obj(revisions={"type": "array", "items": _obj(
         id=_STR, action={"type": "string", "enum": ["revise", "withdraw"]},
         **_question_members(settings.all_forms, **(_PATHWAY_MEMBERS if settings.pathway else {})))})
+
+
+EXCLUSION_SCHEMA = _obj(exclusions={"type": "array", "items": _obj(
+    index={"type": "integer"}, acceptable=_BOOL, evidence=_STR)})
 
 
 def question_lines(q: dict[str, Any], mark: str, prompt: str | None = None, answer: str | None = None,

@@ -99,7 +99,7 @@ def codex(exe: str, **kwargs) -> tuple[CodexBackend, list[float]]:
 
 
 def ask(backend, **kwargs) -> Completion:
-    return backend.complete(role="draft", system="SYSTEM TEXT", prompt="THE TASK", schema=prompts.DRAFT_SCHEMA, **kwargs)
+    return backend.complete(role="draft", system="SYSTEM TEXT", prompt="THE TASK", schema=prompts.draft_schema(from_options()), **kwargs)
 
 
 # --------------------------------------------------------------------------
@@ -146,7 +146,7 @@ def test_codex_is_asked_with_our_instructions_in_a_read_only_empty_folder(tmp_pa
     assert (done.input_tokens, done.output_tokens, done.priced, done.cost_usd) == (1200, 34, False, 0.0)
     call = json.loads(calls.read_text(encoding="utf-8"))[0]
     args = call["args"]
-    assert call["stdin"] == "THE TASK" and call["instructions"] == "SYSTEM TEXT" and call["schema"] == prompts.DRAFT_SCHEMA
+    assert call["stdin"] == "THE TASK" and call["instructions"] == "SYSTEM TEXT" and call["schema"] == prompts.draft_schema(from_options())
     assert call["cwd_holds"] == [] and "ebook-processor-" in call["cwd"]
     assert args[args.index("--sandbox") + 1] == "read-only" and args[args.index("--model") + 1] == "gpt-6.1-sol"
     for flag in ("--json", "--ephemeral", "--skip-git-repo-check", "--ignore-user-config", "--ignore-rules"):

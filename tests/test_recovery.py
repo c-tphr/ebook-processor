@@ -246,7 +246,7 @@ def test_stop_gives_up_a_call_that_hangs(tmp_path):
     # the stop comes once the call hangs, not after a time: a slow start would let it come before the program
     checked = helper(lambda: (wait_for(pids), stopped.append(time.monotonic()), cancel.set()))
     with pytest.raises(BackendCancelled):
-        backend.complete(role="draft", system="S", prompt="P", schema=prompts.DRAFT_SCHEMA)
+        backend.complete(role="draft", system="S", prompt="P", schema=prompts.draft_schema(from_options()))
     checked()
     assert time.monotonic() - stopped[0] < 6
     assert all(gone(pid) for pid in wait_for(pids))
@@ -294,7 +294,7 @@ time.sleep(120)
     checked = helper(network)
     started = time.monotonic()
     try:
-        done = backend.complete(role="draft", system="S", prompt="P", schema=prompts.DRAFT_SCHEMA)
+        done = backend.complete(role="draft", system="S", prompt="P", schema=prompts.draft_schema(from_options()))
     finally:
         state["up"] = True
         checked()

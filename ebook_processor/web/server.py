@@ -115,7 +115,6 @@ class Jobs(Library, Runs, Study, Questions, NotesFolder):
         self.cancels: dict[str, threading.Event] = {}
         self.last_answer: dict[str, Any] | None = None  # the card before the last Practice answer (see Study)
         self.cut_off: set[str] = set()  # runs stopped because the app or the command ended (``stop_all``)
-        self.other_computer: dict[str, Any] | None = None  # set when the library is seen open on another computer
         self.stopping = threading.Event()  # set when the app ends: every model call still running gives up
         self.looked: dict[tuple[str, ...], float] = {}  # when the tools for these models were last found ready
         # A book's outline is kept for every book (it is small); the text of the last few books that were read.
@@ -372,7 +371,7 @@ class Handler(BaseHTTPRequestHandler):
 
             case ("GET", ["jobs"]):
                 return self.send_json({"jobs": jobs.listing(), "notes_practice": jobs.notes_practice(),
-                                       "practice_offered": jobs.offered(), "other_computer": jobs.other_computer})
+                                       "practice_offered": jobs.offered()})
             case ("POST", ["jobs"]):
                 name = (query.get("name") or ["book.epub"])[0]
                 try:
@@ -680,7 +679,7 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send_json({"version": __version__, "claude": self.claude, "codex": self.codex, "data": str(jobs.data),
                                        "densities": DENSITIES, "criteria": CRITERIA_WORDS, "defaults": defaults.as_json(), "max_questions": MAX_QUESTIONS,
                                        "limits": {"text": steering.TEXT_MAX, "instruction": steering.INSTRUCTION_MAX},
-                                       "models": self.models, "other_computer": jobs.other_computer})
+                                       "models": self.models})
             case ("GET", ["settings"]):
                 stored = jobs.ui_settings()
                 kept = jobs.kept_aside(jobs.data)  # the settings file, when it could not be used
@@ -834,7 +833,6 @@ def serve(data: Path, host: str, port: int, open_browser: bool, notes_folder: Pa
         raise
     port = server.server_address[1]
     library: Jobs = server.jobs
-    presence.on_other = library.seen_elsewhere
     presence.start()
     if notes_folder is not None:
         try:

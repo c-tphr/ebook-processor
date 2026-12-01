@@ -75,7 +75,7 @@ A library may lie in a folder that two computers see: a folder that a sync progr
 
 - The other computer refuses to start: "This library is open on the computer 'NAME'. Close the app there first." Before it says so, it watches the file for up to a minute.
 - When the file is not renewed within that minute (a crash, a closed laptop), the library is taken over.
-- A sync program can bring the file late, so two computers started close together may both start. Each finds the other at its next renewal: from then on it starts no new run, the waiting books are held back, and the library page says "This library is also open on the computer 'NAME'. Close one of the two." A run under way goes on. The other computer is forgotten when its file is gone, or when its file has not been renewed for 5 minutes; then Continue starts the books that were held back.
+- A sync program can bring the file late, so two computers started close together may both start. The check is made once, at the start: do not start the app on the second computer until the sync program has finished.
 - Files that both computers changed are merged or doubled by the sync program, not by this tool. Let the sync program finish before you start the app on the second computer.
 
 ### Other programs on this computer

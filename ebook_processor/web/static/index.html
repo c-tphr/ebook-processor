@@ -806,7 +806,7 @@ function showAdd() {
 const dur = (seconds) => { const m = Math.round(seconds / 60); return m >= 60 ? `${Math.floor(m / 60)} h ${m % 60} min` : `${m} min`; };
 function showLibrary() {
   const app = $("app");
-  const hero = h("section", { class: "hero" }), runs = h("div", { class: "runs" }), heldBox = h("div"), twice = h("div");
+  const hero = h("section", { class: "hero" }), runs = h("div", { class: "runs" }), heldBox = h("div");
   const tools = h("div", { class: "row", style: "justify-content:flex-end;margin-bottom:16px" }, h("a", { class: "btn", href: "#/add" }, "Add book or article"));
   let only = "";                        // the library narrowed to books or to articles
   try { only = localStorage.getItem("library-kind") || ""; } catch (e) { /* no storage: every entry is shown */ }
@@ -826,21 +826,19 @@ function showLibrary() {
   filter.addEventListener("keydown", (e) => { if (e.key === "Escape" && filter.value) { e.preventDefault(); filter.value = ""; sift(); } });
   orderBy.addEventListener("change", () => { order = orderBy.value; try { localStorage.setItem("ep-library-order", order); } catch (e) { /* not kept */ } clearTimeout(timer); refresh(); });
   put(app, hero, band("Library",
-    tools, twice, heldBox, narrow,
+    tools, heldBox, narrow,
     runs, info.data ? h("div", { style: "margin-top:14px" }, kv("Kept in", info.data)) : null));
   // Without a book in progress, the hero's picture is the product: stretches of text, and a stop after each.
   const widths = [9, 15, 7, 12, 18, 8, 13];
   const strip = h("div", { class: "map big", role: "img", "aria-label": "A book as a row of sections, with a checkpoint at the end of each" },
     widths.map((w) => h("div", { class: "col", style: `--w:${w}` }, h("span", { class: "sec" }), h("i"))));
   async function refresh() {
-    let jobs, ofNotes, other, offered;
-    try { ({ jobs, notes_practice: ofNotes, other_computer: other, practice_offered: offered } = await api("/jobs")); } catch (e) {
+    let jobs, ofNotes, offered;
+    try { ({ jobs, notes_practice: ofNotes, practice_offered: offered } = await api("/jobs")); } catch (e) {
       if (!lost(e, runs)) return put(runs, h("p", { class: "msg err" }, e.message));
       timer = setTimeout(refresh, 5000); return;   // the app did not answer: what is drawn stays, and the page asks again
     }
     found();
-    put(twice, other ? h("p", { class: "msg err", id: "lib-twice" },
-      `This library is also open on the computer '${other.name}'. Close one of the two.`) : null);
     const last = jobs.filter((j) => j.reading).sort((a, b) => readTime(b) - readTime(a) || 0)[0];
     if (last) {
       const r = last.reading;

@@ -25,7 +25,7 @@ For the owner. It lists what the tests show with stand-ins but nobody has confir
 | A Mac: the start time of `ebook-processor serve`, the cost of forced writes of `reading.json`, the certificates of the python.org Python, and `install.sh` | Install with `install.sh` on a Mac, start the app, read a book, add an article by its address |
 | A Mac stays awake through a night of processing (`caffeinate`) | Start a batch in the evening, on battery, and look in the morning |
 | Windows itself: the real tools, Codex's read-only sandbox, Ctrl-C during a run, and a note saved while another program has it open | Install with `install.ps1`, process a chapter, press Ctrl-C during a run, and save a note that is open in another program |
-| One library on two computers through your sync program, also in OneDrive or iCloud: whether 15 seconds, one minute and five minutes are right | Open the library on one computer, then start the app on the other |
+| One library on two computers through your sync program, also in OneDrive or iCloud: whether 15 seconds and one minute are right | Open the library on one computer, then start the app on the other |
 | The Safari app: that a setting saved just before a tab is closed arrives, and that an answer cut off when a page is left does no harm | Change a setting in Safari and close the tab at once; open the app again |
 | A power cut during a run | Not to be caused on purpose: if one happens, see that `continue` goes on |
 | A page of another site reaching the app by a name of its own (DNS rebinding) | Only with a test site of your own; the guard is tested with made-up requests |

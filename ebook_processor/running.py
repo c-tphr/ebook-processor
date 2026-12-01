@@ -255,9 +255,6 @@ def _write_new(path: Path, text: str, replace: bool = False) -> None:
 OPEN_ON = "open-on.json"
 RENEW = 15.0  # seconds between two renewals of the mark
 WATCH = 60.0  # seconds a mark of another computer is watched before it is taken for one left by a crash
-# Seconds without a move of its mark before a computer seen at work is forgotten: longer than WATCH, since a slow
-# sync program can bring a mark minutes late, and two computers that write one library can damage it.
-FORGET = 300.0
 
 
 class OpenElsewhere(UserError):
@@ -291,20 +288,16 @@ class Presence:
 
     ``claim`` at the start: a mark of another computer whose counter moves stops the start; one that does not move
     in ``WATCH`` seconds was left by a crash or a closed laptop, and is taken over. ``start`` renews the mark from
-    a thread; a mark of another computer that appears and moves meanwhile is told to ``on_other`` (both computers
-    were started close together, before the sync program brought the marks). When no mark of another computer is in
-    the folder (a clean stop removes it), or none has moved for ``FORGET`` seconds, the other computer is forgotten
-    and ``on_other`` is told ``None``. ``stop``
-    removes the mark. Only whether a counter moves is compared: the clocks of two computers never are."""
+    a thread, so that the other computer sees this one at work. ``stop`` removes the mark. Only whether a counter
+    moves is compared: the clocks of two computers never are.
 
-    def __init__(self, data: Path, what: str, say: Callable[[str], None] = print,
-                 on_other: Callable[[dict[str, Any] | None], None] | None = None):
-        self.data, self.what, self.say, self.on_other = data, what, say, on_other
+    Two computers started within the delay of the sync program do not see each other's mark in time, and both
+    start: the check is made once, at the start."""
+
+    def __init__(self, data: Path, what: str, say: Callable[[str], None] = print):
+        self.data, self.what, self.say = data, what, say
         self.me = computer()
         self.beat = 0
-        self.other: dict[str, Any] | None = None
-        self._seen: dict[str, Any] = {}
-        self._moved: dict[str, float] = {}  # by file: when its counter was last seen to change (this clock)
         self._stop = threading.Event()
         self._thread: threading.Thread | None = None
 
@@ -344,34 +337,11 @@ class Presence:
         write_private(self.data / OPEN_ON, json.dumps({**self.me, "what": self.what, "beat": self.beat,
                                                        "written": time.strftime("%Y-%m-%dT%H:%M:%S")}) + "\n")
 
-    def renew(self) -> None:
-        """One renewal: look at the folder first, then write this computer's mark again."""
-        now, at = self.marks(), time.monotonic()
-        for path, mark in self._seen.items():  # there, but caught while it is written: as it was last read
-            if path not in now and os.path.exists(path):
-                now[path] = mark
-        moved = [m for path, m in now.items() if path in self._seen and self._seen[path].get("beat") != m.get("beat")]
-        for path, mark in now.items():  # a mark first seen counts as one that moved now
-            if path not in self._seen or self._seen[path].get("beat") != mark.get("beat"):
-                self._moved[path] = at
-        self._moved = {path: self._moved[path] for path in now}
-        self._seen = now
-        if moved and self.other is None:
-            self._tell({"name": moved[0].get("name") or "another computer"})
-        elif self.other is not None and not any(at - since < FORGET for since in self._moved.values()):
-            self._tell(None)  # its mark is gone, or has not moved for a long time: that computer has left
-        self.write()
-
-    def _tell(self, other: dict[str, Any] | None) -> None:
-        self.other = other
-        if self.on_other is not None:
-            self.on_other(other)
-
     def start(self) -> None:
         def loop() -> None:
             while not self._stop.wait(RENEW):
                 try:
-                    self.renew()
+                    self.write()
                 except OSError:
                     pass  # the folder is away for a moment (a network drive): the next renewal tries again
         self._thread = threading.Thread(target=loop, name="open-on", daemon=True)

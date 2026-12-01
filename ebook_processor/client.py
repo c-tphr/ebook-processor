@@ -156,7 +156,6 @@ def open_library(data: Path | None = None, own: bool = False, say: Callable[[str
                 server.server_close()
                 (data / running.LOCK).unlink(missing_ok=True)
                 raise
-            presence.on_other = server.jobs.seen_elsewhere
             presence.start()
             # a short poll: the command ends as soon as its work does, not half a second later
             threading.Thread(target=server.serve_forever, kwargs={"poll_interval": 0.05}, name="library", daemon=True).start()

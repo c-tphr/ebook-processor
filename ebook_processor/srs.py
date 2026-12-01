@@ -3,8 +3,8 @@
 The schedule is the one docs/MANUAL.md describes under Practice; its numbers are settings (``DEFAULTS``,
 ``LIMITS``). Three rules the manual does not spell out: remembering an overdue card multiplies the longer of its
 interval and the days it waited; an answer to a learned card before it is due (a checkpoint read again) is logged
-and moves nothing; a due date moves by whole days, up to ``FUZZ_SHARE`` of the interval either way, so that the
-date of an interval of 10 days or less does not move.
+and moves nothing; a due date moves by whole days, up to ``FUZZ_SHARE`` of the interval either way, so the date
+of an interval of 10 days or less does not move.
 
 A card is made when the reader meets its question at the checkpoint, and that answer is its first (``take_in``).
 
@@ -41,7 +41,7 @@ DEFAULTS: dict[str, Any] = {
     "max_interval": None,  # days; None: no longest interval
     "new_per_day": None,  # None: no limit
     "fuzz": True,  # vary due dates slightly
-    "same_day_first_review": True,  # a newly learned card is due the day it is learned
+    "same_day_first_review": True,
     "notice": False,  # the page says what each answer did, with Undo
 }
 LIMITS = {"remember_multiplier": (1.1, 5.0), "forget_multiplier": (0.0, 1.0), "first_interval": (1.0, 30.0),
@@ -197,10 +197,10 @@ def load(folder: Path) -> dict[str, Any]:
 def _taken(store: dict[str, Any], reading_state: dict[str, Any] | None) -> dict[str, str]:
     """Which answers of ``reading.json`` the cards have taken in, by question and time.
 
-    A file without ``taken`` holds a count, ``seen``: the first so many answers were taken in. Such a count is wrong
-    when the list of answers became shorter (a question left the book, or a second page of the book saved an older
-    list): the answers given after that count as taken in and never were. They are found here, once: an answer that
-    was graded, whose question has no card and was not started over."""
+    A file without ``taken`` may hold a count, ``seen``: the first so many answers were taken in; without either, no
+    answer was. Such a count is wrong when the list of answers became shorter (a question left the book, or a second
+    page of the book saved an older list): the answers given after that count as taken in and never were. They are
+    found here, once: an answer that was graded, whose question has no card and was not started over."""
     if isinstance(store.get("taken"), dict):
         return store["taken"]
     state = reading_state or {}

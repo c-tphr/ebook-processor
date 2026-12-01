@@ -1,11 +1,17 @@
 # Experiments of the third brief (docs/implementation/REMEDIATION-3.md), removed again when they are done. The
 # record (PROGRESS.md, "The third brief") says what each was and what each run showed.
 #
-# saves   3T3: the saves not answered on Windows. The tests of test_pathway.py and test_forms.py in Chromium on
-#         Windows, 40 jobs in each of two arms: A with the app's queue of connections at 5 (EXPERIMENT_QUEUE),
-#         B at 128. A failed test's report says what the app was doing.
-# cut     3T4 step 3: each way an answer that worked can be cut off, in the three browsers. Each result is printed.
-# run167  3T4 step 4: the test of run 167 in WebKit, 30 times in each of 10 jobs.
+# Round 1 (Experiment run 1): saves A and B, 40 jobs each; cut; the test of run 167, 30 times in 10 WebKit jobs.
+# Round 2:
+# saves       3T3: test_pathway.py and test_forms.py in Chromium on Windows, arm A (the app's queue at 5, by the
+#             switch EXPERIMENT_QUEUE), 40 more jobs: 80 in all.
+# wide        3T3 step 4: arm A showed nothing in its first 40, so the experiment is widened: all browser tests on
+#             Windows, in Chromium and Firefox, arms A and B, 12 jobs each.
+# cut         3T4 step 3: each way an answer that worked can be cut off, in the three browsers, and which events
+#             of a page being left come before the answer is rejected. Each result is printed.
+# old-pages   3T4: the test that leaves the page while a highlight's answer is on the way, on the pages of run 167
+#             (commit 9dcaef5), in the three browsers.
+
 name: Experiment
 
 on:
@@ -27,9 +33,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        arm: [A, B]
-        run: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20,
-              21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40]
+        arm: [A]
+        run: [41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60,
+              61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -71,14 +77,16 @@ jobs:
       - name: Test
         run: python -m pytest tests/browser/test_zz_cut_answers.py -q -s --browser ${{ matrix.browser }}
 
-  run167:
-    name: the test of run 167 in WebKit, job ${{ matrix.job }} of 10
-    runs-on: macos-latest
-    timeout-minutes: 40
+  wide:
+    name: all browser tests on Windows in ${{ matrix.browser }}, arm ${{ matrix.arm }}, run ${{ matrix.run }}
+    runs-on: windows-latest
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
-        job: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
+        browser: [chromium, firefox]
+        arm: [A, B]
+        run: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -89,17 +97,45 @@ jobs:
       - name: Install
         run: python -m pip install -e ".[browser]"
       - name: Install the browser
-        run: python -m playwright install --with-deps webkit
-      - name: Test, 30 times
+        run: python -m playwright install ${{ matrix.browser }}
+      - name: Test
+        run: python -m pytest tests/browser -q -s --browser ${{ matrix.browser }}
+        env:
+          EXPERIMENT_QUEUE: ${{ matrix.arm == 'A' && '5' || '' }}
+
+  old-pages:
+    name: a page left while an answer is on the way, pages of run 167, ${{ matrix.browser }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-latest, browser: chromium }
+          - { os: ubuntu-latest, browser: firefox }
+          - { os: macos-latest, browser: webkit }
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: pyproject.toml
+      - name: Install
+        run: python -m pip install -e ".[browser]"
+      - name: Install the browser
+        run: python -m playwright install --with-deps ${{ matrix.browser }}
+      - name: The pages of run 167
+        run: git checkout 9dcaef5 -- ebook_processor/web/static/base.js ebook_processor/web/static/reader.html
+      - name: Test, three times
         shell: bash
         run: |
-          failed=0
-          for n in $(seq 30); do
-            if python -m pytest -q --browser webkit "tests/browser/test_typed_text.py::test_a_press_that_works_does_not_draw_over_a_note_being_typed"; then
-              echo "3T4 RUN167 job ${{ matrix.job }} try $n: passed"
+          for n in 1 2 3; do
+            if python -m pytest -q --browser ${{ matrix.browser }} tests/browser/test_notices.py -k page_left; then
+              echo "3T4 OLD PAGES ${{ matrix.browser }} try $n: passed"
             else
-              echo "3T4 RUN167 job ${{ matrix.job }} try $n: FAILED"; failed=$((failed + 1))
+              echo "3T4 OLD PAGES ${{ matrix.browser }} try $n: FAILED"
             fi
           done
-          echo "3T4 RUN167 job ${{ matrix.job }}: $failed of 30 failed"
-          [ "$failed" -eq 0 ]

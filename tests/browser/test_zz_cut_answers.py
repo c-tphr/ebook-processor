@@ -183,3 +183,26 @@ def test_a_second_request_on_a_kept_connection_the_server_closed(page: Page, cut
     }}""", path)
     said(browser_name, {"kept": "second request after the server closed the kept connection",
                         "drop-second": "second request on a kept connection, closed with no answer"}[path], result)
+
+
+@pytest.mark.cuts_answers
+@pytest.mark.parametrize("how", ["goto", "link"])
+def test_which_events_come_before_the_answer_of_a_page_being_left_is_rejected(page: Page, cutting: str, browser_name: str, how: str):
+    page.goto(cutting + "/page")
+    told: list[str] = []
+    page.on("console", lambda m: told.append(m.text))
+    page.evaluate("""() => {
+        const at = () => performance.now().toFixed(0);
+        for (const name of ["beforeunload", "pagehide", "unload"]) addEventListener(name, () => console.log(`3T4 event ${name} at ${at()}`));
+        document.addEventListener("visibilitychange", () => console.log(`3T4 event visibilitychange ${document.visibilityState} at ${at()}`));
+        App.api("/slow?1.5").then(() => console.log(`3T4 read at ${at()}`), (e) => console.log(`3T4 thrown at ${at()}: ${e.message}`));
+        console.log(`3T4 asked at ${at()}`);
+    }""")
+    page.wait_for_timeout(400)                                        # the headers and half the body are in
+    if how == "goto":
+        page.goto(cutting + "/other")
+    else:
+        page.evaluate("() => { console.log(`3T4 link at ${performance.now().toFixed(0)}`); location.href = '/other'; }")
+        page.wait_for_url("**/other")
+    page.wait_for_timeout(2500)
+    said(browser_name, f"events of a page left by {how}", told)

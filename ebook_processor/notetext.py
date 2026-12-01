@@ -1,7 +1,8 @@
-"""What the text of a note looks like: a link, a tag, a heading, a block id, a code fence.
+"""What the text of a note looks like: a link, a tag, a callout, a heading, a block id, a code fence.
 
     [[Title]], [[Title|shown]], [[Title#Heading]], [[Title#^block]]     a link; with ! before it, an embed
     #tag                                                                 a tag
+    > [!tip]- Title                                                      a callout, folded; [!type|more] and + too
     ## A heading
     A paragraph with a block id at its end. ^h3f9a
 
@@ -23,6 +24,7 @@ BLOCK_RE = re.compile(rf"(?:^|\s){BLOCK_ID}\s*$")
 NOTE_END = "-note"  # the block id of the note on a highlight: the highlight's id, and this
 FENCE_RE = re.compile(r"^ {0,3}(```|~~~)")
 ESCAPE_RE = re.compile(r"\\[\\`*_\[\]<>#~=^|!]")
+CALLOUT_RE = re.compile(r"^\[![^\]\n]*\][+-]?\s*")
 
 
 def head_of(line: str) -> tuple[int, str] | None:

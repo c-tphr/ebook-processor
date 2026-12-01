@@ -44,7 +44,7 @@ from pathlib import Path
 from typing import Any, Iterator
 
 from .frontmatter import OPAQUE, Prop, clean_tags, compose, parse_props, prop, set_prop, split
-from .notetext import BLOCK_RE, LINK_RE, TAG_RE, entry_of, head_of, mask_code, unescape
+from .notetext import BLOCK_RE, CALLOUT_RE, LINK_RE, TAG_RE, entry_of, head_of, mask_code, unescape
 from .store import RESERVED, now, write_bytes
 from .errors import UserError
 
@@ -306,9 +306,13 @@ def read_text(text: str, path: str, stamp: tuple[int, int]) -> Note:
             return
         quote = all(line.lstrip().startswith(">") for line in para)
         words = "\n".join(_unquoted(line) for line in para).strip()
+        callout = para[0].lstrip().startswith(">")
         para = []
-        if words.startswith("[!"):  # every callout is left out: the app's notice at the top of a book's file is one
-            return
+        if words.startswith("[!"):
+            if note.source:  # the app's notice at the top of a book's file is a callout
+                return
+            if callout:  # drawn as a box: its words are the title and the text
+                words = CALLOUT_RE.sub("", words, count=1)
         for line in words.split("\n")[:-1]:  # an item of a list can carry a block id of its own
             inner = BLOCK_RE.search(line)
             if inner:

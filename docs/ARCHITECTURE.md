@@ -83,7 +83,7 @@ Every module of `ebook_processor/`, by part. `tests/test_docs.py` fails when a m
 | `ebook_processor/vault.py` | The notes folder: files and names, links, tags and block ids, the index in memory, saving that does not write over a change made on disk, renaming, the trash, search, related notes, projects, the graph, the notes to revisit |
 | `ebook_processor/bookfile.py` | A book's file in the notes folder, made from its highlights and notes |
 | `ebook_processor/frontmatter.py` | The properties at the top of a Markdown file, read and written without a YAML library |
-| `ebook_processor/notetext.py` | What a link, a tag, a heading, a block id and a code fence look like in a note's text |
+| `ebook_processor/notetext.py` | What a link, a tag, a callout, a heading, a block id and a code fence look like in a note's text |
 | `ebook_processor/assist.py` | The model's help in the notes folder: connections, an answer from the notes, a note's question, and the checks of each reply |
 
 ### The library's files

@@ -152,6 +152,26 @@ A closing thought. ^last
     assert note.excerpt.startswith("A link to Prices carry information") and note.kind == "idea" and note.title == "A note"
 
 
+def test_a_block_id_on_a_callout_of_a_persons_note_is_found_and_its_text_has_no_mark(vault):
+    """Obsidian finds a block id on a callout. The mark of a callout ([!type], a fold sign, a title after it) is drawn
+    as a box, so a peek and an embed show the title and the text only. A book's file keeps its callouts out."""
+    vault.create("Mine", "A paragraph before.\n\n"
+                         "> [!tip] Keep the wick trimmed.\n> It burns clean. ^c1\n\n"
+                         "> [!faq]- Why trim it?\n> A long wick smokes. ^c2\n\n"
+                         "> [!NOTE]+\n> No title here. ^c3\n\n"
+                         "> [!info|wide] With metadata\n> and a text\n\n^c4\n\n"
+                         "> [!warning] Lazy\nthe next line has no mark ^c5\n\n[!x] Not quoted, so no callout ^p2\n")
+    other = vault.create("Other", "See [[Mine#^c1]] and [[Mine#^c4]].")
+    assert [k["to"]["found"] for k in vault.detail(vault.get(other["id"]))["links"]] == [True, True]
+    assert vault.anchors("Mine")["blocks"] == [
+        {"id": "c1", "text": "Keep the wick trimmed.\nIt burns clean."}, {"id": "c2", "text": "Why trim it?\nA long wick smokes."},
+        {"id": "c3", "text": "No title here."}, {"id": "c4", "text": "With metadata\nand a text"},
+        {"id": "c5", "text": "Lazy\nthe next line has no mark"}, {"id": "p2", "text": "[!x] Not quoted, so no callout"}]
+    assert vault.peek("Mine", "^c1", full=True)["body"] == "Keep the wick trimmed.\nIt burns clean."
+    book = vault.put_book("b-1", "A Book", "---\nid: b-1\nkind: book\n---\n> [!info] A notice. ^n0\n\n> words ^h1\n")
+    assert book.blocks == {"h1": "words"} and [p.text for p in book.passages] == ["words"]
+
+
 def test_a_file_without_properties_is_a_quick_note_in_the_inbox_and_an_idea_note_elsewhere(vault):
     drop(vault, "Inbox/dropped thought.md", "Just text\r\nwith Windows line ends")
     drop(vault, "Made in Obsidian.md", "\ufeffSome text")

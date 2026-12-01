@@ -320,7 +320,7 @@ def _given_up(halted: _Halted, link: Connection | None, timeout: float) -> Backe
     if halted.reason == "cancel":
         return BackendCancelled("the run was stopped")
     if halted.reason == "network":
-        return _transient(f"the connection to {link.name if link else 'the service'} was lost")
+        return _transient(f"the connection to {link.name} was lost")  # _halter says "network" only with a link
     return _transient(f"no answer within {int(timeout)} seconds")
 
 

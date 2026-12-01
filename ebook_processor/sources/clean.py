@@ -155,6 +155,8 @@ def _walk(el: Any, base: str | None) -> None:
             child.drop_tree()
             continue
         tag = tag.lower().rsplit(":", 1)[-1]
+        if tag == "p" and ":" in child.tag:  # Word's o:p stands inside a paragraph, and a browser shows it inline
+            tag = "span"
         roles = _roles(child)
         if tag in DROP or _hidden(child) or "doc-backlink" in (child.get("role") or "").split() \
                 or (tag == "aside" and not roles):

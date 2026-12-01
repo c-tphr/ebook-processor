@@ -62,6 +62,11 @@ def test_a_table_that_arranges_the_page_is_opened_and_a_real_one_is_kept() -> No
     assert out == "<div><p>Hello there.</p><p>Second.</p></div><table><tr><th>a</th><th>b</th></tr><tr><td>1</td><td>2</td></tr></table>"
 
 
+def test_words_of_word_s_o_p_are_read_inline() -> None:
+    assert cleaned("<p class=MsoNormal>One<o:p>two</o:p> three<o:p></o:p></p><p>Four<o:p>&nbsp;</o:p></p><p><o:p>&nbsp;</o:p></p>") == \
+        "<p>Onetwo three</p><p>Four\xa0</p>"
+
+
 def test_loose_words_go_into_paragraphs() -> None:
     assert cleaned("Loose <b>bold</b><p>para</p> tail") == "<p>Loose <b>bold</b></p><p>para</p><p>tail</p>"
 

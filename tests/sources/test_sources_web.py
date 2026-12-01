@@ -1,5 +1,3 @@
-"""Markdown, text and HTML files through the app and the command line."""
-
 from __future__ import annotations
 
 import json
@@ -69,6 +67,14 @@ def test_what_cannot_be_taken_is_said(app):
     assert app("POST", "/look?name=a.epub", body=b"not a zip")[1]["error"].startswith("This file cannot be read as an EPUB")
 
 
+def test_a_second_look_still_counts_the_pictures_on_the_web(app):
+    text = f"# Lamps\n\n![The light](https://example.org/light.png)\n\n{body(300)}"
+    seen = app("POST", "/look?name=lamps.md", body=text.encode())[1]
+    again = app("POST", "/look/held", json_body={"held": seen["held"], "split": "none"})[1]
+    assert seen["pictures"] == again["pictures"] == {"kept": 0, "missing": 0, "web": 1}
+    assert again["warnings"] == seen["warnings"]
+
+
 def test_only_a_few_files_are_held(app):
     tokens = [app("POST", f"/look?name=n{n}.md", body=(f"# Piece {n}\n\n" + body(300)).encode())[1]["held"] for n in range(6)]
     assert len(app.jobs.held) == 4 and tokens[0] not in app.jobs.held and tokens[-1] in app.jobs.held
@@ -108,9 +114,6 @@ def test_an_epub_can_be_called_an_article_and_old_runs_are_books(app):
     app.done(job["id"])
     del app.jobs.jobs[job["id"]]["type"]  # a run made before articles were known
     assert app("GET", f"/jobs/{job['id']}")[1]["type"] == "book" and app("GET", "/jobs")[1]["jobs"][0]["type"] == "book"
-
-
-# ---- step 2: web addresses, saved pages, Word files
 
 
 def test_an_address_is_fetched_once_held_and_processed(app, the_web, monkeypatch):
@@ -160,7 +163,7 @@ def test_a_word_file_and_a_saved_page_through_the_app(app):
 
 
 def test_a_local_files_pictures_on_the_web_are_fetched_only_when_asked(the_web, make_web_app, tmp_path):
-    """p9: looking at a file, or processing it, must not tell its author that it was opened."""
+    """Looking at a file, or processing it, must not tell its author that it was opened."""
     from tests.sources.makers import Web, body
     page = (f"<html><head><title>Lamps</title></head><body><h1>Lamps</h1><p>{body(300)}</p>"
             f'<img src="{the_web}/light.png" alt="The light in the tower"></body></html>')

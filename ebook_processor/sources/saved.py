@@ -11,40 +11,48 @@ import email.policy
 import re
 from typing import Any
 
+from . import SourceError
+from .clean import readable
 
-class NotSaved(ValueError):
-    pass
+
+class _Utf8(email.policy.Compat32):
+    """compat32 gives a header with bytes outside ASCII as a Header object, which has no ``strip``; its bytes are
+    read as UTF-8 here. The default policy's parser would read them too, but it raises on some broken headers (a
+    parameter ``name*``) and slows down on a header of many encoded words."""
+
+    def header_fetch_parse(self, name: str, value: str) -> str:
+        return value.encode("ascii", "surrogateescape").decode("utf-8", "replace")
 
 
 def read(data: bytes) -> tuple[bytes, str | None, str | None, dict[str, bytes]]:
     """The page's HTML, the encoding it is in, the address it was saved from, and its other parts by address."""
-    try:
-        message = email.message_from_bytes(data, policy=email.policy.compat32)
-    except Exception as exc:  # noqa: BLE001
-        raise NotSaved("This file cannot be read as a saved page.") from exc
     page: bytes | None = None
     charset: str | None = None
-    address = (message.get("Snapshot-Content-Location") or "").strip() or None
     parts: dict[str, bytes] = {}
-    for part in message.walk():
-        if part.is_multipart():
-            continue
-        body: Any = part.get_payload(decode=True)
-        if not isinstance(body, bytes):
-            continue
-        where = (part.get("Content-Location") or "").strip()
-        if page is None and part.get_content_type() in ("text/html", "application/xhtml+xml"):
-            page, charset = body, part.get_content_charset()
-            address = address or where or None
-            continue
-        if where:
-            parts[where] = body
-        cid = (part.get("Content-ID") or "").strip("<> ")
-        if cid:
-            parts["cid:" + cid] = body
+    try:
+        message = email.message_from_bytes(data, policy=_Utf8())
+        address = (message.get("Snapshot-Content-Location") or "").strip() or None
+        for part in message.walk():
+            if part.is_multipart():
+                continue
+            body: Any = part.get_payload(decode=True)
+            if not isinstance(body, bytes):
+                continue
+            where = (part.get("Content-Location") or "").strip()
+            if page is None and part.get_content_type() in ("text/html", "application/xhtml+xml"):
+                page, charset = body, part.get_content_charset()
+                address = address or where or None
+                continue
+            if where:
+                parts[where] = body
+            cid = (part.get("Content-ID") or "").strip("<> ")
+            if cid:
+                parts["cid:" + cid] = body
+    except Exception as exc:  # noqa: BLE001 - the email module raises on some broken headers, parsed or read
+        raise SourceError("This file cannot be read as a saved page.") from exc
     if page is None:
-        raise NotSaved("This file holds no page. Save the page again as \"Webpage, Single File\".")
-    if address and not address.startswith(("http://", "https://")):
+        raise SourceError("This file holds no page. Save the page again as \"Webpage, Single File\".")
+    if address and not (address.startswith(("http://", "https://")) and readable(address, None)):
         address = None
     inner = _framed(page, parts)
     if inner is not None:  # a viewer whose article is in a frame: the frame's page is the page
@@ -56,7 +64,6 @@ IFRAME = re.compile(rb"<iframe[^>]*\bsrc\s*=\s*[\"']([^\"']+)[\"']", re.I)
 
 
 def _words(page: bytes) -> int:
-    """About how many words of text a page shows: its tags, scripts and styles left out."""
     return len(re.sub(rb"<[^>]*>", b" ", re.sub(rb"(?is)<(script|style)\b.*?</\1>", b" ", page)).split())
 
 

@@ -91,9 +91,6 @@ def make_mhtml(html: str, url: str, pictures: dict[str, bytes] | None = None) ->
     return message.as_bytes()
 
 
-# ---- texts and pages
-
-
 FILL = "The keeper lit the lamp at dusk and wrote the hour in the log. "
 PNG = lighthouse_png()
 
@@ -102,7 +99,7 @@ def body(words: int = 300) -> str:
     return "\n\n".join(FILL * 6 for _ in range(max(1, words // 78)))
 
 
-TEXT_BOOK = "The Lamp Book\n\n" + "\n\n".join(f"CHAPTER {r}\n\n{body(2500)}" for r in ("I", "II", "III"))   # a text with three chapters
+TEXT_BOOK = "The Lamp Book\n\n" + "\n\n".join(f"CHAPTER {r}\n\n{body(2500)}" for r in ("I", "II", "III"))
 
 
 MARKDOWN = f"""---
@@ -165,9 +162,6 @@ CLUTTER = f"""<!doctype html><html lang="en"><head><meta charset="utf-8"><title>
 <footer><p>Copyright The Shore Review. <a href="/privacy">Privacy</a></p></footer></body></html>"""
 
 
-# ---- a web site on this computer
-
-
 LD = '<script type="application/ld+json">{"@type": "NewsArticle", "isAccessibleForFree": false, "wordCount": 4000}</script>'
 PAGES = {
     "/essay": ("text/html; charset=utf-8", CLUTTER.encode()),
@@ -184,9 +178,7 @@ PAGES = {
 
 
 class Site(http.server.BaseHTTPRequestHandler):
-    """Serves a picture: as it is, moved, and too large."""
-
-    def do_GET(self) -> None:  # noqa: N802
+    def do_GET(self) -> None:  # noqa: N802 - the name http.server calls
         if self.path == "/light.png":
             self.send_response(200)
             self.send_header("Content-Type", "image/png")
@@ -208,12 +200,11 @@ class Site(http.server.BaseHTTPRequestHandler):
 
 
 class Web(Site):
-    """Serves ``PAGES``, and the addresses that move, refuse, are slow or unpack to too much. ``asked`` lists the
-    paths asked for, so that a test can see whether a request was made."""
+    """``asked`` lists the paths asked for, so that a test can see whether a request was made."""
 
     asked: list[str] = []
 
-    def do_GET(self) -> None:  # noqa: N802
+    def do_GET(self) -> None:  # noqa: N802 - the name http.server calls
         path = self.path.split("?")[0]
         Web.asked.append(path)
         if path in PAGES:
@@ -245,7 +236,7 @@ class Web(Site):
             self.send_response(302)
             self.send_header("Location", f"http://127.0.0.1:{self.server.server_address[1]}/essay")
             self.end_headers()
-        elif path in ("/packed", "/bomb"):  # an answer sent packed: an ordinary one, and one that unpacks to 60 MB
+        elif path in ("/packed", "/bomb"):
             import gzip
             data = gzip.compress(PAGES["/essay"][1] if path == "/packed" else b" " * (60 * 1024 * 1024))
             self.send_response(200)

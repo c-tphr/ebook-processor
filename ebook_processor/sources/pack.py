@@ -6,11 +6,14 @@ content. A run that was stopped is carried on from the same file made again.
 
 from __future__ import annotations
 
+import base64
+import binascii
 import hashlib
 import io
 import re
 import struct
 import time
+import urllib.parse
 import uuid
 import zipfile
 from dataclasses import dataclass
@@ -32,7 +35,6 @@ class Doc:
 
 
 def picture_type(data: bytes) -> str | None:
-    """A picture's kind by its first bytes: png, jpg, gif or webp."""
     if data.startswith(b"\x89PNG\r\n\x1a\n"):
         return "png"
     if data.startswith(b"\xff\xd8\xff"):
@@ -42,6 +44,14 @@ def picture_type(data: bytes) -> str | None:
     if data[:4] == b"RIFF" and data[8:12] == b"WEBP":
         return "webp"
     return None
+
+
+def data_bytes(address: str) -> bytes | None:
+    head, _, body = address.partition(",")
+    try:
+        return base64.b64decode(body, validate=False) if ";base64" in head else urllib.parse.unquote_to_bytes(body)
+    except (binascii.Error, ValueError):
+        return None
 
 
 def _is_dot(data: bytes, kind: str) -> bool:
@@ -72,8 +82,6 @@ def pictures(root: Any, get: Callable[[str], bytes | None]) -> tuple[dict[str, b
     total = tries = 0
     began = time.monotonic()
     for image in list(root.iter("img")):
-        if image.getparent() is None:
-            continue
         address = image.get("src") or ""
         if address not in by_address:
             name = None
@@ -115,10 +123,9 @@ def _page(title: str, body: str, language: str) -> str:
             f"<head>\n<title>{escape(title)}</title>\n</head>\n<body>\n{body}\n</body>\n</html>\n")
 
 
-def pack(title: str, authors: list[str], docs: list[Doc], files: dict[str, bytes] | None = None, language: str = "en",
-         published: str | None = None, url: str | None = None, site: str | None = None) -> bytes:
-    files = files or {}
-    language = language if re.fullmatch(r"[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8})*", language or "") else "en"
+def pack(title: str, authors: list[str], docs: list[Doc], files: dict[str, bytes], language: str, published: str | None,
+         url: str | None, site: str | None) -> bytes:
+    language = language if re.fullmatch(r"[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8})*", language) else "en"
     names = [f"d{n:03d}.xhtml" for n in range(1, len(docs) + 1)]
     # A link to another place of the text, when the text was cut into chapters, names the chapter's file.
     home = {el.get("id"): name for name, d in zip(names, docs) for top in d.elements for el in top.iter() if el.get("id")}

@@ -1,5 +1,3 @@
-"""One long document as chapters, cut at its headings."""
-
 from __future__ import annotations
 
 from typing import Any
@@ -12,7 +10,6 @@ SHORT = 300  # words; a shorter chapter is joined to the next (each chapter is a
 
 
 def level(root: Any) -> str | None:
-    """The highest level of heading that the text has twice or more."""
     for name in C.HEADINGS:
         if len(list(root.iter(name))) >= 2:
             return name
@@ -22,18 +19,15 @@ def level(root: Any) -> str | None:
 def _raise(root: Any, name: str) -> bool:
     """Bring every heading of this level up to the top of the body, by opening the boxes around it. False when
     one stands where it cannot be a chapter's heading (in a list, a quotation, a table)."""
-    for _ in range(200):
-        deep = [h for h in root.iter(name) if h.getparent() is not root]
-        if not deep:
-            return True
-        parent = deep[0].getparent()
-        if parent.tag != "div" or C.is_note(parent):
-            return False
-        parent.drop_tag()
-    return False
+    for heading in list(root.iter(name)):
+        while (parent := heading.getparent()) is not root:
+            if parent.tag != "div" or C.is_note(parent):
+                return False
+            parent.drop_tag()
+    return True
 
 
-def split(root: Any, title: str, how: str = "auto") -> list[Doc]:
+def split(root: Any, title: str, how: str) -> list[Doc]:
     """The body as the documents of a book. ``how`` is ``auto`` (chapters when the piece is long and has them) or
     ``none`` (one document)."""
     name = level(root) if how == "auto" and C.words(root) >= LONG else None
@@ -49,13 +43,12 @@ def split(root: Any, title: str, how: str = "auto") -> list[Doc]:
             docs[-1].elements.append(el)
         else:
             opening.append(el)
-    if sum(C.words(e) for e in opening if e.tag not in C.HEADINGS):
-        docs.insert(0, Doc(title, opening))  # what stands before the first chapter, when it says something
+    if any(C.words(e) for e in opening if e.tag not in C.HEADINGS) or any(el.tag == "img" for e in opening for el in e.iter()):
+        docs.insert(0, Doc(title, opening))  # what stands before the first chapter, when it says or shows something
     return _joined(docs)
 
 
 def _joined(docs: list[Doc]) -> list[Doc]:
-    """Chapters under ``SHORT`` words joined to the one after them (the last to the one before)."""
     out: list[Doc] = []
     for doc in docs:
         if out and _words(out[-1]) < SHORT:

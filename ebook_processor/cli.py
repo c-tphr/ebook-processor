@@ -478,7 +478,7 @@ def fetched(url: str, args: argparse.Namespace, out_dir: Path | None) -> tuple[s
             print(f"Fetching {url} ...", file=sys.stderr, flush=True)
             page = sources.fetch_page(url)
             if out_dir is None:  # the folder is named after the piece, which only the page tells
-                made = sources.convert(page.name, page.data, url=page.url, fetched=page.fetched, charset=page.charset, **how)
+                made = sources.convert_page(page, **how)
                 out_dir = (Path.cwd() / f"{Path(made.name).stem}-processed").resolve()
                 again = _kept_page(out_dir / "source" / "page.json", url)
                 page = again or page
@@ -486,7 +486,7 @@ def fetched(url: str, args: argparse.Namespace, out_dir: Path | None) -> tuple[s
             write_bytes(out_dir / "source" / page.name, page.data)
             write_text(out_dir / "source" / "page.json", json.dumps({"asked": url, "url": page.url, "name": page.name, "charset": page.charset,
                                                                      "fetched": page.fetched}, indent=1))
-        return _say(sources.convert(page.name, page.data, url=page.url, fetched=page.fetched, charset=page.charset, **how)), out_dir
+        return _say(sources.convert_page(page, **how)), out_dir
     except (sources.SourceError, OSError) as exc:
         raise PipelineError(str(exc)) from exc
 
@@ -588,8 +588,7 @@ def _book_of(name: str, args: argparse.Namespace) -> tuple[Any, str]:
     if is_address(name):
         try:
             page = sources.fetch_page(name)
-            return _say(sources.convert(page.name, page.data, url=page.url, fetched=page.fetched, charset=page.charset,
-                                        **_how(args))).book, name
+            return _say(sources.convert_page(page, **_how(args))).book, name
         except sources.SourceError as exc:
             raise PipelineError(str(exc)) from exc
     path = Path(name).resolve()

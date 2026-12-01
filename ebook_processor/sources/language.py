@@ -31,7 +31,8 @@ THREE = {"eng": "en", "deu": "de", "ger": "de", "fra": "fr", "fre": "fr", "spa":
          "lat": "la", "lit": "lt", "ron": "ro", "rum": "ro", "und": "und"}
 ENGLISH = ("", "en", "und")  # codes that say English, or say nothing
 # Ten of the commonest English words that are not words of the other languages in Latin letters ("a", "in", "is"
-# and "it" are). In English they are about one word in six; below COMMON_SHARE a text does not look English.
+# and "it" are). In English they are one word in four to one in seven; below COMMON_SHARE a text does not look
+# English.
 COMMON = {"the", "of", "and", "to", "that", "with", "his", "which", "this", "from"}
 COMMON_SHARE = 0.03
 JUDGED = 100  # words: a shorter text is taken at its metadata's word
@@ -87,13 +88,9 @@ def warnings_of(language: str | None, sample: str) -> list[str]:
 def book_warnings(book: Any) -> list[str]:
     """``warnings_of`` for a ``prep.epub.Book``: its metadata, and the first 20,000 characters of its text."""
     sample, size = [], 0
-    for sd in book.spine:
-        for block in sd.blocks:
-            text = " ".join(block.words)
-            sample.append(text)
-            size += len(text)
-            if size > 20000:
-                break
+    for text in (" ".join(block.words) for sd in book.spine for block in sd.blocks):
+        sample.append(text)
+        size += len(text)
         if size > 20000:
             break
     return warnings_of(book.language, " ".join(sample))

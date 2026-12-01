@@ -1,5 +1,3 @@
-"""Markdown, text and HTML files turned into EPUBs: ``ebook_processor.sources``."""
-
 from __future__ import annotations
 
 import base64
@@ -17,7 +15,7 @@ from ebook_processor import reading, sources
 from ebook_processor.prep.epub import load_book_bytes
 from ebook_processor.sources import clean as C
 from ebook_processor.sources import fetch, from_text, pack
-from ebook_processor.sources.chars import decode
+from ebook_processor.sources.chars import decoded
 from tests.sources.makers import CLUTTER, FILL, MARKDOWN, PAGE, PAGES, PNG, Site, body, make_docx, make_mhtml
 
 
@@ -27,9 +25,6 @@ def kinds(made: sources.Made, doc: int = 0) -> list[str]:
 
 def shown(made: sources.Made, doc: int = 0) -> str:
     return reading.render_chapter(made.book, made.book.spine[doc])
-
-
-# ---- cleaning
 
 
 def cleaned(html: str, base: str | None = None) -> str:
@@ -67,6 +62,11 @@ def test_a_table_that_arranges_the_page_is_opened_and_a_real_one_is_kept() -> No
     assert out == "<div><p>Hello there.</p><p>Second.</p></div><table><tr><th>a</th><th>b</th></tr><tr><td>1</td><td>2</td></tr></table>"
 
 
+def test_words_of_word_s_o_p_are_read_inline() -> None:
+    assert cleaned("<p class=MsoNormal>One<o:p>two</o:p> three<o:p></o:p></p><p>Four<o:p>&nbsp;</o:p></p><p><o:p>&nbsp;</o:p></p>") == \
+        "<p>Onetwo three</p><p>Four\xa0</p>"
+
+
 def test_loose_words_go_into_paragraphs() -> None:
     assert cleaned("Loose <b>bold</b><p>para</p> tail") == "<p>Loose <b>bold</b></p><p>para</p><p>tail</p>"
 
@@ -77,8 +77,46 @@ def test_a_picture_loaded_late_is_found() -> None:
     assert '<img src="https://e.org/real.jpg" alt="The light"/>' in out and '<img src="https://e.org/essays/big.jpg" alt=""/>' in out
 
 
+def test_an_address_python_cannot_read_is_no_link_and_no_fault() -> None:
+    """Python refuses an address whose brackets hold no IP address (from 3.11 a placeholder such as
+    http://[your-server]/ too): the words stay without their link, and such a picture is missing."""
+    text = ("# Setup\n\nOpen [the console](http://[your-server:8080/console) first.\n\n"
+            f"![The panel](http://[your-server/panel.png)\n\n{body(300)}")
+    made = sources.convert("setup.md", text.encode(), web=False)
+    assert "the console" in shown(made) and "your-server" not in shown(made) and made.pictures == {"kept": 0, "missing": 1}
+
+
+@pytest.mark.parametrize("where", ["canonical", "og:url", "markdown"])
+def test_an_address_python_cannot_read_that_a_file_gives_for_itself_is_left_out(where: str) -> None:
+    bad = "http://[your-server:8080/essay"
+    head = {"canonical": f'<link rel="canonical" href="{bad}">', "og:url": f'<meta property="og:url" content="{bad}">'}
+    if where == "markdown":
+        made = sources.convert("essay.md", f"---\nurl: {bad}\n---\n# Essay\n\n{body(300)}".encode(), web=False)
+    else:
+        made = sources.convert("essay.html", f"<html><head>{head[where]}</head><body><h1>Essay</h1><p>{body(300)}</p></body></html>".encode(), web=False)
+    assert made.title == "Essay" and made.origin["url"] is None
+
+
+def test_a_typed_address_python_cannot_read_is_said(monkeypatch) -> None:
+    """The guard of the tests reads an address before the check does, so the check is taken from a fresh copy of its module."""
+    import importlib.util
+    import sys
+    spec = importlib.util.spec_from_file_location("fresh_fetch", fetch.__file__)
+    fresh = importlib.util.module_from_spec(spec)
+    monkeypatch.setitem(sys.modules, "fresh_fetch", fresh)
+    spec.loader.exec_module(fresh)
+    with pytest.raises(fresh.FetchError, match="could not be read"):
+        fresh.check("http://[your-server:8080/essay", public_only=False)
+
+
 def test_characters_xml_refuses_are_dropped() -> None:
     assert cleaned("<p>a\x00b\x0bc￾</p>") == "<p>abc</p>"
+
+
+def test_a_character_xml_refuses_written_as_its_number_is_a_space() -> None:
+    """Text pasted from Word can hold a vertical tab as &#11;; the delete character, which XML allows, stays."""
+    out = cleaned("<div>one&#11;two<br><br>three&#x0C;four</div>loose&#X1F;words&#127;")
+    assert out == "<div><p>one two</p><p>three four</p></div><p>loose words\x7f</p>"
 
 
 def test_a_large_file_is_cleaned_in_good_time() -> None:
@@ -87,9 +125,6 @@ def test_a_large_file_is_cleaned_in_good_time() -> None:
     start = time.monotonic()
     root = C.clean(html)
     assert len(root.findall(".//p")) == 60000 and time.monotonic() - start < 20
-
-
-# ---- Markdown
 
 
 def test_markdown() -> None:
@@ -104,6 +139,14 @@ def test_markdown() -> None:
     assert 'class="noteref"' in html and [b.kind for b in made.book.spine[0].notes] == ["footnote"]
     assert "Another note" not in html and "↩" not in html
     assert len(made.book.spine) == 1 and made.found is None
+
+
+def test_markdown_with_two_percent_signs_keeps_all_its_text() -> None:
+    text = ("# Printing\n\nTo print a percent sign, write `printf(\"100%%\")`.\n\nThis paragraph stays, and so does 50%% of "
+            f"the next.\n\n```c\nprintf(\"%%d items\", n);\n```\n\n{body(300)}")
+    html = shown(sources.convert("printing.md", text.encode(), web=False))
+    assert 'printf("100%%")' in html and "This paragraph stays, and so does 50%% of the next." in html
+    assert 'printf("%%d items", n);' in html
 
 
 def test_the_same_file_gives_the_same_book() -> None:
@@ -154,6 +197,15 @@ def test_a_long_file_is_cut_at_its_headings_and_a_short_one_is_not() -> None:
     assert len(short.book.spine) == 1
 
 
+def test_a_picture_before_the_first_chapter_stays_in_the_book() -> None:
+    """A picture before the first heading of a long text is in the book, as the count of pictures kept says."""
+    inline = "data:image/png;base64," + base64.b64encode(PNG).decode()
+    text = f"# The Book\n\n![The cover]({inline})\n\n## Part one\n\n{body(3000)}\n\n## Part two\n\n{body(3000)}"
+    made = sources.convert("book.md", text.encode(), web=False)
+    assert made.pictures == {"kept": 1, "missing": 0} and [sd.title for sd in made.book.spine] == ["Part one", "Part two"]
+    assert 'data-src="OEBPS/images/p001.png"' in shown(made)
+
+
 def test_notes_of_a_text_cut_into_chapters_are_still_reached() -> None:
     chapters = "\n\n".join(f"## Part {n}\n\n{body(2200)}\n\nA note.[^n{n}]\n\n[^n{n}]: Note {n}." for n in range(1, 4))
     made = sources.convert("long.md", f"# The Book\n\n{chapters}".encode())
@@ -166,12 +218,17 @@ def test_notes_of_a_text_cut_into_chapters_are_still_reached() -> None:
     assert 'class="noteref"' in shown(made, 0) and 'data-go="3:a1"' in shown(made, 0)
 
 
+def test_a_long_text_without_a_title_is_cut_at_its_headings() -> None:
+    """The heading put in front for the title is measured like the others when the text is cut into chapters."""
+    text = f"An opening before the first part.\n\n## Part one\n\n{body(3000)}\n\n## Part two\n\n{body(3000)}"
+    made = sources.convert("notes.md", text.encode())
+    assert made.title == "notes" and [sd.title for sd in made.book.spine] == ["Part one", "Part two"]
+    assert "An opening before the first part." in shown(made) and ">notes</h1>" in shown(made)
+
+
 def test_a_long_book_with_chapters_is_guessed_a_book() -> None:
     chapters = "\n\n".join(f"## Chapter {n}\n\n{body(7000)}" for n in range(1, 4))
     assert sources.convert("book.md", f"# The Book\n\n{chapters}".encode()).type == "book"
-
-
-# ---- plain text
 
 
 def test_text_with_named_chapters() -> None:
@@ -214,7 +271,7 @@ def test_text_encodings() -> None:
     for raw in (text.encode("utf-8"), text.encode("utf-8-sig"), text.encode("utf-16"), text.encode("latin-1")):
         made = sources.convert("t.txt", raw)
         assert made.title == "Café de la mer" and "naïve façade" in shown(made)
-    assert decode(b"\xff\xfeh\x00i\x00") == "hi"
+    assert decoded(b"\xff\xfeh\x00i\x00")[0] == "hi"
 
 
 def test_gutenberg_wrapper() -> None:
@@ -229,9 +286,6 @@ def test_gutenberg_wrapper() -> None:
     assert sources.convert("pg3.txt", text.replace("Language: English", "Language: Esperanto").encode()).book.language == "und"
 
 
-# ---- HTML files
-
-
 def test_html_file() -> None:
     made = sources.convert("lamps.html", PAGE.encode(), web=False, whole=True)
     assert (made.title, made.author) == ("On Keeping Lamps", "Ione Hartwell")
@@ -242,13 +296,25 @@ def test_html_file() -> None:
     assert "Gannet Rock." in html and "[The light]" in html and made.pictures == {"kept": 0, "missing": 0, "web": 1}  # not asked for
 
 
+def test_a_long_page_is_cut_at_every_chapter_in_a_box_of_its_own() -> None:
+    letters = "".join(f"<section><h2>Letter {n}</h2><p>{FILL * 30}</p></section>" for n in range(1, 251))
+    made = sources.convert("letters.html", f"<html><body><h1>Letters</h1>{letters}</body></html>".encode())
+    assert [sd.title for sd in made.book.spine] == [f"Letter {n}" for n in range(1, 251)]
+
+
+def test_a_paragraph_left_open_before_the_sections_of_a_page_closes_there() -> None:
+    """HTML5 lets a page leave out the end of a paragraph before a block, and lxml's parser then puts the block inside it."""
+    parts = "".join(f"<section><h2>Part {n}</h2><p>{FILL * 100}</p><p>{FILL * 100}</p></section>" for n in range(1, 4))
+    made = sources.convert("lamps.html", f"<html><body><h1>Lamps</h1><p>An opening line.{parts}</body></html>".encode(), web=False)
+    assert [sd.title for sd in made.book.spine] == ["Part 1", "Part 2", "Part 3"]
+    assert cleaned("<p>Intro.<section><p>First.</p><p>Second.</p></section><p>After.") == \
+        "<div>Intro.<div><p>First.</p><p>Second.</p></div></div><p>After.</p>"
+
+
 def test_html_declared_encoding() -> None:
     raw = f"<html><head><meta charset='iso-8859-1'><title>Café</title></head><body><p>{FILL * 40} naïve</p></body></html>".encode("latin-1")
     made = sources.convert("c.htm", raw)
     assert made.title == "Café" and "naïve" in shown(made)
-
-
-# ---- pictures
 
 
 def test_pictures_written_into_the_text_and_beside_the_file(tmp_path: Path) -> None:
@@ -367,6 +433,18 @@ def test_a_fetch_of_a_web_address_uses_no_proxy_so_that_its_other_end_can_be_che
         proxy.server.close()
 
 
+def test_a_site_that_answers_nonsense_is_said_and_is_no_fault(monkeypatch) -> None:
+    """A broken status line is not an OSError to the standard library: it is said like an address not reached."""
+    for name in ("http_proxy", "HTTP_PROXY", "no_proxy", "NO_PROXY"):
+        monkeypatch.delenv(name, raising=False)
+    port = Listener(b"garbage\r\n\r\n")
+    try:
+        with pytest.raises(sources.SourceError, match="could not be reached"):
+            sources.fetch_page(f"http://127.0.0.1:{port.port}/essay")
+    finally:
+        port.server.close()
+
+
 def test_the_guard_reads_no_private_name_of_the_standard_library() -> None:
     """A new Python may change a private name without a word, and the guard would break with it."""
     import ast
@@ -392,9 +470,6 @@ def test_fetch_refuses_what_is_not_the_web(site: str) -> None:
     assert fetch.get(site + "/moved.png").url.endswith("/light.png")
 
 
-# ---- what is refused
-
-
 @pytest.mark.parametrize("name, data, said", [
     ("a.txt", b"too short", "only 3 words"), ("a.txt", b"   \n", "empty"), ("a.pdf", b"%PDF", "PDF files are not supported yet"),
     ("a.docx", b"PK", "cannot be read as a Word file"), ("a.doc", b"\xd0\xcf\x11\xe0", "Save it as a Word file"),
@@ -415,9 +490,6 @@ def test_a_file_too_large_is_refused(monkeypatch: pytest.MonkeyPatch) -> None:
 def test_formats() -> None:
     assert sources.format_of("A.MD") == "markdown" and sources.format_of("b.txt") == "text" and sources.format_of("c.HTM") == "html"
     assert sources.format_of("d.epub") is None and not sources.is_source("d.epub") and sources.is_source("x/y.markdown")
-
-
-# ---- step 2: the article in a page, saved pages, Word files, web addresses
 
 
 def test_the_article_is_found_in_a_page_and_the_whole_page_can_be_taken() -> None:
@@ -447,6 +519,22 @@ def test_a_page_without_an_article_is_taken_whole_and_says_so(monkeypatch: pytes
     assert made.page["lost"] and made.page["whole"] and "could not be told from the rest" in made.warnings[0]
 
 
+def test_a_saved_page_with_a_header_python_cannot_read_is_said_and_is_no_fault() -> None:
+    """On Python 3.11 and 3.12, reading this charset raises TypeError; 3.13 reads it."""
+    data = make_mhtml(CLUTTER, "https://example.org/essays/lamps")
+    broken = data.replace(b'Content-Type: text/html; charset="utf-8"', b"Content-Type: text/html; charset*1*=a; charset*=''", 1)
+    assert broken != data
+    try:
+        sources.convert("lamps.mhtml", broken, web=False)
+    except sources.SourceError as exc:
+        assert "cannot be read as a saved page" in str(exc)
+
+
+def test_a_saved_page_whose_address_python_cannot_read_is_read_without_it() -> None:
+    made = sources.convert("lamps.mhtml", make_mhtml(CLUTTER, "http://[your-server:8080/essays/lamps"), web=False)
+    assert made.title == "On Keeping Lamps" and made.origin["url"] is None
+
+
 def test_a_saved_page_brings_its_pictures() -> None:
     page = CLUTTER.replace('src="/light.png"', 'src="https://example.org/img/light.png"')
     data = make_mhtml(page, "https://example.org/essays/lamps?utm_source=mail&id=7#top", {"https://example.org/img/light.png": PNG})
@@ -454,6 +542,23 @@ def test_a_saved_page_brings_its_pictures() -> None:
     assert made.origin["format"] == "saved" and made.origin["url"] == "https://example.org/essays/lamps?id=7"
     assert made.pictures == {"kept": 1, "missing": 0} and made.type == "article" and "lamp oil" not in shown(made)
     assert 'data-src="OEBPS/images/p001.png"' in shown(made)
+
+
+def test_a_saved_page_whose_addresses_hold_letters_outside_ascii_is_read() -> None:
+    """A saved file may give an address with such letters as they are, not encoded: the page and its picture are read."""
+    page = CLUTTER.replace('src="/light.png"', 'src="https://example.org/img/phare-\u00e9.png"')
+    data = make_mhtml(page, "https://example.org/essays/QQZZQQ", {"https://example.org/img/phare-QQZZQQ.png": PNG})
+    made = sources.convert("lamps.mhtml", data.replace(b"QQZZQQ", "\u00e9".encode()), web=False, whole=True)
+    assert made.origin["url"] == "https://example.org/essays/\u00e9" and made.pictures == {"kept": 1, "missing": 0}
+
+
+def test_a_saved_page_with_a_broken_parameter_in_a_header_is_read() -> None:
+    """A parameter with no value, such as ``name*``, makes some of Python's header parsers raise."""
+    data = make_mhtml(CLUTTER, "https://example.org/essays/lamps", {"https://example.org/light.png": PNG})
+    broken = data.replace(b"Content-Type: image/png", b"Content-Type: image/png; name*", 1)
+    assert broken != data
+    made = sources.convert("lamps.mhtml", broken, web=False, whole=True)
+    assert made.title == "On Keeping Lamps" and made.pictures == {"kept": 1, "missing": 0}
 
 
 def test_a_page_saved_as_one_html_file_keeps_the_pictures_written_into_it() -> None:
@@ -493,8 +598,7 @@ def test_addresses_are_tidied() -> None:
 
 
 def from_address(url: str, **how) -> sources.Made:
-    page = sources.fetch_page(url)
-    return sources.convert(page.name, page.data, url=page.url, fetched=page.fetched, charset=page.charset, **how)
+    return sources.convert_page(sources.fetch_page(url), **how)
 
 
 def test_an_article_from_a_web_address(the_web: str) -> None:
@@ -534,7 +638,7 @@ def test_a_page_that_is_not_free_to_read_says_so(the_web: str) -> None:
 
 
 def test_an_encoding_python_refuses_is_treated_as_unknown() -> None:
-    assert decode(b'<meta charset="undefined"><p>caf\xc3\xa9</p>', "undefined").endswith("café</p>")
+    assert decoded(b'<meta charset="undefined"><p>caf\xc3\xa9</p>', "undefined")[0].endswith("café</p>")
 
 
 def test_a_file_nested_too_deeply_is_refused_with_a_sentence() -> None:
@@ -558,6 +662,31 @@ def test_a_word_file_that_unpacks_to_far_more_than_it_is_is_refused() -> None:
         sources.convert("bomb.docx", packed.getvalue())
 
 
+@pytest.mark.parametrize("damage", ["deflate", "lzma", "deflate64", "encrypted"])
+def test_a_word_file_whose_properties_are_damaged_is_read_without_them(damage: str) -> None:
+    sound = make_docx([("Heading1", "One"), (None, FILL * 20), ("Heading1", "Two"), (None, FILL * 20)], title="Lamps")
+    packed = BytesIO()
+    with zipfile.ZipFile(BytesIO(sound)) as z, zipfile.ZipFile(packed, "w", zipfile.ZIP_DEFLATED) as w:
+        for item in z.infolist():
+            lzma = damage == "lzma" and item.filename == "docProps/core.xml"
+            w.writestr(item.filename, z.read(item), compress_type=zipfile.ZIP_LZMA if lzma else zipfile.ZIP_DEFLATED)
+    data = bytearray(packed.getvalue())
+    core = zipfile.ZipFile(BytesIO(bytes(data))).getinfo("docProps/core.xml")
+    if damage in ("deflate", "lzma"):
+        start = core.header_offset + 30 + len(core.filename) + len(core.extra)
+        for k in range(start + 4, start + core.compress_size - 2):  # its packed bytes, not the archive's directory
+            data[k] ^= 0x5A
+    else:  # its entry in the central directory: method 9 (deflate64), or the flag of an encrypted member
+        at = bytes(data).rfind(b"docProps/core.xml") - 46
+        assert data[at:at + 4] == b"PK\x01\x02"
+        if damage == "deflate64":
+            data[at + 10] = 9
+        else:
+            data[at + 8] |= 1
+    made = sources.convert("lamps.docx", bytes(data))
+    assert made.title == "One" and made.words > 200
+
+
 def test_asking_for_pictures_stops_after_so_many_addresses_and_only_public_ones_are_asked(monkeypatch) -> None:
     import lxml.html
     asked: list[str] = []
@@ -573,18 +702,18 @@ def test_asking_for_pictures_stops_after_so_many_addresses_and_only_public_ones_
 
 def test_a_fetch_that_began_on_the_web_stays_on_it_and_has_one_deadline(the_web: str, monkeypatch: pytest.MonkeyPatch) -> None:
     port = the_web.rsplit(":", 1)[1]
-    # p6: a public first address that redirects to this computer
+    # a public first address that redirects to this computer
     monkeypatch.setattr(fetch, "is_private", lambda host: host == "127.0.0.1")
     with pytest.raises(fetch.FetchError) as caught:
         fetch.get(f"http://localhost:{port}/to-this-computer")
     assert caught.value.reason == "private"
-    # p7: a name that looks public the first time and leads to this computer when the connection is made
+    # a name that looks public the first time and leads to this computer when the connection is made
     monkeypatch.undo()                                                    # the real look at the reached address
     monkeypatch.setattr(fetch, "is_private", lambda host: False)
     with pytest.raises(fetch.FetchError) as caught:
         fetch.get(f"http://localhost:{port}/essay", public_only=True)
     assert caught.value.reason == "private"
-    # p8: a body that comes in time piece by piece, and late as a whole
+    # a body that comes in time piece by piece, and late as a whole
     monkeypatch.setattr(fetch, "private_address", lambda ip: False)
     with pytest.raises(fetch.FetchError) as caught:
         fetch.get(the_web + "/drip", seconds=1)
@@ -668,6 +797,11 @@ def test_headings_in_plain_text_that_are_not_chapters() -> None:
     caps = "\n\n".join([body(1500), "HELP ME!", body(1500), "STOP THAT NOW", body(1500), "NO", body(1500)])
     assert len(sources.convert("c.txt", caps.encode()).book.spine) == 1
 
+
+
+def test_a_text_whose_only_headings_are_a_contents_list_is_one_piece() -> None:
+    made = sources.convert("book.txt", f"My Book\n\nContents\n\nChapter 1\n\nChapter 2\n\nChapter 3\n\n{body(2000)}".encode())
+    assert made.found is None and len(made.book.spine) == 1 and "Chapter 1 / Chapter 2 / Chapter 3" in shown(made)
 
 
 @pytest.mark.parametrize("heads, paragraph, after", [

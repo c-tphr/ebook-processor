@@ -1,5 +1,3 @@
-"""A Markdown file."""
-
 from __future__ import annotations
 
 import re
@@ -14,7 +12,6 @@ from .. import frontmatter, notetext
 
 # from the start of a run of spaces only: a long run is then read once
 BLOCK_ID = re.compile(rf"(?<![ \t])[ \t]+{notetext.BLOCK_ID}[ \t]*$", re.M)
-COMMENT = re.compile(r"%%.*?%%", re.S)
 
 
 class _Wiki(InlineProcessor):
@@ -28,7 +25,7 @@ class _Wiki(InlineProcessor):
 
 
 class _Notes(Extension):
-    def extendMarkdown(self, md: markdown.Markdown) -> None:  # noqa: N802
+    def extendMarkdown(self, md: markdown.Markdown) -> None:  # noqa: N802 - the library's name
         md.inlinePatterns.register(_Wiki(notetext.LINK_RE.pattern, md), "wiki", 175)  # a link as the notes folder reads it
 
 
@@ -41,7 +38,6 @@ def _one(value: Any) -> str | None:
 
 
 def read(text: str) -> tuple[str, dict[str, Any]]:
-    """The file's text as HTML, and what its properties say of it."""
     text = text.lstrip("﻿").replace("\r\n", "\n").replace("\r", "\n")
     front, body = frontmatter.split(text)
     props = frontmatter.parse_props(front) if front is not None else []
@@ -55,6 +51,6 @@ def read(text: str) -> tuple[str, dict[str, Any]]:
 
     facts = {"title": named("title"), "author": named("author", "authors", "by"), "published": named("date", "published"),
              "url": named("url", "source", "link"), "site": named("site", "publisher"), "language": named("lang", "language")}
-    body = BLOCK_ID.sub("", COMMENT.sub("", body))
+    body = BLOCK_ID.sub("", body)
     md = markdown.Markdown(extensions=["extra", "sane_lists", "smarty", _Notes()], output_format="xhtml")
     return md.convert(body), facts

@@ -1,5 +1,3 @@
-"""A plain text file: a short piece, or a whole book with chapter headings."""
-
 from __future__ import annotations
 
 import re
@@ -139,10 +137,9 @@ def _heading(block: list[str], rule: str, in_order: bool = False) -> str | None:
 
 
 def _counts(blocks: list[list[str]], rule: str, ordered: set[int]) -> int:
-    if rule == "named":  # a lone "Preface" does not make a book of chapters; two numbered headings do
-        return sum(1 for n, b in enumerate(blocks) if len(b) <= 2 and _heading(b, rule, n in ordered) is not None
-                   and NAMED.match(b[0].strip()))
-    return sum(1 for b in blocks if _heading(b, rule) is not None)
+    # by the rule "named", a lone "Preface" does not make a book of chapters; two numbered headings do
+    return sum(1 for n, b in enumerate(blocks) if _heading(b, rule, n in ordered) is not None
+               and (rule != "named" or NAMED.match(b[0].strip())))
 
 
 def read(text: str) -> tuple[str, dict[str, Any], dict[str, Any] | None]:
@@ -183,7 +180,7 @@ def read(text: str) -> tuple[str, dict[str, Any], dict[str, Any] | None]:
             continue
         if n in listed:  # one paragraph of the opening, where the contents list stood
             if n - 1 not in listed:
-                out.append("<p>" + escape(" / ".join(heads[i] or "" for i in sorted(listed) if i >= n
+                out.append("<p>" + escape(" / ".join(heads[i] for i in sorted(listed) if i >= n
                                                      and all(j in listed for j in range(n, i + 1)))) + "</p>")
             continue
         head = heads[n]
@@ -206,5 +203,5 @@ def read(text: str) -> tuple[str, dict[str, Any], dict[str, Any] | None]:
             out.append("<pre>" + escape("\n".join(line[margin:] for line in block)) + "</pre>")
             continue
         out.append("<p>" + escape(" ".join(line.strip() for line in block)) + "</p>")
-    found = {"rule": rule, "count": len(headings), "example": headings[0]} if rule else None
+    found = {"rule": rule, "count": len(headings), "example": headings[0]} if headings else None
     return "\n".join(out), facts, found

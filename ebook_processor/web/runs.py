@@ -241,7 +241,7 @@ class Runs:
 
         try:
             return sources.convert(entry["name"], entry["data"], url=entry["url"], folder=entry["folder"], split_how=split_how,
-                                   whole=whole, title=title, author=author, pictures=remember, fetched=entry.get("fetched"),
+                                   whole=whole, title=title, author=author, pictures=remember if web else None, fetched=entry.get("fetched"),
                                    charset=entry.get("charset"), web=web)
         except sources.SourceError as exc:
             raise ApiError(HTTPStatus.BAD_REQUEST, str(exc)) from exc

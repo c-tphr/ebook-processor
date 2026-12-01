@@ -1,8 +1,3 @@
-"""One web request, with limits.
-
-Used for the pictures of a document and for the page at an address. Standard library only.
-"""
-
 from __future__ import annotations
 
 import http.client
@@ -45,14 +40,13 @@ def tls_context() -> ssl.SSLContext:
     Mac, before its "Install Certificates" step), so that a web address can be fetched at all. Certificates in a
     folder (``capath``) are read only when needed, so they are not counted: such a folder with files is enough."""
     context = ssl.create_default_context()
-    if not context.get_ca_certs() and not context.cert_store_stats().get("x509_ca") and not _certificate_folder():
+    if not context.cert_store_stats().get("x509_ca") and not _certificate_folder():
         import certifi
         context.load_verify_locations(certifi.where())
     return context
 
 
 def _certificate_folder() -> bool:
-    """Whether the system's folder of certificates holds any."""
     folder = ssl.get_default_verify_paths().capath
     if not folder:
         return False
@@ -75,7 +69,6 @@ def private_address(ip: str) -> bool:
 
 
 def is_private(host: str) -> bool:
-    """Whether a host name leads to this computer or the local network."""
     try:
         found = socket.getaddrinfo(host, None)
     except OSError:
@@ -83,25 +76,20 @@ def is_private(host: str) -> bool:
     return any(private_address(entry[4][0]) for entry in found)
 
 
-def _checked(sock: socket.socket) -> None:
-    """The address a connection really reached: a name may lead elsewhere the second time it is looked up."""
-    if private_address(sock.getpeername()[0]):
-        sock.close()
-        raise FetchError("an address on this computer or the local network is not fetched", reason="private")
-
-
 class _HTTP(http.client.HTTPConnection):
-    """A connection whose other end is checked as soon as it is made, before anything is sent on it."""
+    """A connection whose other end is checked as soon as it is made, before anything is sent on it: a name may
+    lead elsewhere the second time it is looked up."""
 
     def connect(self) -> None:
         super().connect()
-        _checked(self.sock)
+        if private_address(self.sock.getpeername()[0]):
+            self.sock.close()
+            raise FetchError("an address on this computer or the local network is not fetched", reason="private")
 
 
-class _HTTPS(http.client.HTTPConnection):
-    """An https connection that checks its other end before the TLS handshake, with the TLS context it is given.
-    It is an HTTPConnection that wraps its own socket: ``http.client.HTTPSConnection`` keeps the context and the
-    making of the socket under private names."""
+class _HTTPS(_HTTP):
+    """Checked like ``_HTTP`` before the TLS handshake, then wrapped in the TLS context it is given: the standard
+    ``HTTPSConnection`` keeps the context and the making of the socket under private names."""
 
     default_port = http.client.HTTPS_PORT
 
@@ -111,12 +99,11 @@ class _HTTPS(http.client.HTTPConnection):
 
     def connect(self) -> None:
         super().connect()
-        _checked(self.sock)
         self.sock = self.context.wrap_socket(self.sock, server_hostname=self.host)
 
 
 class _Public(urllib.request.HTTPHandler):
-    def http_open(self, req):  # type: ignore[no-untyped-def]
+    def http_open(self, req):
         return self.do_open(_HTTP, req)
 
 
@@ -125,7 +112,7 @@ class _PublicS(urllib.request.HTTPSHandler):
         self.tls = tls_context()
         super().__init__(context=self.tls)
 
-    def https_open(self, req):  # type: ignore[no-untyped-def]
+    def https_open(self, req):
         return self.do_open(_HTTPS, req, context=self.tls)
 
 
@@ -135,13 +122,16 @@ class _Guard(urllib.request.HTTPRedirectHandler):
     def __init__(self, public_only: bool) -> None:
         self.public_only = public_only
 
-    def redirect_request(self, req, fp, code, msg, headers, newurl):  # type: ignore[no-untyped-def]
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
         check(newurl, self.public_only)
         return super().redirect_request(req, fp, code, msg, headers, newurl)
 
 
 def check(url: str, public_only: bool) -> None:
-    parts = urllib.parse.urlsplit(url)
+    try:
+        parts = urllib.parse.urlsplit(url)
+    except ValueError as exc:  # brackets that hold no IP address, as in http://[your-server]/
+        raise FetchError("the address could not be read", reason="unreachable") from exc
     if parts.scheme.lower() not in ("http", "https") or not parts.hostname:
         raise FetchError("only addresses that begin with http:// or https:// can be fetched", reason="scheme")
     if public_only and is_private(parts.hostname):
@@ -189,10 +179,8 @@ def get(url: str, limit: int = PAGE_LIMIT, seconds: float = PAGE_SECONDS, public
         raise
     except urllib.error.HTTPError as exc:
         raise FetchError(f"the site answered {exc.code}", status=exc.code) from exc
-    except (TimeoutError, socket.timeout) as exc:
-        raise FetchError(f"the site did not answer in {seconds:g} seconds", reason="timeout") from exc
-    except (urllib.error.URLError, OSError, ValueError) as exc:
+    except (urllib.error.URLError, http.client.HTTPException, OSError, ValueError) as exc:
         reason = getattr(exc, "reason", exc)
-        if isinstance(reason, (TimeoutError, socket.timeout)):
+        if isinstance(reason, TimeoutError):
             raise FetchError(f"the site did not answer in {seconds:g} seconds", reason="timeout") from exc
         raise FetchError("the address could not be reached", reason="unreachable", detail=str(reason)) from exc

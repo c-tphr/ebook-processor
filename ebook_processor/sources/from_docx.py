@@ -1,5 +1,3 @@
-"""A Word file (``.docx``)."""
-
 from __future__ import annotations
 
 import html
@@ -8,6 +6,8 @@ import re
 import zipfile
 from typing import Any
 from xml.etree import ElementTree
+
+from . import SourceError
 
 # Word's built-in styles that mammoth does not know by itself.
 STYLES = """
@@ -35,21 +35,16 @@ MAX_TEXT_BYTES = 32 * 1024 * 1024       # word/document.xml, unpacked
 MAX_UNPACKED_BYTES = 300 * 1024 * 1024  # the whole file, unpacked: pictures are most of a large one
 
 
-class NotWord(ValueError):
-    pass
-
-
-def facts(data: bytes) -> dict[str, Any]:
-    """What the file's own properties say of it."""
+def facts(core: bytes) -> dict[str, Any]:
+    """``core`` is the file's ``docProps/core.xml``, empty when it has none or it cannot be read."""
     out: dict[str, Any] = {}
     try:
-        with zipfile.ZipFile(io.BytesIO(data)) as z:
-            core = ElementTree.fromstring(z.read("docProps/core.xml"))
-    except (KeyError, zipfile.BadZipFile, ElementTree.ParseError, OSError):
+        root = ElementTree.fromstring(core)
+    except ElementTree.ParseError:
         return out
     # The day a file was made is not the day a piece was published, so no date is taken from here.
     for key, tag in (("title", DC + "title"), ("author", DC + "creator"), ("language", DC + "language")):
-        value = re.sub(r"\s+", " ", core.findtext(tag) or "").strip()
+        value = re.sub(r"\s+", " ", root.findtext(tag) or "").strip()
         if value:
             out[key] = value
     return out
@@ -59,23 +54,27 @@ def read(data: bytes) -> tuple[str, dict[str, Any], int]:
     """The file as HTML (its pictures written into it); what is known of it; how many kinds of formatting were
     not recognised."""
     if data.startswith(OLD_WORD):
-        raise NotWord("This is a Word file of the old kind (.doc). Open it in Word and save it as .docx.")
+        raise SourceError("This is a Word file of the old kind (.doc). Open it in Word and save it as .docx.")
     try:  # what the file says it unpacks to, before the library unpacks it: the text of a long book is a few megabytes
         with zipfile.ZipFile(io.BytesIO(data)) as z:
             sizes = {i.filename: i.file_size for i in z.infolist()}
+            if sizes.get("word/document.xml", 0) > MAX_TEXT_BYTES or sum(sizes.values()) > MAX_UNPACKED_BYTES:
+                raise SourceError("This Word file unpacks to more than the app reads: "
+                                  f"{MAX_TEXT_BYTES // (1024 * 1024)} MB of text, {MAX_UNPACKED_BYTES // (1024 * 1024)} MB in all.")
+            try:
+                core = z.read("docProps/core.xml")
+            except Exception:  # noqa: BLE001 - whatever zipfile raises for a member missing or damaged: no properties
+                core = b""
     except (zipfile.BadZipFile, OSError) as exc:
-        raise NotWord("This file cannot be read as a Word file.") from exc
-    if sizes.get("word/document.xml", 0) > MAX_TEXT_BYTES or sum(sizes.values()) > MAX_UNPACKED_BYTES:
-        raise NotWord("This Word file unpacks to more than the app reads: "
-                      f"{MAX_TEXT_BYTES // (1024 * 1024)} MB of text, {MAX_UNPACKED_BYTES // (1024 * 1024)} MB in all.")
+        raise SourceError("This file cannot be read as a Word file.") from exc
     import mammoth
 
     try:
         result = mammoth.convert_to_html(io.BytesIO(data), style_map=STYLES, external_file_access=False)  # never this computer's files
     except Exception as exc:  # noqa: BLE001 - whatever the library raises on a file that is no Word file
-        raise NotWord("This file cannot be read as a Word file.") from exc
+        raise SourceError("This file cannot be read as a Word file.") from exc
     unknown = sum(1 for m in result.messages if "nrecognised" in m.message)
-    known = facts(data)
+    known = facts(core)
     # A title page's author and date lines say who and when; they are no paragraphs of the text.
     # What the pages themselves say comes before the file's properties, which are often left over from a template.
     for m in BYLINE.finditer(result.value):

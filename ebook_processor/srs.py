@@ -64,8 +64,16 @@ DEFAULTS: dict[str, Any] = {
 LIMITS = {"remember_multiplier": (1.1, 5.0), "forget_multiplier": (0.0, 1.0), "first_interval": (1.0, 30.0),
           "max_interval": (7.0, HARD_CAP), "new_per_day": (0, 500)}
 OPTIONAL = ("max_interval", "new_per_day")
-KNOWN = (*LIMITS, "fuzz", "same_day_first_review", "notice")  # the names of the settings this version knows
+SWITCHES = ("fuzz", "same_day_first_review", "notice")
+KNOWN = (*LIMITS, *SWITCHES)
 _random = random.Random()
+
+
+def _fits(key: str, value: Any) -> bool:
+    """Whether a number is within the range of its setting; ``new_per_day`` is a whole number."""
+    low, high = LIMITS[key]
+    return isinstance(value, (int, float)) and not isinstance(value, bool) and low <= value <= high \
+        and (key != "new_per_day" or isinstance(value, int))
 
 
 def clean_settings(raw: Any) -> dict[str, Any]:
@@ -74,16 +82,12 @@ def clean_settings(raw: Any) -> dict[str, Any]:
     out = dict(DEFAULTS)
     if not isinstance(raw, dict):
         return out
-    for key, (low, high) in LIMITS.items():
-        value = raw.get(key)
-        if key in OPTIONAL and value is None and key in raw:
+    for key in LIMITS:
+        if key in OPTIONAL and key in raw and raw[key] is None:
             out[key] = None
-        elif key == "new_per_day":
-            if isinstance(value, int) and not isinstance(value, bool) and low <= value <= high:
-                out[key] = value
-        elif isinstance(value, (int, float)) and not isinstance(value, bool) and low <= value <= high:
-            out[key] = float(value)
-    for key in ("fuzz", "same_day_first_review", "notice"):
+        elif _fits(key, raw.get(key)):
+            out[key] = raw[key] if key == "new_per_day" else float(raw[key])
+    for key in SWITCHES:
         if isinstance(raw.get(key), bool):
             out[key] = raw[key]
     return out
@@ -300,19 +304,17 @@ def check_settings(raw: Any, stored: dict[str, Any]) -> dict[str, Any]:
     out = {k: v for k, v in stored.items() if k in KNOWN}
     for key, value in raw.items():
         if key in LIMITS:
-            low, high = LIMITS[key]
             whole = key == "new_per_day"
-            fits = isinstance(value, (int, float)) and not isinstance(value, bool) and low <= value <= high \
-                and (not whole or isinstance(value, int))
             if value is None and key in OPTIONAL:
                 out[key] = None
-            elif not fits:
+            elif not _fits(key, value):
+                low, high = LIMITS[key]
                 kind = "a whole number" if whole else "a number"
                 raise UserError(f"{LABELS[key]}: {kind} from {low:g} to {high:g}"
                                 + (", or nothing for no limit." if key in OPTIONAL else "."), status=400)
             else:
                 out[key] = value if whole else float(value)
-        elif key in ("fuzz", "same_day_first_review", "notice"):
+        elif key in SWITCHES:
             if not isinstance(value, bool):
                 raise UserError(f"{key.replace('_', ' ').capitalize()}: yes or no.", status=400)
             out[key] = value

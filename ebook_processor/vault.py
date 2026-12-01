@@ -955,7 +955,7 @@ class Vault:
             if name == "kind":
                 if value not in WRITABLE and value != note.kind:
                     raise VaultError("a note is an idea note, an index note, a quick note or a project note")
-            same = had is not None and had.value is not OPAQUE and had.value == value and type(had.value) is type(value)
+            same = had is not None and had.value == value and type(had.value) is type(value)
             out.append(had if same else Prop(name, value))
         kept = [old[k] for k in PROTECTED if k in old]
         if [(p.key, p.value) for p in kept + out] == [(p.key, p.value) for p in note.props if p.key]:

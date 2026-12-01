@@ -121,7 +121,6 @@ def ready(repo: Path, branch: str = BRANCH) -> str:
         raise UpdateError(f"the checkout at {repo} is on the branch '{current}', which has commits that are on no "
                           f"branch of the remote. Push them or switch by hand (git -C {repo} checkout {branch}); "
                           "nothing was changed.")
-    seen(repo, branch)  # before the fetch: a try that ends after it loses nothing
     try:  # by its full name, so that a clone made for one branch only can fetch it too
         git(repo, "fetch", "origin", f"+refs/heads/{branch}:refs/remotes/origin/{branch}")
     except UpdateError as exc:
@@ -130,20 +129,7 @@ def ready(repo: Path, branch: str = BRANCH) -> str:
                               "main version.") from exc
         raise UpdateError(f"the branch '{branch}' could not be fetched. Is there such a branch, and is the network "
                           f"there? Nothing was changed.\n{exc}") from exc
-    seen(repo, branch)
     return current
-
-
-SEEN = "refs/ebook-processor/seen"  # the heads of the remote's branches that this copy has seen
-
-
-def seen(repo: Path, branch: str) -> None:
-    """Keep the remote ``branch``'s head as it is now under ``SEEN``. Main is never written anew, so only another
-    branch needs it. A clone has no reflog for the remote's branches, and a reflog runs out: this record does
-    neither. Each ref keeps one old head of the branch on disk, which is small."""
-    head = remote_head(repo, branch)
-    if branch != BRANCH and head:
-        git(repo, "update-ref", f"{SEEN}/{branch}/{head}", head)
 
 
 def remote_head(repo: Path, branch: str) -> str | None:
@@ -154,44 +140,21 @@ def remote_head(repo: Path, branch: str) -> str | None:
         return None
 
 
-def own_commits(repo: Path, branch: str, local: str) -> bool:
-    """Whether the copy's ``local`` commit holds commits of its own: commits that are on neither the remote's main
-    nor its ``branch``, and never were the head of that branch. The heads it had are the tool's own record
-    (``seen``) and, as a second source for a fetch made by hand, the reflog of the remote's branch."""
-    record = git(repo, "for-each-ref", "--format=%(objectname)", f"{SEEN}/{branch}/").split()
-    known = [f"refs/remotes/origin/{name}" for name in (BRANCH, branch) if remote_head(repo, name)]
-    return bool(git(repo, "rev-list", "--max-count=1", "--ignore-missing", local, "--not", *known, *record,
-                    *_reflog(repo, branch)))
-
-
-def _reflog(repo: Path, branch: str) -> list[str]:
-    """Every head the remote's ``branch`` had by its reflog: each line names the head it moved from and the head it
-    moved to (``git log -g`` gives only the second, and a clone writes no line for the head it took)."""
-    try:
-        lines = (repo / git(repo, "rev-parse", "--git-path", f"logs/refs/remotes/origin/{branch}")).read_text(
-            encoding="utf-8", errors="replace").splitlines()
-    except (OSError, UpdateError):
-        return []
-    return sorted({word for line in lines for word in line.split()[:2] if len(word) in (40, 64) and word.strip("0")})
-
-
 def pull(repo: Path, branch: str = BRANCH) -> tuple[str, str]:
     """Bring the checkout to the latest ``branch``, switching to that branch when it is on another. Returns the
     commit before and after. A branch is only left when nothing would be hidden by leaving it.
 
-    A branch other than main may be written anew (beta is). When the copy's branch and the remote's have parted
-    after the fetch, the copy takes the remote's branch if it holds no commits of its own (``own_commits``); else it
-    is left as it is, with a sentence, at every try."""
+    A branch other than main may be written anew (beta is), and then a fast-forward is not possible. When the
+    copy's branch and the remote's have parted after the fetch, the copy takes the remote's branch as it is.
+    ``ready`` has refused a tree with changes that are not committed; a commit made on that branch in this copy
+    leaves the branch and stays in git's reflog."""
     current = ready(repo, branch)
     before = git(repo, "rev-parse", "HEAD")
     if branch != BRANCH:
         local = before if current == branch else (git(repo, "rev-parse", branch) if git(repo, "branch", "--list", branch) else None)
         remote = remote_head(repo, branch)
         if local and remote and not is_ancestor(repo, local, remote) and not is_ancestor(repo, remote, local):
-            if own_commits(repo, branch, local):  # kept
-                raise UpdateError(f"Your copy holds changes of its own. Keep them elsewhere, then run 'ebook-processor "
-                                  f"{'beta' if branch == BETA_BRANCH else 'beta --branch ' + branch}' again.")
-            git(repo, "checkout", "--quiet", "-B", branch, f"origin/{branch}")  # nothing of its own: the branch as it is now
+            git(repo, "checkout", "--quiet", "-B", branch, f"origin/{branch}")
             return before, git(repo, "rev-parse", "HEAD")
     if current != branch:
         if git(repo, "branch", "--list", branch):

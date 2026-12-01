@@ -119,11 +119,11 @@ class ReadingBook:
             self._texts = [(sd.index, block.start, text, text.casefold()) for sd in self.book.spine for block in sd.blocks
                            if block.placeholder is None for text in (" ".join(block.words),)]
         for chapter, word, text, plain in self._texts:
-            if needle not in plain:  # the same folding as below: the map back is made only for a paragraph that holds it
+            found = plain.find(needle)
+            if found < 0:
                 continue
-            folded, where = _folded(text)
-            found = folded.find(needle)
-            # one folding on both sides, and the place mapped back: "İ" folds to two characters
+            # for each folded character, the character it came from: one can fold to several ("İ" to two)
+            where = [i for i, ch in enumerate(text) for _ in ch.casefold()]
             at, end = where[found], where[found + len(needle) - 1] + 1
             lo, hi = max(0, at - 60), min(len(text), end + 80)
             out.append({"chapter": chapter, "word": word, "before": ("…" if lo else "") + text[lo:at],
@@ -137,16 +137,6 @@ class ReadingBook:
             if sd.index == index and sd.doc is not None:
                 return sd
         raise ReadingError(f"no chapter {index}")
-
-
-def _folded(text: str) -> tuple[str, list[int]]:
-    """``text`` case-folded, and for each character of the result the place of the character it came from."""
-    parts, where = [], []
-    for i, ch in enumerate(text):
-        f = ch.casefold()
-        parts.append(f)
-        where += [i] * len(f)
-    return "".join(parts), where
 
 
 def open_reading_book(path: Path) -> ReadingBook:

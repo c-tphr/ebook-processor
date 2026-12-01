@@ -227,7 +227,6 @@ class Outline:
         return self._load().search(query)
 
 
-
 def _target(book: Book, sd: SpineDoc, href: str) -> str | None:
     """``<chapter>:<id>`` for a link inside the book, else ``None``."""
     path, _, fragment = href.partition("#")

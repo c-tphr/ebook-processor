@@ -170,7 +170,6 @@ def marked(store: dict[str, Any], chapter: int, start: int, end: int) -> list[tu
             if h["chapter"] == chapter and h["start"] < end and start < h["end"]]
 
 
-
 def notebook(book: ReadingBook, store: dict[str, Any], reading_state: dict[str, Any] | None,
              sources: dict[str, dict[str, int]] | None = None) -> dict[str, Any]:
     """``sources`` gives, for a question id, the place of the passage its answer comes from. A question without

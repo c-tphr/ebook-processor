@@ -758,13 +758,17 @@ function scrollView() {
   let target = blocks[0];
   for (const b of blocks) if (+b.dataset.w <= pos.word) target = b;
   if (target && +target.dataset.w > 0) sv.scrollTop = target.offsetTop - text.offsetTop + 20; else sv.scrollTop = 0;
-  let tick = null;
+  // The place moves when the reader scrolls to another block. The view's own scrolls (the first one, reveal) and a
+  // change of the layout leave the same block first in view, so they keep the word the place is at.
+  const first = () => { const top = sv.getBoundingClientRect().top + 30; return blocks.find((x) => x.getBoundingClientRect().bottom > top); };
+  let seen = first(), tick = null;
   sv.addEventListener("scroll", () => {
     clearTimeout(tick);
     tick = setTimeout(() => {
-      const top = sv.getBoundingClientRect().top + 30;
-      const b = blocks.find((x) => x.getBoundingClientRect().bottom > top);
-      if (b && +b.dataset.w !== pos.word) setPos(pos.chapter, +b.dataset.w, +b.dataset.w > pos.word);
+      const b = first();
+      if (!b || b === seen) return;
+      seen = b;
+      if (+b.dataset.w !== pos.word) setPos(pos.chapter, +b.dataset.w, +b.dataset.w > pos.word);
     }, 200);
   }, { passive: true });
   for (const img of text.querySelectorAll("img")) img.addEventListener("load", drawGates, { once: true });
@@ -772,7 +776,7 @@ function scrollView() {
   view_root = text;
   function reveal(w) {                // bring a word into view when its paragraph is taller than the window
     const rect = rangesFor(w, w + 1)[0]?.getClientRects()[0], box = sv.getBoundingClientRect();
-    if (rect && (rect.top < box.top + 30 || rect.bottom > box.bottom - 80)) sv.scrollTop += rect.top - box.top - box.height * 0.25;
+    if (rect && (rect.top < box.top + 30 || rect.bottom > box.bottom - 80)) { sv.scrollTop += rect.top - box.top - box.height * 0.25; seen = first(); }
   }
   return { next: () => sv.scrollBy({ top: sv.clientHeight * 0.85 }), prev: () => sv.scrollBy({ top: -sv.clientHeight * 0.85 }), relayout: drawGates, refresh: drawGates, reveal,
     where: () => pos.word, toEnd() { sv.scrollTop = sv.scrollHeight; } };

@@ -5,8 +5,9 @@
 #    by hand, and after a push that changes the code of a start.
 # 2. The browser tests of the reader, the notebook and typed text in WebKit, ten times side by side. WebKit sometimes
 #    could not read the body of an answer that worked (2J5); the page fixture fails a test when that happens, and says
-#    the path. It runs when started by hand and after a push that changes the pages' scripts it is about, not on the
-#    daily schedule: ten macOS jobs a day would be waste.
+#    the path. The picture test of the sources and the tests of the place a view opens at are here too: the picture
+#    test failed in WebKit when the scroll view moved the place (3T1). It runs when started by hand and after a push
+#    that changes the pages' scripts it is about, not on the daily schedule: ten macOS jobs a day would be waste.
 name: Repeated
 
 on:
@@ -108,4 +109,7 @@ jobs:
       - name: Install the browser
         run: python -m playwright install --with-deps webkit
       - name: Test
-        run: python -m pytest -q --browser webkit tests/browser/test_reading.py tests/browser/test_notes.py tests/browser/test_typed_text.py tests/browser/test_notices.py
+        run: >-
+          python -m pytest -q --browser webkit tests/browser/test_reading.py tests/browser/test_notes.py
+          tests/browser/test_typed_text.py tests/browser/test_notices.py tests/browser/test_place.py
+          tests/browser/test_sources.py::test_a_picture_that_stands_alone_is_shown_in_every_view

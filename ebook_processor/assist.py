@@ -92,7 +92,7 @@ def connection_material(vault: Vault, note: Note) -> dict[str, Any]:
     linked = {n.id for _, n in to if n is not None} | {o.id for o, _ in vault.backlinks(note)}
     cited = {f"{n.id}#{k.anchor[1:]}" for k, n in to if n is not None and k.anchor.startswith("^")}
     related = vault.related(note.title + "\n" + note.body, note.tags, {note.id} | cited, limit=max(FULL, PASSAGES))
-    likely = [vault.by_id[r["id"]] for r in related["notes"] if r["id"] in vault.by_id][:FULL]
+    likely = [vault.by_id[r["id"]] for r in related["notes"]][:FULL]
     others = sorted((n for n in vault.notes.values() if not n.source and n is not note and n.body.strip()), key=lambda n: n.modified, reverse=True)
     listed = (likely + [n for n in others if n not in likely])[:LISTED]
     refs = {f"N{i}": n for i, n in enumerate(listed, 1)}
@@ -158,7 +158,7 @@ def connections(backend: Backend, vault: Vault, note_id: str, settings: Settings
 def answer_material(vault: Vault, question: str) -> dict[str, Any]:
     """The notes and passages that share most with a question: what an answer may be made from."""
     related = vault.related(question, limit=max(FULL, PASSAGES))
-    notes = {f"N{i}": vault.by_id[r["id"]] for i, r in enumerate([r for r in related["notes"] if r["id"] in vault.by_id][:FULL], 1)}
+    notes = {f"N{i}": vault.by_id[r["id"]] for i, r in enumerate(related["notes"][:FULL], 1)}
     passages = {f"P{i}": p for i, p in enumerate(related["passages"][:PASSAGES], 1)}
     return {"notes": notes, "passages": passages, "sent": {"notes": len(notes), "passages": len(passages)}}
 

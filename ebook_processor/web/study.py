@@ -123,7 +123,7 @@ class Study:
         """The notebook's entries, and under ``asking`` what is being written for them at the same moment."""
         book = self.book(job_id)
         with self.lock:
-            store = self.notes_do(job_id)
+            store = notes.load(self.folder(job_id))
             asking = self._writing(job_id)
         made = notes.notebook(book, store, reading.load_state(self.folder(job_id)), self.sources(job_id))
         return {**made, "editable": self.editable(job_id), "asking": asking}

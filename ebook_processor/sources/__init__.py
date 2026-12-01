@@ -266,7 +266,7 @@ def convert(name: str, data: bytes, *, url: str | None = None, folder: Path | No
         mine.text = final
     by = (author if author is not None else facts.get("author") or "").strip()[:300]
     for extra in root.findall(".//h1")[1:2]:  # a title page and the first heading that say the same: once is enough
-        if top is not None and C.plain(extra) == C.plain(top) and not (extra.tail or "").strip():
+        if C.plain(extra) == C.plain(top) and not (extra.tail or "").strip():
             extra.getparent().remove(extra)
     skipped: set[str] = set()
     getter = _getter(folder, web, parts, skipped)
@@ -276,7 +276,7 @@ def convert(name: str, data: bytes, *, url: str | None = None, folder: Path | No
     if skipped:
         web_uses = sum(uses[a] for a in skipped)
         counts = {**counts, "missing": max(0, counts["missing"] - web_uses), "web": web_uses}
-    docs = split.split(root, final, "none" if split_how == "none" else "auto")
+    docs = split.split(root, final, split_how)
     if len(docs) > 1 and found is None:
         found = {"rule": "headings", "count": len(docs), "example": docs[-1].title}
     elif len(docs) == 1:

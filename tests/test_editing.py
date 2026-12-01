@@ -263,8 +263,8 @@ def test_an_overruled_verdict_and_a_question_started_over_survive_a_later_save()
     assert merged["grades"]["c1-p2"]["first"] == "incorrect"     # otherwise a first grade is written once
     # started over on the server: a page that still holds the old grade does not bring it back, a new answer counts
     old = {"grades": {}, "x_restarted": {"c1-p1": "T1"}}
-    stale = reading.merge_state(old, {"grades": {"c1-p1": {"first": "correct", "at": "T1"}}, "x_cleared": {"c1-p1": "T1"}, "x_attempts": []})
-    assert stale["grades"] == {} and stale["x_cleared"] == {} and stale["x_restarted"] == {"c1-p1": "T1"}
+    stale = reading.merge_state(old, {"grades": {"c1-p1": {"first": "correct", "at": "T1"}}, "x_attempts": []})
+    assert stale["grades"] == {} and stale["x_restarted"] == {"c1-p1": "T1"}
     fresh = reading.merge_state(old, {"grades": {"c1-p1": {"first": "incorrect", "at": "T9"}}, "x_attempts": []})
     assert fresh["grades"]["c1-p1"] == {"first": "incorrect", "at": "T9"}
 

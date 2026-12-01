@@ -136,7 +136,7 @@ class Questions:
             taken = [str((state.get("grades", {}).get(qid) or {}).get("at", ""))]
             taken += [str(a.get("at", "")) for a in state.get("x_attempts", []) if a.get("id") == qid]
             restarted[qid] = max(reading.local_now(), str(restarted.get(qid, "")), *taken)
-            for part in ("grades", "x_cleared", "x_previewed", "x_helped"):
+            for part in ("grades", "x_previewed", "x_helped"):
                 state.get(part, {}).pop(qid, None)
             if deleted:
                 state["x_attempts"] = [a for a in state.get("x_attempts", []) if a.get("id") != qid]

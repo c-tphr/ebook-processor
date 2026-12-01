@@ -327,9 +327,8 @@ def render_chapter(book: Book, sd: SpineDoc) -> str:
 # names start with x_ are this app's own.
 def new_state(sha256: str) -> dict[str, Any]:
     return {"version": STATE_VERSION, "book_sha256": sha256, "overrides": {"wpm": 240, "words_per_update": 1},
-            "position": None, "grades": {}, "x_attempts": [], "x_cleared": {}, "x_previewed": {}, "x_checks": {},
-            "x_helped": {}, "x_furthest": None,
-            "x_progress": 0.0,
+            "position": None, "grades": {}, "x_attempts": [], "x_previewed": {}, "x_checks": {}, "x_helped": {},
+            "x_furthest": None, "x_progress": 0.0,
             "x_stats": {"seconds": {m: 0 for m in MODES}, "words": {m: 0 for m in MODES}, "last_read": None}}
 
 
@@ -391,7 +390,7 @@ def clean_state(raw: Any, sha256: str, known: set[str], checks: set[str] | None 
                                         **({"overruled": True} if a.get("overruled") is True else {}),
                                         **({"trimmed": True} if a.get("trimmed") is True else {})})
     state["x_attempts"] = trim_texts(state["x_attempts"])
-    for part in ("x_cleared", "x_previewed", "x_helped"):
+    for part in ("x_previewed", "x_helped"):
         for pid, at in (raw.get(part) if isinstance(raw.get(part), dict) else {}).items():
             if pid in known and isinstance(at, str):
                 state[part][pid] = at[:32]
@@ -472,8 +471,6 @@ def merge_state(old: dict[str, Any] | None, new: dict[str, Any], order: list[int
             marks = new.get(part) or {}
             for pid in [p for p, v in marks.items() if p in restarted and str(v.get("at") if part == "grades" else v) <= restarted[p]]:
                 del marks[pid]
-                if part == "grades":
-                    new.get("x_cleared", {}).pop(pid, None)
         new["x_attempts"] = _merge_attempts(old.get("x_attempts") or [], sent)
         # the place: the tab that read last wins; a tab that stays open with an older place does not move it back
         if old.get("position") and earlier((new.get("x_stats") or {}).get("last_read"),

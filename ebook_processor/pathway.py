@@ -293,16 +293,16 @@ def into_manifest(manifest: dict[str, Any], doc: dict[str, Any] | None, blocks: 
     extra = doc["questions"]
     by_section: dict[str, list[dict[str, Any]]] = {}
     for c in doc["quick_checks"]:
-        place = blocks.get(c.get("after"))
+        place = blocks.get(c["after"])
         if not place:
             continue
-        begins = min([blocks[r][1] for r in c.get("supporting_paragraphs") or [] if r in blocks and blocks[r][0] == place[0]] + [place[1]])
+        begins = min([blocks[r][1] for r in c["supporting_paragraphs"] if r in blocks and blocks[r][0] == place[0]] + [place[1]])
         by_section.setdefault(c["section"], []).append({
             "id": c["id"], "prompt": c["prompt"], "answer": c["answer"], **qforms.members(c),
-            "purpose": c.get("purpose") or "attention", "supports": list(c.get("supports") or []),
-            "promoted": c.get("promoted") or None, "chapter": place[0], "at": place[2], "from": begins})
+            "purpose": c["purpose"], "supports": list(c["supports"]),
+            "promoted": c["promoted"], "chapter": place[0], "at": place[2], "from": begins})
     out = copy.copy(manifest)
-    out["quick_checks"] = doc.get("mode") or "none"
+    out["quick_checks"] = doc["mode"]
     out["sections"] = []
     for s in manifest["sections"]:
         prompts = []

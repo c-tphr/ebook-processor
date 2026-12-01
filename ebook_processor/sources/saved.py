@@ -25,30 +25,30 @@ class _Utf8(email.policy.Compat32):
 
 def read(data: bytes) -> tuple[bytes, str | None, str | None, dict[str, bytes]]:
     """The page's HTML, the encoding it is in, the address it was saved from, and its other parts by address."""
-    try:
-        message = email.message_from_bytes(data, policy=_Utf8())
-    except Exception as exc:  # noqa: BLE001 - whatever the email parser raises on a message it cannot read
-        raise SourceError("This file cannot be read as a saved page.") from exc
     page: bytes | None = None
     charset: str | None = None
-    address = (message.get("Snapshot-Content-Location") or "").strip() or None
     parts: dict[str, bytes] = {}
-    for part in message.walk():
-        if part.is_multipart():
-            continue
-        body: Any = part.get_payload(decode=True)
-        if not isinstance(body, bytes):
-            continue
-        where = (part.get("Content-Location") or "").strip()
-        if page is None and part.get_content_type() in ("text/html", "application/xhtml+xml"):
-            page, charset = body, part.get_content_charset()
-            address = address or where or None
-            continue
-        if where:
-            parts[where] = body
-        cid = (part.get("Content-ID") or "").strip("<> ")
-        if cid:
-            parts["cid:" + cid] = body
+    try:
+        message = email.message_from_bytes(data, policy=_Utf8())
+        address = (message.get("Snapshot-Content-Location") or "").strip() or None
+        for part in message.walk():
+            if part.is_multipart():
+                continue
+            body: Any = part.get_payload(decode=True)
+            if not isinstance(body, bytes):
+                continue
+            where = (part.get("Content-Location") or "").strip()
+            if page is None and part.get_content_type() in ("text/html", "application/xhtml+xml"):
+                page, charset = body, part.get_content_charset()
+                address = address or where or None
+                continue
+            if where:
+                parts[where] = body
+            cid = (part.get("Content-ID") or "").strip("<> ")
+            if cid:
+                parts["cid:" + cid] = body
+    except Exception as exc:  # noqa: BLE001 - the email module raises on some broken headers, parsed or read
+        raise SourceError("This file cannot be read as a saved page.") from exc
     if page is None:
         raise SourceError("This file holds no page. Save the page again as \"Webpage, Single File\".")
     if address and not address.startswith(("http://", "https://")):

@@ -468,6 +468,17 @@ def test_a_page_without_an_article_is_taken_whole_and_says_so(monkeypatch: pytes
     assert made.page["lost"] and made.page["whole"] and "could not be told from the rest" in made.warnings[0]
 
 
+def test_a_saved_page_with_a_header_python_cannot_read_is_said_and_is_no_fault() -> None:
+    """On Python 3.11 and 3.12, reading this charset raises TypeError; 3.13 reads it."""
+    data = make_mhtml(CLUTTER, "https://example.org/essays/lamps")
+    broken = data.replace(b'Content-Type: text/html; charset="utf-8"', b"Content-Type: text/html; charset*1*=a; charset*=''", 1)
+    assert broken != data
+    try:
+        sources.convert("lamps.mhtml", broken, web=False)
+    except sources.SourceError as exc:
+        assert "cannot be read as a saved page" in str(exc)
+
+
 def test_a_saved_page_brings_its_pictures() -> None:
     page = CLUTTER.replace('src="/light.png"', 'src="https://example.org/img/light.png"')
     data = make_mhtml(page, "https://example.org/essays/lamps?utm_source=mail&id=7#top", {"https://example.org/img/light.png": PNG})

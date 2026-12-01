@@ -431,10 +431,6 @@ class Vault:
         except OSError:
             return False
 
-    def _files(self) -> Iterator[Path]:
-        for rel, _ in self._listed():
-            yield self.root / rel
-
     def _listed(self) -> Iterator[tuple[str, tuple[int, int]]]:
         """Every note of the folder with its stamp: (path below the folder, (time, size)), in the order of the
         names. One listing of each folder gives both; a ``Path`` made and asked for each file took five times as

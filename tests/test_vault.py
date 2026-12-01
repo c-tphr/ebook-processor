@@ -598,7 +598,8 @@ def test_a_title_is_limited_by_the_bytes_of_its_file_name():
 
 
 def test_the_folder_is_listed_in_the_order_of_the_names_without_hidden_things(tmp_path):
-    """The listing was rewritten for speed; what it gives must be what it gave."""
+    """The notes are the ``.md`` files in any letter case, outside hidden folders: a folder's own before those of
+    its sub-folders, each in the order of the names."""
     root = tmp_path / "notes"
     for rel in ("b.md", "A.MD", "sub/z.md", "sub/a.md", "sub/deep/n.md", ".hidden/x.md", ".dot.md", "not a note.txt", "aa/first.md"):
         (root / rel).parent.mkdir(parents=True, exist_ok=True)
@@ -606,7 +607,6 @@ def test_the_folder_is_listed_in_the_order_of_the_names_without_hidden_things(tm
     vault = Vault(root)
     listed = [rel for rel, _ in vault._listed()]
     assert listed == ["A.MD", "b.md", "aa/first.md", "sub/a.md", "sub/z.md", "sub/deep/n.md"]
-    assert [p.relative_to(root).as_posix() for p in vault._files()] == listed
     vault.refresh(force=True)
     assert sorted(vault.notes) == sorted(listed) and all(vault.notes[rel].stamp == stamp for rel, stamp in vault._listed())
     assert vault.notes["b.md"].stamp == Vault._stamp(root / "b.md")   # the two ways of asking for a stamp agree

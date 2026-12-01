@@ -6,8 +6,8 @@
     A paragraph with a block id at its end. ^h3f9a
 
 These are the patterns, and the small functions that read with them. The notes folder (``vault.py``) reads its
-notes with them. The Markdown converter and a book's file use them too, and need no notes folder for it. The two
-link patterns in the pages (``notes.js`` and the editor) follow ``LINK_RE``.
+notes with them. The Markdown converter and a book's file use them too, and need no notes folder for it. The link
+patterns of the pages (two in ``notes.js``, ``WIKI`` in the editor) follow ``LINK_RE``.
 """
 
 from __future__ import annotations

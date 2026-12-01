@@ -75,7 +75,7 @@ def _unquote(text: str) -> tuple[str, str] | None:
 
 
 def _scalar(text: str, as_text: bool = False) -> Any:
-    """One value. ``as_text`` keeps numbers and true/false as the words they were written with."""
+    """``as_text`` keeps numbers and true or false as the words they were written with."""
     text = text.strip()
     if text[:1] in ('"', "'"):
         got = _unquote(text)

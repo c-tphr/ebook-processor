@@ -153,9 +153,12 @@ SELECT = """([from, to]) => {
 
 
 def highlight(reader: Reader, first: int = 2, last: int = 7) -> dict:
+    """Highlight words of the first paragraph on show, and wait until the app's answer is drawn: one highlight more
+    than before. (A wait for "a highlight" let a second one go on with its answer still on its way: run 167.)"""
+    before = reader.page.evaluate("() => NB.highlights.length")
     chosen = reader.page.evaluate(SELECT, [first, last])
     reader.page.locator(".tip button", has_text="Highlight").click()
-    reader.page.wait_for_function("() => NB.highlights.length > 0")
+    reader.page.wait_for_function("(n) => NB.highlights.length > n", arg=before)
     return chosen
 
 

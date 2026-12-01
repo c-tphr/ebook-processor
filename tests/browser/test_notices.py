@@ -3,13 +3,15 @@ calls one). A setting the app does not keep is not shown as kept, and a full dis
 
 from __future__ import annotations
 
-import re
 import json
+import re
+import time
+from http import HTTPStatus
 
 import pytest
 from playwright.sync_api import Page, Route, expect
 
-from tests.browser.helpers import App, Reader, highlight, side
+from tests.browser.helpers import SELECT, App, Reader, highlight, side
 
 
 def test_a_refused_change_in_the_reader_is_said_in_a_notice(reader: Reader):
@@ -106,3 +108,56 @@ def test_a_list_of_the_library_cut_short_is_said_and_asked_again(page: Page, boo
     assert re.search(r"\(SyntaxError: .+; status 200; Content-Length \d+; page being left: no; frame in a page: yes\)$", why), why   # 3T4: the reason is kept
     page.unroute("**/api/jobs")
     expect(page.locator("#lost")).to_have_count(0, timeout=15000)                 # the page asked again, and was answered
+
+
+def halves(monkeypatch, app: App, ending: str, pause: float) -> None:
+    """The app's JSON answers to POSTs whose path ends so come in two halves, ``pause`` seconds apart: the headers
+    and half the body, then the rest, as a slow connection gives them."""
+    handler = app.web.server.RequestHandlerClass
+    whole = handler.send_json
+
+    def send_json(self, data, status=HTTPStatus.OK):  # type: ignore[no-untyped-def]
+        if not (self.command == "POST" and self.path.endswith(ending)):
+            return whole(self, data, status)
+        body = json.dumps(data, ensure_ascii=False).encode("utf-8")
+        self.send_response(status)
+        self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+        self.wfile.write(body[:len(body) // 2])
+        self.wfile.flush()
+        time.sleep(pause)
+        try:
+            self.wfile.write(body[len(body) // 2:])
+        except OSError:
+            pass                                     # the page that asked is gone
+    monkeypatch.setattr(handler, "send_json", send_json)
+
+
+@pytest.mark.cuts_answers
+def test_a_page_left_while_a_highlights_answer_is_on_the_way_draws_nothing_wrong_and_loses_nothing(reader: Reader, page: Page, book: App, monkeypatch):
+    """Run 167 (WebKit): the test made a second highlight and went to the notebook at once, while the answer to the
+    highlight was on its way. WebKit then rejects response.json() of an answer that worked ("TypeError: Load
+    failed"), and runs the page's code still: App.api gave its error object as the answer, and the reader drew it
+    ("undefined is not an object (evaluating 'n of NB.notes')"). Here the answer comes in two halves, and the page is
+    left between them."""
+    reader.open("2:0", "scroll")
+    highlight(reader, 2, 7)
+    halves(monkeypatch, book, "/notes/highlight", 1.5)
+    with page.expect_response("**/api/jobs/*/notes/highlight"):          # its headers are in, half of its body
+        page.evaluate(SELECT, [12, 17])
+        page.locator(".tip button", has_text="Highlight").click()
+    page.goto(f"{book.url}/#/notebook/{book.id}")
+    expect(page.locator(".nb .quote")).to_have_count(2)                  # the app kept it; the page fixture: no script error
+    assert len(book.notes()["highlights"]) == 2
+
+
+def test_a_highlight_made_in_a_test_is_drawn_before_the_test_goes_on(reader: Reader, book: App, monkeypatch):
+    """The helper ``highlight`` waited for "a highlight", which the second one found at once: the test then went on
+    with the second highlight's answer still on its way (run 167)."""
+    reader.open("2:0", "scroll")
+    highlight(reader, 2, 7)
+    halves(monkeypatch, book, "/notes/highlight", 1.0)
+    highlight(reader, 12, 17)
+    assert reader.page.evaluate("() => NB.highlights.length") == 2

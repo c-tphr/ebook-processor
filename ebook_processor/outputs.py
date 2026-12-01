@@ -240,7 +240,7 @@ def make_report(state: dict[str, Any], doc: dict[str, Any], files: dict[str, str
         "quick_checks_promoted": sum(bool(c.get("promoted")) for c in inside),
         "higher_order": sum(bool(q.get("reasoning")) for q in kept_questions),
     }
-    by_id = {s["id"]: s for s in sections}
+    labels = {s["id"]: s["label"] for s in sections}
     return {
         "format": "ebook-processor-report",
         "version": 1,
@@ -263,7 +263,7 @@ def make_report(state: dict[str, Any], doc: dict[str, Any], files: dict[str, str
         "without_cue": [{"id": q["id"], "section": q["section"], "question": q["prompt"]}
                         for q in state["questions"] if q["id"] in set(state.get("without_cue") or [])],
         # questions the drafter did not correct in three tries: never questions of the run
-        "dropped": [{"section_label": next((s["label"] for s in state["sections"] if s["id"] == d["section"]), ""),
+        "dropped": [{"section_label": labels.get(d["section"], ""),
                      "question": d["prompt"], "fault": d["fault"]} for d in state.get("dropped", [])],
         "minor_notes": [{"id": q["id"], "section": q["section"], "question": q["prompt"], "note": q["minor_note"]}
                         for q in kept_questions if q["minor_note"]],
@@ -280,7 +280,7 @@ def make_report(state: dict[str, Any], doc: dict[str, Any], files: dict[str, str
         "notes": notes,
         "warnings": state["warnings"],
         "usage": state["usage"],
-        "section_labels": {sid: s["label"] for sid, s in by_id.items()},
+        "section_labels": labels,
     }
 
 

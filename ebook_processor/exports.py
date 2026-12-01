@@ -80,8 +80,7 @@ def questions_document(book: Book, state: dict[str, Any], asked: list[dict[str, 
     titles = chapter_titles(book)
     book_tag = slug(state["source"]["title"])
 
-    def practice(qid: str, sd: SpineDoc, *tags: str) -> dict[str, Any]:
-        """A question's result and place in reading, and its tags."""
+    def progress_and_tags(qid: str, sd: SpineDoc, *tags: str) -> dict[str, Any]:
         return {"result": results.get(qid), "reached": qid in reached or qid in results,
                 "tags": [book_tag, f"{book_tag}::ch{sd.index:02d}", *tags]
                 + ([f"recall::{results[qid]}"] if qid in results else ["recall::unseen"] if results else [])}
@@ -117,14 +116,13 @@ def questions_document(book: Book, state: dict[str, Any], asked: list[dict[str, 
             passage.append({"ref": ref, "text": passage_text(doc.blocks[at]), **({"earlier": True} if ref in earlier else {})})
         questions.append({
             **base, "order": len(questions) + 1, "supporting_paragraphs": q["supporting_paragraphs"],
-            # the graduated pathway (see ``pathway``): only a question that has these members carries them
             **({"earlier_paragraphs": earlier} if earlier else {}),
             **{k: q[k] for k in ("reasoning", "accounts_for") if q.get(k)},
             "passage": passage, "status": q["status"],
             "check": {"criteria": q["criteria"], "citations": q["citations"], "evidence": q["evidence"],
                       "minor_note": q["minor_note"], "times_checked": q["checks"],
                       "revisions": len(q["history"])},
-            **practice(q["id"], sd),
+            **progress_and_tags(q["id"], sd),
         })
     for q in asked:
         sd = next((d for d in book.spine if d.index == q["chapter"] and d.doc is not None), None)
@@ -144,7 +142,7 @@ def questions_document(book: Book, state: dict[str, Any], asked: list[dict[str, 
             "status": "passed" if checked.get("passed") else "unchecked",
             "check": {"criteria": checked.get("criteria") or {}, "citations": [], "evidence": "", "minor_note": "",
                       "times_checked": 1 if checked else 0, "revisions": 0},
-            "origin": "highlight", "highlight": q["text"], **practice(q["id"], sd, "from::highlight"),
+            "origin": "highlight", "highlight": q["text"], **progress_and_tags(q["id"], sd, "from::highlight"),
         })
     return {
         "format": QUESTIONS_FORMAT,
@@ -189,7 +187,8 @@ def card_passage(q: dict[str, Any]) -> list[str]:
 
 
 def tsv_text(doc: dict[str, Any], cards: str) -> str:
-    """One row per question, tab-separated, with a header row. Fields that hold a line break are quoted."""
+    """A header row, then one row for each card the cards choice selects, tab-separated. Fields that hold a line
+    break are quoted."""
     out = io.StringIO()
     writer = csv.writer(out, delimiter="\t", lineterminator="\n", quoting=csv.QUOTE_MINIMAL)
     writer.writerow(TSV_COLUMNS)

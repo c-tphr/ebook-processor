@@ -110,7 +110,9 @@ def preview_html(host: Element, checkpoint: dict[str, Any], label: str) -> bytes
     kicker = f"Coming up · {label}" if label else "Coming up"
     html = (f'<{div} class="ebp-preview" id="ebp-preview-{checkpoint["id"]}" style="{PAGE}{PAGE_END}">'
             f'<{p} class="ebp-kicker" style="{KICKER}">{escape(kicker, quote=False)}<{br}/>{count}</{p}>'
-            + "".join(_paragraphs(q["prompt"], PREVIEW, p, "ebp-prompt") for q in prompts)  # as plain questions
+            # the e-reader's own wording reads on its own in every form ("True or false: ..." included), so the
+            # preview needs none of a form's members
+            + "".join(_paragraphs(q["prompt"], PREVIEW, p, "ebp-prompt") for q in prompts)
             + f'<{p} class="ebp-hint" style="{HINT}">Keep these in mind as you read. They are asked at the end of '
               f"the section.</{p}></{div}>")
     return html.encode("utf-8")

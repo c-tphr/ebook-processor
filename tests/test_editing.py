@@ -309,7 +309,7 @@ def test_a_saved_question_is_answered_when_each_write_to_a_database_file_is_slow
         db.close()
 
 
-def test_the_deck_is_packed_as_genanki_packs_it(tmp_path):
+def test_the_deck_is_packed_as_genanki_packs_it(tmp_path, monkeypatch):
     """The tool packs the Anki deck itself (exports._write_package) in place of genanki's write_to_file. A new genanki
     that packs another way fails here: the same files in the package, the same tables, the same rows."""
     import genanki
@@ -337,7 +337,8 @@ def test_the_deck_is_packed_as_genanki_packs_it(tmp_path):
         return names, {"media": media, "schema": schema}, rows
 
     genanki.Package(deck).write_to_file(str(tmp_path / "theirs.apkg"), timestamp=stamp)
-    exports._write_package(genanki.Package(deck), tmp_path / "ours.apkg", stamp)
+    monkeypatch.setattr(exports.time, "time", lambda: stamp)
+    exports._write_package(genanki.Package(deck), tmp_path / "ours.apkg")
     theirs, ours = opened(tmp_path / "theirs.apkg"), opened(tmp_path / "ours.apkg")
     assert theirs[0] == ours[0] == ["collection.anki2", "media"]
     assert theirs[1] == ours[1]

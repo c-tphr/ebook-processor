@@ -226,12 +226,12 @@ ANKI_BACK = ('{{FrontSide}}\n<hr id="answer">\n<div class="a">{{Answer}}</div>\n
              '{{#Passage}}<div class="passage">{{Passage}}</div>{{/Passage}}')
 
 
-def _write_package(package: Any, path: Path, stamp: float | None = None) -> None:
+def _write_package(package: Any, path: Path) -> None:
     """genanki's ``write_to_file``, with the deck's database made in memory and copied to a file in one step.
     genanki makes each table of its schema in a transaction of its own on a file, each one waiting for the disk, and
     leaves that file in the system's temporary folder. On a slow disk that takes seconds, inside a save of a book's
-    questions. ``stamp`` is the time given to the notes and cards, as genanki's ``timestamp``."""
-    stamp = time.time() if stamp is None else stamp
+    questions."""
+    stamp = time.time()
     database = path.with_name(f"{TEMPORARY}{secrets.token_hex(4)}.anki2")
     memory = sqlite3.connect(":memory:")
     packed = io.BytesIO()

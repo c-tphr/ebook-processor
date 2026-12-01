@@ -409,14 +409,6 @@ def extract_json(text: str) -> dict[str, Any] | None:
 FIGURES_FORM = "rule"
 
 
-def figures_options(read_dir: Path, form: str | None = None) -> list[str]:
-    """The options that let Claude Code read the files under ``read_dir``, and nothing else of this computer."""
-    folder = str(read_dir)
-    if (form or FIGURES_FORM) == "restricted":
-        return ["--tools", "Read", "--restricted", "--add-dir", folder]
-    return ["--tools", "Read", "--allowedTools", f"Read({Path(folder).as_posix()}/**)", "--add-dir", folder]
-
-
 @dataclass
 class ClaudeCodeBackend:
     """Claude Code in print mode, one process per call."""
@@ -502,8 +494,10 @@ class ClaudeCodeBackend:
         ]
         if read_dir is None:
             cmd += ["--tools", ""]
-        else:  # figures mode: Claude may open the image files of the work folder, and nothing else
-            cmd += figures_options(read_dir)
+        elif FIGURES_FORM == "restricted":  # figures mode: Claude may open the image files of the work folder, and nothing else
+            cmd += ["--tools", "Read", "--restricted", "--add-dir", str(read_dir)]
+        else:
+            cmd += ["--tools", "Read", "--allowedTools", f"Read({read_dir.as_posix()}/**)", "--add-dir", str(read_dir)]
         if model or self.model:
             cmd += ["--model", model or self.model or ""]
         if self.effort:

@@ -815,6 +815,12 @@ class Vault:
             return str(name) if not part or part.startswith("^") else f"{name}, {part}" if name else part
         return BLOCK_RE.sub("", LINK_RE.sub(shown, text)).rstrip()
 
+    def plain(self, body: str) -> str:
+        """A note's text as it reads outside the folder: ``words`` of each line, except a line with code or an
+        escaped mark in it, which is kept as it is."""
+        lines, masked = body.split("\n"), mask_code(body).split("\n")
+        return "\n".join(self.words(line) if masked[i] == line else line for i, line in enumerate(lines))
+
     def export(self, project_id: str) -> str:
         """A project's outline as one Markdown text: its headings as headings, under each entry the text of
         the note it names, a passage of a book quoted with the book's title, and links as plain words."""
@@ -837,8 +843,7 @@ class Vault:
                 if to is not None and not to.source:
                     if parent:
                         out += [f"{marks} {to.title}", ""]
-                    lines, masked = to.body.split("\n"), mask_code(to.body).split("\n")
-                    text = "\n".join(self.words(line) if masked[i] == line else line for i, line in enumerate(lines)).strip("\n")
+                    text = self.plain(to.body).strip("\n")
                     if text:
                         out += [text, ""]
                     continue

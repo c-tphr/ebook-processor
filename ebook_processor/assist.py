@@ -37,7 +37,6 @@ from .store import load_json, now
 from .prep.checkpoints import ANSWER_MAX_CHARS, PROMPT_MAX_CHARS
 from .settings import Settings, instruction
 from .steer import fenced
-from .notetext import mask_code
 from .vault import Note, Vault, key
 from .errors import UserError
 
@@ -302,8 +301,7 @@ def system(settings: Settings) -> str:
 
 def plain_note(vault: Vault, note: Note) -> str:
     """The note as the model reads it: links as the words they show, no block ids."""
-    lines, masked = note.body.split("\n"), mask_code(note.body).split("\n")
-    return "\n".join(vault.words(line) if masked[i] == line else line for i, line in enumerate(lines)).strip()
+    return vault.plain(note.body).strip()
 
 
 def propose(backend: Backend, vault: Vault, note: Note, asked: list[str], settings: Settings, instruction: str = "") -> dict[str, Any]:

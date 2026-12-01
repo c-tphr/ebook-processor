@@ -209,6 +209,25 @@ def test_a_checkpoint_opens_with_its_higher_order_question_and_help_is_there_for
     assert all(made["questions"][q["id"]]["cue"] for q in first)
 
 
+def test_a_higher_order_question_with_neither_a_cue_nor_a_check_that_supports_it_has_no_help(tmp_path):
+    """The reader then says that there is no recall prompt, and the report lists the question: one rule for both,
+    even where a quick check of its section rests on the same paragraph."""
+    from ebook_processor.outputs import pathway_document
+
+    run(tmp_path, Script(), LINKED)
+    state = state_of(tmp_path / "out")
+    q = next(q for q in state["questions"] if kept(q) and q["reasoning"] and not q.get("cue"))
+    for c in pathway.quick_checks(state):
+        c["supports"] = [i for i in c["supports"] if i != q["id"]]
+        if c["section"] == q["section"]:
+            c["supporting_paragraphs"] = [q["supporting_paragraphs"][0]]
+    assert any(kept(c) and c["section"] == q["section"] for c in pathway.quick_checks(state))
+    made = pathway_document(state)
+    helped = {qid for qid, entry in made["questions"].items() if entry.get("help") or (entry.get("cue") or {}).get("prompt")}
+    unhelped = {p["id"] for p in state["questions"] if kept(p) and p["reasoning"]} - helped
+    assert q["id"] in unhelped and set(pathway.without_help(state, kept)) == unhelped
+
+
 # --------------------------------------------------------------------------
 # What the checker is shown, and what it may cite
 

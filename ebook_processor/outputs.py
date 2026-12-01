@@ -53,9 +53,8 @@ def pathway_document(state: dict[str, Any]) -> dict[str, Any] | None:
     quick checks, and for each kept practice question what the pathway adds to it. None for a book that
     has none of it.
 
-    ``help`` names the quick checks "Help me recall" brings back for a practice question: those that
-    support it. A higher-order question that has neither those nor a cue gets the quick checks of its own
-    section that rest on a paragraph it rests on too, so that help is there wherever the book can give it."""
+    ``help`` names the quick checks "Help me recall" brings back for a practice question: the kept ones that
+    support it, as ``pathway.without_help`` counts them, so that a question it lists has no help here either."""
     practice = {q["id"]: q for q in state["questions"] if kept(q)}
     checks = [c for c in pathway.quick_checks(state) if kept(c)]
     questions: dict[str, dict[str, Any]] = {}
@@ -64,9 +63,6 @@ def pathway_document(state: dict[str, Any]) -> dict[str, Any] | None:
         if q.get("earlier_paragraphs"):
             entry["earlier"] = list(q["earlier_paragraphs"])
         helps = [c["id"] for c in checks if qid in c["supports"]]
-        if not helps and q.get("reasoning") and not q.get("cue"):
-            mine = set(q["supporting_paragraphs"])
-            helps = [c["id"] for c in checks if c["section"] == q["section"] and mine & set(c["supporting_paragraphs"])]
         if helps:
             entry["help"] = helps
         if q.get("promoted_from"):

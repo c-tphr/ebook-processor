@@ -8,6 +8,7 @@ import sqlite3
 import time
 import zipfile
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -307,6 +308,41 @@ def test_a_saved_question_is_answered_when_each_write_to_a_database_file_is_slow
         assert db.execute("select count(*) from col").fetchone() == (1,)
     finally:
         db.close()
+
+
+def test_the_deck_is_packed_as_genanki_packs_it(tmp_path):
+    """3T3 packs the Anki deck itself (exports._write_package) in place of genanki's write_to_file. A new genanki
+    that packs another way fails here: the same files in the package, the same tables, the same rows."""
+    import genanki
+
+    from ebook_processor import exports
+
+    model = genanki.Model(1607392319, "A model", fields=[{"name": "Q"}, {"name": "A"}],
+                          templates=[{"name": "Card", "qfmt": "{{Q}}", "afmt": "{{A}}"}])
+    deck = genanki.Deck(2059400110, "Books::A book")
+    for n in range(3):
+        deck.add_note(genanki.Note(model=model, fields=[f"Question {n}?", f"Answer {n}."], guid=f"guid-{n}", tags=["t"]))
+    stamp = 1764583200.0
+
+    def opened(path: Path) -> tuple[list[str], dict[str, Any], dict[str, list[tuple]]]:
+        with zipfile.ZipFile(path) as packed:
+            names = sorted(packed.namelist())
+            media = json.loads(packed.read("media"))
+            (path.parent / (path.name + ".anki2")).write_bytes(packed.read("collection.anki2"))
+        db = sqlite3.connect(path.parent / (path.name + ".anki2"))
+        try:
+            schema = sorted(db.execute("select type, name, sql from sqlite_master").fetchall())
+            rows = {table: sorted(db.execute(f"select * from {table}").fetchall()) for table in ("notes", "cards", "col")}
+        finally:
+            db.close()
+        return names, {"media": media, "schema": schema}, rows
+
+    genanki.Package(deck).write_to_file(str(tmp_path / "theirs.apkg"), timestamp=stamp)
+    exports._write_package(genanki.Package(deck), tmp_path / "ours.apkg", stamp)
+    theirs, ours = opened(tmp_path / "theirs.apkg"), opened(tmp_path / "ours.apkg")
+    assert theirs[0] == ours[0] == ["collection.anki2", "media"]
+    assert theirs[1] == ours[1]
+    assert theirs[2] == ours[2] and len(ours[2]["notes"]) == 3 and len(ours[2]["cards"]) == 3 and len(ours[2]["col"]) == 1
 
 
 def test_the_app_edits_adds_checks_and_rewrites(app):

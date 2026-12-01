@@ -241,12 +241,12 @@ ANKI_BACK = ('{{FrontSide}}\n<hr id="answer">\n<div class="a">{{Answer}}</div>\n
              '{{#Passage}}<div class="passage">{{Passage}}</div>{{/Passage}}')
 
 
-def _write_package(package: Any, path: Path) -> None:
+def _write_package(package: Any, path: Path, stamp: float | None = None) -> None:
     """genanki's ``write_to_file``, with the deck's database made in memory and written to its file in one step.
     genanki makes each table of its schema in a transaction of its own on a file, and leaves that file in the
     system's temporary folder. On Windows that took more than 5 seconds at times, inside a save of a book's
-    questions (3T3)."""
-    stamp = time.time()
+    questions (3T3). ``stamp`` is the time given to the notes and cards, as genanki's ``timestamp``."""
+    stamp = time.time() if stamp is None else stamp
     memory = sqlite3.connect(":memory:")
     try:
         package.write_to_db(memory.cursor(), stamp, itertools.count(int(stamp * 1000)))

@@ -141,6 +141,14 @@ def test_markdown() -> None:
     assert len(made.book.spine) == 1 and made.found is None
 
 
+def test_markdown_with_two_percent_signs_keeps_all_its_text() -> None:
+    text = ("# Printing\n\nTo print a percent sign, write `printf(\"100%%\")`.\n\nThis paragraph stays, and so does 50%% of "
+            f"the next.\n\n```c\nprintf(\"%%d items\", n);\n```\n\n{body(300)}")
+    html = shown(sources.convert("printing.md", text.encode(), web=False))
+    assert 'printf("100%%")' in html and "This paragraph stays, and so does 50%% of the next." in html
+    assert 'printf("%%d items", n);' in html
+
+
 def test_the_same_file_gives_the_same_book() -> None:
     assert sources.convert("lamps.md", MARKDOWN.encode(), web=False).epub == sources.convert("lamps.md", MARKDOWN.encode(), web=False).epub
 

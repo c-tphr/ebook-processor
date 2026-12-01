@@ -12,7 +12,6 @@ from .. import frontmatter, notetext
 
 # from the start of a run of spaces only: a long run is then read once
 BLOCK_ID = re.compile(rf"(?<![ \t])[ \t]+{notetext.BLOCK_ID}[ \t]*$", re.M)
-COMMENT = re.compile(r"%%.*?%%", re.S)
 
 
 class _Wiki(InlineProcessor):
@@ -52,6 +51,6 @@ def read(text: str) -> tuple[str, dict[str, Any]]:
 
     facts = {"title": named("title"), "author": named("author", "authors", "by"), "published": named("date", "published"),
              "url": named("url", "source", "link"), "site": named("site", "publisher"), "language": named("lang", "language")}
-    body = BLOCK_ID.sub("", COMMENT.sub("", body))
+    body = BLOCK_ID.sub("", body)
     md = markdown.Markdown(extensions=["extra", "sane_lists", "smarty", _Notes()], output_format="xhtml")
     return md.convert(body), facts

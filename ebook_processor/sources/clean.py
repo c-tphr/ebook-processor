@@ -21,8 +21,9 @@ INLINE = frozenset("em i b strong u s small sub sup code kbd samp var cite q abb
 BLOCK = frozenset("""p h1 h2 h3 h4 h5 h6 blockquote ul ol li dl dt dd pre hr figure figcaption table thead tbody tfoot
 tr td th caption div""".split())
 KEEP = INLINE | BLOCK
-# Containers: the tag goes, a ``div`` stays, so that the text inside is still a block of its own.
-BOXES = frozenset("article section main center details summary hgroup address fieldset body html header".split())
+# Containers: the tag goes, a ``div`` stays, so that the text inside is still a block of its own. The only
+# ``aside`` that is left by then holds a footnote.
+BOXES = frozenset("article section main center details summary hgroup address fieldset body html header aside".split())
 RENAME = {"tt": "code", "strike": "s", "listing": "pre", "xmp": "pre", "dir": "ul", "menu": "ul"}
 # Gone with everything inside.
 DROP = frozenset("""script style noscript template nav footer form button iframe object embed svg canvas video audio
@@ -51,8 +52,6 @@ def words(el: Any) -> int:
 def parse(html: str) -> Any:
     """The document's ``body``, mended."""
     html = FORBIDDEN.sub("", XML_DECL.sub("", html))
-    if not html.strip():
-        html = "<p></p>"
     try:
         root = lxml.html.document_fromstring(html)
     except (ET.ParserError, ET.XMLSyntaxError, ValueError):
@@ -144,7 +143,7 @@ def _walk(el: Any, base: str | None) -> None:
         if not isinstance(tag, str):  # a comment, a processing instruction
             child.drop_tree()
             continue
-        tag = tag.lower().rsplit(":", 1)[-1] if ":" in tag else tag.lower()
+        tag = tag.lower().rsplit(":", 1)[-1]
         roles = _roles(child)
         if tag in DROP or _hidden(child) or "doc-backlink" in (child.get("role") or "").split() \
                 or (tag == "aside" and not roles):
@@ -174,8 +173,6 @@ def _walk(el: Any, base: str | None) -> None:
             tag = "div"
         _walk(child, base)
         tag = RENAME.get(tag, tag)
-        if tag == "aside":  # a footnote
-            tag = "div"
         if tag in BOXES:
             tag = "div"
         if tag not in KEEP:
@@ -310,17 +307,16 @@ def _notes(root: Any) -> None:
     by_id = {el.get("id"): el for el in root.iter() if el.get("id")}
     for link in list(root.iter("a")):
         href = link.get("href") or ""
-        if not href.startswith("#") or link.getparent() is None:
+        if not href.startswith("#"):
             continue
         target = by_id.get(urllib.parse.unquote(href[1:]))
         if target is None:
             continue
         raised = link.getparent().tag == "sup" or link.find("sup") is not None
-        body = target if target.tag in ("li", "div", "p") else None
-        if raised and body is not None and re.match(r"(fn|footnote|endnote|note)", target.get("id"), re.I):
+        if raised and target.tag in ("li", "div", "p") and re.match(r"(fn|footnote|endnote|note)", target.get("id"), re.I):
             link.set("role", "doc-noteref")
-            if not is_note(body):
-                _mark_note(body)
+            if not is_note(target):
+                _mark_note(target)
     notes = [el for el in root.iter() if el.tag != "a" and is_note(el)]
     for body in notes:
         for link in list(body.iter("a")):
@@ -415,8 +411,7 @@ def clean(html: str, base: str | None = None) -> Any:
     from: links and pictures written relative to it are made whole."""
     body = parse(html)
     body.tag = "div"
-    for name in list(body.attrib):
-        del body.attrib[name]
+    body.attrib.clear()
     _walk(body, base)
     _tidy(body)
     _breaks(body)

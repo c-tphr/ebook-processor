@@ -182,6 +182,19 @@ Rules for the three:
 - The engine (`prep/`) is a port. Rate what this repository added to it (`prep/__init__.py` lists that); for the rest, an entry is wanted only where an assumption of the engine shapes code outside it.
 - Your hand-back: the numbers of section 11, point 2, for your lot; your ten worst cases by id with a line each; and what you could not finish.
 
+### 5.6 Notes for the merge (written after the three sections came back)
+
+The three sections are in `docs/audit/`: `pages.md` (117 entries), `core.md` (209), `library.md` (499, of which 153 are decisions with no comment and 182 are rejected ideas). The reviewer sampled them against the code and found them sound. For the merge:
+
+- **Origins.** The four origins did not fit every case, and the agents said so. Use these labels in the merged file, and say at its top what each means: "Owner, in their own words"; "Owner accepted a recommendation (said yes)"; "Owner accepted a recommendation (did not overrule it)", which is weaker and must not be shown as a yes; "Owner's decision, words not recorded"; "Plan or reviewer, never put to the owner"; "Recorded departure of an implementing agent"; "Agent's own assumption"; "Origin not found".
+- **Ids.** Keep every id as its agent gave it, so that the reviewer's and the owner's notes stay valid. Two ids are given twice in `library.md` (`AU-unanchored-007` and `AU-unanchored-035`): give the second of each a new number.
+- **Joins.** Where two agents wrote about one decision, keep both ids, put them next to each other, and say in each that the other belongs to it. The Library section names 24 decisions whose code lies in the other lots, unrated: find the entry of the other section for each, or read the code and rate it.
+- **Even ratings.** Read the code before you change another agent's rating. Do not change one from its words alone.
+- **One top.** Each section has its own summary. Replace the three by the one top that section 5.3 asks for.
+- **The table rows.** The three sections use slightly different columns. Bring them to one form, with the mark in the last column.
+- **For the comment rewrite.** `core.md` lists comments that are not true of the code now. Among them: several docstrings of the engine point to `ebook_processor/prep/README.md`, which does not exist in this repository, and `prep/__init__.py` does not list the edit in `prep/build.py` that passes `x_form` through. Both are statements about this repository that are false: correct them (the list in `prep/__init__.py` gets the missing line).
+- **Faults the audit found** (for example a Project Gutenberg text in another language labelled English, the keepalive limit measured in characters, a rule of `drafter.md` that the app no longer matches) stay in the audit for the owner. Do not mend them, and do not describe them in the manual as how the app is meant to work.
+
 ## 6. Comments and docstrings
 
 After the audit entries are written (commit the audit first), rewrite every comment and docstring in the product code, the tests, the workflows, the install scripts, `pyproject.toml` and `tools/` so that it stands alone:

@@ -187,13 +187,13 @@ def next_checkpoint(reader: Reader) -> dict:
 
 
 def the_apps(started: float) -> list[str]:
-    """What the apps of the test's process were doing: the requests each has taken and not answered (``AppServer.
+    """What the apps of the test's process were doing: the requests each has taken and not answered (``WebApp.
     answering``), with the time each came from the test's start, and the stack of every thread."""
     now = time.monotonic()
     names = {t.ident: t.name for t in threading.enumerate()}
     lines = ["Requests the app has taken and not answered yet (came at, from the test's start; thread):"]
     taken = [(came, method, path, names.get(ident, ident)) for app in list(webapp.LIVE)
-             for ident, (method, path, came) in list(app.server.answering.items())]
+             for ident, (method, path, came) in list(app.answering.items())]
     lines += [f"{came - started:7.2f} s  {method} {path}  ({now - came:.2f} s ago; {name})" for came, method, path, name in sorted(taken)] or ["  (none)"]
     lines.append("What the app's server did last, from the test's start:")
     apps = {*webapp.LIVE, *webapp.CLOSED}

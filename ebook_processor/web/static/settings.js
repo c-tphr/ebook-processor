@@ -53,28 +53,14 @@ function take(key, value) {
   if (key === "theme") applyTheme();
   for (const fn of listeners) fn(key, values[key]);
 }
-// The changes whose save has no answer yet, kept for this tab. A page that is left takes its requests with it, so
-// the page that follows sends them again (in "ready"). `change(kept)` edits the list.
-const UNSENT = "ep-unsent-settings";
-function unsent(change) {
-  try {
-    const kept = JSON.parse(sessionStorage.getItem(UNSENT) || "{}");
-    if (change) { change(kept); if (Object.keys(kept).length) sessionStorage.setItem(UNSENT, JSON.stringify(kept)); else sessionStorage.removeItem(UNSENT); }
-    return kept;
-  } catch (e) { return {}; }            // no storage: a save cut off with its page is lost
-}
 function set(key, value) {
   if (value === undefined) value = null;
   const before = key in values ? values[key] : null;
   take(key, value);
   if (channel) channel.postMessage({ key, value });
-  unsent((kept) => { kept[key] = value; });
-  const answered = () => unsent((kept) => { if (kept[key] === value) delete kept[key]; });   // a later change of the same setting stays
-  // keepalive: the browser finishes the save after the page is gone (a closed tab has no next page)
-  return api("/settings", { method: "PUT", keepalive: true, json: { [key]: value } }).then((stored) => { answered(); return stored; }, (e) => {
-    if (App.leaving()) return;          // cut off with the page, not refused: the next page sends it again
+  // keepalive: the browser finishes the save after the page is gone, so a setting changed just before a tab is closed is kept
+  return api("/settings", { method: "PUT", keepalive: true, json: { [key]: value } }).catch((e) => {
     // a change the app refuses, or does not receive, is taken back and said: it is not shown as saved
-    answered();
     take(key, before);
     if (channel) channel.postMessage({ key, value: before });
     App.notice("The setting was not saved: " + e.message, { bad: true });
@@ -111,7 +97,6 @@ const usable = (stored) => Object.fromEntries(Object.entries(stored || {}).filte
 const ready = api("/settings").then((stored) => {
   for (const k of Object.keys(stored || {})) if (!fits(k, stored[k]) && k in DEFAULTS) values[k] = DEFAULTS[k];
   Object.assign(values, usable(stored)); applyTheme();
-  for (const [key, value] of Object.entries(unsent())) set(key, value);   // what the page before this one could not save
   return values;
 }).catch(() => values);
 let infoPromise = null;

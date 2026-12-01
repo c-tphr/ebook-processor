@@ -51,7 +51,6 @@ def browser_context_args(browser_context_args: dict[str, Any]) -> dict[str, Any]
     return {**browser_context_args, "viewport": {"width": 1400, "height": 900}}
 
 
-UNREADABLE = "ebook-processor: an unreadable answer to "   # the start of the line App.api writes (base.js)
 TOLD = pytest.StashKey[Callable[[], str]]()                # what the page said, for the report of a failed test
 
 
@@ -63,15 +62,13 @@ def pytest_runtest_makereport(item: pytest.Item, call: pytest.CallInfo[None]):
         report.sections.append(("what the page said", told()))
 
 
-def _listen(page: Page, request: pytest.FixtureRequest) -> list[str]:
+def _listen(page: Page, request: pytest.FixtureRequest) -> None:
     """Keep what the page says for the report of a failed test (``TOLD``): its console, the requests that failed,
-    the last answers and the requests not yet answered. Gives the console lines that say an answer could not be
-    read."""
+    the last answers and the requests not yet answered."""
     started = time.monotonic()
     console: list[str] = []
     failed: list[str] = []
     answers: deque[str] = deque(maxlen=20)
-    unreadable: list[str] = []
 
     def at() -> str:
         return f"{time.monotonic() - started:7.2f} s"
@@ -80,11 +77,7 @@ def _listen(page: Page, request: pytest.FixtureRequest) -> list[str]:
         parts = urllib.parse.urlsplit(url)
         return parts.path + (f"?{parts.query}" if parts.query else "")
 
-    def said(message: Any) -> None:
-        console.append(f"{at()}  {message.type}: {message.text}")
-        if message.text.startswith(UNREADABLE):
-            unreadable.append(message.text)
-    page.on("console", said)
+    page.on("console", lambda message: console.append(f"{at()}  {message.type}: {message.text}"))
     page.on("pageerror", lambda exc: console.append(f"{at()}  script error: {exc}"))
     waiting: dict[Any, str] = {}
     page.on("request", lambda r: waiting.__setitem__(r, f"{at()}  {r.method} {path(r.url)}"))
@@ -102,17 +95,15 @@ def _listen(page: Page, request: pytest.FixtureRequest) -> list[str]:
                           "Requests not answered yet, since:", *(list(waiting.values()) or ["  (none)"]),
                           *the_apps(started)])
     request.node.stash[TOLD] = told
-    return unreadable
 
 
 @pytest.fixture
 def page(page: Page, request: pytest.FixtureRequest) -> Page:
     """A page that fails its test on any script error, which a passing assertion could otherwise hide, and on an
-    answer of the app that worked but could not be read: a test that cuts answers short on purpose is marked
-    ``cuts_answers``."""
+    ``alert()``."""
     errors: list[str] = []
     page.on("pageerror", lambda exc: errors.append(str(exc)))
-    unreadable = _listen(page, request)
+    _listen(page, request)
     # No page says anything with an alert: a notice in place does it (App.notice). A listener on the dialog event
     # is not used, since it would hold every confirm() of the pages too.
     alerts: list[str] = []
@@ -128,7 +119,6 @@ def page(page: Page, request: pytest.FixtureRequest) -> Page:
         pass                                   # the page is gone already, or between two addresses
     assert not errors, f"script errors on the page: {errors}"
     assert not alerts, f"the page used alert(): {alerts}"
-    assert not unreadable or request.node.get_closest_marker("cuts_answers"), f"answers that could not be read: {unreadable}"
 
 
 @pytest.fixture

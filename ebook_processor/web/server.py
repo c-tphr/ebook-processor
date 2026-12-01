@@ -23,7 +23,6 @@ import json
 import mimetypes
 import os
 import threading
-import time
 import webbrowser
 from http import HTTPStatus
 from concurrent.futures import ThreadPoolExecutor
@@ -278,15 +277,6 @@ class Handler(BaseHTTPRequestHandler):
             raise ApiError(HTTPStatus.BAD_REQUEST, str(exc)) from exc
 
     def dispatch(self, method: str) -> None:
-        """Answer one request. While it is answered it is listed in ``AppServer.answering``."""
-        thread = threading.get_ident()
-        self.server.answering[thread] = (method, self.path, time.monotonic())
-        try:
-            self._dispatch(method)
-        finally:
-            self.server.answering.pop(thread, None)
-
-    def _dispatch(self, method: str) -> None:
         url = urlparse(self.path)
         parts = [unquote(p) for p in url.path.split("/") if p]
         try:
@@ -755,12 +745,6 @@ class AppServer(ThreadingHTTPServer):
     request_queue_size = 128
     if os.name == "nt":
         allow_reuse_address = False
-
-    def __init__(self, *args: Any, **kwargs: Any) -> None:
-        # The requests being answered now, by thread: method, path, and when it was taken (time.monotonic). A
-        # failed test reports them.
-        self.answering: dict[int, tuple[str, str, float]] = {}
-        super().__init__(*args, **kwargs)
 
     @property
     def jobs(self) -> "Jobs":

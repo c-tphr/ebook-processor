@@ -94,6 +94,7 @@ class WebApp:
         self.notes_folder = data.parent / web.NOTES_FOLDER
         self._closed = False
         self.happened: deque[tuple[float, str]] = deque(maxlen=80)   # what the server did last, for a failed test's report
+        self.answering: dict[int, tuple[str, str, float]] = {}       # the requests being answered now, by thread, for that report
         self._note_what_happens()
         LIVE.add(self)
         # A short poll: shutdown() waits for it, and the tests close an app many times
@@ -102,7 +103,7 @@ class WebApp:
 
     def _note_what_happens(self) -> None:
         """Note, with the time, each connection the server takes and each request it begins and ends to answer."""
-        server, happened = self.server, self.happened
+        server, happened, answering = self.server, self.happened, self.answering
         take = server.process_request
 
         def process_request(request: Any, client_address: Any) -> None:
@@ -114,9 +115,11 @@ class WebApp:
 
         def dispatch(self: Any, method: str) -> None:
             happened.append((time.monotonic(), f"took {method} {self.path} (port {self.client_address[1]})"))
+            answering[threading.get_ident()] = (method, self.path, time.monotonic())
             try:
                 answer(self, method)
             finally:
+                answering.pop(threading.get_ident(), None)
                 happened.append((time.monotonic(), f"answered {method} {self.path} (port {self.client_address[1]})"))
         handler.dispatch = dispatch
 

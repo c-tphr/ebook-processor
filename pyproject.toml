@@ -52,6 +52,5 @@ testpaths = ["tests"]
 markers = ["epubcheck: starts Java for the real EPUBCheck, seconds each; leave them out with -m 'not epubcheck'",
            "real_pauses: a command follows its runs with the product's own pauses, not the tests' shorter ones",
            "slow: takes half a minute or more; leave them out with -m 'not slow'",
-           "repeated: repeats a race many times, for minutes; left out unless -m names it (tests/conftest.py)",
-           "cuts_answers: a browser test that cuts the app's answers short on purpose (tests/browser/conftest.py)"]
+           "repeated: repeats a race many times, for minutes; left out unless -m names it (tests/conftest.py)"]
 filterwarnings = ["ignore:Session-scoped fixtures defined as instance methods:pytest.PytestRemovedIn10Warning"]  # from pytest-playwright

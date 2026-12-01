@@ -131,17 +131,17 @@ def test_a_quick_note_from_any_page_becomes_an_idea_note_in_place(page: Page, bo
     page.locator("#b-capture").click()
     expect(box).to_have_value("check what the book says about fog signals")
     box.press("ControlOrMeta+Enter")
-    expect(page.locator(".nt-toast")).to_contain_text("Quick note saved")
+    expect(page.locator(".notice")).to_contain_text("Quick note saved")
     files = list((vault / "Inbox").iterdir())
     assert len(files) == 1 and files[0].name.endswith(" check what the book says about.md")
     assert "kind: quick" in files[0].read_text(encoding="utf-8")
-    page.locator(".nt-toast button").click()
+    page.locator(".notice button").click()
     page.wait_for_selector(".cm-content")
     expect(page.locator(".nt-meta")).to_contain_text("Quick note")
     expect(page.locator(".nt-meta")).to_contain_text("In the inbox")
     make_idea = page.get_by_role("button", name="Make this an idea note")
     make_idea.click()                                                          # not without a title
-    expect(page.locator(".nt-toast")).to_contain_text("Give the note a title first")
+    expect(page.locator(".notice")).to_contain_text("Give the note a title first")
     assert files[0].is_file()
     page.get_by_label("Title").fill("Fog signals")
     make_idea.click()
@@ -248,7 +248,7 @@ def test_properties_rename_trash_and_the_folder_in_settings(page: Page, book: Ap
     title = page.get_by_label("Title")
     title.fill("New name")
     title.press("Enter")
-    expect(page.locator(".nt-toast")).to_contain_text("1 note that links here was updated")
+    expect(page.locator(".notice")).to_contain_text("1 note that links here was updated")
     assert (vault / "New name.md").is_file() and not (vault / "Old name.md").exists()
     assert "It points at [[New name]] and [[New name|the same]]." in (vault / "A linker.md").read_text(encoding="utf-8")
     title.fill("A linker")                                                    # taken: said, and nothing is renamed
@@ -328,10 +328,10 @@ def test_a_quick_note_in_the_reader_remembers_its_place_and_a_section_note_becom
     page.keyboard.press("Control+.")
     page.get_by_role("textbox", name="Quick note").fill("why sunset and not dusk?")
     page.get_by_role("button", name="Save to the inbox").click()
-    expect(page.locator(".nt-toast")).to_contain_text("Quick note saved")
+    expect(page.locator(".notice")).to_contain_text("Quick note saved")
     quick = next((vault / "Inbox").iterdir()).read_text(encoding="utf-8")
     assert f'book: "[[{BOOK}]]"' in quick and f"place: {place['chapter']}:{place['word']}\n" in quick
-    page.locator(".nt-toast button").click()                                   # opened here, beside the text
+    page.locator(".notice button").click()                                   # opened here, beside the text
     expect(page.locator(".np .nt-written")).to_contain_text(BOOK)
     expect(page.locator(".np .nt-note")).to_contain_text("A quick note waits in the inbox")
     page.locator(".np").get_by_role("button", name="Close").click()
@@ -362,7 +362,7 @@ def test_a_quick_note_over_practice_leaves_the_card_alone(page: Page, book: App,
     box = page.get_by_role("textbox", name="Quick note")
     box.fill("a thought during practice")
     box.press("ControlOrMeta+Enter")
-    expect(page.locator(".nt-toast")).to_contain_text("Quick note saved")
+    expect(page.locator(".notice")).to_contain_text("Quick note saved")
     expect(page.get_by_role("button", name="Reveal answer")).to_be_visible()   # the card was not turned over
     assert len(list((vault / "Inbox").iterdir())) == 1
 
@@ -403,7 +403,7 @@ def test_processing_a_highlight_into_a_note_a_source_or_aside(page: Page, book: 
     page.get_by_label("Find a note to add this to").fill("supply")
     row = page.locator("#pz-targets .pz-to", has_text="Supply sets the pace")
     row.get_by_role("button", name="Add as a source").click()
-    expect(page.locator(".nt-toast")).to_contain_text("Added to “Supply sets the pace” as a source")
+    expect(page.locator(".notice")).to_contain_text("Added to “Supply sets the pace” as a source")
     expect(page.locator(f"#pz-{second}")).to_have_count(0)
     assert (vault / "Supply sets the pace.md").read_text(encoding="utf-8").endswith(f"\n\nSource: [[{BOOK}#^{second}]]\n")
     # set aside, seen under its tab, and brought back
@@ -471,10 +471,10 @@ def test_an_index_note_and_a_project_with_its_outline(page: Page, book: App, vau
         page.wait_for_selector(".cm-content")
         page.get_by_role("button", name="Add to a project").click()
         page.locator(".nt-pick").get_by_role("button", name="Add").click()
-        expect(page.locator(".nt-toast")).to_contain_text("Gathered for “Talk on habits”")
+        expect(page.locator(".notice")).to_contain_text("Gathered for “Talk on habits”")
         expect(page.locator(".nt-meta")).to_contain_text("In Talk on habits")
     assert (vault / "Decide once.md").read_text(encoding="utf-8").endswith("---\nA decision made in advance is cheaper.\n")
-    page.locator(".nt-toast button").click()                                   # Open the project
+    page.locator(".notice button").click()                                   # Open the project
     gathered = page.locator(".nt-gathered .rel")
     expect(gathered).to_have_count(2)
     # the outline: what was gathered, under a heading of one's own, put in order
@@ -525,7 +525,7 @@ def test_an_index_note_and_a_project_with_its_outline(page: Page, book: App, vau
     page.goto(f"{book.url}/#/notes/{once['id']}")
     page.wait_for_selector(".cm-content")
     page.get_by_role("button", name="Add to a project").click()
-    expect(page.locator(".nt-toast")).to_contain_text("You have no active project")
+    expect(page.locator(".notice")).to_contain_text("You have no active project")
 
 
 def test_tables_embeds_callouts_footnotes_and_tasks_show_as_what_they_are(page: Page, book: App, vault: Path):
@@ -674,7 +674,7 @@ def test_a_model_finds_connections_answers_from_the_notes_and_makes_a_card(page:
     expect(page.locator("#az-answer a.cite")).to_have_text("1")
     expect(page.locator("#az-sources .az-src b")).to_have_text(["A duty is kept by rule"])
     page.get_by_role("button", name="Keep as a quick note").click()
-    expect(page.locator(".nt-toast")).to_contain_text("marked as written by the model")
+    expect(page.locator(".notice")).to_contain_text("marked as written by the model")
     kept = next((vault / "Inbox").iterdir()).read_text(encoding="utf-8")
     assert "by: model\n" in kept and "kind: quick\n" in kept and "[[A duty is kept by rule]]" in kept and "Not my own words." in kept
     page.reload()                             # the address holds the question: opening it must not ask a model

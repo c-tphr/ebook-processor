@@ -29,7 +29,7 @@ def settled(reader: Reader) -> list[dict]:
 def test_a_question_asked_for_while_reading_waits_in_the_notebook_and_is_then_asked_at_the_checkpoint(reader: Reader, page: Page, book: App):
     reader.open("2:0", "page")
     ask_in_reader(reader)
-    expect(page.locator(".toast")).to_contain_text("It will wait in the notebook")
+    expect(page.locator(".notice")).to_contain_text("It will wait in the notebook")
     assert reader.state()["drawer"] is False       # reading goes on
     made = settled(reader)
     assert [q["status"] for q in made] == ["proposed"] and len(reader.sections(2)[0]["prompts"]) == 2
@@ -68,7 +68,7 @@ def test_the_setting_decides_what_happens_when_the_question_arrives(reader: Read
         one.get_by_role("button", name="Accept").click()
         expect(page.locator(".hq .one").first).to_contain_text("Accepted")
     elif mode == "toast":                        # a quiet notice that can be pressed
-        notice = page.locator(".toast")
+        notice = page.locator(".notice")
         expect(notice).to_contain_text("A question is ready")
         assert reader.state()["drawer"] is False
         notice.get_by_role("button", name="Review").click()

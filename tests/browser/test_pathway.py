@@ -266,7 +266,7 @@ def test_practice_has_the_checkpoints_question_and_a_quick_check_only_when_it_is
     window = page.locator(".qf-dlg[open]")
     expect(window.locator("header b")).to_have_text("Keep for Practice")
     window.locator("#qf-save").click()
-    expect(page.locator(".toast")).to_contain_text("Kept for Practice")
+    expect(page.locator(".notice")).to_contain_text("Kept for Practice")
     expect(page.locator("#qc-kept")).to_be_visible()
     reading.key("Enter")
     assert reading.state()["check"]["id"] == GATE

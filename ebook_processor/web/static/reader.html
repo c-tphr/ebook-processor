@@ -1181,12 +1181,9 @@ document.addEventListener("mouseup", (e) => {
   if (e.target.closest(".tip, .drawer, .cp, .rv, .np, .nt-capture")) return;
   setTimeout(() => { const range = selectionWords(); if (range) showTip(getSelection().getRangeAt(0).getBoundingClientRect(), range); else hideTip(); }, 0);
 });
-// The book's highlights and notes, as an answer of the app gives them; null for an answer without their lists.
-const withLists = (got) => (got && Array.isArray(got.highlights) && Array.isArray(got.notes) ? got : null);
 async function notesCall(path, options) {
   let got;
-  try { got = withLists(await api(`/jobs/${ID}/notes${path}`, options)); } catch (e) { failed(e); return null; }
-  if (!got) { failed(new Error("The app gave an unreadable answer.")); return null; }
+  try { got = await api(`/jobs/${ID}/notes${path}`, options); } catch (e) { failed(e); return null; }
   NB = got;
   NB.questions = NB.questions || [];  // a book with no question from a highlight yet has no list of them
   syncPrompts();
@@ -1550,8 +1547,7 @@ if (PANE) addEventListener("message", async (e) => {
   if (e.data.ep === "go" && chapterAt(e.data.chapter)) { await jump(e.data.chapter, e.data.word); aim(e.data.word); }
   else if (e.data.ep === "notes") {   // the notebook changed a note or a highlight
     let got;
-    try { got = withLists(await api(`/jobs/${ID}/notes`)); } catch (err) { return; }
-    if (!got) return;                 // what is drawn stays: the notebook says so again at its next change
+    try { got = await api(`/jobs/${ID}/notes`); } catch (err) { return; }   // what is drawn stays: the notebook says so again at its next change
     NB = got;
     NB.questions = NB.questions || [];
     paint(); if (mode === "page" && view && view.relayout) view.relayout();

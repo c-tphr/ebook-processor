@@ -12,6 +12,7 @@ Line numbers are those of commit `211abd0`. Each entry has a line for the owner'
 | `tests/browser/conftest.py` | 1 to 136 (all) | AU-browser-tests-001, 002, 003, 006 |
 | `tests/browser/helpers.py` | 1 to 206 (all) | AU-browser-tests-003, 004, 007, 008, 009 |
 | `tests/webapp.py` | 1 to 232 (all) | AU-browser-tests-003, 005, 010, 011 |
+| `ebook_processor/web/static/settings.js` | 1 to 549 (all) | AU-settings-page-001 to 008 |
 
 ## Entries
 
@@ -138,4 +139,53 @@ Line numbers are those of commit `211abd0`. Each entry has a line for the owner'
 | AU-browser-tests-009 | `tests/browser/helpers.py`, `setting_saved` (lines 155 to 158): wait for the app's answer to a setting before a new page reads it | "A page made after it then reads the setting as saved." | Agent's own, follow-up F2 of the third brief (`PROGRESS.md`). Replaces a fixed wait of 300 ms in `test_app` | Sound, clean | [ ] keep [ ] not valid [ ] simplify |
 | AU-browser-tests-010 | `tests/webapp.py`, `WebApp.__init__` line 100: `poll_interval` 0.02 | "A short poll: shutdown() waits for it, and the tests close an app many times" | Agent's own, for speed | Sound, clean | [ ] keep [ ] not valid [ ] simplify |
 | AU-browser-tests-011 | `tests/webapp.py`, `start_web_app` lines 226 to 228: the app tells its pages that Claude Code is ready unless the test says otherwise | "by default it says Claude Code is ready, so nothing looks for the real tool" | Rule of the owner's plan, `00-START-HERE.md` 3.1 ("Never a real model"); built in A2/B1 | Sound, clean | [ ] keep [ ] not valid [ ] simplify |
+
+### The settings window (`settings-page`)
+
+### AU-settings-page-001: A setting whose save gets no answer is kept in the tab and sent again by the next page
+
+- **Where:** `ebook_processor/web/static/settings.js`: `UNSENT` and `unsent()` (lines 56 to 65), `set()` (lines 66 to 83), the resend in `ready` (line 114). It depends on `App.leaving()` (`base.js`, AU-app-page-003) and on `keepalive` (AU-app-page-001). Tests: three in `tests/browser/test_notices.py` (read with that file).
+- **The comment said:** "The changes whose save has no answer yet, kept for this tab. A page that is left takes its requests with it, so the page that follows sends them again (in "ready")." "keepalive: the browser finishes the save after the page is gone (a closed tab has no next page)". "cut off with the page, not refused: the next page sends it again". "no storage: a save cut off with its page is lost".
+- **Kind:** assumption about browsers, and a decision of a reviewer.
+- **Origin:** Plan or reviewer, never put to the owner. `PROGRESS.md`, row "F2, closed by the reviewer" (commit 06e2200): "The case F2 left open is closed in the page, without a choice for the owner." The row before it had left the case to the owner ("the question is the owner's"). The failure that started it was in a test (Experiment run 2): a test changed a setting and reloaded at once, and "Why the browser held five requests for more than 0.8 s in that job is not known".
+- **What the code does for it:** a second store of settings in `sessionStorage`, written before every save and cleared on its answer; a match on the value so that a later change of the same setting stays; a branch on `App.leaving()` that leaves a failed save in the list instead of taking it back; a loop in `ready` that sends the list again; `keepalive` on every save.
+- **Is it true?** Partly. That a request still waiting in the browser is cut off when the page is left: shown by the record in all three browsers. That `keepalive` finishes the save after the tab is closed: the record says WebKit cancelled such a save with the page in CI runs 195 and 196; the owner's Safari is listed as the open check (`PROGRESS.md`, "Waiting for the owner, from the third brief"). The case it serves needs a setting changed and the page left within the time of one request, which a person rarely does; the tests do it on purpose.
+- **Soundness:** doubtful. It rests on `App.leaving()`, whose two seconds are a guess (AU-app-page-003). A save that fails for a real reason while a slow page is being left is never said; it is sent again by the next page, where the app may refuse it again and only then say so.
+- **Cleanness:** contorted. The code exists only for this case. The reason is a case met in tests that reload at once, under a hold the record could not explain, and the tests already had their own mend (`helpers.setting_saved`, AU-browser-tests-009). The cost: a second copy of the settings per tab, a second path for a failed save, a rule other code must know (`App.leaving()`), and three tests that exist for it. A simpler form keeps what matters.
+- **A simpler form:** send the save with `keepalive` (one word) and take back and say any failure, as before. What would be lost: a setting changed in the last fraction of a second before the same tab loads a new page, in a browser that cancels `keepalive` saves (WebKit in CI). The three tests in `test_notices.py` would go or be reduced to the `keepalive` check. Size: small.
+- **Owner:** [ ] valid, keep  [ ] not valid  [ ] valid, but simplify  Note:
+
+### AU-settings-page-002: The page holds its own copy of the allowed values and drops a bad stored value for its default
+
+- **Where:** `settings.js`, `ONE_OF`, `BETWEEN`, `YES_NO`, `TEXTS`, `fits()`, `usable()` (lines 92 to 110) and the first lines of `ready` (lines 111 to 113). The same table in the product's server: `ebook_processor/preferences.py` (Core's lot). A test compares the two (`tests/test_preferences.py`, and the names test `tests/test_pages_names.py`).
+- **The comment said:** "The values a page can show. A stored value of a known name outside them (written by hand, or by another version) is dropped for its default when the settings are read, so that no page breaks on it. The file is not changed." and "a name this page does not know is left as it is".
+- **Kind:** assumption about the user (a file edited by hand) and about versions; decision of a plan.
+- **Origin:** Plan or reviewer, never put to the owner (`E-pages-speed-tidiness-rename.md` E4 item 1, K43; E15, K44 for the server's table). The words "or by another version" run against the owner's answer to Q1 (`ANSWERS.md`): "compatibility between versions does not matter at this point".
+- **What the code does for it:** four tables and a check in the page, a second table in `preferences.py`, and a test that keeps the two equal.
+- **Is it true?** The server refuses a bad new value (`web/library.py` `ui_settings`, line 569), and returns the stored file as it is (line 561). So a bad stored value can come only from a file edited by hand, or from an older or newer version, which the owner said is not to be guarded.
+- **Soundness:** sound.
+- **Cleanness:** heavier than its reason. The case is a hand-edited file. The cost is a second copy of every allowed value in the page, and a test that exists to keep the copies equal.
+- **A simpler form:** the server leaves out a stored value that `preferences.problem` refuses when it answers `GET /api/settings`; the page drops its tables and `fits()`. Nothing a user sees is lost. The comparison test would go. Size: small to medium (two files and their tests).
+- **Owner:** [ ] valid, keep  [ ] not valid  [ ] valid, but simplify  Note:
+
+### AU-settings-page-003: The two choices for quick checks use the words of the approved plan
+
+- **Where:** `settings.js`, `QUICK_CHECKS` (lines 29 to 32) and `sayQuickChecks` (lines 194 to 200).
+- **The comment said:** "What should guide the questions asked inside a section (the graduated pathway). The words of the two choices are the reader's own."
+- **Kind:** decision of the owner.
+- **Origin:** Owner accepted a recommendation: `docs/COMPREHENSION-PLAN.md`, "Approved as the basis for implementation on November 23, 2026", section "Agreed reading experience": "**I want ephemeral questions to help me sustain my attention generally.**" and "**I want ephemeral questions to build toward practice questions explicitly.**" Whether the owner typed these sentences is not recorded.
+- **What the code does for it:** the two hints are these sentences, with "ephemeral questions" changed to "quick checks" (Q27) and "explicitly" moved. Nothing more.
+- **Is it true?** Yes: the words match the plan, with the rename of Q27.
+- **Soundness:** sound.
+- **Cleanness:** clean.
+- **A simpler form:** none needed.
+- **Owner:** [ ] valid, keep  [ ] not valid  [ ] valid, but simplify  Note:
+
+| Id | Where | The comment said | Kind and origin | Rating | Owner |
+| --- | --- | --- | --- | --- | --- |
+| AU-settings-page-004 | `settings.js` lines 44 to 49: the theme is kept in `localStorage` (`ep-theme`) and applied before the stored settings arrive | "private window: the theme arrives a moment later" | Assumption about browsers. Agent's own (no document) | Sound, clean | [ ] keep [ ] not valid [ ] simplify |
+| AU-settings-page-005 | `settings.js` lines 502 to 505, `release()`: the focus is taken off the window's Close button when it closes | "Closed with the mouse, the window can be left holding the keyboard on its own Close button, where no key reaches the page." | Assumption about browsers. Agent's own (commit 8e869f3, no document) | Sound, clean | [ ] keep [ ] not valid [ ] simplify |
+| AU-settings-page-006 | `settings.js` line 26, `keep_awake: true`, and the hint on the General tab (lines 371 to 372) | "the computer stays awake while books are processed" | Owner accepted a recommendation: `ANSWERS.md` Q33, "Yes, while a run is processing, with a switch in Settings (option a)". The default "on" follows from "Yes". The work is in `awake.py` (Core's lot) | Sound, clean | [ ] keep [ ] not valid [ ] simplify |
+| AU-settings-page-007 | `settings.js` line 436, the Keys text: "c or 2 grades it correct, x or 1 incorrect"; "In Practice: 1 or x is Forgot, 2 or c is Remembered, u takes the last answer back" | (a text of the page) | Owner accepted a recommendation: `ANSWERS.md` Q16 option (b), "both places take both pairs of keys". The key `u` for Undo: Q15 asked for an Undo button; the key is the plan's (`C-study-data-and-practice.md`) | Sound, clean | [ ] keep [ ] not valid [ ] simplify |
+| AU-settings-page-008 | `settings.js` lines 231 to 238, `sync()`: effort offers only the levels both chosen models take | "effort is one setting for the whole run, so offer only the levels both models take" | Decision of an agent (one effort for drafter and checker). Origin not found in the plans searched | Sound, clean | [ ] keep [ ] not valid [ ] simplify |
 

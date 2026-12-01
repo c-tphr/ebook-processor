@@ -86,7 +86,7 @@ def pathway_document(state: dict[str, Any]) -> dict[str, Any] | None:
 
 
 def build_outputs(book: Book, original: bytes, state: dict[str, Any], out_dir: Path,
-                  epubcheck: bool = False, prepared: BuildResult | None = None) -> dict[str, Any]:
+                  epubcheck: bool, prepared: BuildResult | None = None) -> dict[str, Any]:
     """Write every output file and return the report. ``prepared`` is the build of the book for the e-reader when
     the caller has made it from this very state already (``runner._fits``). ``book`` is never changed: a finished
     run's parsed original is kept between edits (``runner._open_run``)."""
@@ -182,7 +182,7 @@ def build_outputs(book: Book, original: bytes, state: dict[str, Any], out_dir: P
 
     files["report"] = f"{stem}.report.md"
     files["report_json"] = f"{stem}.report.json"
-    report = make_report(state, doc, files, checks, prepared_ok, notes)
+    report = make_report(state, doc, files, checks, prepared_ok, notes, cards)
     write_json(out_dir / f"{stem}.report.json", report)
     write_text(out_dir / f"{stem}.report.md", report_markdown(report))
     (work / BUILDING).unlink(missing_ok=True)
@@ -190,7 +190,7 @@ def build_outputs(book: Book, original: bytes, state: dict[str, Any], out_dir: P
 
 
 def make_report(state: dict[str, Any], doc: dict[str, Any], files: dict[str, str | None],
-                checks: list[dict[str, Any]], prepared_ok: bool, notes: list[str]) -> dict[str, Any]:
+                checks: list[dict[str, Any]], prepared_ok: bool, notes: list[str], cards: str) -> dict[str, Any]:
     questions = state["questions"]
     sections = state["sections"]
     kept_questions = [q for q in questions if kept(q)]
@@ -234,7 +234,7 @@ def make_report(state: dict[str, Any], doc: dict[str, Any], files: dict[str, str
         "counts": counts,
         "files": files,
         "firmware_format_ok": prepared_ok,
-        "cards": state.get("cards", "all"),
+        "cards": cards,
         "structure_checks": [{"name": c["name"], "title": c["title"], "status": c["status"],
                               "failures": c["failures"]} for c in checks],
         "left_out": doc["left_out"],

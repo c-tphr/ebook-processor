@@ -1045,7 +1045,7 @@ class Vault:
         with self.lock:
             self.refresh(force=True)
             note = self.get(note_id)
-            props = [Prop(p.key, p.value, p.raw) for p in note.props if p.key not in values or p.key is None]
+            props = [p for p in note.props if p.key not in values]
             props += [Prop(name, value) for name, value in values.items() if value is not None]
             text = compose(self._stamp_props(note, props), note.body)
             self._write(self._inside(note.path), text)

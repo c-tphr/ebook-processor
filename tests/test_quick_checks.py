@@ -100,11 +100,10 @@ def test_a_run_in_a_folder_of_its_own_is_converted_when_it_is_opened(library, tm
 
 
 def test_a_second_start_of_a_converted_library_reads_no_run(library, monkeypatch):
-    """The conversion does not walk every run's state at every start (about 12 ms for each megabyte), and the trim of
-    typed answers does not read every reader's file each time. Done once, each is marked in the library's folder
-    (conversions.json)."""
+    """The conversion does not walk every run's state at every start (about 12 ms for each megabyte), and no
+    reader's file is read either. Done once, the conversion is marked in the library's folder (conversions.json)."""
     settled(web.Jobs(library, backend_factory=lambda s: Script().backend()))
-    assert json.loads((library / conversions.DONE_FILE).read_text(encoding="utf-8"))["done"] == ["quick_checks", "answers_trimmed"]
+    assert json.loads((library / conversions.DONE_FILE).read_text(encoding="utf-8"))["done"] == ["quick_checks"]
     read: list[str] = []
     real = Path.read_text
 

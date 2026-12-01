@@ -146,10 +146,6 @@ def test_results_tag_the_cards_and_choose_which_are_exported(tmp_path):
     assert len(json.loads((out / "fixture.questions.json").read_text(encoding="utf-8"))["questions"]) == 8
 
 
-# --------------------------------------------------------------------------
-# The routes
-
-
 @pytest.fixture
 def app(web_app):
     return web_app.function()
@@ -281,6 +277,36 @@ def test_entries_of_one_long_name_added_in_one_second_each_get_an_id(tmp_path, m
     assert ids[0].endswith("a-title-that-is-longer-than-forty-charac") and ids[1].endswith("-2") and ids[11].endswith("-12")
 
 
+def test_a_save_works_when_a_restart_time_sorts_after_every_time():
+    """A restart time made from an answer time that does not start with a digit sorts after every time a page
+    writes. Saves of the book must go on."""
+    old = {**reading.new_state("ab" * 32), "x_restarted": {"c0001-p1": "~"}}
+    merged = reading.merge_state(old, reading.clean_state({}, "ab" * 32, {"c0001-p1"}))
+    assert merged["x_restarted"] == {"c0001-p1": "~"} and merged["grades"] == {}
+
+
+def restarted_page(**members) -> dict:
+    """What a reader's tab sends, with members of question "q"."""
+    return reading.clean_state({**reading.new_state("ab" * 32), **members}, "ab" * 32, {"q"})
+
+
+def test_a_tab_left_open_across_a_restart_does_not_bring_back_its_help():
+    """The question was started over from another tab or a command while this tab stayed open. Its "Help me recall"
+    from before must not come back: the next answer would be marked as helped."""
+    stored = {**reading.new_state("ab" * 32), "x_restarted": {"q": "2026-12-01T10:05:00"}}
+    stored = reading.merge_state(stored, restarted_page(x_helped={"q": "2026-12-01T10:00:00"}))
+    assert stored["x_helped"] == {}
+
+
+def test_a_tab_left_open_across_a_restart_does_not_take_away_a_later_preview():
+    """A second tab previewed the question after it was started over; the tab left open still holds its preview
+    from before. The later preview stays."""
+    stored = {**reading.new_state("ab" * 32), "x_restarted": {"q": "2026-12-01T10:05:00"}}
+    stored = reading.merge_state(stored, restarted_page(x_previewed={"q": "2026-12-01T10:07:00"}))
+    stored = reading.merge_state(stored, restarted_page(x_previewed={"q": "2026-12-01T10:00:00"}))
+    assert stored["x_previewed"] == {"q": "2026-12-01T10:07:00"}
+
+
 def test_the_tab_that_read_last_wins_across_two_zones():
     """The times are compared as instants, not as text. Under --host a phone may write its times in another zone than
     the computer's: 09:30 in London is later than 10:00 in Paris."""
@@ -301,7 +327,6 @@ def test_the_tab_that_read_last_wins_across_two_zones():
 def test_answers_are_merged_so_that_a_page_cannot_take_away_what_another_saved():
     def attempt(pid, minute, grade="correct", **more):
         return {"id": pid, "at": f"2026-12-01T10:{minute:02d}:00", "grade": grade, "text": "", "where": "read", **more}
-    known = {"a", "b", "c"}
     old = reading.new_state("ab" * 32)
     old.update(x_attempts=[attempt("a", 0), attempt("gone", 1), attempt("b", 2, "incorrect")], x_furthest={"chapter": 3, "word": 50})
     old["x_stats"] = {"seconds": {"page": 1800, "scroll": 0, "rsvp": 0}, "words": {"page": 9000, "scroll": 0, "rsvp": 0},
@@ -311,7 +336,7 @@ def test_answers_are_merged_so_that_a_page_cannot_take_away_what_another_saved()
     new.update(x_attempts=[attempt("a", 0), attempt("c", 5)], x_furthest={"chapter": 2, "word": 400})
     new["x_stats"] = {"seconds": {"page": 60, "scroll": 5, "rsvp": 0}, "words": {"page": 300, "scroll": 0, "rsvp": 0},
                       "last_read": "2026-12-01T09:00:00"}
-    merged = reading.merge_state(old, new, known, [1, 2, 3])
+    merged = reading.merge_state(old, new, [1, 2, 3])
     # "gone" is a question that left the book: its answer stays, as its history
     assert [(a["id"], a["grade"]) for a in merged["x_attempts"]] == [("a", "correct"), ("gone", "correct"),
                                                                        ("b", "incorrect"), ("c", "correct")]
@@ -320,12 +345,12 @@ def test_answers_are_merged_so_that_a_page_cannot_take_away_what_another_saved()
     # a page that sends nothing new keeps everything; the reader overruling the app changes the answer that is held
     again = reading.new_state("ab" * 32)
     again["x_attempts"] = [attempt("b", 2, "correct", overruled=True)]
-    merged = reading.merge_state(merged, again, known, [1, 2, 3])
+    merged = reading.merge_state(merged, again, [1, 2, 3])
     assert [(a["id"], a["grade"]) for a in merged["x_attempts"]] == [("a", "correct"), ("gone", "correct"),
                                                                        ("b", "correct"), ("c", "correct")]
     stale = reading.new_state("ab" * 32)
     stale["x_attempts"] = [attempt("b", 2, "incorrect")]  # a page that still holds the answer as it was
-    assert reading.merge_state(merged, stale, known, [1, 2, 3])["x_attempts"][2]["overruled"] is True
+    assert reading.merge_state(merged, stale, [1, 2, 3])["x_attempts"][2]["overruled"] is True
 
 
 def test_a_second_page_of_a_book_does_not_remove_the_answers_of_the_first(app):
@@ -348,10 +373,6 @@ def test_the_reading_speed_is_kept_within_its_range():
         assert state["overrides"]["wpm"] == kept, wpm
 
 
-# --------------------------------------------------------------------------
-# What is kept of the answers: every result, and the typed text of three
-
-
 def seven(pid: str = "c0001-p1") -> list[dict]:
     return [{"id": pid, "at": f"2026-12-0{n}T10:00:00", "grade": "incorrect" if n % 2 else "correct",
              "text": f"answer {n}", "where": "read"} for n in range(1, 8)]
@@ -367,10 +388,10 @@ def test_seven_answers_keep_seven_results_and_three_texts():
 def test_a_tab_that_still_holds_every_text_brings_none_back():
     stored = reading.new_state("ab" * 32)
     stored["x_attempts"] = seven()
-    merged = reading.merge_state(None, reading.clean_state(stored, "ab" * 32, {"c0001-p1"}), {"c0001-p1"})
+    merged = reading.merge_state(None, reading.clean_state(stored, "ab" * 32, {"c0001-p1"}))
     again = reading.new_state("ab" * 32)
     again["x_attempts"] = seven()                                  # an old tab with all seven texts
-    merged = reading.merge_state(merged, reading.clean_state(again, "ab" * 32, {"c0001-p1"}), {"c0001-p1"})
+    merged = reading.merge_state(merged, reading.clean_state(again, "ab" * 32, {"c0001-p1"}))
     assert len(merged["x_attempts"]) == 7 and sum(bool(a.get("text")) for a in merged["x_attempts"]) == 3
 
 

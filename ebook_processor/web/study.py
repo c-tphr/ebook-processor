@@ -13,7 +13,7 @@ import json
 from http import HTTPStatus
 from typing import Any
 
-from .. import assist, conversions, notes, pathway, reading, srs
+from .. import assist, notes, pathway, reading, srs
 from .. import forms as qforms
 from .. import highlight_questions as hq
 from ..errors import UserError
@@ -22,17 +22,11 @@ from ..store import stamp as stamp_of
 from ..store import write_json
 from .common import ApiError
 
-# The locks, as in every part of ``Jobs``: a book's lock (``self.booked(id)``) is taken first, the library's lock
-# (``self.lock``) second and for moments only, never across a call to a model or while a book's files are built. The
-# whole rule is in ``Jobs.__init__`` (server.py).
-
-ANSWERS_TRIMMED = "answers_trimmed"  # the name of the trim of typed answers in the library's steps done once
+SRS_SETTINGS = "srs-settings.json"
 
 
 class Study:
     """What ``Jobs`` keeps of the reader's work on a book (see reading.py, notes.py and srs.py)."""
-
-    # ---- reading: the book as the reader shows it, and the reader's place and grades
 
     def manifest(self, job_id: str, kept: dict[str, Any] | None = None) -> dict[str, Any]:
         """The book as the reader needs it, with the questions from highlights that its checkpoints ask, and with
@@ -57,9 +51,9 @@ class Study:
             old = reading.load_state(self.folder(job_id))
             manifest = book.manifest()
             state = reading.merge_state(old, reading.clean_state(raw, book.data["book"]["source_sha256"], known, checks),
-                                        known, [c["index"] for c in manifest["chapters"]])
-            state["x_progress"] = reading.progress_at(manifest, state.get("x_furthest"))  # after the merge
-            write_json(self.folder(job_id) / reading.STATE_FILE, state)
+                                        [c["index"] for c in manifest["chapters"]])
+            state["x_progress"] = reading.progress_at(manifest, state.get("x_furthest"))  # the furthest place may be the stored one
+            reading.save_state(self.folder(job_id), state)
         return state
 
     def set_place(self, job_id: str, raw: Any) -> dict[str, Any]:
@@ -69,61 +63,25 @@ class Study:
                 or isinstance(raw["chapter"], bool) or isinstance(raw["word"], bool):
             raise ApiError(HTTPStatus.BAD_REQUEST, "a place needs a chapter and a word")
         with self.lock:
-            state = reading.load_state(self.folder(job_id)) or reading.new_state(book.data["book"]["source_sha256"])
+            state = self.reading_state(job_id)
             try:
                 reading.place(state, book.manifest(), raw["chapter"], raw["word"])
             except ValueError as exc:
                 raise ApiError(HTTPStatus.BAD_REQUEST, str(exc)) from exc
-            write_json(self.folder(job_id) / reading.STATE_FILE, state)
+            reading.save_state(self.folder(job_id), state)
         return state
-
-    def trim_answers_once(self) -> None:
-        """What was typed is kept for three answers of a question (``reading.trim_texts``). The files of a library
-        made before that rule are trimmed once, at the first start after it, and marked so (``trimmed``); a book a
-        command is processing is left to that command. When every book was trimmed, the library is marked so
-        (``ANSWERS_TRIMMED`` in ``conversions.DONE_FILE``), and later starts read none of these files. A book that
-        is gone meanwhile is passed by."""
-        if ANSWERS_TRIMMED in conversions.done(self.data):
-            return
-        whole = not self.elsewhere
-        for folder in [self.folder(i) for i in self.jobs if i not in self.elsewhere] + [self.data / assist.FOLDER]:
-            try:
-                state = reading.load_state(folder)
-                if state is not None and state.get("trimmed") != 1:
-                    state["x_attempts"] = reading.trim_texts(state.get("x_attempts") or [])
-                    state["trimmed"] = 1
-                    write_json(folder / reading.STATE_FILE, state)
-                if (folder / srs.FILE).is_file():
-                    cards = srs.load(folder)
-                    if cards.get("trimmed") != 1:
-                        for card in cards["cards"].values():
-                            srs.trim_reviews(card)
-                        cards["trimmed"] = 1
-                        write_json(folder / srs.FILE, cards, sync=True)
-            except OSError:
-                whole = False  # tried again at the next start
-        if whole:
-            try:
-                conversions.mark_done(self.data, ANSWERS_TRIMMED)
-            except OSError:
-                pass  # a library that cannot be written now: the files are looked at again at the next start
-
-    # ---- highlights and notes
 
     def notes_do(self, job_id: str, change: Any = None, text: bool = False) -> dict[str, Any]:
         """The book's highlights and notes, after ``change(store, book)`` when one is given. ``text``: the change
         needs the words of the book (a highlight), which are read here before the library's lock is taken."""
         book = self.book(job_id)
         if text:
-            book.read_text()  # without the library's lock
+            book.read_text()
         folder = self.folder(job_id)
         with self.lock:
             store = notes.load(folder)
             if change is not None:
-                try:
-                    change(store, book)
-                except notes.NotesError as exc:
-                    raise ApiError(HTTPStatus.BAD_REQUEST, str(exc)) from exc
+                change(store, book)
                 write_json(folder / notes.FILE, store, sync=True)
         if change is not None:
             self.file_book(job_id, quiet=True)
@@ -133,19 +91,21 @@ class Study:
         """The notebook's entries, and under ``asking`` what is being written for them at the same moment."""
         book = self.book(job_id)
         with self.lock:
-            store = self.notes_do(job_id)
+            store = notes.load(self.folder(job_id))
             asking = self._writing(job_id)
         made = notes.notebook(book, store, reading.load_state(self.folder(job_id)), self.sources(job_id))
         return {**made, "editable": self.editable(job_id), "asking": asking}
 
-    # ---- practice (spaced repetition)
+    def _srs_stored(self) -> Any:
+        """What the library's Practice settings file holds; None when it is not there or is not JSON."""
+        path = self.data / SRS_SETTINGS
+        try:
+            return json.loads(path.read_text(encoding="utf-8")) if path.is_file() else None
+        except ValueError:
+            return None
 
     def srs_settings(self) -> dict[str, Any]:
-        path = self.data / "srs-settings.json"
-        try:
-            return srs.clean_settings(json.loads(path.read_text(encoding="utf-8")) if path.is_file() else None)
-        except ValueError:
-            return srs.clean_settings(None)
+        return srs.clean_settings(self._srs_stored())
 
     def practised(self, only: str | None = None) -> list[str]:
         """The books that can be practised, in the order they were added: done, with their prepared file."""
@@ -189,13 +149,9 @@ class Study:
     def save_srs_settings(self, raw: Any) -> dict[str, Any]:
         """Keep the practice settings a page sent, and give them back as they are kept."""
         with self.lock:
-            path = self.data / "srs-settings.json"
-            try:
-                stored = json.loads(path.read_text(encoding="utf-8")) if path.is_file() else {}
-            except ValueError:
-                stored = {}
+            stored = self._srs_stored()
             changed = srs.check_settings(raw, stored if isinstance(stored, dict) else {})
-            write_json(path, changed)
+            write_json(self.data / SRS_SETTINGS, changed)
         return srs.clean_settings(changed)
 
     def cards(self, job_id: str) -> dict[str, Any]:
@@ -225,7 +181,7 @@ class Study:
             except ApiError:
                 continue
             prompts = {p["id"]: (s, p) for s in manifest["sections"] for p in s["prompts"]}
-            prompts.update(hq.practice_prompts(manifest, marked))  # cards from highlights
+            prompts.update(hq.practice_prompts(manifest, marked))
             decks.append((job_id, store, manifest, prompts, marked))
         if only is None:  # the cards made from notes are practised with those of the books
             store = srs.load(self.data / assist.FOLDER)
@@ -234,7 +190,7 @@ class Study:
                 vault.refresh()
                 with vault.lock:
                     decks.append((assist.DECK, store, None, assist.practice_prompts(vault, assist.load(self.data)), None))
-        lines = [(job_id, srs.deck_line(store, today, {pid: n for n, pid in enumerate(prompts)}, set(prompts)))
+        lines = [(job_id, srs.deck_line(store, today, {pid: n for n, pid in enumerate(prompts)}))
                  for job_id, store, _, prompts, _ in decks]
         elsewhere = 0  # Practice of one book: the new cards shown today in the others count against the limit too
         if only is not None and settings["new_per_day"] is not None:
@@ -332,13 +288,13 @@ class Study:
         """The paragraphs that support a question's answer, when the book was processed here. Each paragraph is
         a list of runs ``{"t": text, "h": highlighted?}``, so that what the reader highlighted shows here too.
         ``kept``: the book's ``notes.json``, when the caller has read it already. The words come from the text
-        each paragraph is stored with, so the book is read only where that text does not fit the paragraph, and
-        once for a question from a highlight that does not keep its paragraphs yet."""
+        each paragraph is stored with, so the book is read only once, for a question from a highlight that does not
+        keep its paragraphs yet."""
         store = notes.load(self.folder(job_id)) if kept is None else kept
         mine = next((q for q in hq.questions(store) if q["id"] == pid), None)
         if mine is not None:  # made from a highlight: the paragraphs the highlight lies in
             refs = hq.kept_passage(mine)
-            if refs is None:  # written by the reader, or made before questions kept them: worked out once, and kept
+            if refs is None:  # the question keeps no usable ``passage``: worked out once, and kept
                 refs = hq.passage_of(self.book(job_id).book, mine)
                 self._keep_passage(job_id, pid, refs)
         else:
@@ -347,19 +303,14 @@ class Study:
                 return []
             refs = next((q["passage"] for q in doc.get("questions", []) if q["id"] == pid), [])
         book = self.book(job_id)
-        words: dict[str, list[str]] | None = None
         out = []
         for entry in refs:
             place = book.blocks.get(entry["ref"])  # None for a picture, a table or a listing
-            marks = list(notes.marked(store, place[0], place[1], place[2])) if place else []
+            marks = notes.marked(store, *place) if place else []
             if not marks:  # nothing in it is highlighted: the text as the files hold it, and the book is not read
                 out.append([{"t": entry["text"], "h": False}])
                 continue
             mine_words = entry["text"].split(" ") if entry["text"] else []  # a paragraph's text is its words joined
-            if len(mine_words) != place[2] - place[1]:  # not the paragraph's words after all: the book's own, as before
-                if words is None:
-                    words = {b.ref: b.words for sd in book.book.spine for b in sd.blocks}
-                mine_words = words.get(entry["ref"]) or []
             lit = [False] * len(mine_words)
             for start, end in marks:
                 for i in range(max(0, start - place[1]), min(len(lit), end - place[1])):

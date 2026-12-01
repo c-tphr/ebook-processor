@@ -8,7 +8,10 @@ One file per book, ``notes.json`` beside ``reading.json``:
      "notes": [{"id": "n81c2", "on": "place", "chapter": 3, "word": 200, "text": "...", ...},
                {"id": "n77aa", "on": "section", "section": "s0007", "text": "...", ...},
                {"id": "n01bd", "on": "chapter", "chapter": 3, "text": "...", ...},
-               {"id": "n5e10", "on": "book", "text": "...", ...}]}
+               {"id": "n5e10", "on": "book", "text": "...", ...}],
+     "questions": [...]}
+
+``questions`` are the questions made from highlights (``highlight_questions.py``); a file may lack the member.
 
 A highlight is a run of words of one chapter, ``[start, end)`` in the chapter's word stream: the positions the
 reader's three views share. They do not move when a book is processed again, because processing never changes the
@@ -38,8 +41,9 @@ MAX_HIGHLIGHT_WORDS = 2000
 TARGETS = ("place", "section", "chapter", "book")
 
 
-class NotesError(UserError, ValueError):
-    """A request about highlights or notes cannot be carried out; the message says why."""
+class NotesError(UserError):
+    """A request about highlights or notes cannot be carried out; the message says why. The app answers it with
+    400."""
 
 
 def load(folder: Path) -> dict[str, Any]:
@@ -166,10 +170,6 @@ def marked(store: dict[str, Any], chapter: int, start: int, end: int) -> list[tu
             if h["chapter"] == chapter and h["start"] < end and start < h["end"]]
 
 
-# --------------------------------------------------------------------------
-# The notebook
-
-
 def notebook(book: ReadingBook, store: dict[str, Any], reading_state: dict[str, Any] | None,
              sources: dict[str, dict[str, int]] | None = None) -> dict[str, Any]:
     """``sources`` gives, for a question id, the place of the passage its answer comes from. A question without
@@ -178,16 +178,12 @@ def notebook(book: ReadingBook, store: dict[str, Any], reading_state: dict[str, 
     sources = sources or {}
     grades = (reading_state or {}).get("grades") or {}
     shown = (reading_state or {}).get("x_previewed") or {}
-
-    def previewed(pid: str) -> bool:
-        """The question was shown ahead of its section before it was first graded (or has no grade yet)."""
-        return pid in shown and (pid not in grades or shown[pid] <= grades[pid].get("at", ""))
-
     cued = (reading_state or {}).get("x_helped") or {}
 
-    def helped(pid: str) -> bool:
-        """The reader asked for "Help me recall" before the question was first graded (or it has no grade yet)."""
-        return pid in cued and (pid not in grades or cued[pid] <= grades[pid].get("at", ""))
+    def before_grade(marks: dict[str, str], pid: str) -> bool:
+        """The question was shown ahead of its section (``x_previewed``), or helped with "Help me recall"
+        (``x_helped``), before it was first graded, or it has no grade yet."""
+        return pid in marks and (pid not in grades or marks[pid] <= grades[pid].get("at", ""))
 
     attempts: dict[str, list[dict[str, Any]]] = {}
     for a in (reading_state or {}).get("x_attempts") or []:
@@ -225,7 +221,7 @@ def notebook(book: ReadingBook, store: dict[str, Any], reading_state: dict[str, 
             used.update(i["id"] for i in mine)
             answers = [{"id": p["id"], **qforms.as_question(p),
                         "first": grades.get(p["id"], {}).get("first"), "attempts": attempts.get(p["id"], []),
-                        "previewed": previewed(p["id"]), "helped": helped(p["id"]),
+                        "previewed": before_grade(shown, p["id"]), "helped": before_grade(cued, p["id"]),
                         "go": sources.get(p["id"]) or {"chapter": c["index"], "word": s["start"]}}
                        for p in s["prompts"] if not p.get("hq") and (p["id"] in grades or p["id"] in attempts)]
             rows.append({"id": s["id"], "label": s["label"], "start": s["start"], "end": s["end"],
@@ -258,14 +254,14 @@ def markdown(data: dict[str, Any], answers: bool = True) -> str:
         lines += [data["note"]["text"], ""]
 
     def asked(rows: list[dict[str, Any]]) -> list[str]:
-        """The accepted questions made from a highlight. Proposals are not part of the notebook yet."""
+        """The accepted questions made from a highlight; proposals are left out."""
         out: list[str] = []
         for q in rows:
             if q["status"] != "accepted":
                 continue
             state = {"correct": "recalled", "incorrect": "missed"}.get(q["first"] or "", "not asked yet")
-            asked, reference = qforms.as_text(q, q["question"], q["answer"])
-            out += [f"- **{asked}** ({state})", "  - Reference: " + reference.replace("\n", " ")]
+            question, reference = qforms.as_text(q, q["question"], q["answer"])
+            out += [f"- **{question}** ({state})", "  - Reference: " + reference.replace("\n", " ")]
         return out + [""] if out else out
 
     def items(rows: list[dict[str, Any]]) -> list[str]:
@@ -297,8 +293,8 @@ def markdown(data: dict[str, Any], answers: bool = True) -> str:
                 part += ["**Checkpoint**", ""]
                 for a in s["answers"]:
                     grade = {"correct": "recalled", "incorrect": "missed"}.get(a["first"] or "", "not graded")
-                    asked, reference = qforms.as_text(a, a["question"], a["answer"])
-                    part += [f"- **{asked}** ({grade}{', previewed' if a.get('previewed') else ''}{', with a recall prompt' if a.get('helped') else ''})"]
+                    question, reference = qforms.as_text(a, a["question"], a["answer"])
+                    part += [f"- **{question}** ({grade}{', previewed' if a.get('previewed') else ''}{', with a recall prompt' if a.get('helped') else ''})"]
                     typed = next((t["text"] for t in a["attempts"] if t["text"]), "")
                     if typed:
                         part += ["  - Answered: " + typed.replace("\n", " ")]

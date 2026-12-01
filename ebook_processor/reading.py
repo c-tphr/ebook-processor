@@ -4,8 +4,9 @@ The reader shows the book in its own typography, so each chapter is sent as clea
 markup: a fixed set of elements, no styles, no scripts. On top of that:
 
 - every block carries ``data-w`` and ``data-n``, the index of its first word and its word count in the chapter's
-  word stream. That stream is the engine's (``prep/words.py``), the one the firmware uses, so a position means the
-  same thing in paged view, scroll view and RSVP;
+  word stream, and its reference and kind (``data-ref``, ``data-kind``). That stream is the engine's
+  (``prep/words.py``), the one the firmware uses, so a position means the same thing in paged view, scroll view and
+  RSVP;
 - the invisible section markers become ``<span data-anchor="s0007-end">``;
 - links inside the book become ``data-go="<chapter>:<id>"``; footnote marks also get the class ``noteref``;
 - images keep their place as ``data-src="<path in the archive>"``, which the page turns into a request for the
@@ -29,7 +30,6 @@ from typing import Any
 from . import forms as qforms
 from .bookinfo import authors, chapter_titles
 from .prep import checkpoints as cp
-from .prep import words as W
 from .prep.build import CHECKPOINTS_ID
 from .prep.epub import Book, EpubError, SpineDoc, is_footnote_container, is_invisible, is_noteref, load_book_bytes
 from .prep.xmltree import Element
@@ -45,16 +45,16 @@ tfoot tr td th caption colgroup col pre code kbd samp var br hr figure figcaptio
 aside header footer main a img del ins mark ruby rt rp time address""".split())
 DROP = frozenset("""script style head title link meta iframe object embed video audio canvas form input button select
 textarea nav template noscript""".split())
-VOID = frozenset({"br", "hr", "img", "col"})
-ATTRS = {"td": ("colspan", "rowspan"), "th": ("colspan", "rowspan", "scope"), "ol": ("start", "type"), "img": ("alt",),
-         "col": ("span",), "colgroup": ("span",)}
+VOID = frozenset({"br", "hr", "col"})
+ATTRS = {"td": ("colspan", "rowspan"), "th": ("colspan", "rowspan", "scope"), "ol": ("start", "type"), "col": ("span",),
+         "colgroup": ("span",)}
 IMAGE_TYPES = ("image/png", "image/jpeg", "image/gif", "image/webp", "image/svg+xml")
 XLINK_HREF = "{http://www.w3.org/1999/xlink}href"
 EXTERNAL = re.compile(r"^(https?|mailto):", re.I)
 
 
 class ReadingError(UserError):
-    """The file cannot be read as a prepared book."""
+    """A file cannot be read as a prepared book, or the book has no such chapter or picture."""
 
 
 @dataclass
@@ -65,8 +65,6 @@ class ReadingBook:
     # what a search looks through: each paragraph with words, its text, and the text case-folded (made at the first
     # search and kept: about twice the book's text)
     _texts: list[tuple[int, int, str, str]] | None = field(default=None, repr=False)
-
-    # ---- what the reader asks for
 
     def manifest(self) -> dict[str, Any]:
         book = self.book
@@ -120,11 +118,11 @@ class ReadingBook:
             self._texts = [(sd.index, block.start, text, text.casefold()) for sd in self.book.spine for block in sd.blocks
                            if block.placeholder is None for text in (" ".join(block.words),)]
         for chapter, word, text, plain in self._texts:
-            if needle not in plain:  # the same folding as below: the map back is made only for a paragraph that holds it
+            found = plain.find(needle)
+            if found < 0:
                 continue
-            folded, where = _folded(text)
-            found = folded.find(needle)
-            # one folding on both sides, and the place mapped back: "İ" folds to two characters
+            # for each folded character, the character it came from: one can fold to several ("İ" to two)
+            where = [i for i, ch in enumerate(text) for _ in ch.casefold()]
             at, end = where[found], where[found + len(needle) - 1] + 1
             lo, hi = max(0, at - 60), min(len(text), end + 80)
             out.append({"chapter": chapter, "word": word, "before": ("…" if lo else "") + text[lo:at],
@@ -138,16 +136,6 @@ class ReadingBook:
             if sd.index == index and sd.doc is not None:
                 return sd
         raise ReadingError(f"no chapter {index}")
-
-
-def _folded(text: str) -> tuple[str, list[int]]:
-    """``text`` case-folded, and for each character of the result the place of the character it came from."""
-    parts, where = [], []
-    for i, ch in enumerate(text):
-        f = ch.casefold()
-        parts.append(f)
-        where += [i] * len(f)
-    return "".join(parts), where
 
 
 def open_reading_book(path: Path) -> ReadingBook:
@@ -172,9 +160,6 @@ def reading_book_of(book: Book, name: str) -> ReadingBook:
     return ReadingBook(book, json.loads(raw), name)
 
 
-# --------------------------------------------------------------------------
-# A book without its text
-#
 # Most of what the app does with a book needs its outline only: the chapters, the sections, the questions. Reading
 # the whole EPUB for that costs a tenth of a second or more and megabytes for each book, and a page such as Practice
 # asks for every book of the library. So the outline of a prepared book is kept in a small file beside it, and the
@@ -222,7 +207,7 @@ class Outline:
         self._load = load
 
     def manifest(self) -> dict[str, Any]:
-        return json.loads(self._manifest)  # a copy of its own for each caller: several add to it
+        return json.loads(self._manifest)  # a copy of its own for each caller: none can change the kept one
 
     @property
     def book(self) -> Book:
@@ -240,10 +225,6 @@ class Outline:
 
     def search(self, query: str) -> list[dict[str, Any]]:
         return self._load().search(query)
-
-
-# --------------------------------------------------------------------------
-# Chapter HTML
 
 
 def _target(book: Book, sd: SpineDoc, href: str) -> str | None:
@@ -275,9 +256,9 @@ def render_chapter(book: Book, sd: SpineDoc) -> str:
             return ""
         return f' data-w="{block.start}" data-n="{block.end - block.start}" data-ref="{block.ref}" data-kind="{block.kind}"'
 
-    def walk(el: Element, in_sup: bool, in_link: bool) -> None:
+    def walk(el: Element, in_sup: bool) -> None:
         name = el.local.lower()
-        if name in DROP or is_invisible(el):
+        if name in DROP or (is_invisible(el) and name != "body"):  # a hidden body is shown: a link from another chapter may open a note in it
             return
         # A picture or a formula that stands by itself is a block of its own, as one inside a figure is the
         # figure's: it says where it lies too, or the views that go by position could not show it.
@@ -326,12 +307,11 @@ def render_chapter(book: Book, sd: SpineDoc) -> str:
             if name in VOID:
                 return
         sup = in_sup or name == "sup"
-        link = in_link or (name == "a" and W.is_internal_link(el))
         for child in el.children:
             if isinstance(child, str):
                 out.append(escape(child, quote=False))
             else:
-                walk(child, sup, link)
+                walk(child, sup)
         if keep:
             out.append(f"</{name}>")
         if wrap:
@@ -339,28 +319,16 @@ def render_chapter(book: Book, sd: SpineDoc) -> str:
 
     body = next((c for c in sd.doc.root.elements() if c.local == "body"), None)
     if body is not None:
-        whole = id(body) in blocks  # loose words in the body make the whole chapter one block
-        if whole:
-            out.append(f"<div{marks(body)}>")
-        for child in body.children:
-            if isinstance(child, str):
-                out.append(escape(child, quote=False))
-            else:
-                walk(child, False, False)
-        if whole:
-            out.append("</div>")
+        walk(body, False)
     return "".join(out)
 
 
-# --------------------------------------------------------------------------
-# Saved state: the firmware's shape (docs/PLAN.md section 7 of eink-learner-aid), with members of our own
-
-
+# The reader's saved state has the firmware's shape (docs/PLAN.md section 7 of eink-learner-aid); the members whose
+# names start with x_ are this app's own.
 def new_state(sha256: str) -> dict[str, Any]:
     return {"version": STATE_VERSION, "book_sha256": sha256, "overrides": {"wpm": 240, "words_per_update": 1},
-            "position": None, "grades": {}, "x_attempts": [], "x_cleared": {}, "x_previewed": {}, "x_checks": {},
-            "x_helped": {}, "x_furthest": None,
-            "x_progress": 0.0,
+            "position": None, "grades": {}, "x_attempts": [], "x_previewed": {}, "x_checks": {}, "x_helped": {},
+            "x_furthest": None, "x_progress": 0.0,
             "x_stats": {"seconds": {m: 0 for m in MODES}, "words": {m: 0 for m in MODES}, "last_read": None}}
 
 
@@ -378,6 +346,15 @@ def _position(value: Any, need_mode: bool = True) -> dict[str, Any] | None:
 CHECK_OUTCOMES = ("done", "skipped")
 
 
+def _good_grade(g: Any) -> bool:
+    return isinstance(g, dict) and g.get("first") in ("correct", "incorrect") and isinstance(g.get("at"), str)
+
+
+def _good_attempt(a: Any) -> bool:
+    return isinstance(a, dict) and isinstance(a.get("id"), str) and isinstance(a.get("at"), str) \
+        and a.get("grade") in ("correct", "incorrect", "skipped")
+
+
 def clean_state(raw: Any, sha256: str, known: set[str], checks: set[str] | None = None) -> dict[str, Any]:
     """The state as it is stored: what the page sent, with anything malformed dropped.
 
@@ -386,8 +363,8 @@ def clean_state(raw: Any, sha256: str, known: set[str], checks: set[str] | None 
     ``checks`` are the ids of the book's quick checks (see ``pathway``). What the reader did with one is
     kept in ``x_checks``, apart from the answers: ``done`` or ``skipped`` and when, never a grade, so that it never
     becomes a card. For a form the app grades, ``right`` says how the answer was judged; ``revisits`` counts the
-    times the reader went back to the passage. ``x_helped`` says when "Help me recall" was first used on a
-    practice question.
+    times the reader went back to the passage. ``x_previewed`` says when a practice question was first shown ahead
+    of its section, and ``x_helped`` when "Help me recall" was first used on it.
     """
     state = new_state(sha256)
     if not isinstance(raw, dict):
@@ -402,25 +379,20 @@ def clean_state(raw: Any, sha256: str, known: set[str], checks: set[str] | None 
     if isinstance(raw.get("x_progress"), (int, float)) and 0 <= raw["x_progress"] <= 1:
         state["x_progress"] = round(float(raw["x_progress"]), 4)
     for pid, g in (raw.get("grades") if isinstance(raw.get("grades"), dict) else {}).items():
-        if pid in known and isinstance(g, dict) and g.get("first") in ("correct", "incorrect") and isinstance(g.get("at"), str):
+        if pid in known and _good_grade(g):
             state["grades"][pid] = {"first": g["first"], "at": g["at"][:32]}
     for a in raw.get("x_attempts") if isinstance(raw.get("x_attempts"), list) else []:
-        if isinstance(a, dict) and a.get("id") in known and a.get("grade") in ("correct", "incorrect", "skipped") \
-                and isinstance(a.get("at"), str):
+        if _good_attempt(a) and a["id"] in known:
             state["x_attempts"].append({"id": a["id"], "at": a["at"][:32], "grade": a["grade"],
                                         "text": str(a.get("text") or "")[:4000],
-                                        "where": a.get("where") if a.get("where") in ("read", "review") else "read",
                                         # a typed answer the app judged wrong and the reader counted as right
                                         **({"overruled": True} if a.get("overruled") is True else {}),
                                         **({"trimmed": True} if a.get("trimmed") is True else {})})
     state["x_attempts"] = trim_texts(state["x_attempts"])
-    for pid, at in (raw.get("x_cleared") if isinstance(raw.get("x_cleared"), dict) else {}).items():
-        if pid in known and isinstance(at, str):
-            state["x_cleared"][pid] = at[:32]
-    # when each question was first shown ahead of its section (the reader's question previews)
-    for pid, at in (raw.get("x_previewed") if isinstance(raw.get("x_previewed"), dict) else {}).items():
-        if pid in known and isinstance(at, str):
-            state["x_previewed"][pid] = at[:32]
+    for part in ("x_previewed", "x_helped"):
+        for pid, at in (raw.get(part) if isinstance(raw.get(part), dict) else {}).items():
+            if pid in known and isinstance(at, str):
+                state[part][pid] = at[:32]
     for eid, done in (raw.get("x_checks") if isinstance(raw.get("x_checks"), dict) else {}).items():
         if eid in (checks or ()) and isinstance(done, dict) and done.get("outcome") in CHECK_OUTCOMES and isinstance(done.get("at"), str):
             entry: dict[str, Any] = {"at": done["at"][:32], "outcome": done["outcome"]}
@@ -429,9 +401,6 @@ def clean_state(raw: Any, sha256: str, known: set[str], checks: set[str] | None 
             if isinstance(done.get("revisits"), int) and not isinstance(done["revisits"], bool) and done["revisits"] > 0:
                 entry["revisits"] = min(done["revisits"], 99)
             state["x_checks"][eid] = entry
-    for pid, at in (raw.get("x_helped") if isinstance(raw.get("x_helped"), dict) else {}).items():
-        if pid in known and isinstance(at, str):
-            state["x_helped"][pid] = at[:32]
     stats = raw.get("x_stats") if isinstance(raw.get("x_stats"), dict) else {}
     for key in ("seconds", "words"):
         values = stats.get(key) if isinstance(stats.get(key), dict) else {}
@@ -454,7 +423,7 @@ def clean_state(raw: Any, sha256: str, known: set[str], checks: set[str] | None 
     return state
 
 
-def _merge_attempts(old: list[dict[str, Any]], new: list[dict[str, Any]], known: set[str] | None) -> list[dict[str, Any]]:
+def _merge_attempts(old: list[dict[str, Any]], new: list[dict[str, Any]]) -> list[dict[str, Any]]:
     """The answers the app holds, with those the page sent added. An answer is known by its question and its time.
     The stored ones keep their order and a new one goes to the end, so a page may send only what is new, and a page
     opened earlier cannot take away what a later one saved. The reader overruling the app changes an answer in place:
@@ -471,26 +440,37 @@ def _merge_attempts(old: list[dict[str, Any]], new: list[dict[str, Any]], known:
     return out
 
 
-def merge_state(old: dict[str, Any] | None, new: dict[str, Any], known: set[str] | None = None,
-                order: list[int] | None = None) -> dict[str, Any]:
+def _further(order: list[int], place: dict[str, Any], than: dict[str, Any] | None) -> bool:
+    """Whether ``place``, whose chapter ``order`` (the chapters in reading order) holds, lies past ``than``: also
+    when there is no ``than``, or its chapter is not in ``order``."""
+    return not than or than.get("chapter") not in order \
+        or (order.index(place["chapter"]), place.get("word", 0)) > (order.index(than["chapter"]), than.get("word", 0))
+
+
+def merge_state(old: dict[str, Any] | None, new: dict[str, Any], order: list[int] | None = None) -> dict[str, Any]:
     """``new`` with what ``old`` holds and a page must not take away put back.
 
-    The answers are merged (see ``_merge_attempts``; ``known`` are the book's question ids). The reading time and the
-    words read never go down, and with ``order``, the book's chapters in reading order, neither does the furthest
-    place: a second page of the same book, opened earlier, would otherwise bring back its own older numbers.
+    The answers are merged (see ``_merge_attempts``). The reading time and the words read never go down, and with
+    ``order``, the book's chapters in reading order, neither does the furthest place: a second page of the same book,
+    opened earlier, would otherwise bring back its own older numbers.
 
     A first grade is written once: the first grades ``old`` already holds are put back.
 
     Two things change a first grade after it was written. The reader overrules the app's verdict on a typed answer:
     the attempt of that moment then says so, and the grade the page sends is taken. And the reader starts a
-    question over (``x_restarted`` names the grade that was taken away): a page that still holds that grade does not
-    bring it back.
+    question over (``x_restarted`` holds, for the question, a time no earlier than anything that was taken away): a
+    page that still holds that grade, or a preview or a help from before, does not bring it back.
     """
     if old:
         restarted = {pid: at for pid, at in (old.get("x_restarted") or {}).items() if isinstance(at, str)}
-        # what a page sends from before a question was started over (or deleted) is not taken in
+        # what a page sends from before a question was started over (or deleted) is not taken in: its answers, its
+        # grade, and when it was previewed or helped
         sent = [a for a in new.get("x_attempts") or [] if not str(a.get("at", "")) <= restarted.get(a.get("id"), "")]
-        new["x_attempts"] = _merge_attempts(old.get("x_attempts") or [], sent, known)
+        for part in ("grades", "x_previewed", "x_helped"):
+            marks = new.get(part) or {}
+            for pid in [p for p, v in marks.items() if p in restarted and str(v.get("at") if part == "grades" else v) <= restarted[p]]:
+                del marks[pid]
+        new["x_attempts"] = _merge_attempts(old.get("x_attempts") or [], sent)
         # the place: the tab that read last wins; a tab that stays open with an older place does not move it back
         if old.get("position") and earlier((new.get("x_stats") or {}).get("last_read"),
                                             (old.get("x_stats") or {}).get("last_read")):
@@ -502,10 +482,8 @@ def merge_state(old: dict[str, Any] | None, new: dict[str, Any], known: set[str]
                     now[part][mode] = value
         if isinstance(was.get("last_read"), str) and earlier(now.get("last_read"), was["last_read"]):
             now["last_read"] = was["last_read"]
-        far, mine = old.get("x_furthest"), new.get("x_furthest")
-        if order and far and far.get("chapter") in order and (
-                not mine or mine.get("chapter") not in order
-                or (order.index(far["chapter"]), far.get("word", 0)) > (order.index(mine["chapter"]), mine.get("word", 0))):
+        far = old.get("x_furthest")
+        if order and far and far.get("chapter") in order and _further(order, far, new.get("x_furthest")):
             new["x_furthest"] = far
         # what was done with a quick check stays: of two records of one question the later wins
         met = new.setdefault("x_checks", {})
@@ -523,19 +501,9 @@ def merge_state(old: dict[str, Any] | None, new: dict[str, Any], known: set[str]
             if mine and mine.get("at") == grade.get("at") and (pid, grade.get("at")) in overruled:
                 continue
             new["grades"][pid] = grade
-        for pid, at in restarted.items():  # a grade, or a preview, from before the question was started over
-            if pid not in old.get("grades", {}) and str(new["grades"].get(pid, {}).get("at", "~")) <= at:
-                del new["grades"][pid]
-                new.get("x_cleared", {}).pop(pid, None)
-            if str(new.get("x_previewed", {}).get(pid, "~")) <= at:
-                new["x_previewed"].pop(pid, None)
-        mine = {pid: at for pid, at in (new.get("x_restarted") or {}).items() if isinstance(at, str)}
-        for pid, at in restarted.items():  # the latest time a question was started over is kept
-            mine[pid] = max(at, mine.get(pid, ""))
-        if mine:
-            new["x_restarted"] = mine
+        if restarted:  # a page never sends it (clean_state): only the app starts a question over
+            new["x_restarted"] = restarted
     new["x_attempts"] = trim_texts(new.get("x_attempts") or [])  # after the merge: an old tab brings no text back
-    new["trimmed"] = 1
     return new
 
 
@@ -557,8 +525,8 @@ def zoned_now() -> str:
 
 def instant(stamp: Any) -> _dt.datetime:
     """A stamp of ``last_read`` as an instant, to compare or to order by: a tab on a phone may write its times in
-    another zone than this computer. A stamp without a zone (written before zones were, or by this computer) is
-    this computer's local time; one that cannot be read, or none, is the earliest."""
+    another zone than this computer. A stamp without a zone is this computer's local time; one that cannot be read,
+    or none, is the earliest."""
     try:
         at = _dt.datetime.fromisoformat(stamp)
     except (TypeError, ValueError):
@@ -567,7 +535,6 @@ def instant(stamp: Any) -> _dt.datetime:
 
 
 def earlier(stamp: Any, than: Any) -> bool:
-    """Whether a stamp of ``last_read`` is earlier than another, as instants (``instant``)."""
     return instant(stamp) < instant(than)
 
 
@@ -595,9 +562,7 @@ def place(state: dict[str, Any], manifest: dict[str, Any], chapter: int, word: i
         raise ValueError("the chapter has no such word")
     mode = (state.get("position") or {}).get("mode")
     state["position"] = {"chapter": chapter, "word": word, "mode": mode if mode in MODES else "page"}
-    far = state.get("x_furthest")
-    if not far or far.get("chapter") not in order \
-            or (order.index(chapter), word) > (order.index(far["chapter"]), far.get("word", 0)):
+    if _further(order, {"chapter": chapter, "word": word}, state.get("x_furthest")):
         state["x_furthest"] = {"chapter": chapter, "word": word}
     state["x_progress"] = progress_at(manifest, state["x_furthest"])
     state.setdefault("x_stats", {})["last_read"] = zoned_now()  # a place set on purpose is the newest
@@ -621,15 +586,19 @@ def load_state(folder: Path) -> dict[str, Any] | None:
     return None
 
 
+def save_state(folder: Path, state: dict[str, Any]) -> None:
+    """Forced to the disk, as the reader's other files are: a power cut must not leave the file empty and the place,
+    the answers and the grades lost."""
+    write_json(folder / STATE_FILE, state, sync=True)
+
+
 def _drop_malformed(state: dict[str, Any]) -> bool:
-    """Take out of a stored state the grades and answers of a shape the app cannot use (``clean_state`` does the
-    same at every save). True when something was taken out."""
+    """Take out of a stored state the grades and answers of a shape the app cannot use, by the rules
+    ``clean_state`` applies at every save. True when something was taken out."""
     grades = state.get("grades")
-    good = {pid: g for pid, g in grades.items() if isinstance(g, dict) and g.get("first") in ("correct", "incorrect")
-            and isinstance(g.get("at"), str)} if isinstance(grades, dict) else {}
+    good = {pid: g for pid, g in grades.items() if _good_grade(g)} if isinstance(grades, dict) else {}
     attempts = state.get("x_attempts")
-    kept = [a for a in attempts if isinstance(a, dict) and isinstance(a.get("id"), str) and isinstance(a.get("at"), str)
-            and a.get("grade") in ("correct", "incorrect", "skipped")] if isinstance(attempts, list) else []
+    kept = [a for a in attempts if _good_attempt(a)] if isinstance(attempts, list) else []
     changed = ("grades" in state and good != grades) or ("x_attempts" in state and kept != attempts)
     if "grades" in state:
         state["grades"] = good

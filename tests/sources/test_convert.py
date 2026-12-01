@@ -595,6 +595,31 @@ def test_a_word_file_that_unpacks_to_far_more_than_it_is_is_refused() -> None:
         sources.convert("bomb.docx", packed.getvalue())
 
 
+@pytest.mark.parametrize("damage", ["deflate", "lzma", "deflate64", "encrypted"])
+def test_a_word_file_whose_properties_are_damaged_is_read_without_them(damage: str) -> None:
+    sound = make_docx([("Heading1", "One"), (None, FILL * 20), ("Heading1", "Two"), (None, FILL * 20)], title="Lamps")
+    packed = BytesIO()
+    with zipfile.ZipFile(BytesIO(sound)) as z, zipfile.ZipFile(packed, "w", zipfile.ZIP_DEFLATED) as w:
+        for item in z.infolist():
+            lzma = damage == "lzma" and item.filename == "docProps/core.xml"
+            w.writestr(item.filename, z.read(item), compress_type=zipfile.ZIP_LZMA if lzma else zipfile.ZIP_DEFLATED)
+    data = bytearray(packed.getvalue())
+    core = zipfile.ZipFile(BytesIO(bytes(data))).getinfo("docProps/core.xml")
+    if damage in ("deflate", "lzma"):
+        start = core.header_offset + 30 + len(core.filename) + len(core.extra)
+        for k in range(start + 4, start + core.compress_size - 2):  # its packed bytes, not the archive's directory
+            data[k] ^= 0x5A
+    else:  # its entry in the central directory: method 9 (deflate64), or the flag of an encrypted member
+        at = bytes(data).rfind(b"docProps/core.xml") - 46
+        assert data[at:at + 4] == b"PK\x01\x02"
+        if damage == "deflate64":
+            data[at + 10] = 9
+        else:
+            data[at + 8] |= 1
+    made = sources.convert("lamps.docx", bytes(data))
+    assert made.title == "One" and made.words > 200
+
+
 def test_asking_for_pictures_stops_after_so_many_addresses_and_only_public_ones_are_asked(monkeypatch) -> None:
     import lxml.html
     asked: list[str] = []

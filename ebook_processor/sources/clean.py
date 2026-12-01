@@ -292,7 +292,7 @@ def _breaks(root: Any) -> None:
                 i += 1
         made = [block for run in runs for block in _grouped(run, strip=False)]
         parent = el.getparent()
-        if el.tag == "p" and el is not root and parent is not None:
+        if el.tag == "p" and el is not root:
             at, tail = parent.index(el), el.tail
             parent.remove(el)
             for n, item in enumerate(made):
@@ -308,7 +308,7 @@ def _empty(root: Any) -> None:
     """Take away what holds neither words nor a picture."""
     solid = ("img", "br", "hr", "td", "th", "table")
     for el in reversed(list(root.iter())):
-        if el is root or el.tag in solid or el.getparent() is None:
+        if el is root or el.tag in solid:
             continue
         if (el.text or "").strip() or len(el) or el.get("id"):
             continue
@@ -339,7 +339,7 @@ def _notes(root: Any) -> None:
             if target is None or link.getparent() is None:
                 continue
             marks = [target] + list(target.iter("a")) + ([target.getparent()] if target.getparent() is not None else [])
-            if any("doc-noteref" in (m.get("role") or "") for m in marks if m is not None) or target.tag == "sup":
+            if any("doc-noteref" in (m.get("role") or "") for m in marks) or target.tag == "sup":
                 previous = link.getprevious()  # the space before the arrow goes with it
                 if previous is None and link.getparent().text:
                     link.getparent().text = link.getparent().text.rstrip("\xa0 ")
@@ -376,7 +376,7 @@ def _anchors(root: Any) -> None:
             if not link.get("id"):
                 link.drop_tag()
     for el in list(root.iter("a")):  # an empty anchor that nothing points to any more
-        if not el.get("href") and not el.get("id") and el.getparent() is not None:
+        if not el.get("href") and not el.get("id"):
             el.drop_tag()
 
 
@@ -387,11 +387,11 @@ def _tidy(root: Any) -> None:
             el.tag = "div"
     for el in list(root.iter("li", "dt", "dd")):
         parent = el.getparent()
-        if parent is None or parent.tag not in (("ul", "ol") if el.tag == "li" else ("dl",)):
+        if parent.tag not in (("ul", "ol") if el.tag == "li" else ("dl",)):
             el.tag = "div"
     for el in reversed(list(root.iter("div"))):
         parent = el.getparent()
-        if el is root or parent is None or el.get("id") or is_note(el):
+        if el is root or el.get("id") or is_note(el):
             continue
         only = len(parent) == 1 and not (parent.text or "").strip() and not (el.tail or "").strip()
         if only and parent.tag == "div":

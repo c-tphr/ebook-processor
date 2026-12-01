@@ -138,15 +138,13 @@ def _read_text(data: bytes, declared: str | None, read_as: list[str]) -> str:
     return text
 
 
-def _getter(base: str | None, folder: Path | None, web: bool, parts: dict[str, bytes] | None = None,
-            skipped: set[str] | None = None) -> Callable[[str], bytes | None]:
-    """How the bytes of a picture are had: written into the text, kept in a saved page, beside the file, or on
-    the web. A picture on the web that is not fetched (``web`` False) is noted in ``skipped``, by the address the
-    text gives."""
+def _getter(folder: Path | None, web: bool, parts: dict[str, bytes], skipped: set[str]) -> Callable[[str], bytes | None]:
+    """How the bytes of a picture are had: kept in a saved page, written into the text, beside the file, or on
+    the web. An address is as ``clean`` left it: whole, when the text has an address of its own. A picture on the
+    web that is not fetched (``web`` False) is noted in ``skipped``."""
 
     def get(address: str) -> bytes | None:
-        given = address
-        if parts and address in parts:
+        if address in parts:
             return parts[address]
         if address.startswith("data:"):
             head, _, body = address.partition(",")
@@ -154,15 +152,10 @@ def _getter(base: str | None, folder: Path | None, web: bool, parts: dict[str, b
                 return base64.b64decode(body, validate=False) if ";base64" in head else urllib.parse.unquote_to_bytes(body)
             except (binascii.Error, ValueError):
                 return None
-        if base and not urllib.parse.urlsplit(address).scheme:
-            address = urllib.parse.urljoin(base, address)
-        if parts and address in parts:
-            return parts[address]
         scheme = urllib.parse.urlsplit(address).scheme.lower()
         if scheme in ("http", "https"):
             if not web:
-                if skipped is not None:
-                    skipped.add(given)
+                skipped.add(address)
                 return None
             try:
                 return fetch.get(address, fetch.PICTURE_LIMIT, fetch.PICTURE_SECONDS, public_only=True,
@@ -289,7 +282,7 @@ def convert(name: str, data: bytes, *, url: str | None = None, folder: Path | No
         if top is not None and C.plain(extra) == C.plain(top) and not (extra.tail or "").strip():
             extra.getparent().remove(extra)
     skipped: set[str] = set()
-    getter = _getter(address, folder, web, parts, skipped)
+    getter = _getter(folder, web, parts or {}, skipped)
     uses = Counter(image.get("src") or "" for image in root.iter("img"))  # as missing ones are counted: by use
     files, counts = pack.pictures(root, pictures(getter) if pictures else getter)
     # the pictures on the web that were not fetched are not missing: the reader may ask for them

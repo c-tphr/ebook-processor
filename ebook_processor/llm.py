@@ -424,6 +424,10 @@ class _Tool:
 # Code accepts together with -p is not confirmed (docs/OWNER-CHECKS.md).
 FIGURES_FORM = "rule"
 
+# What keeps the computer's own Claude Code set-up out of every call: nothing of the book is kept in the session
+# history, and no MCP servers, slash commands, user or project settings, hooks or CLAUDE.md rules are used.
+_CLAUDE_ALONE = ["--no-session-persistence", "--strict-mcp-config", "--disable-slash-commands", "--setting-sources", ""]
+
 
 @dataclass
 class ClaudeCodeBackend(_Tool):
@@ -460,8 +464,7 @@ class ClaudeCodeBackend(_Tool):
         """
         request = json.dumps({"type": "control_request", "request_id": "models", "request": {"subtype": "initialize"}})
         cmd = [self.program(), "-p", "--input-format", "stream-json", "--output-format", "stream-json", "--verbose",
-               "--no-session-persistence", "--strict-mcp-config", "--disable-slash-commands", "--setting-sources", "",
-               "--tools", ""]
+               *_CLAUDE_ALONE, "--tools", ""]
         try:
             with tempfile.TemporaryDirectory(prefix="ebook-processor-") as tmp:
                 proc = run_short(cmd, timeout, request + "\n", tmp)
@@ -494,10 +497,7 @@ class ClaudeCodeBackend(_Tool):
             "--output-format", "json",
             "--json-schema", json.dumps(schema, separators=(",", ":")),
             "--system-prompt-file", str(system_file),
-            "--no-session-persistence",  # nothing of the book is kept in Claude Code's session history
-            "--strict-mcp-config",  # no MCP servers
-            "--disable-slash-commands",
-            "--setting-sources", "",  # no user or project settings, hooks or CLAUDE.md rules
+            *_CLAUDE_ALONE,
             "--permission-prompts", "none",  # nobody is there to answer a prompt: anything unlisted is denied
         ]
         if read_dir is None:

@@ -750,9 +750,9 @@ class Vault:
         """The project notes that name this project in their ``project`` property."""
         out = []
         for note in self.notes.values():
-            named = prop(note.props, "project")
+            named = prop(note.props, "project") if note.kind == "project-note" else None
             m = LINK_RE.search(named) if isinstance(named, str) else None
-            if note.kind == "project-note" and m and self.resolve(m.group(2)) is project:
+            if m and self.resolve(m.group(2)) is project:
                 out.append(note)
         return sorted(out, key=lambda n: n.modified, reverse=True)
 

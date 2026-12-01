@@ -30,7 +30,6 @@ from .llm import Backend, BackendError, Completion
 from .pipeline import (BookIndex, clean_text, kept, one_line, new_question, next_checkpoint, normal_question, question_problems,
                        sort_questions)
 from .store import now
-from .prep.checkpoints import plain_text_problem
 from .prep.epub import Block, Book, SpineDoc
 from .settings import Settings
 from .steer import INSTRUCTION_MAX, Steer
@@ -174,7 +173,7 @@ def edit(state: dict[str, Any], book: Book, qid: str, raw: dict[str, Any]) -> di
     if "accounts_for" in raw or "cue" in raw:  # the pathway: the evidence a good answer accounts for, and the cue
         more = pathway.extras({"accounts_for": raw.get("accounts_for", q.get("accounts_for")), "cue": raw.get("cue", q.get("cue"))}, one_line)
         more.update(reasoning=q.get("reasoning", ""), earlier_paragraphs=list(q.get("earlier_paragraphs") or []))
-        wrong = pathway.extras_problems({**made, **more}, set(more["earlier_paragraphs"]), plain_text_problem)
+        wrong = pathway.extras_problems({**made, **more}, set(more["earlier_paragraphs"]))
         if wrong:
             raise EditError(wrong[0][0].upper() + wrong[0][1:] + ".")
         made.update(accounts_for=more["accounts_for"], cue=more["cue"])
@@ -387,7 +386,7 @@ def rewrite(backend: Backend, book: Book, state: dict[str, Any], qid: str, wish:
             given.update(reasoning=q.get("reasoning", ""), earlier_paragraphs=list(q.get("earlier_paragraphs") or []))
             if not given["reasoning"]:
                 given["cue"] = None
-            wrong += pathway.extras_problems({**made, **given}, set(given["earlier_paragraphs"]), plain_text_problem)
+            wrong += pathway.extras_problems({**made, **given}, set(given["earlier_paragraphs"]))
             more = {"accounts_for": given["accounts_for"], "cue": given["cue"]}
         if wrong:
             raise Unusable(wrong)

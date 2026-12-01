@@ -36,6 +36,7 @@ from pathlib import Path
 from typing import Any, Callable
 
 from . import forms as qforms
+from .prep.checkpoints import plain_text_problem
 
 MODE_WORDS = {
     "none": "none: questions at the end of each section only",
@@ -98,7 +99,7 @@ def without_help(state: dict[str, Any], kept: Callable[[dict[str, Any]], bool]) 
             if kept(q) and q.get("reasoning") and not (q.get("cue") or {}).get("prompt") and q["id"] not in supported]
 
 
-def read_cues(reply: Any, wanted: dict[str, dict[str, Any]], plain: Callable[[str], str | None],
+def read_cues(reply: Any, wanted: dict[str, dict[str, Any]],
               clean: Callable[[Any], str]) -> tuple[dict[str, dict[str, str]], list[str]]:
     """(usable cues by question id, problems to send back) from a reply to ``pathway_cue.md``."""
     got: dict[str, dict[str, str]] = {}
@@ -110,7 +111,7 @@ def read_cues(reply: Any, wanted: dict[str, dict[str, Any]], plain: Callable[[st
             problems.append(f"{qid or 'an entry without an id'} is not one of the questions listed; give each listed id once")
             continue
         prompt, answer = clean(entry.get("cue_prompt")), clean(entry.get("cue_answer"))
-        found = _short_problems(prompt, answer, f"{qid}: the cue's question", f"{qid}: the cue's answer", plain)
+        found = _short_problems(prompt, answer, f"{qid}: the cue's question", f"{qid}: the cue's answer")
         if not found and " ".join(answer.lower().split()) == " ".join(str(wanted[qid].get("answer", "")).lower().split()):
             found.append(f"{qid}: the cue's answer is the question's own answer; ask for one fact the question builds on")
         if found:
@@ -126,7 +127,7 @@ def extras_of(q: dict[str, Any]) -> dict[str, Any]:
     return {k: copy.deepcopy(q[k]) for k in EXTRAS if k in q}
 
 
-def extras_problems(q: dict[str, Any], shown_before: set[str], plain: Callable[[str], str | None]) -> list[str]:
+def extras_problems(q: dict[str, Any], shown_before: set[str]) -> list[str]:
     """What is wrong with the pathway's members of a practice question, in words the drafter can act on.
     ``shown_before`` are the paragraphs the drafter was shown that come before the question's section."""
     out: list[str] = []
@@ -149,27 +150,27 @@ def extras_problems(q: dict[str, Any], shown_before: set[str], plain: Callable[[
     for text in accounts:
         if len(text) > ACCOUNT_CHARS:
             out.append(f"a statement of accounts_for has {len(text)} characters; the limit is {ACCOUNT_CHARS}")
-        if plain(text):
-            out.append(f"a statement of accounts_for {plain(text)}; write plain text")
+        if plain_text_problem(text):
+            out.append(f"a statement of accounts_for {plain_text_problem(text)}; write plain text")
     if accounts and qforms.form_of(q) != "open":
         out.append("accounts_for belongs to an open question: a question the app grades has one right answer")
     cue = q.get("cue")
     if cue:
-        out += _short_problems(cue.get("prompt") or "", cue.get("answer") or "", "the cue's question", "the cue's answer", plain)
+        out += _short_problems(cue.get("prompt") or "", cue.get("answer") or "", "the cue's question", "the cue's answer")
         if not q.get("reasoning"):
             out.append("a cue belongs to a higher-order question; leave cue_prompt and cue_answer empty for this one")
     return out
 
 
-def _short_problems(prompt: str, answer: str, what: str, what_answer: str, plain: Callable[[str], str | None]) -> list[str]:
+def _short_problems(prompt: str, answer: str, what: str, what_answer: str) -> list[str]:
     out = []
     for label, text, limit in ((what, prompt, CHECK_PROMPT_MAX), (what_answer, answer, CHECK_ANSWER_MAX)):
         if not text.strip():
             out.append(f"{label} is empty")
         elif len(text) > limit:
             out.append(f"{label} has {len(text)} characters; the limit is {limit}: keep it brief")
-        elif plain(text):
-            out.append(f"{label} {plain(text)}; write plain text")
+        elif plain_text_problem(text):
+            out.append(f"{label} {plain_text_problem(text)}; write plain text")
     return out
 
 

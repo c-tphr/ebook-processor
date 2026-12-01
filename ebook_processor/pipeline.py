@@ -315,7 +315,7 @@ def check_part(data: Any, groups: list[tuple[SpineDoc, list[Block]]], may_stop_e
                         more.append(f"the key {local!r} is used by another question; give each practice question its own")
                     elif local:
                         local_keys[local] = (len(out), q["key"])
-                    more += pathway.extras_problems(q, before, cp.plain_text_problem)
+                    more += pathway.extras_problems(q, before)
                 for problem in question_problems(q, inside, settings.forms) + more:
                     flaws.append((len(out), k, f"{name}, question {k + 1}: {problem}"))
             entry.update(kind="section", label=label[:MAX_LABEL_CHARS], prompts=questions)
@@ -1181,8 +1181,7 @@ class Run:
             if attempt:
                 self.asked_again("cue", {"batch": ", ".join(wanted)}, why, message)
             reply = self.call("cue", system, message, prompts.CUE_SCHEMA).data
-            more, problems = pathway.read_cues(reply, {k: v for k, v in wanted.items() if k not in got},
-                                               cp.plain_text_problem, clean_text)
+            more, problems = pathway.read_cues(reply, {k: v for k, v in wanted.items() if k not in got}, clean_text)
             got.update(more)
             if not problems:
                 break
@@ -1282,7 +1281,7 @@ def read_revisions(reply: Any, wanted: dict[str, tuple[dict[str, Any], set[str]]
             flaws += pathway.brief_problems(q)
         elif with_pathway:  # of the earlier paragraphs, a revision can keep those the question had: it was shown no others
             q.update(pathway.extras(entry, one_line))
-            flaws += pathway.extras_problems(q, set(old.get("earlier_paragraphs") or []), cp.plain_text_problem)
+            flaws += pathway.extras_problems(q, set(old.get("earlier_paragraphs") or []))
         if flaws:
             problems += [f"{qid}: {f}" for f in flaws]
             continue

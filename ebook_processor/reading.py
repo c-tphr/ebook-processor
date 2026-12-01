@@ -4,8 +4,9 @@ The reader shows the book in its own typography, so each chapter is sent as clea
 markup: a fixed set of elements, no styles, no scripts. On top of that:
 
 - every block carries ``data-w`` and ``data-n``, the index of its first word and its word count in the chapter's
-  word stream. That stream is the engine's (``prep/words.py``), the one the firmware uses, so a position means the
-  same thing in paged view, scroll view and RSVP;
+  word stream, and its reference and kind (``data-ref``, ``data-kind``). That stream is the engine's
+  (``prep/words.py``), the one the firmware uses, so a position means the same thing in paged view, scroll view and
+  RSVP;
 - the invisible section markers become ``<span data-anchor="s0007-end">``;
 - links inside the book become ``data-go="<chapter>:<id>"``; footnote marks also get the class ``noteref``;
 - images keep their place as ``data-src="<path in the archive>"``, which the page turns into a request for the
@@ -53,7 +54,7 @@ EXTERNAL = re.compile(r"^(https?|mailto):", re.I)
 
 
 class ReadingError(UserError):
-    """The file cannot be read as a prepared book."""
+    """A file cannot be read as a prepared book, or the book has no such chapter or picture."""
 
 
 @dataclass
@@ -64,8 +65,6 @@ class ReadingBook:
     # what a search looks through: each paragraph with words, its text, and the text case-folded (made at the first
     # search and kept: about twice the book's text)
     _texts: list[tuple[int, int, str, str]] | None = field(default=None, repr=False)
-
-    # ---- what the reader asks for
 
     def manifest(self) -> dict[str, Any]:
         book = self.book
@@ -161,9 +160,6 @@ def reading_book_of(book: Book, name: str) -> ReadingBook:
     return ReadingBook(book, json.loads(raw), name)
 
 
-# --------------------------------------------------------------------------
-# A book without its text
-#
 # Most of what the app does with a book needs its outline only: the chapters, the sections, the questions. Reading
 # the whole EPUB for that costs a tenth of a second or more and megabytes for each book, and a page such as Practice
 # asks for every book of the library. So the outline of a prepared book is kept in a small file beside it, and the
@@ -230,9 +226,6 @@ class Outline:
     def search(self, query: str) -> list[dict[str, Any]]:
         return self._load().search(query)
 
-
-# --------------------------------------------------------------------------
-# Chapter HTML
 
 
 def _target(book: Book, sd: SpineDoc, href: str) -> str | None:
@@ -331,10 +324,8 @@ def render_chapter(book: Book, sd: SpineDoc) -> str:
     return "".join(out)
 
 
-# --------------------------------------------------------------------------
-# Saved state: the firmware's shape (docs/PLAN.md section 7 of eink-learner-aid), with members of our own
-
-
+# The reader's saved state has the firmware's shape (docs/PLAN.md section 7 of eink-learner-aid); the members whose
+# names start with x_ are this app's own.
 def new_state(sha256: str) -> dict[str, Any]:
     return {"version": STATE_VERSION, "book_sha256": sha256, "overrides": {"wpm": 240, "words_per_update": 1},
             "position": None, "grades": {}, "x_attempts": [], "x_cleared": {}, "x_previewed": {}, "x_checks": {},
@@ -539,8 +530,8 @@ def zoned_now() -> str:
 
 def instant(stamp: Any) -> _dt.datetime:
     """A stamp of ``last_read`` as an instant, to compare or to order by: a tab on a phone may write its times in
-    another zone than this computer. A stamp without a zone (written before zones were, or by this computer) is
-    this computer's local time; one that cannot be read, or none, is the earliest."""
+    another zone than this computer. A stamp without a zone is this computer's local time; one that cannot be read,
+    or none, is the earliest."""
     try:
         at = _dt.datetime.fromisoformat(stamp)
     except (TypeError, ValueError):

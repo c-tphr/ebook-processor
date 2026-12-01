@@ -358,6 +358,18 @@ def test_a_fetch_of_a_web_address_uses_no_proxy_so_that_its_other_end_can_be_che
         proxy.server.close()
 
 
+def test_a_site_that_answers_nonsense_is_said_and_is_no_fault(monkeypatch) -> None:
+    """A broken status line is not an OSError to the standard library: it is said like an address not reached."""
+    for name in ("http_proxy", "HTTP_PROXY", "no_proxy", "NO_PROXY"):
+        monkeypatch.delenv(name, raising=False)
+    port = Listener(b"garbage\r\n\r\n")
+    try:
+        with pytest.raises(sources.SourceError, match="could not be reached"):
+            sources.fetch_page(f"http://127.0.0.1:{port.port}/essay")
+    finally:
+        port.server.close()
+
+
 def test_the_guard_reads_no_private_name_of_the_standard_library() -> None:
     """A new Python may change a private name without a word, and the guard would break with it."""
     import ast

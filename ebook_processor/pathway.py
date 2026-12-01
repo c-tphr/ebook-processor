@@ -177,7 +177,7 @@ def check_from(raw: Any, wording: dict[str, Any], mode: str) -> dict[str, Any]:
     """A quick check as a model gave it. ``wording`` is its text and form as any question's is kept. The
     practice questions it supports are kept only in a book prepared with explicit links."""
     raw = raw if isinstance(raw, dict) else {}
-    return {**wording, "after": str(raw.get("after_paragraph") or raw.get("after") or "").strip(),
+    return {**wording, "after": str(raw.get("after_paragraph") or "").strip(),
             "supports": _refs(raw.get("supports")) if mode == "linked" else []}
 
 

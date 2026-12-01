@@ -45,11 +45,10 @@ def left_out_reason(q: dict[str, Any]) -> str:
     if q["status"] in KEPT_STATUSES and q.get("removed"):
         return LEFT_OUT_REASONS["removed"]
     if q["status"] == "failed" and q.get("revision_refused"):
-        checks = q.get("checks", 1)
+        checks = q["checks"]
         return (f"It failed the check ({checks} check{'s' if checks != 1 else ''}), and its revision could not be used: "
                 f"{q['revision_refused'].rstrip('.')}.")
     return LEFT_OUT_REASONS.get(q["status"], q["status"])
-
 
 
 CARD_CHOICES = ("all", "missed", "reached")
@@ -65,7 +64,7 @@ def card_text(q: dict[str, Any]) -> tuple[str, str, list[str]]:
     return front, back, list(q["choices"]) if qforms.form_of(q) == "choice" else []
 
 
-def selected_cards(doc: dict[str, Any], cards: str = "all") -> list[dict[str, Any]]:
+def selected_cards(doc: dict[str, Any], cards: str) -> list[dict[str, Any]]:
     """The questions that go into the deck and the text file: all, those missed on the first try, or those met."""
     if cards == "missed":
         return [q for q in doc["questions"] if q.get("result") == "missed"]
@@ -191,7 +190,7 @@ def card_passage(q: dict[str, Any]) -> list[str]:
     return out
 
 
-def tsv_text(doc: dict[str, Any], cards: str = "all") -> str:
+def tsv_text(doc: dict[str, Any], cards: str) -> str:
     """One row per question, tab-separated, with a header row. Fields that hold a line break are quoted."""
     out = io.StringIO()
     writer = csv.writer(out, delimiter="\t", lineterminator="\n", quoting=csv.QUOTE_MINIMAL)
@@ -253,7 +252,7 @@ def _write_package(package: Any, path: Path, stamp: float | None = None) -> None
     write_bytes(path, packed.getvalue())
 
 
-def write_anki(doc: dict[str, Any], path: Path, cards: str = "all") -> None:
+def write_anki(doc: dict[str, Any], path: Path, cards: str) -> None:
     """Write the deck. Needs the ``genanki`` package."""
     import genanki
 

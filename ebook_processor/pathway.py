@@ -269,7 +269,7 @@ def load(folder: Path) -> dict[str, Any] | None:
 
 def ids(doc: dict[str, Any] | None) -> set[str]:
     """The ids of a book's quick checks: what a reading record may say was met inside a section."""
-    return {c["id"] for c in (doc or {}).get("quick_checks", []) if isinstance(c, dict) and isinstance(c.get("id"), str)}
+    return {c["id"] for c in doc["quick_checks"]} if doc else set()
 
 
 def into_manifest(manifest: dict[str, Any], doc: dict[str, Any] | None, blocks: dict[str, list[int]]) -> dict[str, Any]:

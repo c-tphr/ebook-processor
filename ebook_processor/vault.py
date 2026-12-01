@@ -915,14 +915,16 @@ class Vault:
         if not isinstance(incoming, list) or len(incoming) > 60:
             raise VaultError("properties are a list of names and values")
         out: dict[str, Prop] = {}
+        named: set[str] = set()  # every name sent: one sent without a value is not always kept in out
         for item in incoming:
             if not isinstance(item, dict) or not isinstance(item.get("key"), str):
                 raise VaultError("a property has a name")
             name = item["key"].strip()
-            if not re.match(r"^\w[^:#\n]*$", name) or len(name) > 60 or name in out:
+            if not re.match(r"^\w[^:#\n]*$", name) or len(name) > 60 or name in named:
                 raise VaultError(f"'{name}' cannot be the name of a property, or is there twice")
             if name in PROTECTED:
                 continue
+            named.add(name)
             had = old.get(name)
             if "value" not in item:  # one the app does not read: kept as it was
                 if had is not None and had.value is OPAQUE:
@@ -938,12 +940,14 @@ class Vault:
                     raise VaultError(f"'{name}' is too long for a property")
             elif value is not None and not isinstance(value, (bool, int, float)):
                 raise VaultError(f"'{name}' has a value the app cannot keep")
-            if name == "tags":
+            # the page reads 4.0 as 4; tags are cleaned only when the reader changed them
+            same = had is not None and had.value == value and (type(had.value) is type(value)
+                                                               or {type(had.value), type(value)} == {int, float})
+            if name == "tags" and not same:
                 value = clean_tags(value if isinstance(value, (list, str)) else [])
             if name == "kind":
                 if value not in WRITABLE and value != note.kind:
                     raise VaultError("a note is an idea note, an index note, a quick note or a project note")
-            same = had is not None and had.value == value and type(had.value) is type(value)
             out[name] = had if same else Prop(name, value)
         kept = [p if p.key is None or p.key in PROTECTED else out.pop(p.key) for p in note.props
                 if p.key is None or p.key in PROTECTED or p.key in out]

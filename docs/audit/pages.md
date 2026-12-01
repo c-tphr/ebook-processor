@@ -17,6 +17,7 @@ Line numbers are those of commit `211abd0`. Each entry has a line for the owner'
 | `ebook_processor/web/static/graph.js` | 1 to 164 (all) | AU-notes-page-004 to 007 |
 | `ebook_processor/web/static/notebook.js` | 1 to 224 (all) | AU-notes-page-008, 009, 012 to 014 |
 | `ebook_processor/web/static/notes.js` | 1 to 778 (all) | AU-notes-page-008, 010, 011, 015 to 019 |
+| `ebook_processor/web/static/forms.js` | 1 to 539 (all) | AU-forms-page-001 to 006 |
 
 ## Entries
 
@@ -267,4 +268,39 @@ Line numbers are those of commit `211abd0`. Each entry has a line for the owner'
 | AU-notes-page-017 | `notes.js` line 649: no file is made while a new note holds nothing but its "Source:" line | "nothing written yet: no file is made" | Decision of an agent. Origin not found | Sound, clean | [ ] keep [ ] not valid [ ] simplify |
 | AU-notes-page-018 | `notes.js` lines 768 to 772, `destroy(leaving)`: the last save of a note is sent after a save on its way, with `keepalive` when the page is left | "what was typed is still sent, after a save that is on its way; then nothing more happens" | Assumption about browsers (`keepalive`), see AU-app-page-001: for a note over 60,000 characters, or over about 21,800 CJK characters, the last save at `pagehide` cannot arrive. Agent's own | Doubtful for long notes; clean | [ ] keep [ ] not valid [ ] simplify |
 | AU-notes-page-019 | `notes.js` line 510: the page says "Make a question sends the model this note's title and text (up to 8,000 characters)" | (a text of the page) | A number set in `assist.py` (`[:8000]`, lines 380 and 414; Core's lot). Checked: the text matches the code | Sound, clean | [ ] keep [ ] not valid [ ] simplify |
+
+### The forms of a question and the question windows (`forms-page`)
+
+### AU-forms-page-001: A typed answer forgives case, accents, punctuation, a leading article, spacing and one or two slips, but not a wrong digit
+
+- **Where:** `ebook_processor/web/static/forms.js`, `tidy()`, `distance()`, `matches()` (lines 62 to 95). Described for the firmware in `docs/question-forms.md` lines 55 to 57, and for the user in `README.md` line 307.
+- **The comment said:** "What is forgiven: capital letters, accents, punctuation, a leading article, spacing, and a slip of the keys (one for an answer of five letters or more, two from nine). An answer with a digit in it must be exact."
+- **Kind:** assumption about the user (typing slips); numbers chosen by judgement.
+- **Origin:** that a typed blank is matched with forgiveness: a choice of the interviews (`DEFERRED.md`, "Blanks answered by picking ... Typing with a forgiving match was chosen"; the owner's words are not recorded). The thresholds (5 and 9 letters, digits exact, the thousands separator and the decimal point kept apart): Agent's own assumption (commit 69630bc, "Kinds of question"; no document gives them before).
+- **What the code does for it:** a normalisation, an edit distance with swaps, and a rule for digits; about 30 lines. A wrong verdict can be overruled ("I was right", `DEFERRED.md`).
+- **Is it true?** The thresholds are a guess about slips, not measured. Checked by reading: "4,000" and "4000" match; "1.5" and "15" do not.
+- **Soundness:** sound.
+- **Cleanness:** clean.
+- **A simpler form:** none needed. The rule is also a contract with the firmware (`docs/question-forms.md`), so a change must be made in both.
+- **Owner:** [ ] valid, keep  [ ] not valid  [ ] valid, but simplify  Note:
+
+### AU-forms-page-002: Keeping a quick check whose kind is not a practice kind: keep it, rewrite it, or ask
+
+- **Where:** `forms.js`, `openPromoter()` and `convert()` (lines 382 to 441), `KIND_WORDS`, `MEMBER_KEYS`; the setting `promote_kind` in `settings.js` (line 25, and the row on the Your questions tab, lines 412 to 414); tests in `tests/browser/test_pathway.py` (`promoter`, lines 539 to 593).
+- **The comment said:** "A book can ask its quick checks in other kinds than its practice questions. For such a question the setting promote_kind says what the window does: keep its kind (the default), have the model rewrite it in one of the practice kinds at once, or offer both ways. The reader sees a rewrite in the form before it is kept." and "The model rewrites the question in one of the practice kinds. When it cannot, the form stays as it is, in the question's own kind, and can be kept so."
+- **Kind:** decision of an agent.
+- **Origin:** origin not found. The approved plan (`docs/COMPREHENSION-PLAN.md`, line 24) says only: "The reader can promote a question to Practice as written, edit it manually, or steer a model rewrite around what they want to remember." The setting and its three values came in commit 7b54088 ("Ephemeral questions have kinds of their own"), which quotes no owner. `DEFERRED.md` says the separate kinds were "added ... 2026-11-24" without words of the owner on this setting. Searched: `ANSWERS.md`, `COMPREHENSION-PLAN.md`, `DEFERRED.md`, the commit.
+- **What the code does for it:** a setting with three values, a branch on it when the window opens, a second request (`convert`) with its own failure path, a block of text and two buttons that appear only for a "foreign" kind, and the tests for each branch.
+- **Is it true?** It works as described.
+- **Soundness:** sound.
+- **Cleanness:** heavier than its reason. The plan's three ways (as written, edited, rewritten to a wish) already let a reader keep the question in any form. The setting adds a fourth way (rewrite into "a practice kind") and a choice of when it happens, for a case that arises only when a book was prepared with different kinds for its two roles.
+- **A simpler form:** the window offers "Rewrite in a practice kind" as a button whenever the kind is not a practice kind, and the setting goes. What is lost: the automatic rewrite on opening. One setting, its row and some test lines go. Size: small.
+- **Owner:** [ ] valid, keep  [ ] not valid  [ ] valid, but simplify  Note:
+
+| Id | Where | The comment said | Kind and origin | Rating | Owner |
+| --- | --- | --- | --- | --- | --- |
+| AU-forms-page-003 | `forms.js` line 53, `plain()`: an explanation of a true-or-false question that opens with the verdict is shown as it is | "an explanation that opens with the verdict; forms.py as_text has the same rule" | Decision of an agent; a second copy of a rule in `ebook_processor/forms.py` (Core's lot), with no test that ties them | Sound, clean | [ ] keep [ ] not valid [ ] simplify |
+| AU-forms-page-004 | `forms.js` lines 201 to 219, `sending()`: one send at a time; the buttons come back when the work throws | "A refused save leaves the form as it is, says the sentence under it, and gives the keyboard back to the field (the rule of E1). One send at a time (Enter in a field sends too), and the buttons come back also when the work throws." | Plan or reviewer, never put to the owner: E1 (K102) and S11 of `REMEDIATION.md`, mended in R16 | Sound, clean. The comment cites a plan id | [ ] keep [ ] not valid [ ] simplify |
+| AU-forms-page-005 | `forms.js` lines 255 to 265, `reference()` and `several()`: a question with more than one defensible answer shows its evidence and tells the reader how to grade themselves | "A question that several answers can meet lists the evidence a well-supported answer accounts for, and gives one such answer under it." | Owner accepted a recommendation: the approved `docs/COMPREHENSION-PLAN.md`; and `DEFERRED.md`, "A model's reading of your typed answer ... not built (owner's decision, 2026-11-23)" | Sound, clean | [ ] keep [ ] not valid [ ] simplify |
+| AU-forms-page-006 | `forms.js` lines 220 to 227, `confirmRemoveHighlight()`: one function asks the reader and the notebook whether a highlight goes and whether its accepted questions stay | "The reader and the notebook ask it alike." | Plan or reviewer, never put to the owner: N14 of `REMEDIATION.md` (two copies), mended in R20 | Sound, clean | [ ] keep [ ] not valid [ ] simplify |
 

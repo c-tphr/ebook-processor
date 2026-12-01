@@ -37,7 +37,6 @@ from typing import Any, Callable
 
 from . import forms as qforms
 
-MODES = ("none", "attention", "linked")
 MODE_WORDS = {
     "none": "none: questions at the end of each section only",
     "attention": "to help sustain attention generally",
@@ -276,10 +275,6 @@ def load(folder: Path) -> dict[str, Any] | None:
 def ids(doc: dict[str, Any] | None) -> set[str]:
     """The ids of a book's quick checks: what a reading record may say was met inside a section."""
     return {c["id"] for c in (doc or {}).get("quick_checks", []) if isinstance(c, dict) and isinstance(c.get("id"), str)}
-
-
-def find(doc: dict[str, Any] | None, eid: str) -> dict[str, Any] | None:
-    return next((c for c in (doc or {}).get("quick_checks", []) if c.get("id") == eid), None)
 
 
 def into_manifest(manifest: dict[str, Any], doc: dict[str, Any] | None, blocks: dict[str, list[int]]) -> dict[str, Any]:

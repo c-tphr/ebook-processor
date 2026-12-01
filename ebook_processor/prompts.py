@@ -16,6 +16,9 @@ from .settings import INSTRUCTIONS_VERSION, Settings, instruction
 from .steer import Steer, chapter_note, checker_rules, drafter_rules
 
 
+_SHOWN = ("- A block of kind `table`, `code` or `math` starts with a one-line description (`[Table: ...]`), followed by "
+          "its content: table rows as `| cell | cell |`, the lines of a listing, or a formula's text. That content belongs "
+          "to the section: a question may rest on it when it is central to the section, and the block may be cited.\n")
 CONTENT_RULES = {
     "prose": (
         "- `[Image: ...]`, `[Table: ...]`, `[Code: ...]` and `[Math: ...]` lines stand for non-prose blocks. Their "
@@ -23,19 +26,13 @@ CONTENT_RULES = {
         "prose states the same content."
     ),
     "text": (
-        "- A block of kind `table`, `code` or `math` starts with a one-line description (`[Table: ...]`), followed "
-        "by its content: table rows as `| cell | cell |`, the lines of a listing, or a formula's text. That content "
-        "belongs to the section: a question may rest on it when it is central to the section, and the block may be "
-        "cited.\n"
-        "- `[Image: ...]` lines stand for pictures. Only their caption and description are shown: a question never "
+        _SHOWN
+        + "- `[Image: ...]` lines stand for pictures. Only their caption and description are shown: a question never "
         "rests on a picture, unless the section's prose or the caption states the same content."
     ),
     "figures": (
-        "- A block of kind `table`, `code` or `math` starts with a one-line description (`[Table: ...]`), followed "
-        "by its content: table rows as `| cell | cell |`, the lines of a listing, or a formula's text. That content "
-        "belongs to the section: a question may rest on it when it is central to the section, and the block may be "
-        "cited.\n"
-        "- `[Image: ...]` lines stand for pictures. A line `[image file: NAME]` under one names the picture's file "
+        _SHOWN
+        + "- `[Image: ...]` lines stand for pictures. A line `[image file: NAME]` under one names the picture's file "
         "in your working folder: open it with the Read tool before you judge the text around it. A question may "
         "rest on what a figure shows when that is central to the section, and the image's block may be cited. A "
         "picture without such a line cannot be seen: a question never rests on it."

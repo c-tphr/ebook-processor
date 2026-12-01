@@ -20,6 +20,10 @@ Line numbers are those of commit `211abd0`. Each entry has a line for the owner'
 | `ebook_processor/web/static/forms.js` | 1 to 539 (all) | AU-forms-page-001 to 006 |
 | `ebook_processor/web/static/reader.html` | 1 to 1689 (all) | AU-reader-001 to 025 |
 | `ebook_processor/web/static/index.html` | 1 to 1829 (all) | AU-app-page-006 to 032 |
+| `editor/src/index.js` | 1 to 616 (all) | AU-editor-001 to 003 |
+| `editor/build.mjs`, `editor/package.json` | all | AU-editor-004, 005 |
+| `editor/THIRD-PARTY.md` | all (licence texts) | none (see AU-editor-004) |
+| `editor/package-lock.json` | the licences and versions only | none |
 
 ## Entries
 
@@ -501,4 +505,14 @@ These are in `ebook_processor/web/static/index.html`.
 | AU-app-page-030 | `index.html` lines 1346 to 1348: "Reread the section" in Practice opens the full reader | "where a card comes from, to go back to: its section in the book, or the note it was made from" | Owner accepted a recommendation: `ANSWERS.md` Q17, "Leave the link to the full reader (option a)" | Sound, clean | [ ] keep [ ] not valid [ ] simplify |
 | AU-app-page-031 | `index.html` line 1444, `worded()`: "book" is replaced by "article" in two texts of an article's page, by a regular expression | "an article is not called a book where it shows" | Decision of an agent (`DEFERRED.md`, "Book" in the wording, from the sources plan) | Sound for the two texts it is used on; clean | [ ] keep [ ] not valid [ ] simplify |
 | AU-app-page-032 | `index.html` lines 863 to 865: the count on the Practice button takes in the cards made from notes | "the cards made from notes are practised with those of the books" | Owner, in their own words, as recorded: `docs/KNOWLEDGE-PLAN.md` 6f, "Cards made from notes: Practised in the one queue, with the cards of books, on the same schedule" | Sound, clean | [ ] keep [ ] not valid [ ] simplify |
+
+### The note editor (`editor`)
+
+| Id | Where | The comment said | Kind and origin | Rating | Owner |
+| --- | --- | --- | --- | --- | --- |
+| AU-editor-001 | `editor/src/index.js` line 22, `WIKI`: the pattern of what follows `[[` | "it follows LINK_RE of notetext.py" | A third copy of the link pattern (with `notes.js`, AU-notes-page-015, and `notetext.py`). Agent's own; no test ties the three | Sound, clean | [ ] keep [ ] not valid [ ] simplify |
+| AU-editor-002 | `editor/src/index.js` lines 79 to 81: the Markdown language is built from `markdownLanguage`, not with the package's `markdown()` | "which would bring the HTML, CSS and JavaScript languages with it for the HTML inside Markdown" | Decision of an agent, for the size of the bundle. Sound: the bundle's banner lists no `lang-html`, `lang-css` or `lang-javascript` (they are only in the lock file) | Sound, clean | [ ] keep [ ] not valid [ ] simplify |
+| AU-editor-003 | `editor/src/index.js` lines 233 to 240: a callout `> [!note]` is drawn as a labelled box; line 103: a bar inside a link in a table is written `\\|` | "a labelled box, as Obsidian draws it" "In a table a bar inside a link is written \\|, as Markdown asks." | Assumption about Obsidian. Not checked here; `DEFERRED.md` ("More of Markdown, compared with Obsidian") says it "was not compared side by side". The owner's plan asked that the folder open in Obsidian (`docs/KNOWLEDGE-PLAN.md`) | Doubtful until compared in Obsidian; clean | [ ] keep [ ] not valid [ ] simplify |
+| AU-editor-004 | `editor/build.mjs` lines 21 to 24: the banner of `editor.js` says the packages are "all under the MIT licence" | "It contains these packages, all under the MIT licence (the texts are in editor/THIRD-PARTY.md)" | Assumption written into the build, not checked by it. Checked here: every package in `editor/package-lock.json` names MIT. `editor/THIRD-PARTY.md` also lists `crelt`, which the bundle's banner does not (it is not in the bundle). Agent's own | Sound today; the build would print the same words for a package of another licence | [ ] keep [ ] not valid [ ] simplify |
+| AU-editor-005 | `editor/package.json`: every dependency at an exact version; `build.mjs` line 3 | "The versions come from package-lock.json, so the same source always gives the same file." | Rule of `00-START-HERE.md` 3.3 ("`editor.js` is built from `editor/` and is never edited by hand ... the built file is committed with its source") | Sound, clean | [ ] keep [ ] not valid [ ] simplify |
 

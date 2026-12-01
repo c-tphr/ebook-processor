@@ -210,7 +210,7 @@ class Connection:
         if behind is not None:
             behind.join(seconds)
 
-    def wait(self, cancel: threading.Event | None = None, pause: Callable[[float], None] | None = None) -> None:
+    def wait(self, cancel: threading.Event | None = None, pause: Callable[[float], None] = time.sleep) -> None:
         """Return when the service can be reached again. Raises ``BackendCancelled`` when the run is stopped."""
         with self._lock:
             self._waiting += 1
@@ -220,20 +220,24 @@ class Connection:
         back = False
         try:
             while not (back := self.reachable(max_age=self.interval / 2)):
-                if pause is not None:
-                    pause(self.interval)
-                elif cancel is not None:
-                    cancel.wait(self.interval)
-                else:
-                    time.sleep(self.interval)
-                if cancel is not None and cancel.is_set():
-                    raise BackendCancelled("the run was stopped")
+                _pause(self.interval, cancel, pause)
         finally:
             with self._lock:
                 self._waiting -= 1
                 last = self._waiting == 0
             if last and back and self.on_change:
                 self.on_change(True)
+
+
+def _pause(seconds: float, cancel: threading.Event | None, sleep: Callable[[float], None]) -> None:
+    """Wait ``seconds`` with ``sleep``, which a test replaces. With the real ``time.sleep`` a stop ends the wait at
+    once. Raises ``BackendCancelled`` when the run is stopped."""
+    if cancel is not None and sleep is time.sleep:
+        cancel.wait(seconds)
+    else:
+        sleep(seconds)
+    if cancel is not None and cancel.is_set():
+        raise BackendCancelled("the run was stopped")
 
 
 class _Halted(Exception):
@@ -333,14 +337,6 @@ def _with_retries(tool: str, role: str, retries: int, backoff: tuple[float, ...]
     the call waits for the service to come back, for as long as that takes, and is then made again without
     counting as one of the ``retries``.
     """
-    def pause(seconds: float) -> None:
-        if cancel is not None and sleep is time.sleep:
-            cancel.wait(seconds)  # a stop ends the wait at once
-        else:
-            sleep(seconds)
-        if cancel is not None and cancel.is_set():
-            raise BackendCancelled("the run was stopped")
-
     attempt, failed = 0, []  # failed: what the tries that failed cost, as far as the tool said (``exc.spent``)
     while True:
         if cancel is not None and cancel.is_set():
@@ -360,14 +356,14 @@ def _with_retries(tool: str, role: str, retries: int, backoff: tuple[float, ...]
                 raise
             last, most = str(exc), exc.most if exc.most is not None else retries
         if link is not None and link.down():
-            link.wait(cancel, None if sleep is time.sleep else sleep)
+            link.wait(cancel, sleep)
             continue
         attempt += 1
         if attempt > min(retries, most):
             gave_up = BackendError(f"{tool} did not answer the {role} request after {attempt} attempts: {last}")
             gave_up.failed = tuple(failed)
             raise gave_up
-        pause(backoff[min(attempt - 1, len(backoff) - 1)])
+        _pause(backoff[min(attempt - 1, len(backoff) - 1)], cancel, sleep)
 
 
 _LIMIT_RE = re.compile(r"usage limit|hit your limit|limit reached|out of extra usage|quota", re.I)

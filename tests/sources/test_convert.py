@@ -294,6 +294,15 @@ def test_a_long_page_is_cut_at_every_chapter_in_a_box_of_its_own() -> None:
     assert [sd.title for sd in made.book.spine] == [f"Letter {n}" for n in range(1, 251)]
 
 
+def test_a_paragraph_left_open_before_the_sections_of_a_page_closes_there() -> None:
+    """HTML5 lets a page leave out the end of a paragraph before a block, and lxml's parser then puts the block inside it."""
+    parts = "".join(f"<section><h2>Part {n}</h2><p>{FILL * 100}</p><p>{FILL * 100}</p></section>" for n in range(1, 4))
+    made = sources.convert("lamps.html", f"<html><body><h1>Lamps</h1><p>An opening line.{parts}</body></html>".encode(), web=False)
+    assert [sd.title for sd in made.book.spine] == ["Part 1", "Part 2", "Part 3"]
+    assert cleaned("<p>Intro.<section><p>First.</p><p>Second.</p></section><p>After.") == \
+        "<div>Intro.<div><p>First.</p><p>Second.</p></div></div><p>After.</p>"
+
+
 def test_html_declared_encoding() -> None:
     raw = f"<html><head><meta charset='iso-8859-1'><title>Café</title></head><body><p>{FILL * 40} naïve</p></body></html>".encode("latin-1")
     made = sources.convert("c.htm", raw)

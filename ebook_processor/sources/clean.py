@@ -186,6 +186,8 @@ def _walk(el: Any, base: str | None) -> None:
             tag = "div"
         _walk(child, base)
         tag = RENAME.get(tag, tag)
+        if tag == "p" and any(isinstance(k.tag, str) and k.tag in BLOCK for k in child):  # HTML5 closes a p at a block
+            tag = "div"
         if tag in BOXES:
             tag = "div"
         if tag not in KEEP:

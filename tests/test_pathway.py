@@ -108,18 +108,6 @@ def test_a_book_prepared_without_quick_checks_is_as_it_was(tmp_path):
     assert "build toward practice questions explicitly" in prompts.drafter_system(Settings(quick_checks="linked"))
 
 
-def test_a_run_made_before_the_pathway_is_built_again_as_it_is(tmp_path):
-    run(tmp_path)
-    path = tmp_path / "out" / "work" / "state.json"
-    state = json.loads(path.read_text(encoding="utf-8"))
-    del state["quick_checks"], state["settings"]["quick_checks"]      # as an earlier version wrote it
-    path.write_text(json.dumps(state), encoding="utf-8")
-    report = rebuild(tmp_path / "out")
-    assert report["counts"]["questions"] == 8 and report["counts"]["quick_checks"] == 0
-    assert review_data(tmp_path / "out")["quick_checks"] == "none"
-    assert pathway.into_manifest({"sections": []}, pathway.load(tmp_path / "out"), {}) == {"sections": []}
-
-
 # --------------------------------------------------------------------------
 # The rules a draft is held to
 

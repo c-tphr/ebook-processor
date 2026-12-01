@@ -71,7 +71,7 @@ def pathway_document(state: dict[str, Any]) -> dict[str, Any] | None:
             questions[qid] = entry
     if not questions and not checks:
         return None
-    return {"format": pathway.FORMAT, "version": pathway.VERSION, "mode": state["settings"].get("quick_checks", "none"),
+    return {"format": pathway.FORMAT, "version": pathway.VERSION, "mode": state["settings"]["quick_checks"],
             "questions": questions,
             "quick_checks": [{"id": c["id"], "section": c["section"], "after": c["after"], "purpose": c["purpose"],
                            "prompt": c["prompt"], "answer": c["answer"], **qforms.members(c),
@@ -148,7 +148,7 @@ def build_outputs(book: Book, original: bytes, state: dict[str, Any], out_dir: P
 
     name = f"{stem}.checkpoints.epub"
     visible, visible_notes = build_visible(book, draft, plan, state["settings"]["title_suffix"],
-                                           preview=bool(state["settings"].get("preview")))
+                                           preview=state["settings"]["preview"])
     write_bytes(out_dir / name, visible)
     files["visible"] = name
     notes += visible_notes
@@ -257,7 +257,7 @@ def make_report(state: dict[str, Any], doc: dict[str, Any], files: dict[str, str
 
 
 def _steer(state: dict[str, Any]) -> dict[str, Any] | None:
-    steer = Steer.from_json(state.get("steer"))
+    steer = Steer.from_json(state["steer"])
     if steer.empty:
         return None
     return {"confirmed": steer.reading is not None, "focus": steer.focus(), "style": steer.manner(),
@@ -382,9 +382,9 @@ def report_markdown(r: dict[str, Any]) -> str:
         ("Tables, code, formulas, figures", {"prose": "not shown to the model", "text": "shown as text; figures by caption only",
                                              "figures": "shown as text; figures viewed"}[s["content"]]),
         ("Kind of book", s["kind"]),
-        ("Quick checks", pathway.MODE_WORDS.get(s.get("quick_checks", "none"), "none")),
+        ("Quick checks", pathway.MODE_WORDS[s["quick_checks"]]),
         ("Checks per question", "none" if s["rounds"] == 0 else f"up to {s['rounds']}"),
-        ("Question previews", "a page before each section, in the book with visible checkpoints" if s.get("preview") else "none"),
+        ("Question previews", "a page before each section, in the book with visible checkpoints" if s["preview"] else "none"),
         ("Instructions version", _versions(r)),
         ("Models", models),
         ("Calls to the models", f"{u['calls']} ({u['input_tokens']:,} tokens in, {u['output_tokens']:,} out; "

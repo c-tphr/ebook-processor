@@ -191,7 +191,6 @@ class NotesFolder:
             raise ApiError(HTTPStatus.BAD_REQUEST, str(exc)) from exc
 
     def vault_home(self) -> dict[str, Any]:
-        """Asking for it is what makes the folder, the first time."""
         waiting = self.process_view()["counts"]["waiting"]  # makes the folder and gives every book its file
         vault = self.vault()
         rows = vault.listing()

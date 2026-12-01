@@ -298,7 +298,6 @@ def read_text(text: str, path: str, stamp: tuple[int, int]) -> Note:
     masked = mask_code(body)
     lines, plain = masked.split("\n"), body.split("\n")
     note.tags = clean_tags(clean_tags(prop(props, "tags")) + [m.group(1) for m in TAG_RE.finditer(masked)])
-    # a paragraph ends at an empty line or a heading
     heading, para, pending, before = "", [], [], ""
 
     def close() -> None:
@@ -504,7 +503,7 @@ class Vault:
 
     def _reread(self, *relative: str) -> None:
         """After the app wrote or moved files itself. A file is there when its folder lists its exact name:
-        Windows and macOS say yes to any letter case of a name. Each folder is listed once."""
+        Windows and macOS say yes to any letter case of a name."""
         names: dict[Path, set[str]] = {}
         for rel in relative:
             path = self.root / rel

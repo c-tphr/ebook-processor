@@ -38,8 +38,9 @@ MAX_HIGHLIGHT_WORDS = 2000
 TARGETS = ("place", "section", "chapter", "book")
 
 
-class NotesError(UserError, ValueError):
-    """A request about highlights or notes cannot be carried out; the message says why."""
+class NotesError(UserError):
+    """A request about highlights or notes cannot be carried out; the message says why. The app answers it with
+    400."""
 
 
 def load(folder: Path) -> dict[str, Any]:

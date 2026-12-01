@@ -120,10 +120,7 @@ class Study:
         with self.lock:
             store = notes.load(folder)
             if change is not None:
-                try:
-                    change(store, book)
-                except notes.NotesError as exc:
-                    raise ApiError(HTTPStatus.BAD_REQUEST, str(exc)) from exc
+                change(store, book)
                 write_json(folder / notes.FILE, store, sync=True)
         if change is not None:
             self.file_book(job_id, quiet=True)

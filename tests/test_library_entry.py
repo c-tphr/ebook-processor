@@ -116,5 +116,5 @@ def test_a_note_on_a_chapter_reads_no_book_and_one_without_words_is_refused(jobs
     jobs.notes_do(job["id"], lambda st, bk: notes.set_note(st, bk, {"on": "place", "chapter": chapters[0]["index"], "word": 3}, "Here."))
     assert opened == []
     without = next(i for i in range(200) if i not in {c["index"] for c in chapters})
-    with pytest.raises(web.ApiError, match="no chapter"):
+    with pytest.raises(notes.NotesError, match="no chapter"):
         jobs.notes_do(job["id"], lambda st, bk: notes.set_note(st, bk, {"on": "chapter", "chapter": without}, "A note."))

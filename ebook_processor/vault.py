@@ -915,7 +915,7 @@ class Vault:
         """A path in ``folder`` for ``name`` that no file has: the name itself, or with a number after it."""
         n, candidate = 1, name
         while True:
-            rel = f"{folder}/{candidate}.md" if folder else f"{candidate}.md"
+            rel = f"{folder}/{candidate}.md"
             if not (self.root / rel).exists() and not self.taken(candidate):
                 return rel
             n += 1

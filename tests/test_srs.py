@@ -214,21 +214,6 @@ def test_an_answer_gets_its_card_after_the_list_of_answers_became_shorter():
     assert not srs.take_in(store, state, S, D)
 
 
-def test_a_file_that_counted_answers_is_brought_over_and_finds_the_answers_it_lost():
-    done = {"state": "learned", "interval": 1.0, "due": "2026-12-01", "last": "2026-11-30", "again": False,
-            "reviews": [{"at": "2026-11-30T10:01:00", "remembered": True, "kind": "checkpoint", "interval": 1.0, "due": "2026-12-01"}]}
-    store = {"version": srs.VERSION, "seen": 3, "cards": {"b": json.loads(json.dumps(done)), "c": json.loads(json.dumps(done))}}
-    # "a" left the book after three answers were counted; "d" was answered then and never became a card; "e" was
-    # started over, which takes its card away on purpose
-    state = {"x_attempts": [_attempt("b", 1), _attempt("c", 2), _attempt("d", 9), _attempt("e", 5)],
-             "x_restarted": {"e": "2026-11-30T10:05:00"}}
-    state["x_attempts"] = [state["x_attempts"][i] for i in (0, 1, 3)] + [state["x_attempts"][2]]  # e sits among the counted
-    assert srs.take_in(store, state, S, D)
-    assert "seen" not in store and store["cards"]["d"]["state"] == "learned" and "e" not in store["cards"]
-    assert len(store["cards"]["b"]["reviews"]) == 1 and len(store["cards"]["c"]["reviews"]) == 1
-    assert not srs.take_in(store, state, S, D)
-
-
 def test_a_damaged_record_of_what_was_taken_in_moves_no_card(tmp_path):
     """A file whose "taken" is damaged: the reader's answers, taken in before, are not applied to the cards again.
     A card in re-review stays there."""
@@ -591,28 +576,27 @@ def test_a_card_of_a_note_is_taken_back_too(make_web_app, tmp_path):
     assert json.loads(deck.read_bytes())["cards"] == json.loads(before)["cards"]
 
 
-FIRST_VERSION_CARD = {"state": "learned", "interval": 3.0, "due": "2026-12-04", "again": False,   # no "last"
+CARD_WITHOUT_LAST = {"state": "learned", "interval": 3.0, "due": "2026-12-04", "again": False,   # no "last"
                       "reviews": [{"at": "2026-12-01T10:00:00", "remembered": True, "kind": "review", "interval": 3.0,
                                    "due": "2026-12-04"}]}
 
 
-def test_a_card_of_the_first_version_is_read_without_a_word(make_web_app):
-    """A card without "last", which the module's docstring allows, is no damaged card: the file is not copied aside,
-    and the book's page does not say its cards cannot be read."""
+def test_a_card_without_its_last_day_is_read_without_a_word(make_web_app):
+    """A card without "last" takes None, as a new card has it: the file is not copied aside, and the book's page does
+    not say its cards cannot be read."""
     app = make_web_app(model=None)
     jid = app.import_fixture()
     folder = app.data / jid
-    (folder / srs.FILE).write_text(json.dumps({"version": 1, "taken": {}, "cards": {"c0001-p1": FIRST_VERSION_CARD}}),
+    (folder / srs.FILE).write_text(json.dumps({"version": 1, "taken": {}, "cards": {"c0001-p1": CARD_WITHOUT_LAST}}),
                                    encoding="utf-8")
     card = srs.load(folder)["cards"]["c0001-p1"]
-    assert card["last"] is None and {k: card[k] for k in FIRST_VERSION_CARD} == FIRST_VERSION_CARD
+    assert card["last"] is None and {k: card[k] for k in CARD_WITHOUT_LAST} == CARD_WITHOUT_LAST
     assert not list(folder.glob("srs.unreadable-*")) and not app.call("GET", f"/api/jobs/{jid}").data["unreadable"]
 
 
-def test_a_file_that_counted_answers_is_left_for_its_conversion(tmp_path):
-    """A file written before "taken" was kept holds "seen" (``srs._taken`` converts it). It was taken for a
-    damaged one: copied aside, and given an empty "taken", so that every answer was taken in again."""
-    (tmp_path / srs.FILE).write_text(json.dumps({"version": 1, "seen": 2, "cards": {"c0001-p1": FIRST_VERSION_CARD}}),
+def test_a_member_the_app_no_longer_writes_is_no_damage(tmp_path):
+    """"seen" in place of "taken": the file is read without a copy aside, and the member is left alone."""
+    (tmp_path / srs.FILE).write_text(json.dumps({"version": 1, "seen": 2, "cards": {"c0001-p1": CARD_WITHOUT_LAST}}),
                                      encoding="utf-8")
     store = srs.load(tmp_path)
     assert "taken" not in store and store["seen"] == 2 and not list(tmp_path.glob("srs.unreadable-*"))
@@ -623,7 +607,7 @@ def test_a_learned_card_that_lost_its_due_date_leaves_practice_and_the_library_w
     Practice shows both cards, the one without a date as due."""
     app = make_web_app(model=None, today=D)
     jid = app.import_fixture()
-    due = {**FIRST_VERSION_CARD, "due": "2026-11-30", "last": "2026-11-27"}
+    due = {**CARD_WITHOUT_LAST, "due": "2026-11-30", "last": "2026-11-27"}
     lost = {k: v for k, v in due.items() if k != "due"}
     (app.data / jid / srs.FILE).write_text(json.dumps({"version": 1, "taken": {}, "cards": {"c0001-p1": due, "c0002-p1": lost}}),
                                            encoding="utf-8")
@@ -634,9 +618,9 @@ def test_a_learned_card_that_lost_its_due_date_leaves_practice_and_the_library_w
 
 @pytest.mark.parametrize("damage", [
     {"c0001-p1": "not a card"},
-    {"c0001-p1": {**FIRST_VERSION_CARD, "reviews": "not a list"}},
-    {"c0001-p1": {**FIRST_VERSION_CARD, "reviews": ["not a review"]}},
-    {"c0001-p1": {**FIRST_VERSION_CARD, "reviews": [{"remembered": True}]}},   # a review without its time and kind
+    {"c0001-p1": {**CARD_WITHOUT_LAST, "reviews": "not a list"}},
+    {"c0001-p1": {**CARD_WITHOUT_LAST, "reviews": ["not a review"]}},
+    {"c0001-p1": {**CARD_WITHOUT_LAST, "reviews": [{"remembered": True}]}},   # a review without its time and kind
 ])
 def test_a_card_that_is_damaged_is_still_mended_and_its_file_kept_aside(damage, make_web_app):
     app = make_web_app(model=None)

@@ -14,8 +14,6 @@ One file per book, ``srs.json`` beside ``reading.json``:
      "cards": {"c0007-p1": {"state": "learned", "interval": 3.24, "due": "2026-12-04", "last": "2026-12-01",
                             "again": false, "reviews": [{"at": "...", "remembered": true, "kind": "review",
                                                          "interval": 3.24, "due": "2026-12-04"}]}}}
-
-A card may lack ``last`` (``load`` fills None); its next review then counts no days waited.
 """
 
 from __future__ import annotations
@@ -171,8 +169,7 @@ def load(folder: Path) -> dict[str, Any]:
     """One deck's cards. A member that a card lacks takes the value a new card has, and the file is not kept aside
     for it. A card that is not a card is dropped and reviews that are not reviews (without a time or a kind, which
     the line of Practice reads) are left out, so that one bad entry leaves Practice working; then the file is kept
-    aside first (``store.keep_aside``). A file without ``taken``, or with a damaged one, is worked out by
-    ``_taken``."""
+    aside first (``store.keep_aside``). A ``taken`` that is not an object is worked out again by ``_taken``."""
     store = load_json(folder / FILE, VERSION, lambda: {"version": VERSION, "taken": {}, "cards": {}},
                       lambda d: isinstance(d.get("cards"), dict))
     cards, damaged = {}, False
@@ -197,25 +194,15 @@ def load(folder: Path) -> dict[str, Any]:
 def _taken(store: dict[str, Any], reading_state: dict[str, Any] | None) -> dict[str, str]:
     """Which answers of ``reading.json`` the cards have taken in, by question and time.
 
-    A file without ``taken`` may hold a count, ``seen``: the first so many answers were taken in; without either, no
-    answer was. A damaged ``taken`` counts every answer as taken in, so that none moves its card a second time; one
-    given since the damage is missed. Such a count is wrong when the list of answers became shorter (a question left
-    the book, or a second page of the book saved an older list): the answers given after that count as taken in and
-    never were. They are found here, once: an answer that was graded, whose question has no card and was not started
-    over."""
-    if isinstance(store.get("taken"), dict):
-        return store["taken"]
-    state = reading_state or {}
-    attempts = [a for a in state.get("x_attempts") or [] if isinstance(a, dict)]
-    restarted = state.get("x_restarted") or {}
-    seen = store.pop("seen", 0)
-    seen = len(attempts) if "taken" in store else seen if isinstance(seen, int) else 0
-    taken = store["taken"] = {}
-    for a in attempts[:seen]:
-        lost = a.get("grade") in ("correct", "incorrect") and a.get("id") not in store["cards"] and a.get("id") not in restarted
-        if not lost:
-            taken[_key(a)] = str(a.get("grade"))
-    return taken
+    When the record is damaged, every answer counts as taken in, so that none moves its card a second time; an answer
+    given since the damage is missed. One that was graded, whose question has no card and was not started over, is
+    not counted: it makes its card again (a damaged file may have lost the card)."""
+    if not isinstance(store.get("taken"), dict):
+        state = reading_state or {}
+        restarted = state.get("x_restarted") or {}
+        store["taken"] = {_key(a): str(a.get("grade")) for a in state.get("x_attempts") or [] if isinstance(a, dict) and not (
+            a.get("grade") in ("correct", "incorrect") and a.get("id") not in store["cards"] and a.get("id") not in restarted)}
+    return store["taken"]
 
 
 def _key(attempt: dict[str, Any]) -> str:

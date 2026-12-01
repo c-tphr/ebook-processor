@@ -62,12 +62,8 @@ def try_build(book: Book, state: dict[str, Any]) -> tuple[list[str], BuildResult
     finished run is tried here before it is written, so that a change the format cannot hold is refused and not
     kept. The build that comes out (its bytes and the book as parsed) is handed to ``build_outputs``, which then
     does not make it a second time."""
-    draft_raw = draft_bytes(state)
-    _, issues, _ = check_draft(draft_raw, book)
-    if issues:
-        return [str(i) for i in issues[:5]], None
     try:
-        return [], build_bytes(book, draft_raw)
+        return [], build_bytes(book, draft_bytes(state))
     except BuildError as exc:
         return [str(i) for i in exc.issues[:5]], None
 

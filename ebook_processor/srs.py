@@ -41,7 +41,7 @@ import datetime as _dt
 import hashlib
 import random
 from pathlib import Path
-from typing import Any
+from typing import Any, Container
 
 from .errors import UserError
 from .store import keep_aside, load_json, trim_typed
@@ -323,7 +323,7 @@ def check_settings(raw: Any, stored: dict[str, Any]) -> dict[str, Any]:
     return out
 
 
-def counts(store: dict[str, Any], today: _dt.date, known: set[str] | None = None) -> dict[str, Any]:
+def counts(store: dict[str, Any], today: _dt.date, known: Container[str] | None = None) -> dict[str, Any]:
     cards = [c for pid, c in store["cards"].items() if known is None or pid in known]
     learned = [c for c in cards if c["state"] == "learned"]
     upcoming = sorted(c["due"] for c in learned if not c["again"] and c["due"] and c["due"] > day(today))
@@ -383,11 +383,11 @@ def last_answers(lines: list[tuple[str, dict[str, Any]]]) -> dict[str, dict[str,
     return {deck: line.get("last", {}) for deck, line in lines}
 
 
-def deck_line(store: dict[str, Any], today: _dt.date, order: dict[str, int], known: set[str]) -> dict[str, Any]:
+def deck_line(store: dict[str, Any], today: _dt.date, order: dict[str, int]) -> dict[str, Any]:
     """What one deck gives Practice today, as plain data: its counts (``counts``), how many new cards it showed
     today (``new_done``) and its cards by kind, each as ``(due, key, pid)``: ``key`` orders cards within a kind
     (a shuffle for due cards and same-day first reviews, the time of the last answer for the others).
-    ``order`` is the place of each question in the book; ``known`` the questions the deck's book still has."""
+    ``order`` is the place of each question the deck's book still has; the cards of other questions are left out."""
     kinds: dict[str, list[tuple[str, str, str]]] = {"due": [], "new": [], "again": [], "first": [], "later": []}
     for pid in queue(store, today, order, None):
         card = store["cards"][pid]
@@ -397,10 +397,10 @@ def deck_line(store: dict[str, Any], today: _dt.date, order: dict[str, int], kno
     # each card's last answer in Practice (not at a checkpoint): its time, and whether it was a miss
     last = {}
     for pid, card in store["cards"].items():
-        mine = [r for r in card["reviews"] if r.get("kind") != "checkpoint"] if pid in known else []
+        mine = [r for r in card["reviews"] if r.get("kind") != "checkpoint"] if pid in order else []
         if mine:
             last[pid] = (str(mine[-1]["at"]), not mine[-1].get("remembered"))
-    return {"counts": counts(store, today, known), "new_done": new_today(store, today), "kinds": kinds, "last": last}
+    return {"counts": counts(store, today, order), "new_done": new_today(store, today), "kinds": kinds, "last": last}
 
 
 def join_lines(lines: list[tuple[str, dict[str, Any]]], today: _dt.date, new_per_day: int | None,

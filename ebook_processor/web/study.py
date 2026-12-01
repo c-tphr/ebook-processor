@@ -234,7 +234,7 @@ class Study:
                 vault.refresh()
                 with vault.lock:
                     decks.append((assist.DECK, store, None, assist.practice_prompts(vault, assist.load(self.data)), None))
-        lines = [(job_id, srs.deck_line(store, today, {pid: n for n, pid in enumerate(prompts)}, set(prompts)))
+        lines = [(job_id, srs.deck_line(store, today, {pid: n for n, pid in enumerate(prompts)}))
                  for job_id, store, _, prompts, _ in decks]
         elsewhere = 0  # Practice of one book: the new cards shown today in the others count against the limit too
         if only is not None and settings["new_per_day"] is not None:

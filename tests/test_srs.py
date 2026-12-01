@@ -372,7 +372,7 @@ def learned_card(due: str, again: bool = False, last_at: str = "2026-11-01T10:00
 def test_a_decks_line_says_its_counts_and_its_cards_by_kind():
     store = deck_of(**{"c0001-p1": learned_card("2026-11-25"), "c0002-p1": srs.new_card(),
                         "c0003-p1": learned_card("2026-11-30", again=True)})
-    line = srs.deck_line(store, D, {"c0001-p1": 0, "c0002-p1": 1, "c0003-p1": 2}, {"c0001-p1", "c0002-p1", "c0003-p1"})
+    line = srs.deck_line(store, D, {"c0001-p1": 0, "c0002-p1": 1, "c0003-p1": 2})
     assert [pid for _, _, pid in line["kinds"]["due"]] == ["c0001-p1"]
     assert [pid for _, _, pid in line["kinds"]["new"]] == ["c0002-p1"]
     assert [pid for _, _, pid in line["kinds"]["again"]] == ["c0003-p1"]
@@ -380,10 +380,10 @@ def test_a_decks_line_says_its_counts_and_its_cards_by_kind():
 
 
 def test_lines_are_joined_most_overdue_first_and_the_limit_counts_over_every_deck():
-    one = srs.deck_line(deck_of(**{"a": learned_card("2026-11-28"), "n1": srs.new_card()}), D, {"a": 0, "n1": 1}, {"a", "n1"})
+    one = srs.deck_line(deck_of(**{"a": learned_card("2026-11-28"), "n1": srs.new_card()}), D, {"a": 0, "n1": 1})
     two = srs.deck_line(deck_of(**{"b": learned_card("2026-11-20"), "n2": srs.new_card(),
                                     "r": learned_card("2026-11-29", again=True, last_at="2026-11-29T08:00:00")}),
-                        D, {"b": 0, "n2": 1, "r": 2}, {"b", "n2", "r"})
+                        D, {"b": 0, "n2": 1, "r": 2})
     joined = srs.join_lines([("one", one), ("two", two)], D, 1)
     assert joined["line"] == [("two", "b"), ("one", "a"), ("two", "r"), ("one", "n1")]   # one new card today
     assert joined["counts"]["due"] == 2 and joined["counts"]["new"] == 1 and joined["counts"]["cards"] == 5

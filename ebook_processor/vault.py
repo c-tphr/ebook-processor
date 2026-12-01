@@ -343,7 +343,7 @@ def read_text(text: str, path: str, stamp: tuple[int, int]) -> Note:
         if m:
             words = unescape(words[:m.start()].rstrip())
             # an id on a line of its own names what stands before it
-            note.blocks[m.group(1)] = words or "\n\n".join(p.text for p in pending if not p.block) or before
+            note.blocks[m.group(1)] = words or before
         else:
             words = unescape(words)
         before = words or before
@@ -363,7 +363,6 @@ def read_text(text: str, path: str, stamp: tuple[int, int]) -> Note:
             close()
             if head:
                 heading = _plain_text(head[1])
-                note.passages.extend(p for p in pending if p.block)
                 pending.clear()
         else:
             para.append(plain[n])

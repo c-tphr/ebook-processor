@@ -132,6 +132,17 @@ def _owner(el: Any) -> Any:
     return parent
 
 
+def readable(address: str, base: str | None) -> str:
+    """``address`` joined to ``base`` when there is one; "" for an address Python cannot read, such as
+    ``http://[your-server]/`` (brackets in an address hold an IP address only)."""
+    try:
+        address = urllib.parse.urljoin(base, address) if base else address
+        urllib.parse.urlsplit(address)
+    except ValueError:
+        return ""
+    return address
+
+
 def _walk(el: Any, base: str | None) -> None:
     for child in list(el):
         tag = child.tag
@@ -177,13 +188,13 @@ def _walk(el: Any, base: str | None) -> None:
         kept: dict[str, str] = {}
         if tag == "img":
             src = _picture_address(child)
-            if base and src and not src.startswith("data:"):
-                src = urllib.parse.urljoin(base, src)
+            if src and not src.startswith("data:"):
+                src = readable(src, base)
             kept = {"src": src, "alt": SPACE.sub(" ", child.get("alt") or "").strip()}
         elif tag == "a":
             href = (child.get("href") or "").strip()
-            if href and not href.startswith("#") and base:
-                href = urllib.parse.urljoin(base, href)
+            if href and not href.startswith("#"):
+                href = readable(href, base)
             scheme = urllib.parse.urlsplit(href).scheme.lower() if not href.startswith("#") else "#"
             if href and scheme in ("http", "https", "mailto", "#"):
                 kept["href"] = href

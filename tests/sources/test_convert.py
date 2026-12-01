@@ -72,6 +72,15 @@ def test_a_picture_loaded_late_is_found() -> None:
     assert '<img src="https://e.org/real.jpg" alt="The light"/>' in out and '<img src="https://e.org/essays/big.jpg" alt=""/>' in out
 
 
+def test_an_address_python_cannot_read_is_no_link_and_no_fault() -> None:
+    """Python refuses an address whose brackets hold no IP address (from 3.11 a placeholder such as
+    http://[your-server]/ too): the words stay without their link, and such a picture is missing."""
+    text = ("# Setup\n\nOpen [the console](http://[your-server:8080/console) first.\n\n"
+            f"![The panel](http://[your-server/panel.png)\n\n{body(300)}")
+    made = sources.convert("setup.md", text.encode(), web=False)
+    assert "the console" in shown(made) and "your-server" not in shown(made) and made.pictures == {"kept": 0, "missing": 1}
+
+
 def test_characters_xml_refuses_are_dropped() -> None:
     assert cleaned("<p>a\x00b\x0bc￾</p>") == "<p>abc</p>"
 

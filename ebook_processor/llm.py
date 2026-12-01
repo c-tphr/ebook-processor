@@ -418,11 +418,6 @@ class _Tool:
             raise _transient(f"no answer within {int(self.timeout)} seconds") from None
 
 
-# How Claude Code is held to the folder of a book's pictures in figures mode. "rule": its Read tool is allowed only
-# under that folder (a permission rule); "restricted": its own --restricted option. Which form the installed Claude
-# Code accepts together with -p is not confirmed (docs/OWNER-CHECKS.md).
-FIGURES_FORM = "rule"
-
 # What keeps the computer's own Claude Code set-up out of every call: nothing of the book is kept in the session
 # history, and no MCP servers, slash commands, user or project settings, hooks or CLAUDE.md rules are used.
 _CLAUDE_ALONE = ["--no-session-persistence", "--strict-mcp-config", "--disable-slash-commands", "--setting-sources", ""]
@@ -501,9 +496,7 @@ class ClaudeCodeBackend(_Tool):
         ]
         if read_dir is None:
             cmd += ["--tools", ""]
-        elif FIGURES_FORM == "restricted":  # figures mode: Claude may open the image files of the work folder, and nothing else
-            cmd += ["--tools", "Read", "--restricted", "--add-dir", str(read_dir)]
-        else:
+        else:  # figures mode: Claude may read the files of the pictures' folder, and nothing else (docs/OWNER-CHECKS.md)
             cmd += ["--tools", "Read", "--allowedTools", f"Read({read_dir.as_posix()}/**)", "--add-dir", str(read_dir)]
         if model:
             cmd += ["--model", model]

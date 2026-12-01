@@ -216,11 +216,16 @@ def test_an_answer_kept_as_a_note_holds_no_working_tag_or_picture(answer):
     assert whole in kept                                    # every word is kept: a tag is shown as text
 
 
-def test_code_in_an_answer_kept_as_a_note_is_unchanged():
-    code = "Write `List<String>` or ``a `<b>` tag``, and:\n\n```html\n<img src=\"x.png\">\n![x](y.png)\n```\n\n~~~\n<b>\n~~~"
+def test_code_in_an_answer_kept_as_a_note_is_made_safe_as_its_text_is():
+    """Code is not told apart from text: a part taken for code by mistake would let a tag through. The backslash
+    shows inside code."""
+    import re
+    code = "Write `List<String>`, and:\n\n```html\n<img src=\"x.png\">\n```"
     kept = assist.answer_markdown("Why?", {"answer": code + "\n\nBut <b>this</b> [N1].",
                                            "sources": [{"ref": "N1", "link": "Loops"}]}, "2026-11-19")
-    assert code + "\n\nBut \\<b>this\\</b> [[Loops]]." in kept
+    assert "`List\\<String>`" in kept and "\\<img src=\"x.png\">" in kept and "But \\<b>this\\</b> [[Loops]]." in kept
+    assert not re.search(r"(?<!\\)<[A-Za-z/!?]", kept)      # nothing in the note opens a tag
+
 
 def test_the_instructions_for_a_note_s_question_hold_a_whole_example_with_every_form():
     import json

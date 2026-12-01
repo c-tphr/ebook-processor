@@ -399,6 +399,49 @@ def test_the_questions_file_fits_its_published_schema(tmp_path):
     assert {q["status"] for q in doc["left_out"]} == {"failed", "removed"}
 
 
+def test_the_schema_describes_every_member_the_questions_file_writes(tmp_path):
+    """A reader of the file ignores the members it does not know, so a member the schema leaves out fails nothing
+    else. Here it does: every member of every kind of question must be described."""
+    import shutil
+
+    from jsonschema import Draft202012Validator
+
+    from tests.paths import LIBRARY
+
+    schema = json.loads((Path(pipeline.__file__).parent / "schema" / "questions.schema.json").read_text(encoding="utf-8"))
+
+    def described(node: dict) -> set:
+        return set((schema["$defs"][node["$ref"].rsplit("/", 1)[1]] if "$ref" in node else node)["properties"])
+
+    # every form, the pathway's members, a question that failed and one taken out
+    run(tmp_path / "a", Script(fail={"c0003-p1": 99}), from_options(density="short", forms="all", quick_checks="linked"))
+    rebuild(tmp_path / "a" / "out", remove=["c0001-p1"])
+    # questions from highlights, and the reader's answers
+    almanac = tmp_path / "almanac"
+    shutil.copytree(next(p for p in (LIBRARY / "books").iterdir() if (p / "notes.json").is_file() and (p / "work").is_dir()), almanac)
+    rebuild(almanac)
+    docs = [json.loads(path.read_text(encoding="utf-8")) for path in (*(tmp_path / "a" / "out").glob("*.questions.json"),
+                                                                      *almanac.glob("*.questions.json"))]
+    top, questions = schema["properties"], schema["properties"]["questions"]["items"]
+    seen: set = set()
+    for doc in docs:
+        assert list(Draft202012Validator(schema).iter_errors(doc)) == []
+        assert set(doc) <= set(top) and set(doc["book"]) <= described(top["book"]) and set(doc["tool"]) <= described(top["tool"])
+        assert all(set(s) <= described(top["sections"]["items"]) for s in doc["sections"])
+        assert all(set(e) <= described(top["excluded"]["items"]) for e in doc["excluded"])
+        assert all(set(q) <= described(top["left_out"]["items"]) for q in doc["left_out"]), doc["left_out"]
+        for q in doc["questions"]:
+            assert set(q) <= described(questions), set(q) - described(questions)
+            assert set(q["check"]) <= described(questions["properties"]["check"])
+            assert all(set(p) <= described(questions["properties"]["passage"]["items"]) for p in q["passage"])
+            seen |= set(q) | {k for p in q["passage"] for k in p}
+        origins = [q.get("origin") for q in doc["questions"]]    # the questions from highlights come last
+        assert origins == sorted(origins, key=lambda origin: origin is not None)
+    assert {"choices", "truth", "accept", "earlier_paragraphs", "earlier", "reasoning", "accounts_for", "origin", "highlight",
+            "result", "reached"} <= seen
+    assert {q["status"] for doc in docs for q in doc["left_out"]} == {"failed", "removed"}
+
+
 # --------------------------------------------------------------------------
 # What the report says when the e-reader book fails, and what a build leaves
 

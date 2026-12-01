@@ -259,6 +259,52 @@ def test_lines_of_the_properties_the_app_does_not_read_keep_their_place_when_a_p
         "# the end of my properties\nrating: 3\n---\nText\n")
 
 
+def as_the_page_sends(props: list[dict]) -> list[dict]:
+    """The properties as a browser sends them back: through JSON in JavaScript, where 4.0 is 4."""
+    def number(value):
+        return int(value) if isinstance(value, float) and value.is_integer() else [number(v) for v in value] \
+            if isinstance(value, list) else value
+    return [{**p, "value": number(p["value"])} if "value" in p else p for p in props]
+
+
+def test_a_property_removed_in_the_page_takes_all_its_lines_with_it(vault):
+    """A value that goes on below its name may hold an empty line, as YAML allows: removing the property must not
+    leave its second part, which YAML would then read as part of the property above it."""
+    path = vault.root / "Mine.md"
+    for name, value, read in (("summary", "|\n  First paragraph.\n\n  Second paragraph.", None),
+                              ("tags", "\n  - a\n\n  - b", ["a", "b"])):
+        path.write_text(f"---\nid: n12345678\nkind: idea\ncreated: 2026-01-01T00:00:00Z\n{name}: {value}\nstatus: draft\n---\nText\n",
+                        encoding="utf-8")
+        vault.refresh(force=True)
+        note = vault.detail(vault.get("n12345678"))
+        if read is not None:
+            assert note["tags"] == read                                              # as YAML reads it
+        vault.save(note["id"], None, [p for p in as_the_page_sends(note["props"]) if p["key"] != name], note["token"])
+        assert path.read_text(encoding="utf-8") == "---\nid: n12345678\nkind: idea\ncreated: 2026-01-01T00:00:00Z\nstatus: draft\n---\nText\n"
+
+
+def test_a_property_the_page_did_not_change_is_written_as_it_was(vault):
+    """The page reads 4.0 as 4, and the reader may write tags in a form the app would not: neither is written again
+    when another property changes, or when nothing does."""
+    head = ("---\nid: n12345678\nkind: idea\ncreated: 2026-01-01T00:00:00Z\nrating: 4.0\ntags: [pricing, \"two words\", \"#hashed\"]\n"
+            "other: pricing\nstatus: draft\n---\n")
+    path = vault.root / "Mine.md"
+    for tags in ('tags: [pricing, "two words", "#hashed"]', "tags: pricing"):
+        block = head.replace('tags: [pricing, "two words", "#hashed"]', tags)
+        path.write_text(block + "Text\n", encoding="utf-8")
+        vault.refresh(force=True)
+        note = vault.detail(vault.get("n12345678"))
+        vault.save(note["id"], None, as_the_page_sends(note["props"]), note["token"])
+        assert path.read_text(encoding="utf-8") == block + "Text\n"
+        note = vault.detail(vault.get("n12345678"))
+        sent = [{**p, "value": "done"} if p["key"] == "status" else p for p in as_the_page_sends(note["props"])]
+        vault.save(note["id"], None, sent, note["token"])
+        assert path.read_text(encoding="utf-8") == block.replace("status: draft", "status: done") + "Text\n"
+    note = vault.detail(vault.get("n12345678"))                                     # a tag the reader changes is cleaned
+    sent = [{**p, "value": ["#new one"]} if p["key"] == "tags" else p for p in as_the_page_sends(note["props"])]
+    assert vault.save(note["id"], None, sent, note["token"])["tags"] == ["new-one"]
+
+
 def test_a_note_changed_on_disk_is_not_written_over(vault):
     made = vault.create("A note", "Loaded text")
     path = vault.root / "A note.md"

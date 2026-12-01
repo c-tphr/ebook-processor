@@ -156,9 +156,15 @@ def parse_props(lines: list[str]) -> list[Prop]:
             props.append(Prop(None, None, [line]))
             i += 1
             continue
-        j = i + 1
-        while j < len(lines) and (lines[j][:1] in (" ", "\t") or lines[j] == "-" or lines[j].startswith("- ")):
-            j += 1
+        below = (m.group(2) or "").strip()[:1] in ("", "|", ">")  # a value below its name may hold an empty line
+        j = k = i + 1
+        while True:
+            while below and k < len(lines) and not lines[k].strip():
+                k += 1
+            if k < len(lines) and (lines[k][:1] in (" ", "\t") or lines[k] == "-" or lines[k].startswith("- ")):
+                j = k = k + 1
+            else:
+                break
         props.append(Prop(m.group(1), _value(m.group(2) or "", lines[i + 1:j]), lines[i:j]))
         i = j
     return props

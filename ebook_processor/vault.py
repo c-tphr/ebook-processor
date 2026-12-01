@@ -938,12 +938,14 @@ class Vault:
                     raise VaultError(f"'{name}' is too long for a property")
             elif value is not None and not isinstance(value, (bool, int, float)):
                 raise VaultError(f"'{name}' has a value the app cannot keep")
-            if name == "tags":
+            # the page reads 4.0 as 4; tags are cleaned only when the reader changed them
+            same = had is not None and had.value == value and (type(had.value) is type(value)
+                                                               or {type(had.value), type(value)} == {int, float})
+            if name == "tags" and not same:
                 value = clean_tags(value if isinstance(value, (list, str)) else [])
             if name == "kind":
                 if value not in WRITABLE and value != note.kind:
                     raise VaultError("a note is an idea note, an index note, a quick note or a project note")
-            same = had is not None and had.value == value and type(had.value) is type(value)
             out[name] = had if same else Prop(name, value)
         kept = [p if p.key is None or p.key in PROTECTED else out.pop(p.key) for p in note.props
                 if p.key is None or p.key in PROTECTED or p.key in out]

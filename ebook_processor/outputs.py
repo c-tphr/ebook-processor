@@ -340,7 +340,7 @@ def report_markdown(r: dict[str, Any]) -> str:
     if r["without_cue"]:
         lines += ["## Kept without a recall prompt", "",
                   "These higher-order questions have no prompt for \"Help me recall\": the model gave none that could be used.", ""]
-        lines += _table(("Id", "Section", "Question"), [(q["id"], q["section"], q["question"]) for q in r["without_cue"]])
+        lines += _table(("Id", "Section", "Question"), [(q["id"], r["section_labels"][q["section"]], q["question"]) for q in r["without_cue"]])
     if r["unchecked"] and r["settings"]["rounds"] > 0:
         lines += ["## Kept without a check", ""]
         lines += _table(("Id", "Question", "Why"), [(q["id"], q["question"], q["why"]) for q in r["unchecked"]])

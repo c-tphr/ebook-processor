@@ -66,6 +66,20 @@ def test_a_cue_with_an_unknown_id_is_asked_again_once_and_a_question_still_witho
     assert "## Kept without a recall prompt" in report and left[0] in report
 
 
+def test_the_reports_list_of_questions_without_a_recall_prompt_names_their_sections_by_label(tmp_path):
+    script = Script(draft_hook=without_cues)
+    run_book(FIXTURE, tmp_path / "out", ATTENTION,
+             backend=ScriptedBackend(lambda role, s, p, sc: {"cues": []} if role == "cue" else script.reply(role, s, p, sc)))
+    state = state_of(tmp_path / "out")
+    labels = {s["id"]: s["label"] for s in state["sections"]}
+    report = (tmp_path / "out" / "fixture.report.md").read_text(encoding="utf-8")
+    table = report.split("## Kept without a recall prompt", 1)[1].split("\n## ", 1)[0]
+    rows = [line.split(" | ") for line in table.splitlines() if line.startswith("| c")]
+    section = {q["id"]: q["section"] for q in state["questions"]}
+    assert rows and len(rows) == len(state["without_cue"])
+    assert all(row[1] == labels[section[row[0].lstrip("| ")]] for row in rows)
+
+
 def test_a_stop_during_the_stage_continues_there(tmp_path):
     script = Script(draft_hook=without_cues)
 

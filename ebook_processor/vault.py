@@ -717,7 +717,7 @@ class Vault:
                      for p, n in step.items()]
             edges = sorted({tuple(sorted((self.notes[a].id, self.notes[b].id))) for a in step for b in joined[a] if b in step})
             return {"centre": centre.id, "nodes": nodes, "edges": [list(e) for e in edges],
-                    "more": sum(1 for p in step for o in joined[p] if o not in step and not (self.notes[p].source and step[p] > 0)) > 0}
+                    "more": any(o not in step and not (self.notes[p].source and step[p] > 0) for p in step for o in joined[p])}
 
     def revisit(self, today: _dt.date | None = None, old_days: int = 30, pick: int = 3) -> dict[str, Any]:
         """Notes to come back to: those joined to no other note (citing a book does not count), and those not
@@ -727,7 +727,7 @@ class Vault:
         with self.lock:
             joined = self._joined()
             mine = [n for n in self.notes.values() if n.kind in ("idea", "index") and not n.inbox]
-            alone = [n for n in mine if not any(not self.notes[o].source for o in joined[n.path])]
+            alone = [n for n in mine if all(self.notes[o].source for o in joined[n.path])]
             limit = (_dt.datetime.combine(today, _dt.time.min) - _dt.timedelta(days=old_days)).strftime("%Y-%m-%dT%H:%M:%SZ")
             old = sorted((n for n in mine if n.modified < limit), key=lambda n: n.modified)
             seen: dict[str, Note] = {n.id: n for n in alone + old}

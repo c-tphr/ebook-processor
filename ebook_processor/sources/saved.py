@@ -12,6 +12,7 @@ import re
 from typing import Any
 
 from . import SourceError
+from .clean import readable
 
 
 class _Utf8(email.policy.Compat32):
@@ -51,7 +52,7 @@ def read(data: bytes) -> tuple[bytes, str | None, str | None, dict[str, bytes]]:
         raise SourceError("This file cannot be read as a saved page.") from exc
     if page is None:
         raise SourceError("This file holds no page. Save the page again as \"Webpage, Single File\".")
-    if address and not address.startswith(("http://", "https://")):
+    if address and not (address.startswith(("http://", "https://")) and readable(address, None)):
         address = None
     inner = _framed(page, parts)
     if inner is not None:  # a viewer whose article is in a frame: the frame's page is the page

@@ -508,6 +508,11 @@ def test_a_saved_page_with_a_header_python_cannot_read_is_said_and_is_no_fault()
         assert "cannot be read as a saved page" in str(exc)
 
 
+def test_a_saved_page_whose_address_python_cannot_read_is_read_without_it() -> None:
+    made = sources.convert("lamps.mhtml", make_mhtml(CLUTTER, "http://[your-server:8080/essays/lamps"), web=False)
+    assert made.title == "On Keeping Lamps" and made.origin["url"] is None
+
+
 def test_a_saved_page_brings_its_pictures() -> None:
     page = CLUTTER.replace('src="/light.png"', 'src="https://example.org/img/light.png"')
     data = make_mhtml(page, "https://example.org/essays/lamps?utm_source=mail&id=7#top", {"https://example.org/img/light.png": PNG})

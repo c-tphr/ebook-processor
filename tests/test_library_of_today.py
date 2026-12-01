@@ -159,4 +159,4 @@ def test_every_file_of_the_library_is_made_the_owners_only_at_the_first_start(li
     settings = json.loads((books / "reader-settings.json").read_text(encoding="utf-8"))
     make_web_app(data=books, today=LATER, model=None)
     assert {str(p) for p in books.rglob("*") if p.is_file() and stat.S_IMODE(p.stat().st_mode) != 0o600} == set()
-    assert json.loads((books / "reader-settings.json").read_text(encoding="utf-8")) == {**conversions.renamed(settings)[0], "private": 1}
+    assert json.loads((books / "reader-settings.json").read_text(encoding="utf-8")) == {**conversions.renamed(settings)[0], "private": 2}

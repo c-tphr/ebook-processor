@@ -204,8 +204,11 @@ def test_the_defaults_command_shows_sets_and_takes_away(form, capsys):
 # What the reader wants from the book
 
 
-def test_the_reading_of_the_readers_wishes_is_used_as_it_is_where_nobody_can_be_asked(form, capsys):
-    assert run(FIXTURE, *SHORT, "--purpose", "I want to keep a lamp myself.", data=form) == 0
+def test_where_nobody_can_be_asked_the_reading_of_a_purpose_needs_a_word_of_the_command(form, capsys):
+    assert run(FIXTURE, *SHORT, "--purpose", "I want to keep a lamp myself.", data=form) == 1
+    assert "Give --yes (use the model's reading of it without asking) or --no-reading" in capsys.readouterr().err
+    assert books(form) == []                                             # refused before the book was added
+    assert run(FIXTURE, *SHORT, "--purpose", "I want to keep a lamp myself.", "--yes", data=form) == 0
     out = capsys.readouterr().out
     assert "In the library as" in out
     book = books(form)[0]

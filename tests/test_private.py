@@ -103,8 +103,26 @@ def test_a_library_made_before_is_made_private_once_at_the_start(make_web_app, t
     again = make_web_app(today=DAY)
     assert modes(again.data) == {} and stat.S_IMODE((again.data / jid).stat().st_mode) == 0o700
     assert again.call("GET", "/api/settings").data == {"theme": "dark"}   # the mark is the app's own, not a setting
-    assert again.jobs.ui_settings() == {"theme": "dark", "private": 1}
+    assert again.jobs.ui_settings() == {"theme": "dark", "private": 2}
     (again.data / jid / "reading.json").chmod(0o644)
     again.close()
     make_web_app(today=DAY)
     assert stat.S_IMODE((again.data / jid / "reading.json").stat().st_mode) == 0o644   # once only: the mark is there
+
+
+def test_notes_written_before_are_made_private_once_and_what_else_is_in_their_folder_is_left(make_web_app):
+    """A library whose files were made private before the notes were: the notes follow, at the next start. The
+    folder may be a vault other programs keep files in, so only the notes change."""
+    first = make_web_app(today=DAY)
+    worked_on(first)
+    first.close()
+    note, other = first.notes_folder / "Lamps.md", first.notes_folder / "picture.png"
+    other.write_bytes(b"not a note")
+    for path in (note, other, first.notes_folder):
+        path.chmod(0o755 if path.is_dir() else 0o644)
+    settings = first.data / "reader-settings.json"
+    settings.write_text('{"private": 1}\n', encoding="utf-8")            # as a start before this rule left it
+    again = make_web_app(today=DAY)
+    assert stat.S_IMODE(note.stat().st_mode) == 0o600
+    assert stat.S_IMODE(other.stat().st_mode) == 0o644 and stat.S_IMODE(first.notes_folder.stat().st_mode) == 0o755
+    assert again.jobs.ui_settings() == {"private": 2}

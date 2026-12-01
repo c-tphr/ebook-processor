@@ -327,6 +327,14 @@ def print_trial(data: dict[str, Any]) -> None:
 # process: one book, or several, into the library
 
 
+def unasked_reading(args: argparse.Namespace) -> None:
+    """Refuse a run whose --purpose the model would read with nobody there to confirm the reading. The reading
+    decides which sections get questions, so it is used unseen only when the command says so."""
+    if not (args.yes or args.no_reading or sys.stdin.isatty()):
+        raise PipelineError("Nobody can be asked here how the model reads --purpose. Give --yes (use the model's reading of "
+                            "it without asking) or --no-reading (use your words as they are).")
+
+
 def process(args: argparse.Namespace, text: Any, is_address: Any) -> int:
     """``text`` reads an option's value (words or ``@FILE``); ``is_address`` says whether a name is a web address."""
     files = list(args.epub)
@@ -340,6 +348,8 @@ def process(args: argparse.Namespace, text: Any, is_address: Any) -> int:
     if several and plan["purpose"] and not (args.yes or args.no_reading):
         raise PipelineError("With several books, --purpose applies to each of them. Give --yes (use the model's reading of it "
                             "without asking) or --no-reading (use your words as they are), so that no book waits for you.")
+    if plan["purpose"] and saved.get("steer_confirm") is not False:
+        unasked_reading(args)
     if args.one_piece:
         plan["split"] = "none"
     if args.whole_page:

@@ -58,7 +58,7 @@ def test_three_entries_of_one_title_say_when_each_was_added(page: Page, book: Ap
 def test_the_filter_hides_and_shows_rows_and_escape_clears_it(page: Page, book: App):
     library(page, book)
     field = page.locator("#lib-filter")
-    expect(field).to_be_visible()                       # more than eight entries
+    expect(field).to_be_visible()
     field.press_sequentially("keeper almanac")
     expect(page.locator("#app .run:not([hidden])")).to_have_count(3)
     field.fill("of the")

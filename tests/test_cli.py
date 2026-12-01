@@ -92,14 +92,16 @@ def test_the_command_line_shows_the_reading_and_tries_a_chapter(tmp_path, monkey
     purpose = tmp_path / "why.txt"
     purpose.write_text("How the lamp is kept burning.\n", encoding="utf-8")
     args = [str(FIXTURE), "-o", str(tmp_path / "out"), "--density", "short", "--purpose", f"@{purpose}", "--try-chapter", "3"]
-    assert cli.main(args) == 0
+    assert cli.main(args) == 1 and "Nobody can be asked here how the model reads --purpose." in capsys.readouterr().err
+    assert not (tmp_path / "out").exists()                               # refused before anything was read or asked
+    assert cli.main([*args, "--yes"]) == 0
     captured = capsys.readouterr()
     assert "How your wishes were read" in captured.err and "The reader wants: How the lamp is kept burning." in captured.err
     assert "d02 The Lamp Room: It opens on the reader's subject." in captured.err
     assert "3 questions in 3 sections." in captured.out and "  Q  What does the passage starting at d03-p002" in captured.out
     assert seen["chapter"] == 3 and seen["spent"] == 1 and seen["steer"].reading["focus"].startswith("The reader wants")
     # the same words again: the reading that was confirmed stands, and no model is asked
-    assert cli.main(args) == 0 and script.readings == 1 and seen["spent"] == 0
+    assert cli.main(args) == 0 and script.readings == 1 and seen["spent"] == 0   # nothing to confirm: no --yes is needed
     assert cli.main([str(FIXTURE), "-o", str(tmp_path / "out"), "--try-chapter", "42"]) == 1
     # --no-reading: the words as they are
     assert cli.main([str(FIXTURE), "-o", str(tmp_path / "raw"), "--density", "short", "--purpose", "The fog.", "--no-reading", "--try-chapter", "2"]) == 0

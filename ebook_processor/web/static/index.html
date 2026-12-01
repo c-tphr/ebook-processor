@@ -876,9 +876,7 @@ function showLibrary() {
         try { await api("/jobs/continue", { method: "POST", json: {} }); } catch (err) { failed(err); }
         clearTimeout(timer); refresh();
       } }, `Continue all ${held.length}`)) : null);
-    narrow.hidden = jobs.length <= 8 && !filter.value;
     narrow.querySelector("label").hidden = jobs.length < 2;
-    filter.hidden = jobs.length <= 8 && !filter.value;
     const ordered = order === "title" ? jobs.slice().sort((a, b) => (a.title || "").localeCompare(b.title || ""))
       : order === "read" ? jobs.slice().sort((a, b) => readTime(b) - readTime(a) || 0)   // never read: last, in their order
         : jobs;                         // as the app gives them: newest first

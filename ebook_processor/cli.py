@@ -390,6 +390,8 @@ def confirmed_steer(args: argparse.Namespace, epub: Path, out_dir: Path, setting
             return old, []
     if args.no_reading:
         return raw, []
+    if raw.purpose:
+        cli_library.unasked_reading(args)
     book = load_book(epub)
     backend = ready_backend(settings, ("draft",), None, cancel)
     spent: list[Any] = []

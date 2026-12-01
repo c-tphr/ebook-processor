@@ -81,10 +81,6 @@ def _quoted(said: Any, *texts: str) -> str:
     return words if len(words) >= 8 and any(key(words) in key(_flat(t)) for t in texts) else ""
 
 
-# --------------------------------------------------------------------------
-# Connections
-
-
 def connection_material(vault: Vault, note: Note) -> dict[str, Any]:
     """What is sent for "Find connections": every other note by title and first line, the likeliest in full, and
     the likeliest passages. Each has a reference (N1, P1) by which the model names it."""
@@ -151,10 +147,6 @@ def connections(backend: Backend, vault: Vault, note_id: str, settings: Settings
     return {"connections": found, "sent": material["sent"], "model": done.model}
 
 
-# --------------------------------------------------------------------------
-# Answers from the reader's own notes
-
-
 def answer_material(vault: Vault, question: str) -> dict[str, Any]:
     """The notes and passages that share most with a question: what an answer may be made from."""
     related = vault.related(question, limit=max(FULL, PASSAGES))
@@ -210,7 +202,7 @@ def answer(backend: Backend, vault: Vault, question: Any, settings: Settings) ->
             named.append(ref)
         return f"[{ref}]"
 
-    # a list in one pair of brackets, [N1, P2] or [N1; N2], is written back as [N1][P2]
+    # sources listed in one pair of brackets ([N1, P2]) are split, so that each is checked and linked on its own
     text = re.sub(r"\[\s*([NnPp]\d+(?:\s*[,;]\s*[NnPp]\d+)+)\s*\]",
                   lambda m: "".join(f"[{r}]" for r in re.split(r"\s*[,;]\s*", m.group(1))), text)
     text = re.sub(r"[ \t]+([.,;])", r"\1", re.sub(r"\[([NnPp]\d+)\]", keep, text))
@@ -234,10 +226,10 @@ def _plain_markdown(text: str) -> str:
 
     The same is done inside code, where the backslash shows: telling code from text needs a Markdown parser, and a
     part taken for code by mistake would let a tag through."""
-    text = re.sub(r"!\[([^\]]*)\]\([^)]*\)", r"\1", text)                                      # ![words](address)
-    text = re.sub(r"(?<!\[)\[(?![NP]\d+\])([^\]\[]+)\]\((?:[^)]*)\)", r"\1", text)          # [words](address)
-    text = re.sub(r"!+(?=\[)", "", text)                       # ![words][ref], or any other picture
-    return re.sub(r"(?<!\\)((?:\\\\)*)<(?=[A-Za-z/!?])", r"\1\\<", text)    # a backslash already there counts
+    text = re.sub(r"!\[([^\]]*)\]\([^)]*\)", r"\1", text)
+    text = re.sub(r"(?<!\[)\[(?![NP]\d+\])([^\]\[]+)\]\((?:[^)]*)\)", r"\1", text)
+    text = re.sub(r"!+(?=\[)", "", text)
+    return re.sub(r"(?<!\\)((?:\\\\)*)<(?=[A-Za-z/!?])", r"\1\\<", text)  # after an odd number of backslashes, "<" is escaped already
 
 
 def answer_markdown(question: str, got: dict[str, Any], day: str) -> str:
@@ -245,10 +237,6 @@ def answer_markdown(question: str, got: dict[str, Any], day: str) -> str:
     links = {s["ref"]: f"[[{s['link']}]]" for s in got["sources"]}
     body = re.sub(r"\[([NP]\d+)\]", lambda m: links.get(m.group(1), ""), _plain_markdown(got["answer"]))
     return f"**Question:** {_flat(question)}\n\n{body}\n\n*Answered by a model from my notes and highlights on {day}. Not my own words.*\n"
-
-
-# --------------------------------------------------------------------------
-# Questions made from a note
 
 
 def load(data: Path) -> dict[str, Any]:

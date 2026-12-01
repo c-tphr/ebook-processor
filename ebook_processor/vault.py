@@ -789,7 +789,7 @@ class Vault:
         with self.lock:
             self.refresh(force=True)
             project, note = self._project(project_id), self.get(note_id)
-            if note is project or note.source or note.kind == "project":
+            if note.source or note.kind == "project":
                 raise VaultError("A project gathers notes.")
             if any(self.resolve(k.target) is note for k in project.links):
                 return {**self.detail(project), "added": False}

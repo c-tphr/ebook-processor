@@ -29,8 +29,7 @@ RENAME = {"tt": "code", "strike": "s", "listing": "pre", "xmp": "pre", "dir": "u
 DROP = frozenset("""script style noscript template nav footer form button iframe object embed svg canvas video audio
 select input textarea dialog head title link meta base map area source track param applet frame frameset
 datalist""".split())
-ATTRS = {"a": ("href",), "img": ("src", "alt"), "td": ("colspan", "rowspan"), "th": ("colspan", "rowspan"),
-         "ol": ("start",)}
+NUMBERS = {"td": ("colspan", "rowspan"), "th": ("colspan", "rowspan"), "ol": ("start",)}  # kept when they are a number
 NOTE_ROLES = frozenset({"doc-noteref", "doc-footnote", "doc-endnote", "doc-endnotes"})
 EPUB_ROLES = {"noteref": "doc-noteref", "footnote": "doc-footnote", "endnote": "doc-endnote", "endnotes": "doc-endnotes",
               "rearnote": "doc-endnote", "rearnotes": "doc-endnotes", "footnotes": "doc-endnotes"}
@@ -193,7 +192,7 @@ def _walk(el: Any, base: str | None) -> None:
             if href and scheme in ("http", "https", "mailto", "#"):
                 kept["href"] = href
         else:
-            for name in ATTRS.get(tag, ()):
+            for name in NUMBERS.get(tag, ()):
                 value = (child.get(name) or "").strip()
                 if value.isdigit():
                     kept[name] = value

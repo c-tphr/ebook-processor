@@ -84,8 +84,6 @@ def pictures(root: Any, get: Callable[[str], bytes | None]) -> tuple[dict[str, b
     total = tries = 0
     began = time.monotonic()
     for image in list(root.iter("img")):
-        if image.getparent() is None:
-            continue
         address = image.get("src") or ""
         if address not in by_address:
             name = None

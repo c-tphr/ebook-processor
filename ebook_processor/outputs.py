@@ -110,14 +110,12 @@ def build_outputs(book: Book, original: bytes, state: dict[str, Any], out_dir: P
     """Write every output file and return the report. ``prepared`` is the build of the book for the e-reader when
     the caller has made it from this very state already (``try_build``). ``book`` is never changed: a finished
     run's parsed original is kept between edits (``runner._open_run``)."""
-    out_dir.mkdir(parents=True, exist_ok=True, mode=0o700)
     work = out_dir / "work"
     stem = stem_of(state["source"]["file"])
     files: dict[str, str | None] = {}
     notes: list[str] = list(book.warnings) + one_paragraph_warnings(book)  # what reading the book found
 
     draft_raw = draft_bytes(state)
-    work.mkdir(parents=True, exist_ok=True, mode=0o700)
     write_bytes(work / "draft.json", draft_raw)
     draft, issues, plan = check_draft(draft_raw, book)
     if issues:  # cannot happen after a completed run; a hand-edited state can do it
@@ -149,7 +147,7 @@ def build_outputs(book: Book, original: bytes, state: dict[str, Any], out_dir: P
             write_bytes(out_dir / name, prepared.data)
             files["prepared"] = name
             # The builder parsed both books already: the validator takes them, under their own names.
-            ours = dataclasses.replace(prepared.book, source_name=name) if prepared.book is not None else None
+            ours = dataclasses.replace(prepared.book, source_name=name)
             outcome = validate_bytes(original, state["source"]["file"], prepared.data, name, draft_raw, "draft.json",
                                      epubcheck=None if epubcheck else _no_epubcheck, created=now(),
                                      original_book=book if book.source_name == state["source"]["file"] else None,
@@ -160,7 +158,7 @@ def build_outputs(book: Book, original: bytes, state: dict[str, Any], out_dir: P
                               for c in checks)
             # The reader's outline of the book is made from the build itself, so that the app reads no EPUB for it.
             # Only where the app keeps one (a folder made with -o gets no new file).
-            if ours is not None and (out_dir / reading.OUTLINE_FILE).is_file():
+            if (out_dir / reading.OUTLINE_FILE).is_file():
                 try:
                     written = (out_dir / name).stat()
                     full = reading.reading_book_of(ours, name)
@@ -197,7 +195,7 @@ def build_outputs(book: Book, original: bytes, state: dict[str, Any], out_dir: P
         write_json(out_dir / pathway.FILE, made)
     else:
         (out_dir / pathway.FILE).unlink(missing_ok=True)
-    write_text(out_dir / f"{stem}.cards.tsv", exports.tsv_text(doc, cards), newline="")
+    write_text(out_dir / f"{stem}.cards.tsv", exports.tsv_text(doc, cards))
     files["tsv"] = f"{stem}.cards.tsv"
     try:
         exports.write_anki(doc, out_dir / f"{stem}.anki.apkg", cards)

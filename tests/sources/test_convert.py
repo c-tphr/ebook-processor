@@ -85,6 +85,12 @@ def test_characters_xml_refuses_are_dropped() -> None:
     assert cleaned("<p>a\x00b\x0bc￾</p>") == "<p>abc</p>"
 
 
+def test_a_character_xml_refuses_written_as_its_number_is_a_space() -> None:
+    """Text pasted from Word can hold a vertical tab as &#11;; the delete character, which XML allows, stays."""
+    out = cleaned("<div>one&#11;two<br><br>three&#x0C;four</div>loose&#X1F;words&#127;")
+    assert out == "<div><p>one two</p><p>three four</p></div><p>loose words\x7f</p>"
+
+
 def test_a_large_file_is_cleaned_in_good_time() -> None:
     import time
     html = "<div>" + "".join(f"<p class='x'>Paragraph {n} <span><b>with</b> words</span> in it.</p>" for n in range(60000)) + "</div>"

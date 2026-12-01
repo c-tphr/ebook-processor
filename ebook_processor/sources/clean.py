@@ -33,6 +33,11 @@ HEADINGS = ("h1", "h2", "h3", "h4", "h5", "h6")
 # What XML 1.0 does not allow in a document, and lone surrogates; and the delete character, which XML allows but
 # which stands for no letter.
 FORBIDDEN = re.compile("[\x00-\x08\x0b\x0c\x0e-\x1f\x7f￾￿\ud800-\udfff]")
+# Those that XML refuses, written as their numbers (&#11;, &#x0B;): the parser would bring them back, and the tree
+# then refuses them. Each becomes a space, as a vertical tab is one. 0 and the surrogates are left to the parser,
+# which gives U+FFFD for them, and the delete character, which XML allows.
+FORBIDDEN_REFERENCE = re.compile(r"&#(?:x0*(?:[1-8bcef]|1[0-9a-f]|fff[ef])(?![0-9a-f])"
+                                 r"|0*(?:[1-8]|1[124-9]|2[0-9]|3[01]|6553[45])(?![0-9]));?", re.I)
 XML_DECL = re.compile(r"^\s*<\?xml[^>]*\?>")
 HIDDEN_STYLE = re.compile(r"display\s*:\s*none|visibility\s*:\s*hidden", re.I)
 SPACE = re.compile(r"\s+")
@@ -46,7 +51,7 @@ def words(el: Any) -> int:
 def parse(html: str) -> Any:
     """The ``body`` of the document, or its root when it has none; a text the parser refuses gives an empty
     paragraph."""
-    html = FORBIDDEN.sub("", XML_DECL.sub("", html))
+    html = FORBIDDEN_REFERENCE.sub(" ", FORBIDDEN.sub("", XML_DECL.sub("", html)))
     try:
         root = lxml.html.document_fromstring(html)
     except (ET.ParserError, ET.XMLSyntaxError, ValueError):

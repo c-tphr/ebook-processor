@@ -1,6 +1,6 @@
 # Brief: the documentation clean-up
 
-Written on 2026-12-01 for one implementing agent. The last commit of this work deletes this file.
+Written on 2026-12-01. The owner approved four agents: three write the audit side by side (section 5.5), then one does all the rest. The last commit of this work deletes this file.
 
 ## 1. Why, and the rule
 
@@ -161,6 +161,27 @@ Be direct. The owner expects many such cases and wants each one named, with evid
 
 The prompts are read for the audit in the same way: a rule in a prompt that rests on an assumption or a decision gets an entry. They are not edited.
 
+### 5.5 Three agents write the audit
+
+The audit is written by three agents at the same time. Each owns a lot of files and writes one section file. A fourth agent later merges the three into `docs/AUDIT.md`, makes the ratings even, and builds the lists at the top.
+
+| Agent | Section file | Its lot | Area names for its ids |
+| --- | --- | --- | --- |
+| Pages | `docs/audit/pages.md` | `ebook_processor/web/static/` (not `editor.js`, which is built from `editor/`), `editor/`, `tests/browser/`, `tests/webapp.py` | `reader`, `app-page`, `notes-page`, `settings-page`, `forms-page`, `editor`, `browser-tests` |
+| Core | `docs/audit/core.md` | The runs and the model, the questions and study, the server, the engine, the prompts: `pipeline.py`, `llm.py`, `runner.py`, `running.py`, `prompts.py`, `assist.py`, `steer.py`, `pathway.py`, `forms.py`, `highlight_questions.py`, `editing.py`, `reading.py`, `srs.py`, `asking.py`, `process.py`, `usage.py`, `content.py`, `awake.py`, `settings.py`, `preferences.py`, `web/server.py`, `web/runs.py`, `web/questions.py`, `web/study.py`, `web/common.py`, `schema/`, `prep/`, `instructions/`, `tests/prep/`, and every test outside `tests/browser/` that the Library agent does not own | `runs`, `model`, `questions`, `study`, `server`, `engine`, `prompts`, `tests` |
+| Library | `docs/audit/library.md` | The notes folder, the library and its files, sources, the command line, install and update: `vault.py`, `notes.py`, `notetext.py`, `frontmatter.py`, `web/notes_folder.py`, `web/library.py`, `web/library_entry.py`, `store.py`, `conversions.py`, `bookfile.py`, `bookinfo.py`, `visible.py`, `exports.py`, `outputs.py`, `errors.py`, `sources/`, `cli.py`, `cli_library.py`, `cli_questions.py`, `client.py`, `run_editor.py`, `update.py`, `install.sh`, `install.ps1`, `pyproject.toml`, `.github/workflows/`, `tools/`, with `tests/sources/` and the tests whose subject is one of these modules (`test_vault*.py`, `test_notes.py`, `test_cli*.py`, `test_update.py`, `test_store.py`, `test_library_*.py`, `test_locks.py`, `test_private.py`, `test_bookfile.py`, `test_visible_and_web.py`, `test_added_before.py`, `test_too_large.py`, `test_command_lines.py`, `test_outline.py`). Also the two parts that belong to no file: the decisions with no comment, and the rejected ideas of `DEFERRED.md` | `notes`, `library`, `sources`, `cli`, `install`, `exports`, `ci`, `unanchored`, `rejected` |
+
+Rules for the three:
+
+- An id is `AU-<area>-<number>`, with the area names of your row only, so that no two agents give the same id.
+- Read every file of your lot, every comment and docstring in it. Do not sample. At the end of your section file, list the files you read, with the number of entries each gave.
+- A decision whose code lies in another agent's lot: write the entry for the part in your lot and name the other place. The fourth agent joins them.
+- Write only your section file. Change no other file of the repository: no code, no comment, no document. A small probe to test an assumption is welcome; keep its files in your scratchpad folder and run single tests only, never the whole suite, since three agents share one machine.
+- Give line numbers as they are now. The fourth agent brings them up to date after the comments are rewritten.
+- Commit your section file after each group of files, with a path-limited commit (`git commit docs/audit/<yours>.md -m ...`), so that the two other agents' work is not caught in yours. If git says the index is locked, wait a second and try again. Do not push: every push starts thirteen CI jobs, and the reviewer pushes.
+- The engine (`prep/`) is a port. Rate what this repository added to it (`prep/__init__.py` lists that); for the rest, an entry is wanted only where an assumption of the engine shapes code outside it.
+- Your hand-back: the numbers of section 11, point 2, for your lot; your ten worst cases by id with a line each; and what you could not finish.
+
 ## 6. Comments and docstrings
 
 After the audit entries are written (commit the audit first), rewrite every comment and docstring in the product code, the tests, the workflows, the install scripts, `pyproject.toml` and `tools/` so that it stands alone:
@@ -225,7 +246,7 @@ Show that each check can fail: break the thing on purpose once, see the failure,
 ## 9. The order of work, one commit each
 
 1. **The baseline.** Run the whole suite, ruff and ESLint, and note the result. Write the comparison script of section 6.
-2. **The audit.** `docs/AUDIT.md`, complete. Commit it in parts by area as you go, so that nothing is lost.
+2. **The audit.** Three agents write the section files of section 5.5. The fourth agent, who does every step from here on, merges them into `docs/AUDIT.md` (and removes `docs/audit/`), joins entries that two agents wrote for one decision, makes the ratings even across the three, and builds the lists at the top.
 3. **The comments.** The rewrite of section 6, with the comparison's report.
 4. **The new documents**, each written from the code: `docs/ARCHITECTURE.md`, `docs/MANUAL.md`, `README.md`, `AGENTS.md` and `CLAUDE.md`, `docs/ROADMAP.md`, `docs/OWNER-CHECKS.md`. Then the three kept reference documents, checked and cut.
 5. **The deletions.** Before deleting, write the list of cuts (below).
@@ -238,7 +259,7 @@ Two facts for `OWNER-CHECKS.md` that the record has not caught up with: `main` w
 
 ## 10. Rules
 
-- One agent. Do not start sub-agents: nothing here needs a model played.
+- Do not start sub-agents: nothing here needs a model played.
 - No change of behaviour anywhere. This work changes documents, comments, and adds one test.
 - Do not edit `ebook_processor/instructions/`, `tests/data/`, `LICENSE`, or anything in `eink-learner-aid`.
 - Push only to `claude/dreamy-allen-6un3tt`. No force-push, no `main`, no `beta`, no pull request.

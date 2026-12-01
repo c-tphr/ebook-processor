@@ -498,12 +498,14 @@ def merge_state(old: dict[str, Any] | None, new: dict[str, Any], order: list[int
             if mine and mine.get("at") == grade.get("at") and (pid, grade.get("at")) in overruled:
                 continue
             new["grades"][pid] = grade
+        shown = new.get("x_previewed", {})
         for pid, at in restarted.items():  # a grade, or a preview, from before the question was started over
-            if pid not in old.get("grades", {}) and str(new["grades"].get(pid, {}).get("at", "~")) <= at:
+            grade = new["grades"].get(pid)
+            if grade is not None and pid not in old.get("grades", {}) and str(grade.get("at")) <= at:
                 del new["grades"][pid]
                 new.get("x_cleared", {}).pop(pid, None)
-            if str(new.get("x_previewed", {}).get(pid, "~")) <= at:
-                new["x_previewed"].pop(pid, None)
+            if pid in shown and str(shown[pid]) <= at:
+                del shown[pid]
         if restarted:  # a page never sends it (clean_state): only the app starts a question over
             new["x_restarted"] = restarted
     new["x_attempts"] = trim_texts(new.get("x_attempts") or [])  # after the merge: an old tab brings no text back

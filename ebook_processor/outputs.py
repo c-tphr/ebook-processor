@@ -97,7 +97,7 @@ def pathway_document(state: dict[str, Any]) -> dict[str, Any] | None:
         return None
     return {"format": pathway.FORMAT, "version": pathway.VERSION, "mode": state["settings"].get("quick_checks", "none"),
             "questions": questions,
-            "quick_checks": [{"id": c["id"], "section": c["section"], "after": c["after"], "purpose": c.get("purpose", "attention"),
+            "quick_checks": [{"id": c["id"], "section": c["section"], "after": c["after"], "purpose": c["purpose"],
                            "prompt": c["prompt"], "answer": c["answer"], **qforms.members(c),
                            "supporting_paragraphs": c["supporting_paragraphs"],
                            "supports": [i for i in c["supports"] if i in practice],
@@ -169,7 +169,7 @@ def build_outputs(book: Book, original: bytes, state: dict[str, Any], out_dir: P
 
     # 2. visible checkpoints
     name = f"{stem}.checkpoints.epub"
-    visible, visible_notes = build_visible(book, draft, plan, state["settings"].get("title_suffix", " (checkpoints)"),
+    visible, visible_notes = build_visible(book, draft, plan, state["settings"]["title_suffix"],
                                            preview=bool(state["settings"].get("preview")))
     write_bytes(out_dir / name, visible)
     files["visible"] = name

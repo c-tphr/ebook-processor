@@ -128,7 +128,7 @@ def retitled_opf(book: Book, suffix: str) -> bytes | None:
 
 
 def build_visible(book: Book, draft: dict[str, Any], plan: list[PlannedSection],
-                  title_suffix: str = " (checkpoints)", preview: bool = False) -> tuple[bytes, list[str]]:
+                  title_suffix: str, preview: bool = False) -> tuple[bytes, list[str]]:
     """The EPUB with visible checkpoints, and notes about checkpoints that could not be placed exactly.
 
     With ``preview``, each section that has a checkpoint begins with a page listing its questions."""

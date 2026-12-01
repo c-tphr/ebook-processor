@@ -254,6 +254,12 @@ def test_html_file() -> None:
     assert "Gannet Rock." in html and "[The light]" in html and made.pictures == {"kept": 0, "missing": 0, "web": 1}  # not asked for
 
 
+def test_a_long_page_is_cut_at_every_chapter_in_a_box_of_its_own() -> None:
+    letters = "".join(f"<section><h2>Letter {n}</h2><p>{FILL * 30}</p></section>" for n in range(1, 251))
+    made = sources.convert("letters.html", f"<html><body><h1>Letters</h1>{letters}</body></html>".encode())
+    assert [sd.title for sd in made.book.spine] == [f"Letter {n}" for n in range(1, 251)]
+
+
 def test_html_declared_encoding() -> None:
     raw = f"<html><head><meta charset='iso-8859-1'><title>Café</title></head><body><p>{FILL * 40} naïve</p></body></html>".encode("latin-1")
     made = sources.convert("c.htm", raw)

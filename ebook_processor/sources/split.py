@@ -19,15 +19,12 @@ def level(root: Any) -> str | None:
 def _raise(root: Any, name: str) -> bool:
     """Bring every heading of this level up to the top of the body, by opening the boxes around it. False when
     one stands where it cannot be a chapter's heading (in a list, a quotation, a table)."""
-    for _ in range(200):
-        deep = [h for h in root.iter(name) if h.getparent() is not root]
-        if not deep:
-            return True
-        parent = deep[0].getparent()
-        if parent.tag != "div" or C.is_note(parent):
-            return False
-        parent.drop_tag()
-    return False
+    for heading in list(root.iter(name)):
+        while (parent := heading.getparent()) is not root:
+            if parent.tag != "div" or C.is_note(parent):
+                return False
+            parent.drop_tag()
+    return True
 
 
 def split(root: Any, title: str, how: str) -> list[Doc]:

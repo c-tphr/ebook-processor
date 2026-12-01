@@ -7,7 +7,7 @@
       .trash/                                    deleted notes, which can be put back
 
 The files are the truth. The app keeps an index of them in memory and reads a file again when its modification
-time changes, so an edit made in another program is seen. Nothing is written outside the folder.
+time or size changes, so an edit made in another program is seen. Nothing is written outside the folder.
 
 A note's file starts with its properties (YAML between two ``---`` lines), then its text:
 
@@ -67,7 +67,7 @@ class VaultError(UserError, ValueError):
 
 
 class Missing(VaultError):
-    """There is no such note."""
+    pass
 
 
 class Conflict(VaultError):
@@ -85,10 +85,6 @@ def _nfc(text: str) -> str:
 def key(title: str) -> str:
     """What two titles share when a file system, or a link, cannot tell them apart."""
     return _nfc(title).casefold()
-
-
-# --------------------------------------------------------------------------
-# Titles and file names
 
 
 def title_problem(title: str) -> str | None:
@@ -122,7 +118,8 @@ def clean_title(raw: Any) -> str:
 
 
 def safe_title(text: str, fallback: str = "Untitled", limit: int = TITLE_MAX) -> str:
-    """A title made from any text, for the names the app chooses itself. Never fails."""
+    """A title made from any text, for the names the app chooses itself: what ``clean_title`` refuses is
+    replaced or left out here."""
     out = "".join(" " if c in FORBIDDEN or ord(c) < 32 or ord(c) == 127 else c for c in _nfc(text))
     out = " ".join(out.split())[:limit].encode("utf-8")[:TITLE_BYTES].decode("utf-8", "ignore").strip(" .")
     if not out or title_problem(out):
@@ -141,9 +138,6 @@ def inbox_name(body: str, when: _dt.datetime | None = None) -> str:
     return (when.strftime("%Y-%m-%d %H%M") + " " + tail).strip()
 
 
-# --------------------------------------------------------------------------
-# A note's text: its words, its sections, its outline. (What a link, a heading and a block id look like: notetext.py.)
-
 WORD_RE = re.compile(r"[^\W\d_]{3,}")
 # Words too common to say that two texts are about the same thing.
 COMMON = frozenset("""the and for that this with from have has had not but are was were you your our their his her its they them
@@ -154,7 +148,6 @@ got make made like well even still yet now new old way thing things source note 
 
 
 def terms(text: str) -> frozenset[str]:
-    """The words of a text that can tell what it is about."""
     return frozenset(w for w in (m.group(0).casefold() for m in WORD_RE.finditer(text)) if w not in COMMON)
 
 
@@ -293,7 +286,7 @@ def _plain_text(text: str) -> str:
 
 
 def read_text(text: str, path: str, stamp: tuple[int, int]) -> Note:
-    """One file's text as a note. ``id`` is settled by the folder, which knows the other notes."""
+    """``id`` is left to the folder, which knows the other notes."""
     text = text.lstrip("\ufeff").replace("\r\n", "\n").replace("\r", "\n")
     front, body = split(text)
     props = parse_props(front) if front is not None else []
@@ -305,7 +298,7 @@ def read_text(text: str, path: str, stamp: tuple[int, int]) -> Note:
     masked = mask_code(body)
     lines, plain = masked.split("\n"), body.split("\n")
     note.tags = clean_tags(clean_tags(prop(props, "tags")) + [m.group(1) for m in TAG_RE.finditer(masked)])
-    # paragraphs: runs of lines with no empty line between them
+    # a paragraph ends at an empty line or a heading
     heading, para, pending, before = "", [], [], ""
 
     def close() -> None:
@@ -315,7 +308,7 @@ def read_text(text: str, path: str, stamp: tuple[int, int]) -> Note:
         quote = all(line.lstrip().startswith(">") for line in para)
         words = "\n".join(_unquoted(line) for line in para).strip()
         para = []
-        if words.startswith("[!"):  # a callout: the app's own notice at the top of a book's file
+        if words.startswith("[!"):  # every callout is left out: the app's notice at the top of a book's file is one
             return
         for line in words.split("\n")[:-1]:  # an item of a list can carry a block id of its own
             inner = BLOCK_RE.search(line)
@@ -374,10 +367,6 @@ def read_text(text: str, path: str, stamp: tuple[int, int]) -> Note:
     return note
 
 
-# --------------------------------------------------------------------------
-# The folder
-
-
 class Vault:
     def __init__(self, root: Path):
         self.root = Path(root).expanduser()
@@ -391,14 +380,11 @@ class Vault:
         self._df: dict[str, int] | None = None  # in how many notes and passages each word is
         self._looked = 0.0
 
-    # ---- files
-
     @property
     def exists(self) -> bool:
         return self.root.is_dir()
 
     def ensure(self) -> None:
-        """Make the folder and the two sub-folders the app uses. Nothing is changed when they are there."""
         try:
             for folder in (self.root, self.root / BOOKS, self.root / INBOX):
                 folder.mkdir(parents=True, exist_ok=True)
@@ -441,8 +427,8 @@ class Vault:
         yield from walk(str(self.root), "")
 
     def _write(self, path: Path, text: str) -> None:
-        """Through a temporary file beside it (``store.write_bytes``), on the disk before it takes its place. A
-        folder made for it gets the usual mode, not the library's 0700: other programs keep files here too."""
+        """A folder made for the note gets the usual mode, not the library's 0700: other programs keep files here
+        too."""
         path.parent.mkdir(parents=True, exist_ok=True)
         try:
             write_bytes(path, text.encode("utf-8"), sync=True)
@@ -453,7 +439,8 @@ class Vault:
         try:
             target.parent.mkdir(parents=True, exist_ok=True)
             if source.name.casefold() == target.name.casefold() and source.parent == target.parent:
-                middle = source.parent / f".{secrets.token_hex(6)}.tmp"  # a change of letter case only: in two steps
+                # letter case only: where case is ignored both names are one file, and a rename to itself does nothing
+                middle = source.parent / f".{secrets.token_hex(6)}.tmp"
                 os.replace(source, middle)
                 source = middle
             os.replace(source, target)
@@ -464,8 +451,6 @@ class Vault:
     def _stamp(path: Path) -> tuple[int, int]:
         st = path.stat()
         return st.st_mtime_ns, st.st_size
-
-    # ---- the index
 
     def refresh(self, force: bool = False) -> None:
         """Read the files that are new or changed, and forget those that are gone. At most once a second."""
@@ -499,8 +484,8 @@ class Vault:
         self.by_id, self.by_name, self._back, self._df, self._join = {}, {}, None, None, None
         said = {path: prop(note.props, "id") for path, note in self.notes.items()}
         own = {path: i for path, i in said.items() if isinstance(i, str) and ID_RE.match(i)}
-        owner = {i: path for path, i in own.items() if before.get(i) == path}  # first the file each id was known by
-        for path in sorted(own, key=lambda p: (self.notes[p].stamp[0], p)):  # then the older file
+        owner = {i: path for path, i in own.items() if before.get(i) == path}
+        for path in sorted(own, key=lambda p: (self.notes[p].stamp[0], p)):
             owner.setdefault(own[path], path)
         for path in sorted(self.notes):
             note = self.notes[path]
@@ -640,8 +625,6 @@ class Vault:
             return {"notes": [{**self.brief(n), "shares": shared, "link": self.link_to(n)}
                               for _, n, shared in notes[:limit]], "passages": rows}
 
-    # ---- what the pages show
-
     def link_to(self, note: Note) -> str:
         """The words that link to a note: its title, or its path when two notes share the title."""
         return note.title if len(self.by_name.get(key(note.title), [])) == 1 else note.path[:-3]
@@ -669,8 +652,6 @@ class Vault:
         if full:
             out["body"] = body.strip("\n")[:8000]
         return out
-
-    # ---- seeing the whole, and coming back to what was left
 
     def _joined(self) -> dict[str, set[str]]:
         """For each note, the notes it is joined to by a link in either direction, by path. Kept until a note
@@ -735,8 +716,6 @@ class Vault:
             return {"unlinked": [self.brief(n) for n in sorted(alone, key=lambda n: n.modified, reverse=True)],
                     "old": [self.brief(n) for n in old], "old_days": old_days,
                     "today": [{**self.brief(n), "why": "unlinked" if n in alone else "old"} for n in order[:pick]]}
-
-    # ---- projects
 
     def _project(self, project_id: str) -> Note:
         note = self.get(project_id)
@@ -888,8 +867,6 @@ class Vault:
             if note is None:
                 return {"link": "", "headings": [], "blocks": []}
             return {"link": self.link_to(note), "headings": note.headings, "blocks": [{"id": b, "text": t[:160]} for b, t in note.blocks.items()]}
-
-    # ---- writing
 
     def taken(self, title: str, but: Note | None = None) -> Note | None:
         return next((n for n in self.by_name.get(key(title), []) if n is not but), None)
@@ -1108,8 +1085,6 @@ class Vault:
             last = m.end()
         return "".join(out) + text[last:]
 
-    # ---- the trash
-
     def delete(self, note_id: str) -> dict[str, Any]:
         """Move a note's file to the trash folder, from which it can be put back."""
         with self.lock:
@@ -1163,8 +1138,6 @@ class Vault:
             self._reread(target)
             return self.detail(self.notes[target])
 
-    # ---- books (see bookfile.py)
-
     def book(self, book_id: str) -> Note | None:
         self.refresh()
         with self.lock:
@@ -1195,8 +1168,6 @@ class Vault:
                 self._write(path, text)
                 self._reread(rel)
             return self.notes[rel]
-
-    # ---- search
 
     def search(self, query: str = "", kind: str | None = None, tag: str | None = None, book: str | None = None,
                limit: int = 60) -> dict[str, Any]:
@@ -1246,7 +1217,7 @@ def _snippet(text: str, words: list[str], width: int) -> str:
     if len(flat) <= width:
         return flat
     fold = flat.casefold()
-    at = next((i for i in (fold.find(w) for w in words) if i >= 0), 0)  # the first word asked for that is there
+    at = next((i for i in (fold.find(w) for w in words) if i >= 0), 0)
     start = max(0, at - width // 3)
     if start:
         space = flat.find(" ", start)

@@ -128,7 +128,7 @@ def comments(path) -> str:
 def sources():
     for path in sorted(REPO.rglob("*")):
         rel = path.relative_to(REPO).as_posix()
-        if (path.suffix in CODE and path.is_file() and not rel.startswith(("tests/data/", ".git/", "tools/lint/node_modules/",
+        if (path.suffix in CODE and path.is_file() and not rel.startswith(("tests/data/", ".git/", ".claude/", "tools/lint/node_modules/",
                                                                             "editor/node_modules/"))
                 and path.name != "editor.js" and "__pycache__" not in path.parts and rel != "tests/test_docs.py"):
             yield rel, path

@@ -1,7 +1,8 @@
 # Third-party code in the note editor
 
-`ebook_processor/web/static/editor.js` is built from `editor/src/index.js` and contains the packages below.
-All of them are under the MIT licence; each licence text follows. Versions are those of `package-lock.json`.
+For anyone who ships the note editor. `ebook_processor/web/static/editor.js` is built from `editor/src/index.js`
+and contains the packages below, except `crelt`, which the build leaves out. All of them are under the MIT licence;
+each licence text follows. Versions are those of `package-lock.json`.
 
 ## @codemirror/autocomplete 6.20.4, @codemirror/commands 6.11.1, @codemirror/lang-markdown 6.5.2, @codemirror/language 6.13.1, @codemirror/state 6.7.6, @codemirror/view 6.43.15
 

@@ -7,12 +7,13 @@ firmware that does not know about forms sees instead. The code is `ebook_process
 
 ## The rule
 
-The file is still format `rsvp-checkpoints`, version 1. Every prompt still has `id`, `prompt` and `answer`, within
-the limits the firmware has today (300 and 600 characters, plain text). Nothing a version 1 firmware reads has
-changed.
+The file is format `rsvp-checkpoints`, version 1. Every prompt has `id`, `prompt` and `answer`, within the
+firmware's limits (300 and 600 characters, plain text; `ebook_processor/prep/limits.py`). Nothing a version 1
+firmware reads is different for these questions.
 
-A prompt whose question is **not open** has one more member, `x_form`. Version 1 ignores members it does not know,
-so today's firmware shows such a question as an open one: it shows `prompt`, the reader recalls an answer, it shows
+A prompt whose question is **not open** has one more member, `x_form`. A version 1 reader must ignore members it
+does not know (`ebook_processor/prep/schema/checkpoints.schema.json`), so a firmware that follows this rule shows
+such a question as an open one: it shows `prompt`, the reader recalls an answer, it shows
 `answer`, and the reader grades themselves. `prompt` and `answer` are written so that this works:
 
 | Form | `prompt` holds | `answer` holds |
@@ -21,7 +22,7 @@ so today's firmware shows such a question as an open one: it shows `prompt`, the
 | true or false | `True or false: ` and the statement | `True.` or `False.`, then the explanation |
 | fill in the blank | the statement, with `____` (four underscores) where the missing words go | the missing words, then the explanation |
 
-A prompt without `x_form` is an open question, as it always was.
+A prompt without `x_form` is an open question.
 
 ## `x_form`
 

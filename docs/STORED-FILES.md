@@ -1,15 +1,15 @@
 # The files the tool keeps
 
-This is the list of every file the tool writes and reads again, who writes it, and its version. A library of today is kept as test data in `tests/data/library/` (made by `tests/data/make_library.py`), and `tests/test_library_of_today.py` opens it with the tool as it is now.
+For an implementer. This is the list of every file the tool writes and reads again, who writes it, and its version. A library of today is kept as test data in `tests/data/library/` (made by `tests/data/make_library.py`), and `tests/test_library_of_today.py` opens it with the tool as it is now.
 
 ## The rules
 
-The owner decided these on 29 November 2026 (the answer to Q1 in `docs/proposals/ANSWERS.md`):
+The owner decided these:
 
 1. A newer version of the tool reads every library of today, or converts it.
 2. A change of a stored shape comes with a one-time conversion of the existing files, and a test that converts the kept library in `tests/data/library/`.
 3. An older version of the tool that meets files written by a newer one is not guarded. Nothing is done for it.
-4. A file of the reader's work that cannot be used is copied aside before anything is written over it, and the book's page says so (part C, package C1 of `docs/implementation/`).
+4. A file of the reader's work that cannot be used is copied aside before anything is written over it, and the book's page says so.
 5. No change may leave an existing library unreadable, or lose a reader's place, answers, grades, cards, highlights or notes.
 
 Every file below is written whole: to a temporary file in the same folder, which is then moved into place (`store.write_bytes`). A file that is cut short is therefore the old file or the new one, never half of each. A temporary file (`.tmp-...`) that a stop left behind is removed at the next start of the app once it is a day old.

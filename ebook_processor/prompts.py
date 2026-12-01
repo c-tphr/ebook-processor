@@ -193,8 +193,8 @@ def drafter_forms(settings: Settings) -> str:
     return "\n".join(parts) + "\n\n"
 
 
-def _form_values(forms: tuple[str, ...]) -> str:
-    return ", ".join(f'`"{f}"`' for f in forms)
+def _form_members(forms: tuple[str, ...]) -> str:
+    return "`form` (" + ", ".join(f'`"{f}"`' for f in forms) + "), `correct_choice`, `wrong_choices`, `truth`, `blank` and `also_accept`"
 
 
 def drafter_reply(settings: Settings) -> str:
@@ -202,8 +202,8 @@ def drafter_reply(settings: Settings) -> str:
     if settings.open_only:
         return ""
     return (("Each question in `prompts` has" if _split(settings) else "Each question has") + " these members besides the "
-            "three in the example: `form` (" + _form_values(tuple(settings.forms)) + "), `correct_choice`, `wrong_choices`, `truth`, "
-            f"`blank` and `also_accept`. Fill in those of the question's form and leave the others empty: {_EMPTY_MEMBERS}.\n\n")
+            "three in the example: " + _form_members(tuple(settings.forms)) + ". Fill in those of the question's form and "
+            f"leave the others empty: {_EMPTY_MEMBERS}.\n\n")
 
 
 def checker_forms(settings: Settings) -> str:
@@ -247,9 +247,8 @@ def highlight_forms(settings: Settings, of: str = "highlight") -> tuple[str, str
              + (": a why or a how stays an open question." if "open" in settings.forms else ".")
              + " When the reader asks for a form in `THE READER ASKS OF THIS QUESTION` and it is allowed, use it. When "
                "`ALREADY ASKED` shows a question of one form, another form is a good way to ask from a different side.", ""]
-    reply = ("\nThe object also has `form` (" + ", ".join(f'`"{f}"`' for f in settings.forms) + "), `correct_choice`, "
-             "`wrong_choices`, `truth`, `blank` and `also_accept`. Fill in those of the question's form and leave the others "
-             f"empty: {_EMPTY_MEMBERS}.\n")
+    reply = (f"\nThe object also has {_form_members(settings.forms)}. Fill in those of the question's form and leave the "
+             f"others empty: {_EMPTY_MEMBERS}.\n")
     return "\n".join(rules) + "\n", reply
 
 
@@ -327,8 +326,7 @@ def drafter_pathway_reply(settings: Settings) -> str:
     elif quick_checks == ("open",):
         form = ""
     else:
-        form = (", and `form` (" + _form_values(quick_checks) + "), `correct_choice`, `wrong_choices`, `truth`, `blank` and "
-                f"`also_accept`: fill in those of its form and leave the others empty ({_EMPTY_MEMBERS})")
+        form = f", and {_form_members(quick_checks)}: fill in those of its form and leave the others empty ({_EMPTY_MEMBERS})"
     return ("In this book every range also has `checks`: a section's quick checks (section 12), in reading "
             "order, possibly none; always empty for an excluded range. Each has `prompt`, `answer`, "
             "`supporting_paragraphs`, `after_paragraph` and `supports`"

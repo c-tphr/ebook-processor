@@ -9,6 +9,8 @@ import zipfile
 from typing import Any
 from xml.etree import ElementTree
 
+from . import SourceError
+
 # Word's built-in styles that mammoth does not know by itself.
 STYLES = """
 p[style-name='Title'] => h1.docx-title:fresh
@@ -35,10 +37,6 @@ MAX_TEXT_BYTES = 32 * 1024 * 1024       # word/document.xml, unpacked
 MAX_UNPACKED_BYTES = 300 * 1024 * 1024  # the whole file, unpacked: pictures are most of a large one
 
 
-class NotWord(ValueError):
-    pass
-
-
 def facts(data: bytes) -> dict[str, Any]:
     """What the file's own properties say of it."""
     out: dict[str, Any] = {}
@@ -59,21 +57,21 @@ def read(data: bytes) -> tuple[str, dict[str, Any], int]:
     """The file as HTML (its pictures written into it); what is known of it; how many kinds of formatting were
     not recognised."""
     if data.startswith(OLD_WORD):
-        raise NotWord("This is a Word file of the old kind (.doc). Open it in Word and save it as .docx.")
+        raise SourceError("This is a Word file of the old kind (.doc). Open it in Word and save it as .docx.")
     try:  # what the file says it unpacks to, before the library unpacks it: the text of a long book is a few megabytes
         with zipfile.ZipFile(io.BytesIO(data)) as z:
             sizes = {i.filename: i.file_size for i in z.infolist()}
     except (zipfile.BadZipFile, OSError) as exc:
-        raise NotWord("This file cannot be read as a Word file.") from exc
+        raise SourceError("This file cannot be read as a Word file.") from exc
     if sizes.get("word/document.xml", 0) > MAX_TEXT_BYTES or sum(sizes.values()) > MAX_UNPACKED_BYTES:
-        raise NotWord("This Word file unpacks to more than the app reads: "
-                      f"{MAX_TEXT_BYTES // (1024 * 1024)} MB of text, {MAX_UNPACKED_BYTES // (1024 * 1024)} MB in all.")
+        raise SourceError("This Word file unpacks to more than the app reads: "
+                          f"{MAX_TEXT_BYTES // (1024 * 1024)} MB of text, {MAX_UNPACKED_BYTES // (1024 * 1024)} MB in all.")
     import mammoth
 
     try:
         result = mammoth.convert_to_html(io.BytesIO(data), style_map=STYLES, external_file_access=False)  # never this computer's files
     except Exception as exc:  # noqa: BLE001 - whatever the library raises on a file that is no Word file
-        raise NotWord("This file cannot be read as a Word file.") from exc
+        raise SourceError("This file cannot be read as a Word file.") from exc
     unknown = sum(1 for m in result.messages if "nrecognised" in m.message)
     known = facts(data)
     # A title page's author and date lines say who and when; they are no paragraphs of the text.

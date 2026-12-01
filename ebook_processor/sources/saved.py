@@ -11,9 +11,7 @@ import email.policy
 import re
 from typing import Any
 
-
-class NotSaved(ValueError):
-    pass
+from . import SourceError
 
 
 def read(data: bytes) -> tuple[bytes, str | None, str | None, dict[str, bytes]]:
@@ -21,7 +19,7 @@ def read(data: bytes) -> tuple[bytes, str | None, str | None, dict[str, bytes]]:
     try:
         message = email.message_from_bytes(data, policy=email.policy.compat32)
     except Exception as exc:  # noqa: BLE001
-        raise NotSaved("This file cannot be read as a saved page.") from exc
+        raise SourceError("This file cannot be read as a saved page.") from exc
     page: bytes | None = None
     charset: str | None = None
     address = (message.get("Snapshot-Content-Location") or "").strip() or None
@@ -43,7 +41,7 @@ def read(data: bytes) -> tuple[bytes, str | None, str | None, dict[str, bytes]]:
         if cid:
             parts["cid:" + cid] = body
     if page is None:
-        raise NotSaved("This file holds no page. Save the page again as \"Webpage, Single File\".")
+        raise SourceError("This file holds no page. Save the page again as \"Webpage, Single File\".")
     if address and not address.startswith(("http://", "https://")):
         address = None
     inner = _framed(page, parts)

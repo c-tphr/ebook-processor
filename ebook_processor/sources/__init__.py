@@ -209,20 +209,14 @@ def convert(name: str, data: bytes, *, url: str | None = None, folder: Path | No
     signs: dict[str, Any] = {}
     if kind == "docx":
         from . import from_docx
-        try:
-            html, facts, unknown = from_docx.read(data)
-        except from_docx.NotWord as exc:
-            raise SourceError(str(exc)) from exc
+        html, facts, unknown = from_docx.read(data)
         if unknown:
             warnings.append("Some formatting of the Word file was not recognised and was kept as plain paragraphs.")
     else:
         page = data
         if kind == "saved":
             from . import saved
-            try:
-                page, charset, address_saved, parts = saved.read(data)
-            except saved.NotSaved as exc:
-                raise SourceError(str(exc)) from exc
+            page, charset, address_saved, parts = saved.read(data)
             url = url or address_saved
         if kind in ("html", "saved"):
             charset = charset or chars.declared_in_html(page)

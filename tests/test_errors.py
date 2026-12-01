@@ -26,8 +26,6 @@ INTERNAL = {
     "_Halted": "a signal inside one model call",
     "Unusable": "a reply of the model that is asked again",
     "FetchError": "never leaves sources/: it becomes a SourceError",
-    "NotSaved": "never leaves sources/",
-    "NotWord": "never leaves sources/",
     "UsageError": "the engine's own command line: a usage error, exit 2",
     "XmlError": "the engine's own: it becomes an EpubError",
     "ZipFormatError": "the engine's own: it becomes an EpubError",

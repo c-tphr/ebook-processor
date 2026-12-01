@@ -87,13 +87,9 @@ def warnings_of(language: str | None, sample: str) -> list[str]:
 def book_warnings(book: Any) -> list[str]:
     """``warnings_of`` for a ``prep.epub.Book``: its metadata, and the first 20,000 characters of its text."""
     sample, size = [], 0
-    for sd in book.spine:
-        for block in sd.blocks:
-            text = " ".join(block.words)
-            sample.append(text)
-            size += len(text)
-            if size > 20000:
-                break
+    for text in (" ".join(block.words) for sd in book.spine for block in sd.blocks):
+        sample.append(text)
+        size += len(text)
         if size > 20000:
             break
     return warnings_of(book.language, " ".join(sample))

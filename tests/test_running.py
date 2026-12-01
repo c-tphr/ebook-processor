@@ -447,7 +447,7 @@ def test_stop_is_seen_at_once_while_a_name_lookup_hangs(monkeypatch):
     assert hanging.wait(5)
     cancel.set()
     started = time.monotonic()
-    assert halt() == "cancel" and time.monotonic() - started < 2
+    assert isinstance(halt(), llm.BackendCancelled) and time.monotonic() - started < 2
     assert not link.lost() and time.monotonic() - started < 2   # the last answer, at once
 
 

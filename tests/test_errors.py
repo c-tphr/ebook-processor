@@ -23,7 +23,6 @@ from tests.scripted import Script
 # Exceptions of the tool that are not meant for the user, and why
 INTERNAL = {
     "Cancelled": "a signal: the run was stopped, and saves itself",
-    "_Halted": "a signal inside one model call",
     "Unusable": "a reply of the model that is asked again",
     "FetchError": "never leaves sources/: it becomes a SourceError",
     "NotSaved": "never leaves sources/",

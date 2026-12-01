@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import json
 import os
+import subprocess
 import sys
 import threading
 import time
@@ -18,7 +19,7 @@ import pytest
 
 from ebook_processor import llm, prompts
 from ebook_processor.llm import (BackendCancelled, BackendError, Backends, ClaudeCodeBackend, CodexBackend, Connection,
-                                 ScriptedBackend, _Halted, _transient, _with_retries, run_process)
+                                 ScriptedBackend, _transient, _with_retries, run_process)
 from ebook_processor.pipeline import Cancelled
 from ebook_processor.web import runs
 from ebook_processor.runner import default_backend, run_book
@@ -213,17 +214,16 @@ def helper(work: Callable[[], None]) -> Callable[[], None]:
 
 def test_a_running_program_is_given_up_with_everything_it_started(tmp_path):
     exe, pids = hanging(tmp_path)
-    reasons = iter([None, None, "cancel"])
+    reasons = iter([None, None, BackendCancelled("the run was stopped")])
     started = time.monotonic()
-    with pytest.raises(_Halted) as halted:
+    with pytest.raises(BackendCancelled):
         run_process([exe], "input", str(tmp_path), 60, lambda: next(reasons))
-    assert halted.value.reason == "cancel" and time.monotonic() - started < 6
+    assert time.monotonic() - started < 6
     program, child = wait_for(pids)
     assert gone(program) and gone(child)  # the child too: it would keep the pipes open
-    with pytest.raises(_Halted) as halted:  # the time limit works the same way
+    with pytest.raises(subprocess.TimeoutExpired):  # the time limit works the same way
         pids.unlink()
         run_process([exe], "input", str(tmp_path), 0.6)
-    assert halted.value.reason == "timeout"
 
 
 def test_stop_gives_up_a_call_that_hangs(tmp_path):

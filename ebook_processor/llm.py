@@ -239,14 +239,6 @@ def _pause(seconds: float, cancel: threading.Event | None, sleep: Callable[[floa
         raise BackendCancelled("the run was stopped")
 
 
-class _Halted(Exception):
-    """A running program was given up: ``reason`` is cancel, network or timeout."""
-
-    def __init__(self, reason: str):
-        super().__init__(reason)
-        self.reason = reason
-
-
 def _end_tree(proc: subprocess.Popen[str]) -> None:
     """End a program and everything it started. Tools installed as scripts start the real program as a child,
     which would otherwise go on, and keep the pipes we read open."""
@@ -271,17 +263,14 @@ def run_short(cmd: list[str], timeout: float, input: str = "", cwd: str | None =
     """A short call of a tool (its version, its models), like ``subprocess.run`` with a time limit. At the limit
     the whole of it is ended, also what a script (npm's ``.cmd`` on Windows) started, and
     ``subprocess.TimeoutExpired`` is raised: ``subprocess.run`` would wait for such a grandchild."""
-    try:
-        return run_process(cmd, input, cwd or os.getcwd(), timeout)
-    except _Halted:
-        raise subprocess.TimeoutExpired(cmd, timeout) from None
+    return run_process(cmd, input, cwd or os.getcwd(), timeout)
 
 
 def run_process(cmd: list[str], prompt: str, cwd: str, timeout: float,
-                halt: Callable[[], str | None] | None = None) -> subprocess.CompletedProcess[str]:
+                halt: Callable[[], Exception | None] | None = None) -> subprocess.CompletedProcess[str]:
     """Run a program to its end with ``prompt`` as its input, like ``subprocess.run``, but so that it can be
-    given up: ``halt`` is asked twice a second, and a reason from it (or the time limit) ends the program and
-    everything it started, with ``_Halted``."""
+    given up: ``halt`` is asked twice a second. An error from it, or ``subprocess.TimeoutExpired`` at the time
+    limit, is raised once the program and everything it started have been ended."""
     if os.name == "nt":
         group: dict[str, Any] = {"creationflags": subprocess.CREATE_NEW_PROCESS_GROUP}
     elif sys.version_info >= (3, 11):
@@ -299,22 +288,22 @@ def run_process(cmd: list[str], prompt: str, cwd: str, timeout: float,
                 return subprocess.CompletedProcess(cmd, proc.returncode, out, err)
             except subprocess.TimeoutExpired:
                 data = None  # communicate takes the input on its first call only
-                reason = halt() if halt is not None else None
-                if reason is None and time.monotonic() > deadline:
-                    reason = "timeout"
-                if reason:
-                    raise _Halted(reason) from None
+                stop = halt() if halt is not None else None
+                if stop is not None:
+                    raise stop from None
+                if time.monotonic() > deadline:
+                    raise subprocess.TimeoutExpired(cmd, timeout) from None
     finally:
         if proc.poll() is None:
             _end_tree(proc)
 
 
-def _halter(cancel: threading.Event | None, link: Connection | None) -> Callable[[], str | None]:
-    def halt() -> str | None:
+def _halter(cancel: threading.Event | None, link: Connection | None) -> Callable[[], BackendError | None]:
+    def halt() -> BackendError | None:
         if cancel is not None and cancel.is_set():
-            return "cancel"
+            return BackendCancelled("the run was stopped")
         if link is not None and link.lost():
-            return "network"
+            return _transient(f"the connection to {link.name} was lost")
         return None
     return halt
 
@@ -410,11 +399,7 @@ class _Tool:
             return run_process(cmd, prompt, cwd, self.timeout, _halter(self.cancel, self.link))
         except FileNotFoundError as exc:
             raise BackendUnavailable(f"{name} was not found ('{self.executable}' is not on PATH)") from exc
-        except _Halted as halted:
-            if halted.reason == "cancel":
-                raise BackendCancelled("the run was stopped") from None
-            if halted.reason == "network":  # _halter says so only with a link
-                raise _transient(f"the connection to {self.link.name} was lost") from None
+        except subprocess.TimeoutExpired:
             raise _transient(f"no answer within {int(self.timeout)} seconds") from None
 
 

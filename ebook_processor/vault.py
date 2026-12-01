@@ -921,9 +921,9 @@ class Vault:
             n += 1
             candidate = f"{name[:TITLE_MAX - 4]} {n}"
 
-    def _new_id(self, prefix: str = "n") -> str:
+    def _new_id(self) -> str:
         while True:
-            made = prefix + secrets.token_hex(4)
+            made = "n" + secrets.token_hex(4)
             if made not in self.by_id:
                 return made
 

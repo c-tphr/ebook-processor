@@ -10,6 +10,7 @@ import json
 import os
 import shutil
 import stat
+import threading
 import sys
 
 import pytest
@@ -159,6 +160,11 @@ def test_every_file_of_the_library_is_made_the_owners_only_at_the_first_start(li
         os.chmod(path, 0o755 if path.is_dir() else 0o644)
     settings = json.loads((books / "reader-settings.json").read_text(encoding="utf-8"))
     make_web_app(data=books, today=LATER, model=None)
+    # The start also fills in each entry's fingerprint from a thread, which writes job.json through a temporary
+    # file: a walk of the folder at that moment meets a file that is gone before it is looked at.
+    for thread in threading.enumerate():
+        if thread.name == "fingerprints":
+            thread.join(30)
     assert {str(p) for p in books.rglob("*") if p.is_file() and stat.S_IMODE(p.stat().st_mode) != 0o600} == set()
     kept = {k: v for k, v in conversions.renamed(settings)[0].items() if k != "promote_kind"}   # a name that is a setting no more
     assert json.loads((books / "reader-settings.json").read_text(encoding="utf-8")) == {**kept, "private": 2}

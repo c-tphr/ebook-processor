@@ -89,10 +89,9 @@ def _quoted(said: Any, *texts: str) -> str:
 def connection_material(vault: Vault, note: Note) -> dict[str, Any]:
     """What is sent for "Find connections": every other note by title and first line, the likeliest in full, and
     the likeliest passages. Each has a reference (N1, P1) by which the model names it."""
-    linked = {vault.resolve(k.target).id for k in note.links if k.target and vault.resolve(k.target) is not None}
-    linked |= {o.id for o, _ in vault.backlinks(note)}
-    cited = {f"{vault.resolve(k.target).id}#{k.anchor[1:]}" for k in note.links
-             if k.target and k.anchor.startswith("^") and vault.resolve(k.target) is not None}
+    to = [(k, vault.resolve(k.target)) for k in note.links]
+    linked = {n.id for _, n in to if n is not None} | {o.id for o, _ in vault.backlinks(note)}
+    cited = {f"{n.id}#{k.anchor[1:]}" for k, n in to if n is not None and k.anchor.startswith("^")}
     related = vault.related(note.title + "\n" + note.body, note.tags, {note.id} | cited, limit=max(FULL, PASSAGES))
     likely = [vault.by_id[r["id"]] for r in related["notes"] if r["id"] in vault.by_id][:FULL]
     others = sorted((n for n in vault.notes.values() if not n.source and n is not note and n.body.strip()), key=lambda n: n.modified, reverse=True)

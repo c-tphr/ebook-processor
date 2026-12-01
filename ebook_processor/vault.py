@@ -592,7 +592,7 @@ class Vault:
             back: dict[str, list[tuple[Note, Link]]] = {}
             for other in self.notes.values():
                 for link in other.links:
-                    to = self.resolve(link.target) if link.target else None
+                    to = self.resolve(link.target)
                     if to is not None and to is not other:
                         back.setdefault(to.path, []).append((other, link))
             self._back = back
@@ -702,7 +702,7 @@ class Vault:
         joined: dict[str, set[str]] = {path: set() for path in self.notes}
         for note in self.notes.values():
             for link in note.links:
-                to = self.resolve(link.target) if link.target else None
+                to = self.resolve(link.target)
                 if to is not None and to is not note:
                     joined[note.path].add(to.path)
                     joined[to.path].add(note.path)
@@ -801,7 +801,7 @@ class Vault:
             project, note = self._project(project_id), self.get(note_id)
             if note is project or note.source or note.kind == "project":
                 raise VaultError("A project gathers notes.")
-            if any(k.target and self.resolve(k.target) is note for k in project.links):
+            if any(self.resolve(k.target) is note for k in project.links):
                 return {**self.detail(project), "added": False}
             body = add_under(project.body, GATHERED, f"- [[{self.link_to(note)}]]")
             self._write(self._inside(project.path), compose(project.props, body))
@@ -813,7 +813,7 @@ class Vault:
         def shown(m: re.Match[str]) -> str:
             if m.group(4):
                 return m.group(4).strip()
-            to = self.resolve(m.group(2)) if m.group(2).strip() else None
+            to = self.resolve(m.group(2))
             name = (prop(to.props, "title") if to is not None and to.source else None) or (to.title if to is not None else m.group(2).strip())
             part = (m.group(3) or "").strip()
             return str(name) if not part or part.startswith("^") else f"{name}, {part}" if name else part
@@ -831,7 +831,7 @@ class Vault:
                 parent = n + 1 < len(items) and items[n + 1]["depth"] > item["depth"]
                 marks = "#" * min(6, item["depth"] + 2)
                 m = LINK_RE.fullmatch(item["text"])
-                to = self.resolve(m.group(2)) if m and m.group(2).strip() else None
+                to = self.resolve(m.group(2)) if m else None
                 if to is not None and to.source and (m.group(3) or "").startswith("^"):
                     words = to.blocks.get(m.group(3)[1:])
                     if words:
@@ -1098,7 +1098,7 @@ class Vault:
             if taken is not None or (key(rel) != key(note.path) and (self.root / rel).exists()):
                 raise VaultError(f"There is already a note called {taken.title if taken else title}.")
             linking = [other for other in self.notes.values()
-                       if any(k.target and self.resolve(k.target) is note for k in other.links)]
+                       if any(self.resolve(k.target) is note for k in other.links)]
             texts = {other.path: self._relinked(other, note, title if not folder else rel[:-3]) for other in linking}
             self._move(self._inside(note.path), self._inside(rel))
             old_path = note.path
@@ -1120,7 +1120,7 @@ class Vault:
         masked = mask_code(text)
 
         def swap(m: re.Match[str]) -> str:
-            if not m.group(2).strip() or self.resolve(m.group(2)) is not note:
+            if self.resolve(m.group(2)) is not note:
                 return text[m.start():m.end()]
             anchor = "#" + m.group(3) if m.group(3) is not None else ""
             shown = "|" + m.group(4) if m.group(4) is not None else ""

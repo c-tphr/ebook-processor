@@ -31,7 +31,7 @@ from typing import Any
 from . import forms as qforms
 from . import highlight_questions as hq
 from . import prompts
-from .asking import Unusable, ask_with_retry, with_form
+from .asking import Unusable, ask_with_retry
 from .llm import Backend, Completion
 from .store import load_json, now
 from .prep.checkpoints import ANSWER_MAX_CHARS, PROMPT_MAX_CHARS
@@ -345,7 +345,6 @@ def check(backend: Backend, vault: Vault, note: Note, q: dict[str, Any], setting
               "properties": {**{p: {"type": "boolean"} for p in points}, "problem": {"type": "string"}}}
     message = "\n".join(["THE NOTE", f"Title: {_name(note)}", "", plain_note(vault, note)[:8000], "", "THE QUESTION", asked, "",
                          "ITS REFERENCE ANSWER", reference, "", *qforms.model_lines(q), "", "Judge the question. Reply with the JSON object only."])
-    settings = with_form(settings, q)
     done = backend.complete(role="check", system=_instructions("note_check.md", one_right=one_right), prompt=message, schema=schema,
                             model=settings.checker_model or settings.model)
     data = done.data if isinstance(done.data, dict) else {}

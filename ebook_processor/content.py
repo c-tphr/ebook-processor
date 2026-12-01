@@ -120,9 +120,8 @@ def passage_text(block: Block) -> str:
     return nonprose_text(block) or block.placeholder
 
 
-def clipped(block: Block, words: int = 60) -> str:
-    """One line of context: the block's reference and its first words."""
+def clipped(block: Block) -> str:
+    """One line of context: the block's reference and its first 60 words."""
     if block.placeholder is not None:
         return f"[{block.ref}] {block.placeholder}"
-    shown = block.words[:words]
-    return f"[{block.ref}] {' '.join(shown)}{' ...' if len(block.words) > words else ''}"
+    return f"[{block.ref}] {' '.join(block.words[:60])}{' ...' if len(block.words) > 60 else ''}"

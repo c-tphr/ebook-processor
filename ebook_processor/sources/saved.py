@@ -18,7 +18,7 @@ def read(data: bytes) -> tuple[bytes, str | None, str | None, dict[str, bytes]]:
     """The page's HTML, the encoding it is in, the address it was saved from, and its other parts by address."""
     try:
         message = email.message_from_bytes(data, policy=email.policy.compat32)
-    except Exception as exc:  # noqa: BLE001
+    except Exception as exc:  # noqa: BLE001 - whatever the email parser raises on a message it cannot read
         raise SourceError("This file cannot be read as a saved page.") from exc
     page: bytes | None = None
     charset: str | None = None

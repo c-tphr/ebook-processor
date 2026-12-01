@@ -23,7 +23,7 @@ def decoded(data: bytes, declared: str | None = None) -> tuple[str, str | None]:
             pass
     from charset_normalizer import from_bytes
     found = from_bytes(data)
-    best = found.best()  # the detector's answer: Windows-1252 for every guess garbles Czech and Turkish text
+    best = found.best()  # always taking Windows-1252 instead would garble Czech and Turkish text
     western = next((m for m in found if m.encoding == "cp1252"), None)
     if best is not None and western is not None and best.encoding != "cp1252":
         # Windows-1252 still wins when the two readings differ in a few letters only (a French "é" here and

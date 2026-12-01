@@ -178,7 +178,7 @@ PAGES = {
 
 
 class Site(http.server.BaseHTTPRequestHandler):
-    def do_GET(self) -> None:  # noqa: N802
+    def do_GET(self) -> None:  # noqa: N802 - the name http.server calls
         if self.path == "/light.png":
             self.send_response(200)
             self.send_header("Content-Type", "image/png")
@@ -204,7 +204,7 @@ class Web(Site):
 
     asked: list[str] = []
 
-    def do_GET(self) -> None:  # noqa: N802
+    def do_GET(self) -> None:  # noqa: N802 - the name http.server calls
         path = self.path.split("?")[0]
         Web.asked.append(path)
         if path in PAGES:

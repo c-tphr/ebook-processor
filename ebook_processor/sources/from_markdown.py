@@ -26,7 +26,7 @@ class _Wiki(InlineProcessor):
 
 
 class _Notes(Extension):
-    def extendMarkdown(self, md: markdown.Markdown) -> None:  # noqa: N802
+    def extendMarkdown(self, md: markdown.Markdown) -> None:  # noqa: N802 - the library's name
         md.inlinePatterns.register(_Wiki(notetext.LINK_RE.pattern, md), "wiki", 175)  # a link as the notes folder reads it
 
 

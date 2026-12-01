@@ -28,7 +28,7 @@ SAVE_IT = "Save the page in your browser (in Chrome or Edge: Save as, \"Webpage,
 TRACKING = re.compile(r"^(utm_\w+|fbclid|gclid|mc_cid|mc_eid|igshid|ref_src)$", re.I)
 TYPES = ("book", "article")
 MIN_WORDS = 150
-MAX_BYTES = 50 * 1024 * 1024  # of any file, its pictures included: a whole library in one file is not a piece to read
+MAX_BYTES = 50 * 1024 * 1024  # of the file given, pictures inside it included: a whole library is not a piece to read
 BOOK_WORDS, BOOK_CHAPTERS = 20000, 3
 
 

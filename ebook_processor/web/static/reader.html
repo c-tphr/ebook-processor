@@ -987,7 +987,7 @@ function drawCp() {
     cpAsk = QForms.ask(p, (given) => {
       cp.given = given;
       const at = cp.givenAt = stamp(), grade = given.correct ? "correct" : "incorrect";
-      S.x_attempts.push({ id: p.id, at, grade, text: given.text, where: "read" });
+      S.x_attempts.push({ id: p.id, at, grade, text: given.text });
       if (!S.grades[p.id]) S.grades[p.id] = { first: grade, at };
       save(); drawCp();
     }, cp.order);
@@ -1035,7 +1035,7 @@ function drawCp() {
   else (stage.querySelector(".cp textarea") || stage.querySelector("#cp-next") || stage.querySelector(".cp button.primary"))?.focus();
   function advance(grade) {
     const at = stamp();
-    S.x_attempts.push({ id: p.id, at, grade, text: cp.text, where: "read" });
+    S.x_attempts.push({ id: p.id, at, grade, text: cp.text });
     if (grade !== "skipped" && !S.grades[p.id]) S.grades[p.id] = { first: grade, at };
     if (grade === "incorrect") { cp.missed = true; save(); return drawCp(); }
     next();

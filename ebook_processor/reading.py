@@ -385,7 +385,6 @@ def clean_state(raw: Any, sha256: str, known: set[str], checks: set[str] | None 
         if _good_attempt(a) and a["id"] in known:
             state["x_attempts"].append({"id": a["id"], "at": a["at"][:32], "grade": a["grade"],
                                         "text": str(a.get("text") or "")[:4000],
-                                        "where": a.get("where") if a.get("where") in ("read", "review") else "read",
                                         # a typed answer the app judged wrong and the reader counted as right
                                         **({"overruled": True} if a.get("overruled") is True else {}),
                                         **({"trimmed": True} if a.get("trimmed") is True else {})})

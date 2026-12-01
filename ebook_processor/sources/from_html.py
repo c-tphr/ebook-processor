@@ -9,6 +9,7 @@ from typing import Any
 import lxml.html
 
 from . import clean as C
+from . import pack
 
 SPACE = re.compile(r"\s+")
 NEEDS_SCRIPT = re.compile(r"(enable|requires?|turn on|activate)\s+javascript|javascript (is )?(required|disabled|needed)", re.I)
@@ -89,22 +90,16 @@ def lift(html: str) -> tuple[str, dict[str, bytes]]:
     under those addresses."""
     if "data:image/" not in html:
         return html, {}
-    import base64
-    import binascii
-    import urllib.parse
-
     tree = C.parse(html).getroottree().getroot()
     held: dict[str, bytes] = {}
     for image in tree.iter("img"):
         src = (image.get("src") or "").strip()
         if not src.startswith("data:image/"):
             continue
-        head, _, body = src.partition(",")
-        try:
-            data = base64.b64decode(body, validate=False) if ";base64" in head else urllib.parse.unquote_to_bytes(body)
-        except (binascii.Error, ValueError):
+        data = pack.data_bytes(src)
+        if data is None:
             continue
-        kind = head[len("data:image/"):].split(";")[0].split("+")[0].lower() or "png"
+        kind = src.partition(",")[0][len("data:image/"):].split(";")[0].split("+")[0].lower() or "png"
         address = f"https://written-into-the-page.invalid/{len(held) + 1}.{ {'jpeg': 'jpg'}.get(kind, kind) }"
         held[address] = data
         image.set("src", address)

@@ -6,11 +6,14 @@ content. A run that was stopped is carried on from the same file made again.
 
 from __future__ import annotations
 
+import base64
+import binascii
 import hashlib
 import io
 import re
 import struct
 import time
+import urllib.parse
 import uuid
 import zipfile
 from dataclasses import dataclass
@@ -42,6 +45,15 @@ def picture_type(data: bytes) -> str | None:
     if data[:4] == b"RIFF" and data[8:12] == b"WEBP":
         return "webp"
     return None
+
+
+def data_bytes(address: str) -> bytes | None:
+    """The bytes a ``data:`` address holds, or None when they cannot be read."""
+    head, _, body = address.partition(",")
+    try:
+        return base64.b64decode(body, validate=False) if ";base64" in head else urllib.parse.unquote_to_bytes(body)
+    except (binascii.Error, ValueError):
+        return None
 
 
 def _is_dot(data: bytes, kind: str) -> bool:

@@ -6,8 +6,6 @@ and from there on the app sees an ordinary book. Nothing outside this package re
 
 from __future__ import annotations
 
-import base64
-import binascii
 import functools
 import hashlib
 import re
@@ -147,11 +145,7 @@ def _getter(folder: Path | None, web: bool, parts: dict[str, bytes], skipped: se
         if address in parts:
             return parts[address]
         if address.startswith("data:"):
-            head, _, body = address.partition(",")
-            try:
-                return base64.b64decode(body, validate=False) if ";base64" in head else urllib.parse.unquote_to_bytes(body)
-            except (binascii.Error, ValueError):
-                return None
+            return pack.data_bytes(address)
         scheme = urllib.parse.urlsplit(address).scheme.lower()
         if scheme in ("http", "https"):
             if not web:

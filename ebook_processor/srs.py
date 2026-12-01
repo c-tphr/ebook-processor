@@ -1,28 +1,11 @@
-"""Spaced repetition for the questions of the books you have read, after Mochi's default (non-FSRS) scheduler.
+"""Practice: the schedule of a card, the cards of one book, and the line of cards across books.
 
-What Mochi's documentation, changelog and developer establish, and this module follows:
+The schedule is the one docs/MANUAL.md describes under Practice; its numbers are settings (``DEFAULTS``,
+``LIMITS``). Three rules the manual does not spell out: remembering an overdue card multiplies the longer of its
+interval and the days it waited; an answer to a learned card before it is due (a checkpoint read again) is logged
+and moves nothing; a due date moves by up to ``FUZZ_SHARE`` of the interval, either way.
 
-- A review has two answers, **Remembered** and **Forgot**. Remembered multiplies the card's interval by one
-  fixed multiplier; Forgot multiplies it by another, smaller one. The interval is not reset.
-- A forgotten card goes to the **re-review** queue, shown after the due cards. Remembered there keeps the
-  shortened interval; Forgot there drops the interval to 1 day.
-- A **new** card joins the schedule when it is first remembered, and is due for its first review the same day.
-  Forgot leaves it new and sends it to the back.
-- Remembering an overdue card counts the time actually waited, not only the scheduled interval.
-- Due dates are varied slightly (on by default; can be switched off).
-- There is an optional longest interval and an optional limit on new cards per day; neither is on by default.
-  There is no limit on reviews per day.
-- Due cards are shown most overdue first, cards due the same day in random order.
-
-What Mochi does not publish, so the values here are this tool's and all are settings: the Remembered multiplier
-(1.8 here), the Forgot multiplier (0.5, the default two Mochi users report), the interval a card starts with
-(1 day), how much due dates are varied (about 5% of the interval), and the exact formula for overdue cards
-(here: the longer of the interval and the days actually waited, times the multiplier). Meeting a card before it
-is due moves nothing, which Mochi does not document either way.
-
-How cards come to exist here: a question becomes a card when you meet it at its checkpoint in the reader, and
-your answer there is the card's first answer. Correct: it joins the schedule. Incorrect or skipped: it stays new.
-Questions of sections you have not read are never shown.
+A card is made when the reader meets its question at the checkpoint, and that answer is its first (``take_in``).
 
 One file per book, ``srs.json`` beside ``reading.json``:
 
@@ -31,8 +14,7 @@ One file per book, ``srs.json`` beside ``reading.json``:
                             "again": false, "reviews": [{"at": "...", "remembered": true, "kind": "review",
                                                          "interval": 3.24, "due": "2026-12-04"}]}}}
 
-A card written by the first version of this file has no ``last``. Its next review then counts no days waited, so
-an overdue card gets no credit for its wait that one time; after it, ``last`` is there.
+A card may lack ``last`` (``load`` fills None); its next review then counts no days waited.
 """
 
 from __future__ import annotations
@@ -48,9 +30,9 @@ from .store import keep_aside, load_json, trim_typed
 
 FILE = "srs.json"
 VERSION = 1
-RESET_INTERVAL = 1.0  # days, after a second miss in re-review (Mochi's changelog, v1.14.7)
+RESET_INTERVAL = 1.0  # days: a card forgotten in re-review, and the shortest interval after a miss
 FUZZ_SHARE = 0.05  # of the interval, either way
-HARD_CAP = 3650.0  # days; a guard, not a setting
+HARD_CAP = 3650.0  # days: the longest interval also when none is set, so that a due date stays a date
 DEFAULTS: dict[str, Any] = {
     "remember_multiplier": 1.8,
     "forget_multiplier": 0.5,
@@ -142,14 +124,14 @@ def answer(card: dict[str, Any], remembered: bool, today: _dt.date, settings: di
     first = settings["first_interval"]
     longest = min(HARD_CAP, settings["max_interval"] or HARD_CAP)
     if card["state"] == "new":
-        if remembered:  # the card joins the schedule, due for its first review the same day
+        if remembered:
             due = day(today) if settings["same_day_first_review"] else due_date(today, first)
             card.update(state="learned", interval=first, due=due, last=day(today), again=False)
         _log(card, at, remembered, "new" if kind == "review" else kind, text)  # Forgot: it stays new
         return card
     if card["again"]:  # re-review of a card forgotten earlier
         if remembered:
-            card.update(again=False, due=due_date(today, card["interval"], settings, rng), last=day(today))  # varied too
+            card.update(again=False, due=due_date(today, card["interval"], settings, rng), last=day(today))
         else:  # forgotten twice: down to one day
             card.update(interval=RESET_INTERVAL, due=day(today), last=day(today))
         _log(card, at, remembered, "rereview" if kind == "review" else kind, text)
@@ -184,15 +166,11 @@ def preview(card: dict[str, Any], today: _dt.date, settings: dict[str, Any]) -> 
     return out
 
 
-# --------------------------------------------------------------------------
-# One book's cards
-
-
 def load(folder: Path) -> dict[str, Any]:
-    """One deck's cards. A member that a card of an older version lacks is filled as a new card has it, without a
-    word. A card that is not a card is dropped and reviews that are not reviews are left out, so that one bad entry
-    leaves Practice working; then the file is kept aside first (``store.keep_aside``). A file without ``taken`` is
-    of an older version too, which ``_taken`` converts."""
+    """One deck's cards. A member that a card lacks takes the value a new card has, and the file is not kept aside
+    for it. A card that is not a card is dropped and reviews that are not reviews are left out, so that one bad entry
+    leaves Practice working; then the file is kept aside first (``store.keep_aside``). A file without ``taken``
+    holds a count instead, which ``_taken`` converts."""
     store = load_json(folder / FILE, VERSION, lambda: {"version": VERSION, "taken": {}, "cards": {}},
                       lambda d: isinstance(d.get("cards"), dict))
     cards, damaged = {}, False
@@ -207,7 +185,7 @@ def load(folder: Path) -> dict[str, Any]:
             whole["reviews"], damaged = [r for r in whole["reviews"] if isinstance(r, dict)], True
         cards[pid] = whole
     if "taken" in store and not isinstance(store["taken"], dict):
-        del store["taken"]  # as in a file of before: what was taken in is worked out again
+        del store["taken"]  # worked out again by ``_taken``, as for a file that holds a count
         damaged = True
     if damaged:
         keep_aside(folder / FILE)
@@ -218,9 +196,10 @@ def load(folder: Path) -> dict[str, Any]:
 def _taken(store: dict[str, Any], reading_state: dict[str, Any] | None) -> dict[str, str]:
     """Which answers of ``reading.json`` the cards have taken in, by question and time.
 
-    An older file holds a count instead, ``seen``: the first so many answers were taken in. Such a count is wrong
+    A file without ``taken`` holds a count, ``seen``: the first so many answers were taken in. Such a count is wrong
     when the list of answers became shorter (a question left the book, or a second page of the book saved an older
-    list): the answers given after that count as taken in and never were. They are found here, once: an answer that was graded, whose question has no card and was not started over."""
+    list): the answers given after that count as taken in and never were. They are found here, once: an answer that
+    was graded, whose question has no card and was not started over."""
     if isinstance(store.get("taken"), dict):
         return store["taken"]
     state = reading_state or {}
@@ -374,22 +353,18 @@ def queue(store: dict[str, Any], today: _dt.date, order: dict[str, int], new_lef
     return groups["due"] + groups["again"] + groups["new"] + groups["first"] + groups["later"]
 
 
-# --------------------------------------------------------------------------
-# The line of Practice: what each deck gives, and the line across decks
-
-
 def deck_line(store: dict[str, Any], today: _dt.date, order: dict[str, int]) -> dict[str, Any]:
     """What one deck gives Practice today, as plain data: its counts (``counts``), how many new cards it showed
     today (``new_done``) and its cards by kind, each as ``(due, key, pid)``: ``key`` orders cards within a kind
     (a shuffle for due cards and same-day first reviews, the time of the last answer for the others).
-    ``order`` is the place of each question the deck's book still has; the cards of other questions are left out."""
+    ``order`` is the place of each question the deck's book still has; the cards of other questions are left out.
+    ``last`` holds each card's last answer in Practice (not at a checkpoint): its time, and whether it was a miss."""
     kinds: dict[str, list[tuple[str, str, str]]] = {"due": [], "new": [], "again": [], "first": [], "later": []}
     for pid in queue(store, today, order, None):
         card = store["cards"][pid]
         kind = kind_of(card, today)
         key = shuffle_key(pid, today) if kind in ("due", "first") else card["reviews"][-1]["at"] if card["reviews"] else ""
         kinds[kind].append((card["due"] or "", key, pid))
-    # each card's last answer in Practice (not at a checkpoint): its time, and whether it was a miss
     last = {}
     for pid, card in store["cards"].items():
         mine = [r for r in card["reviews"] if r.get("kind") != "checkpoint"] if pid in order else []

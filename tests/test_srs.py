@@ -590,8 +590,8 @@ FIRST_VERSION_CARD = {"state": "learned", "interval": 3.0, "due": "2026-12-04", 
 
 
 def test_a_card_of_the_first_version_is_read_without_a_word(make_web_app):
-    """A card of the first version has no "last", as the module's docstring says. It is no damaged card: the file is
-    not copied aside, and the book's page does not say its cards cannot be read."""
+    """A card without "last", which the module's docstring allows, is no damaged card: the file is not copied aside,
+    and the book's page does not say its cards cannot be read."""
     app = make_web_app(model=None)
     jid = app.import_fixture()
     folder = app.data / jid

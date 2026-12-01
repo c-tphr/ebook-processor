@@ -21,8 +21,8 @@ A note's file starts with its properties (YAML between two ``---`` lines), then 
     ---
     Prices carry information that no single person holds.
 
-The properties are read and written without a YAML library (``frontmatter.py``), for a small subset: one value, a
-list in brackets, or a list of ``- item`` lines. A property the app does not understand is kept exactly as it was.
+The properties are read and written by ``frontmatter.py``, which keeps a property it does not understand exactly
+as it was.
 
 ``id`` never changes; the title can. Links are ``[[Title]]``, ``[[Title|shown]]``, ``[[Title#Heading]]`` and
 ``[[Title#^block]]``, found by file name in any letter case, as Obsidian finds them.
@@ -427,8 +427,8 @@ class Vault:
 
     def _listed(self) -> Iterator[tuple[str, tuple[int, int]]]:
         """Every note of the folder with its stamp: (path below the folder, (time, size)), in the order of the
-        names. One listing of each folder gives both; a ``Path`` made and asked for each file took five times as
-        long, and the folder is listed on every save and every look."""
+        names. One listing of each folder gives both; a ``Path`` made and asked for each file takes about seven
+        times as long at 5,000 notes, and the folder is listed on every save and every look."""
         def walk(folder: str, prefix: str) -> Iterator[tuple[str, tuple[int, int]]]:
             try:
                 with os.scandir(folder) as found:
@@ -440,7 +440,7 @@ class Vault:
                 if entry.name.startswith("."):
                     continue
                 try:
-                    if entry.is_dir(follow_symlinks=False):  # a link to a folder is not followed, as before
+                    if entry.is_dir(follow_symlinks=False):  # a link to a folder could lead out of it, or into a loop
                         later.append(entry)
                     elif entry.name.lower().endswith(".md") and not entry.is_dir():
                         at = entry.stat()

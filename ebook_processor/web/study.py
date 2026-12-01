@@ -288,8 +288,8 @@ class Study:
         """The paragraphs that support a question's answer, when the book was processed here. Each paragraph is
         a list of runs ``{"t": text, "h": highlighted?}``, so that what the reader highlighted shows here too.
         ``kept``: the book's ``notes.json``, when the caller has read it already. The words come from the text
-        each paragraph is stored with, so the book is read only where that text does not fit the paragraph, and
-        once for a question from a highlight that does not keep its paragraphs yet."""
+        each paragraph is stored with, so the book is read only once, for a question from a highlight that does not
+        keep its paragraphs yet."""
         store = notes.load(self.folder(job_id)) if kept is None else kept
         mine = next((q for q in hq.questions(store) if q["id"] == pid), None)
         if mine is not None:  # made from a highlight: the paragraphs the highlight lies in
@@ -303,7 +303,6 @@ class Study:
                 return []
             refs = next((q["passage"] for q in doc.get("questions", []) if q["id"] == pid), [])
         book = self.book(job_id)
-        words: dict[str, list[str]] | None = None
         out = []
         for entry in refs:
             place = book.blocks.get(entry["ref"])  # None for a picture, a table or a listing
@@ -312,10 +311,6 @@ class Study:
                 out.append([{"t": entry["text"], "h": False}])
                 continue
             mine_words = entry["text"].split(" ") if entry["text"] else []  # a paragraph's text is its words joined
-            if len(mine_words) != place[2] - place[1]:  # not the paragraph's words after all: the book's own
-                if words is None:
-                    words = {b.ref: b.words for sd in book.book.spine for b in sd.blocks}
-                mine_words = words.get(entry["ref"]) or []
             lit = [False] * len(mine_words)
             for start, end in marks:
                 for i in range(max(0, start - place[1]), min(len(lit), end - place[1])):

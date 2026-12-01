@@ -114,9 +114,6 @@ def test_an_answer_comes_from_the_notes_and_names_its_sources(folder):
 def test_a_question_is_made_from_a_note_and_checked_against_it(folder, tmp_path):
     made = folder.create("A duty is kept by rule", "The keeper lights the lamp whatever the weather. A rule removes the daily decision, as [[Decide once|deciding once]] does. ^b1\n\nSource: [[The Almanac#^h3f9a]]\n")
     note = folder.get(made["id"])
-    replies = iter([{"question": "According to the note, why?", "answer": "Because."},     # refers to the note: sent back once
-                    {"question": "Why does a fixed rule make a daily duty easier to keep?", "answer": "It removes the decision that would otherwise be made each day."}])
-    backend(lambda prompt: next(replies))
     wording = assist.propose(backend(lambda prompt: {"question": "Why does a fixed rule make a daily duty easier to keep?",
                                                      "answer": "It removes the decision that would otherwise be made each day."}),
                              folder, note, ["An earlier question?"], SETTINGS, "Ask why.")
@@ -219,7 +216,6 @@ def test_an_answer_kept_as_a_note_holds_no_working_tag_or_picture(answer):
 def test_code_in_an_answer_kept_as_a_note_is_made_safe_as_its_text_is():
     """Code is not told apart from text: a part taken for code by mistake would let a tag through. The backslash
     shows inside code."""
-    import re
     code = "Write `List<String>`, and:\n\n```html\n<img src=\"x.png\">\n```"
     kept = assist.answer_markdown("Why?", {"answer": code + "\n\nBut <b>this</b> [N1].",
                                            "sources": [{"ref": "N1", "link": "Loops"}]}, "2026-11-19")
@@ -229,7 +225,6 @@ def test_code_in_an_answer_kept_as_a_note_is_made_safe_as_its_text_is():
 
 def test_the_instructions_for_a_note_s_question_hold_a_whole_example_with_every_form():
     import json
-    import re
     text = assist.system(from_options(forms="open,choice,truefalse,cloze"))
     example = re.search(r"`(\{.*?\})`", text.split("Reply with the JSON object only:", 1)[1]).group(1)
     assert json.loads(example.replace("...", "x")) == {"question": "x", "answer": "x"}

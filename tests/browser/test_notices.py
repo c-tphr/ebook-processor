@@ -145,12 +145,16 @@ def test_a_page_left_while_a_highlights_answer_is_on_the_way_draws_nothing_wrong
     reader.open("2:0", "scroll")
     highlight(reader, 2, 7)
     halves(monkeypatch, book, "/notes/highlight", 1.5)
+    told: list[str] = []
+    page.on("console", lambda message: told.append(message.text))
     with page.expect_response("**/api/jobs/*/notes/highlight"):          # its headers are in, half of its body
         page.evaluate(SELECT, [12, 17])
         page.locator(".tip button", has_text="Highlight").click()
     page.goto(f"{book.url}/#/notebook/{book.id}")
     expect(page.locator(".nb .quote")).to_have_count(2)                  # the app kept it; the page fixture: no script error
     assert len(book.notes()["highlights"]) == 2
+    cut = [line for line in told if line.startswith("ebook-processor: an unreadable answer to ")]
+    assert all("page being left: yes" in line for line in cut), cut      # WebKit and Firefox write it; Chromium says nothing
 
 
 def test_a_highlight_made_in_a_test_is_drawn_before_the_test_goes_on(reader: Reader, book: App, monkeypatch):

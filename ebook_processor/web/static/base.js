@@ -32,8 +32,11 @@ window.App = (() => {
     for (const kid of kids.flat(Infinity)) if (kid != null && kid !== false) el.append(kid.nodeType ? kid : document.createTextNode(String(kid)));
     return el;
   }
-  let leaving = false;                  // the page is being left: what it asked for may be cut off
-  addEventListener("pagehide", () => { leaving = true; });
+  // The page is being left: what it asked for may be cut off. WebKit and Firefox cut an answer off after
+  // "beforeunload" and before "pagehide". A page still here after two seconds was not left (a download, say).
+  let leaving = false, stay = null;
+  addEventListener("beforeunload", () => { leaving = true; clearTimeout(stay); stay = setTimeout(() => { leaving = false; }, 2000); });
+  addEventListener("pagehide", () => { leaving = true; clearTimeout(stay); });
   addEventListener("pageshow", () => { leaving = false; });
   async function api(path, options = {}) {
     const headers = { "X-Ebook-Processor": "1", ...(options.headers || {}) };

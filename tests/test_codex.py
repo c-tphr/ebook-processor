@@ -2,7 +2,7 @@
 with one and checks with the other.
 
 No test calls Codex. ``fake_codex`` writes a stand-in program that answers as the real one does: the version, the
-login status, the model catalogue, and for ``exec`` a stream of JSON events plus the file with the last message.
+login status, the models of its app server, and for ``exec`` a stream of JSON events plus the file with the last message.
 """
 
 from __future__ import annotations
@@ -25,13 +25,14 @@ from tests.paths import FIXTURE
 from tests.programs import make_program
 from tests.scripted import Script
 
-CATALOGUE = {"models": [
-    {"slug": "gpt-old", "display_name": "GPT Old", "description": "Legacy.", "visibility": "list", "priority": 9,
-     "supported_reasoning_levels": [{"effort": "low"}, {"effort": "high"}]},
-    {"slug": "gpt-6.1-sol", "display_name": "GPT-6.1-Sol", "description": "Workhorse.", "visibility": "list", "priority": 1,
-     "supported_reasoning_levels": [{"effort": "low"}, {"effort": "high"}, {"effort": "ultra"}]},
-    {"slug": "internal-review", "display_name": "Hidden", "visibility": "hide", "priority": 2},
-    {"display_name": "no slug: skipped"}]}
+def _model(name: str, shown: str, about: str, *efforts: str) -> dict:
+    return {"id": name, "model": name, "displayName": shown, "description": about,
+            "supportedReasoningEfforts": [{"reasoningEffort": e} for e in efforts]}
+
+
+# the pages of models the stand-in's app server gives, unless a test names others
+MODELS = [[_model("gpt-6.1-sol", "GPT-6.1-Sol", "Workhorse.", "low", "high", "ultra"), _model("gpt-old", "GPT Old", "Legacy.", "low", "high"),
+           {"id": "internal-review", "model": "internal-review", "hidden": True}, {"displayName": "no name: skipped"}]]
 
 FAKE = r'''import json, os, sys
 here = os.path.dirname(os.path.abspath(__file__))
@@ -41,10 +42,6 @@ if args == ["--version"]:
     print("codex-cli 9.9.9"); sys.exit(0)
 if args == ["login", "status"]:
     print("Logged in using ChatGPT" if plan["logged_in"] else "Not logged in", file=sys.stderr); sys.exit(0 if plan["logged_in"] else 1)
-if args[:2] == ["debug", "models"]:
-    if plan["catalogue"] is None:
-        print("error: unrecognized subcommand 'models'", file=sys.stderr); sys.exit(2)
-    print(json.dumps(plan["catalogue"])); sys.exit(0)
 if args == ["app-server"]:              # one JSON message per line, as Codex's own apps speak to it
     if plan["app_server"] is None:
         print("error: unrecognized subcommand 'app-server'", file=sys.stderr); sys.exit(2)
@@ -84,15 +81,14 @@ say({"type": "turn.completed", "usage": {"input_tokens": 1200, "cached_input_tok
 '''
 
 
-def fake_codex(tmp_path: Path, steps: list[dict] | None = None, logged_in: bool = True, catalogue: dict | None = CATALOGUE,
-               app_server: list | None = None) -> tuple[str, Path]:
+def fake_codex(tmp_path: Path, steps: list[dict] | None = None, logged_in: bool = True,
+               app_server: list | None = MODELS) -> tuple[str, Path]:
     """The stand-in program and the file it lists its ``exec`` calls in. Call n is answered by step n (the last
     step again when there are more calls): ``answer``, ``fail`` (a failed turn), ``notices`` (error events).
-    ``app_server`` holds the pages of models its app server gives; ``None`` is a Codex without that command, and
-    ``catalogue=None`` one without ``debug models``."""
+    ``app_server`` holds the pages of models its app server gives; ``None`` is a Codex without that command."""
     folder = tmp_path / "fake-codex"
     folder.mkdir(exist_ok=True)
-    (folder / "plan.json").write_text(json.dumps({"logged_in": logged_in, "catalogue": catalogue, "app_server": app_server,
+    (folder / "plan.json").write_text(json.dumps({"logged_in": logged_in, "app_server": app_server,
                                                   "steps": steps or [{"answer": {"ranges": []}}]}), encoding="utf-8")
     return make_program(folder, "codex", FAKE), folder / "calls.json"
 
@@ -261,10 +257,10 @@ def test_on_windows_a_program_is_started_by_its_full_path_and_codex_by_its_exe(t
     assert find_program("codex", windows=True) == str(npm / "codex.exe")
 
 
-def test_the_models_are_read_from_codexs_catalogue(tmp_path):
+def test_the_models_are_read_from_codexs_app_server(tmp_path):
     exe, _ = fake_codex(tmp_path)
     listed = CodexBackend(executable=exe).list_models()
-    assert [m["value"] for m in listed] == ["gpt-6.1-sol", "gpt-old"]  # by Codex's own order; hidden ones left out
+    assert [m["value"] for m in listed] == ["gpt-6.1-sol", "gpt-old"]  # in Codex's own order; hidden ones left out
     assert listed[0] == {"value": "gpt-6.1-sol", "name": "GPT-6.1-Sol", "description": "Workhorse.", "resolved": "gpt-6.1-sol",
                          "efforts": ["low", "high", "ultra"]}
     assert CodexBackend(executable=str(tmp_path / "missing")).list_models() == []
@@ -276,17 +272,17 @@ def test_the_models_are_read_from_codexs_catalogue(tmp_path):
     both = available_models(Claude(), CodexBackend(executable=exe))
     assert [(m["provider"], m["value"]) for m in both] == [("claude", "default"), ("codex", "codex"),
                                                            ("codex", "codex:gpt-6.1-sol"), ("codex", "codex:gpt-old")]
-    assert both[1]["efforts"] == ["low", "high"]  # Codex's default, not named by the catalogue: the levels every model takes
+    assert both[1]["efforts"] == ["low", "high"]  # Codex's default, when Codex does not say which it is: the levels every model takes
     assert both[1]["name"] == "Codex's default"
     assert available_models(Claude(), None) == [{**Claude().list_models()[0], "provider": "claude"}]
 
 
-def test_the_models_come_from_codexs_app_server_when_it_has_one(tmp_path):
+def test_codexs_default_model_is_named_when_codex_says_which_it_is_and_the_list_comes_in_pages(tmp_path):
     pages = [[{"id": "gpt-6.1-sol", "model": "gpt-6.1-sol", "displayName": "GPT-6.1-Sol", "description": "Workhorse.", "isDefault": True,
                "hidden": False, "supportedReasoningEfforts": [{"reasoningEffort": "low"}, {"reasoningEffort": "ultra"}]},
               {"id": "secret", "model": "secret", "hidden": True}],
              [{"id": "gpt-6-luna", "model": "gpt-6-luna", "displayName": "GPT-6-Luna", "supportedReasoningEfforts": []}]]
-    exe, _ = fake_codex(tmp_path, app_server=pages, catalogue=None)  # this Codex has no "debug models"
+    exe, _ = fake_codex(tmp_path, app_server=pages)
     backend = CodexBackend(executable=exe)
     listed = backend.list_models()
     assert listed == [{"value": "gpt-6.1-sol", "name": "GPT-6.1-Sol", "description": "Workhorse.", "resolved": "gpt-6.1-sol",
@@ -298,11 +294,10 @@ def test_the_models_come_from_codexs_app_server_when_it_has_one(tmp_path):
 
 
 def test_a_codex_that_lists_nothing_says_why_and_still_offers_its_default(tmp_path, monkeypatch, capsys):
-    exe, _ = fake_codex(tmp_path, catalogue=None)  # neither source answers
+    exe, _ = fake_codex(tmp_path, app_server=None)  # a Codex without an app server
     backend = CodexBackend(executable=exe)
     assert backend.list_models() == []
-    assert "app server: it stopped before replying to initialize" in backend.models_note
-    assert "catalogue: error: unrecognized subcommand 'models'" in backend.models_note
+    assert backend.models_note == "app server: it stopped before replying to initialize"
     assert [m["value"] for m in available_models(None, backend)] == ["codex"]
     monkeypatch.setenv("PATH", str(Path(exe).parent))
     assert cli.main(["models"]) == 0

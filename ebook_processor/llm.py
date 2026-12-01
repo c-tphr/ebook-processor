@@ -654,27 +654,22 @@ class CodexBackend:
         return version.stdout.strip() or "unknown version"
 
     def list_models(self, timeout: float = 30.0) -> list[dict[str, Any]]:
-        """The models Codex offers. No model is called.
+        """The models Codex offers, asked of its app server (``model/list``), which is what Codex's own apps ask.
+        No model is called.
 
         Entries have the shape of ``ClaudeCodeBackend.list_models``; ``value`` is the bare model name, and the
-        model Codex uses when none is named has ``"default": True`` when Codex says which it is. Two sources are
-        tried, because Codex versions differ in what they have: its app server, which is what Codex's own apps
-        ask (``model/list``), then its catalogue (``codex debug models``). Returns an empty list when neither
-        answers; ``models_note`` then says what each replied.
+        model Codex uses when none is named has ``"default": True`` when Codex says which it is. Returns an empty
+        list when the app server does not answer with models; ``models_note`` then says what it replied, and a
+        model can still be named by typing it.
         """
-        notes = []
-        for name, source in (("app server", self._models_from_app_server), ("catalogue", self._models_from_catalogue)):
-            try:
-                found = source(timeout)
-            except (OSError, subprocess.SubprocessError, ValueError) as exc:
-                notes.append(f"{name}: {str(exc).strip()[:300] or type(exc).__name__}")
-                continue
-            if found:
-                self.models_note = ""
-                return found
-            notes.append(f"{name}: no models in the reply")
-        self.models_note = "; ".join(notes)
-        return []
+        try:
+            found = self._models_from_app_server(timeout)
+        except (OSError, subprocess.SubprocessError, ValueError) as exc:
+            found, note = [], str(exc).strip()[:300] or type(exc).__name__
+        else:
+            note = "" if found else "no models in the reply"
+        self.models_note = note and f"app server: {note}"
+        return found
 
     def _models_from_app_server(self, timeout: float) -> list[dict[str, Any]]:
         """Ask ``codex app-server`` over its standard input and output: one JSON message per line."""
@@ -744,29 +739,6 @@ class CodexBackend:
                 entry["default"] = True
             out.append(entry)
         return out
-
-    def _models_from_catalogue(self, timeout: float) -> list[dict[str, Any]]:
-        """``codex debug models``: first as Codex refreshes it, then as shipped with the program."""
-        said = ""
-        for extra in ([], ["--bundled"]):
-            proc = run_short([self.program(), "debug", "models", *extra], timeout)
-            try:
-                catalogue = json.loads(proc.stdout).get("models")
-            except (ValueError, AttributeError):
-                said = (proc.stderr or proc.stdout or "").strip()[-300:] or f"exit status {proc.returncode}"
-                continue
-            found = [m for m in catalogue or [] if isinstance(m, dict) and isinstance(m.get("slug"), str)
-                     and m["slug"] and m.get("visibility", "list") == "list"]
-            if not found:
-                continue
-            found.sort(key=lambda m: m["priority"] if isinstance(m.get("priority"), (int, float)) else 1e9)
-            return [{"value": m["slug"], "name": str(m.get("display_name") or m["slug"]),
-                     "description": str(m.get("description") or ""), "resolved": m["slug"],
-                     "efforts": [str(level["effort"]) for level in m.get("supported_reasoning_levels") or []
-                                 if isinstance(level, dict) and level.get("effort")]} for m in found]
-        if said:
-            raise ValueError(said)
-        return []
 
     def command(self, system_file: Path, schema_file: Path, answer_file: Path, model: str | None,
                 read_dir: Path | None) -> list[str]:

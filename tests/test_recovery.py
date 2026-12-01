@@ -12,6 +12,7 @@ import sys
 import threading
 import time
 from pathlib import Path
+from typing import Callable
 
 import pytest
 
@@ -24,7 +25,7 @@ from ebook_processor.runner import default_backend, run_book
 from ebook_processor.settings import from_options
 from ebook_processor.web.server import Jobs
 from tests.paths import FIXTURE
-from tests.programs import gone, make_program
+from tests.programs import alive, gone, make_program
 
 
 class Clock:
@@ -192,12 +193,34 @@ print("the stand-in: ends after 120 seconds without an answer", file=sys.stderr,
 '''), pids
 
 
-def wait_for(path: Path) -> list[int]:
-    for _ in range(100):
+def wait_for(path: Path, seconds: float = 30.0) -> list[int]:
+    """The process ids a stand-in notes once it has started. The limit is far beyond a slow runner's start."""
+    deadline = time.monotonic() + seconds
+    while time.monotonic() < deadline:
         if path.exists() and path.read_text():
             return json.loads(path.read_text())
         time.sleep(0.05)
-    raise AssertionError("the program did not start")
+    raise AssertionError(f"the program did not start within {seconds:.0f} seconds")
+
+
+def helper(work: Callable[[], None]) -> Callable[[], None]:
+    """Run ``work`` in a thread of the test's own. The function returned raises what the thread raised, so that
+    an error there fails the test with its own words."""
+    trouble: list[BaseException] = []
+
+    def run() -> None:
+        try:
+            work()
+        except BaseException as exc:  # noqa: BLE001 - handed to the test as it is
+            trouble.append(exc)
+    thread = threading.Thread(target=run, daemon=True)
+    thread.start()
+
+    def check() -> None:
+        thread.join(60)
+        if trouble:
+            raise AssertionError(f"the test's helper thread failed: {trouble[0]!r}") from trouble[0]
+    return check
 
 
 def test_a_running_program_is_given_up_with_everything_it_started(tmp_path):
@@ -219,11 +242,13 @@ def test_stop_gives_up_a_call_that_hangs(tmp_path):
     exe, pids = hanging(tmp_path, "claude")
     cancel = threading.Event()
     backend = ClaudeCodeBackend(executable=exe, cancel=cancel)
-    threading.Timer(0.6, cancel.set).start()
-    started = time.monotonic()
+    stopped: list[float] = []
+    # the stop comes once the call hangs, not after a time: a slow start would let it come before the program
+    checked = helper(lambda: (wait_for(pids), stopped.append(time.monotonic()), cancel.set()))
     with pytest.raises(BackendCancelled):
         backend.complete(role="draft", system="S", prompt="P", schema=prompts.DRAFT_SCHEMA)
-    assert time.monotonic() - started < 6
+    checked()
+    assert time.monotonic() - stopped[0] < 6
     assert all(gone(pid) for pid in wait_for(pids))
 
 
@@ -252,15 +277,27 @@ time.sleep(120)
 ''')
         backend = CodexBackend(executable=exe, link=link)
 
-    def network() -> None:  # the connection goes once the call is under way, and comes back a second later
-        wait_for(pids)
+    waits = threading.Event()
+    link.on_change = lambda up: (seen.append(up), up or waits.set())
+
+    def network() -> None:
+        """The connection goes once the call is under way, and comes back once the call was given up (it says that
+        it waits, or the program is gone). An outage of a fixed time could end before the call looked twice: on a
+        loaded runner the program was then never given up (run 168)."""
+        first = wait_for(pids)[0]
         state["up"] = False
-        time.sleep(1.2)
+        deadline = time.monotonic() + 30
+        while not waits.wait(0.05) and alive(first):
+            assert time.monotonic() < deadline, "the call was not given up within 30 seconds of the outage"
         state["up"] = True
 
-    threading.Thread(target=network, daemon=True).start()
+    checked = helper(network)
     started = time.monotonic()
-    done = backend.complete(role="draft", system="S", prompt="P", schema=prompts.DRAFT_SCHEMA)
+    try:
+        done = backend.complete(role="draft", system="S", prompt="P", schema=prompts.DRAFT_SCHEMA)
+    finally:
+        state["up"] = True
+        checked()
     assert done.data == {"ranges": []} and time.monotonic() - started < 15
     assert seen == [False, True]  # said once that it waits, and once that it goes on
     assert gone(wait_for(pids)[0])
@@ -274,11 +311,12 @@ def test_stopping_a_run_ends_it_at_once_even_while_a_call_hangs(tmp_path):
     exe, pids = hanging(tmp_path, "claude")
     cancel = threading.Event()
     backend = Backends(claude=ClaudeCodeBackend(executable=exe, cancel=cancel), codex=ScriptedBackend(lambda *a: {}))
-    threading.Timer(0.8, cancel.set).start()
-    started = time.monotonic()
+    stopped: list[float] = []
+    checked = helper(lambda: (wait_for(pids), stopped.append(time.monotonic()), cancel.set()))   # once a call hangs
     with pytest.raises(Cancelled):
         run_book(FIXTURE, tmp_path / "out", from_options(density="short"), backend=backend, cancel=cancel)
-    assert time.monotonic() - started < 8
+    checked()
+    assert time.monotonic() - stopped[0] < 8
     assert (tmp_path / "out" / "work" / "state.json").is_file()  # the run can be continued
 
 
@@ -326,11 +364,12 @@ def test_ctrl_c_gives_up_the_calls_that_are_running(tmp_path):
     exe, pids = hanging(tmp_path, "claude")
     cancel = threading.Event()
     backend = Backends(claude=ClaudeCodeBackend(executable=exe, cancel=cancel), codex=ScriptedBackend(lambda *a: {}))
-    threading.Timer(0.8, lambda: os.kill(os.getpid(), signal.SIGINT)).start()
-    started = time.monotonic()
+    sent: list[float] = []
+    checked = helper(lambda: (wait_for(pids), sent.append(time.monotonic()), os.kill(os.getpid(), signal.SIGINT)))   # once a call hangs
     with pytest.raises(KeyboardInterrupt):
         run_book(FIXTURE, tmp_path / "out", from_options(density="short"), backend=backend, cancel=cancel)
-    assert cancel.is_set() and time.monotonic() - started < 8
+    checked()
+    assert cancel.is_set() and time.monotonic() - sent[0] < 8
     assert all(gone(pid) for pid in wait_for(pids))
     assert (tmp_path / "out" / "work" / "state.json").is_file()  # the run can be continued
 
@@ -344,9 +383,9 @@ def test_the_app_ending_stops_its_runs_and_they_save_themselves_as_stopped(tmp_p
         raise BackendCancelled("stopped")
     jobs = holder["jobs"] = Jobs(tmp_path / "data", backend_factory=lambda settings: ScriptedBackend(reply))
     job = jobs.create(FIXTURE.name, FIXTURE.read_bytes(), from_options(density="short"))
-    for _ in range(100):
-        if jobs.get(job["id"])["status"] == "running":
-            break
+    deadline = time.monotonic() + 30
+    while jobs.get(job["id"])["status"] != "running":
+        assert time.monotonic() < deadline, f"the run did not start within 30 seconds: {jobs.get(job['id'])['status']}"
         time.sleep(0.05)
     started = time.monotonic()
     jobs.stop_all()

@@ -53,7 +53,7 @@ class Study:
             manifest = book.manifest()
             state = reading.merge_state(old, reading.clean_state(raw, book.data["book"]["source_sha256"], known, checks),
                                         [c["index"] for c in manifest["chapters"]])
-            state["x_progress"] = reading.progress_at(manifest, state.get("x_furthest"))  # after the merge
+            state["x_progress"] = reading.progress_at(manifest, state.get("x_furthest"))  # the furthest place may be the stored one
             write_json(self.folder(job_id) / reading.STATE_FILE, state)
         return state
 
@@ -73,9 +73,9 @@ class Study:
         return state
 
     def trim_answers_once(self) -> None:
-        """What was typed is kept for three answers of a question (``reading.trim_texts``). The files of a library
-        made before that rule are trimmed once, at the first start after it, and marked so (``trimmed``); a book a
-        command is processing is left to that command. When every book was trimmed, the library is marked so
+        """What was typed is kept for three answers of a question (``reading.trim_texts``). Each ``reading.json``
+        and ``srs.json`` of the library that does not say ``trimmed`` is trimmed and marked so; a book a command is
+        processing is left to that command. When every book was trimmed, the library is marked so
         (``ANSWERS_TRIMMED`` in ``conversions.DONE_FILE``), and later starts read none of these files. A book that
         is gone meanwhile is passed by."""
         if ANSWERS_TRIMMED in conversions.done(self.data):
@@ -326,7 +326,7 @@ class Study:
         mine = next((q for q in hq.questions(store) if q["id"] == pid), None)
         if mine is not None:  # made from a highlight: the paragraphs the highlight lies in
             refs = hq.kept_passage(mine)
-            if refs is None:  # none kept (a question the reader wrote, or an older one): worked out once, and kept
+            if refs is None:  # the question keeps no usable ``passage``: worked out once, and kept
                 refs = hq.passage_of(self.book(job_id).book, mine)
                 self._keep_passage(job_id, pid, refs)
         else:

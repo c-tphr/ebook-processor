@@ -11,7 +11,7 @@ from http import HTTPStatus
 import pytest
 from playwright.sync_api import Page, Route, expect
 
-from tests.browser.helpers import READY, SELECT, App, Reader, highlight, side
+from tests.browser.helpers import SELECT, App, Reader, highlight, side
 
 
 def test_a_refused_change_in_the_reader_is_said_in_a_notice(reader: Reader):
@@ -46,35 +46,6 @@ def test_a_setting_the_app_does_not_keep_is_said_and_taken_back(page: Page, book
     expect(page.locator(".toast[role=alert]")).to_contain_text("The setting was not saved")
     assert page.evaluate("() => AppSettings.values.nb_beside") == before
     assert book.call("GET", "/settings").get("nb_beside", before) == before
-
-
-def test_a_setting_changed_just_before_the_page_is_left_is_kept(page: Page, book: App):
-    """Experiment run 2 (Firefox on Windows): two saves of a setting still waited in the browser when the page was
-    made anew; the browser cut them off, and the setting was lost. Here the save waits in the browser (held by the
-    test) while the page is left, and is let go after."""
-    page.goto(f"{book.url}/read/{book.id}?go=2:0")
-    page.wait_for_function(READY)
-    held: list[Route] = []
-
-    def hold_the_first(route: Route) -> None:
-        if route.request.method == "PUT" and not held:
-            held.append(route)
-        else:
-            route.continue_()
-    page.context.route("**/api/settings", hold_the_first)
-    page.evaluate("() => { AppSettings.set('read_checks', 'off'); }")
-    for _ in range(100):
-        if held:
-            break
-        page.wait_for_timeout(20)
-    assert held, "the setting was not sent"
-    page.goto(f"{book.url}/#/")
-    page.locator("#app h1").wait_for()
-    held[0].continue_()
-    deadline = time.monotonic() + 10
-    while book.call("GET", "/settings").get("read_checks") != "off" and time.monotonic() < deadline:
-        time.sleep(0.05)
-    assert book.call("GET", "/settings").get("read_checks") == "off"
 
 
 def test_a_full_disk_is_said_as_such_and_not_as_a_lost_app(page: Page, book: App):

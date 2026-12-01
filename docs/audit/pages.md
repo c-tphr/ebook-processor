@@ -13,6 +13,10 @@ Line numbers are those of commit `211abd0`. Each entry has a line for the owner'
 | `tests/browser/helpers.py` | 1 to 206 (all) | AU-browser-tests-003, 004, 007, 008, 009 |
 | `tests/webapp.py` | 1 to 232 (all) | AU-browser-tests-003, 005, 010, 011 |
 | `ebook_processor/web/static/settings.js` | 1 to 549 (all) | AU-settings-page-001 to 008 |
+| `ebook_processor/web/static/process.js` | 1 to 173 (all) | AU-notes-page-001 to 003 |
+| `ebook_processor/web/static/graph.js` | 1 to 164 (all) | AU-notes-page-004 to 007 |
+| `ebook_processor/web/static/notebook.js` | 1 to 224 (all) | AU-notes-page-008, 009, 012 to 014 |
+| `ebook_processor/web/static/notes.js` | 1 to 778 (all) | AU-notes-page-008, 010, 011, 015 to 019 |
 
 ## Entries
 
@@ -28,9 +32,9 @@ Line numbers are those of commit `211abd0`. Each entry has a line for the owner'
 - **Origin:** Plan or reviewer, never put to the owner. The first review, `REVIEW-redteam.md` M2 ("browsers refuse such a request above 64 KiB"), and its plan `docs/reviews/PLAN.md` 1.2 ("only when the body is under 60,000 characters (the rule `notes.js:86` already has)"). The rule began in `notes.js`, written by an agent.
 - **What the code does for it:** when a caller asks for `keepalive` and the body's string length is over 60,000, the request is sent without `keepalive`.
 - **Is it true?** Partly. Probe in Chromium here (`scratchpad/audit-pages/keepalive_probe.py`): a keepalive `fetch` is refused with `TypeError: Failed to fetch` above 65,536 bytes **at any time**, not only on a closing page; the limit counts **bytes**, not characters (21,000 CJK characters = 63,000 bytes passed; 30,000 CJK characters = 90,000 bytes, a string length of 30,000, was refused); and the limit is shared by the keepalive requests in flight (a 63,000-byte request was refused right after a 60,000-byte one had been answered). Firefox and WebKit not tried (not installed here).
-- **Soundness:** unsound for text that is not ASCII. `options.body.length` counts UTF-16 units. A body of more than about 21,800 CJK characters (or about 32,800 accented Latin letters at 2 bytes) passes the check with `keepalive` still on, and the browser then refuses the request outright. Today the large bodies with `keepalive` are the notes of `notes.js` sent while the page is left; settings are tiny. `reader.html` measures the same rule in bytes, so the two places disagree.
-- **Cleanness:** clean in size (one line); the comment is wrong about when the limit applies.
-- **A simpler form:** measure with `new TextEncoder().encode(body).length` as `reader.html` does, in one shared place. Nothing is lost. A test with a long non-ASCII note would be added. Size: small.
+- **Soundness:** unsound as written, with a small effect today. `options.body.length` counts UTF-16 units, so a body of more than about 21,800 CJK characters keeps `keepalive` and is refused outright. The only large bodies sent with `keepalive` are notes saved at `pagehide` (`notes.js` `destroy(true)`, called from `index.html` line 1032 and `reader.html` line 1259; a note may hold 400,000 characters, `vault.BODY_MAX`). For such a body the request is lost either way: refused with `keepalive`, or cut off with the closing page without it. So the rule decides only how the last save of a long note is lost. `reader.html` measures the same rule in bytes, so the two places disagree.
+- **Cleanness:** clean in size (one line); the comment is wrong about when the limit applies, and the rule protects nothing for its one large caller.
+- **A simpler form:** measure with `new TextEncoder().encode(body).length` as `reader.html` does, in one shared place, and correct the comment (the limit holds at any time, for the bytes of all keepalive requests in flight). Nothing is lost. Size: small.
 - **Owner:** [ ] valid, keep  [ ] not valid  [ ] valid, but simplify  Note:
 
 ### AU-app-page-002: An answer that worked but cannot be read is a failure, and the page writes a console line with five reasons
@@ -188,4 +192,79 @@ Line numbers are those of commit `211abd0`. Each entry has a line for the owner'
 | AU-settings-page-006 | `settings.js` line 26, `keep_awake: true`, and the hint on the General tab (lines 371 to 372) | "the computer stays awake while books are processed" | Owner accepted a recommendation: `ANSWERS.md` Q33, "Yes, while a run is processing, with a switch in Settings (option a)". The default "on" follows from "Yes". The work is in `awake.py` (Core's lot) | Sound, clean | [ ] keep [ ] not valid [ ] simplify |
 | AU-settings-page-007 | `settings.js` line 436, the Keys text: "c or 2 grades it correct, x or 1 incorrect"; "In Practice: 1 or x is Forgot, 2 or c is Remembered, u takes the last answer back" | (a text of the page) | Owner accepted a recommendation: `ANSWERS.md` Q16 option (b), "both places take both pairs of keys". The key `u` for Undo: Q15 asked for an Undo button; the key is the plan's (`C-study-data-and-practice.md`) | Sound, clean | [ ] keep [ ] not valid [ ] simplify |
 | AU-settings-page-008 | `settings.js` lines 231 to 238, `sync()`: effort offers only the levels both chosen models take | "effort is one setting for the whole run, so offer only the levels both models take" | Decision of an agent (one effort for drafter and checker). Origin not found in the plans searched | Sound, clean | [ ] keep [ ] not valid [ ] simplify |
+
+### The Notes area: notes, Process, the graph, the notebook (`notes-page`)
+
+| Id | Where | The comment said | Kind and origin | Rating | Owner |
+| --- | --- | --- | --- | --- | --- |
+| AU-notes-page-001 | `process.js` lines 44 to 47, `mark()` and `choose()`: a choice changes two rows, the list is not drawn again | "Choosing an item changes two rows of the list. The list itself is not drawn again: with thousands of items that took seconds for each click." | Assumption about sizes, measured: `REVIEW-speed-robustness.md` P2 (8,300 items, 1.9 to 2.3 s a click). Plan or reviewer, never put to the owner (`docs/reviews/PLAN.md` 4.1) | Sound, clean | [ ] keep [ ] not valid [ ] simplify |
+| AU-notes-page-002 | `process.js` lines 78 to 79 and 102 to 112, `fill()`: a long list is drawn 300 rows at a time in the pauses of the page; `data-all` marks the end for a test (`test_knowledge.py` line 715) | "A long list is drawn in parts: the first rows at once, the rest in the pauses of the page, so that thousands of items do not keep the page from answering." | Assumption about sizes, measured by the same review (P2: 46,213 elements, 2.3 s). Plan or reviewer, never put to the owner. The number 300 is the agent's (the review said 200 and drawing on scroll) | Sound, clean | [ ] keep [ ] not valid [ ] simplify |
+| AU-notes-page-003 | `process.js` line 72: "Set aside all" asks for confirmation from 8 items on | (no comment) | A number chosen by judgement. Agent's own assumption (not in `docs/KNOWLEDGE-PLAN.md`) | Sound, clean | [ ] keep [ ] not valid [ ] simplify |
+| AU-notes-page-004 | `graph.js` lines 23 to 26: the points start spread over a circle that grows with their number | "packed into one small circle, every point is at first compared with almost every other, and thousands of notes take many seconds to come apart" | Assumption about sizes, measured: the speed review (`DEFERRED.md`, "The graph with many notes": 3,000 notes 2.9 s, 10,000 notes 15.5 s before). Plan or reviewer, never put to the owner (`docs/reviews/PLAN.md` 1.13). `DEFERRED.md` says the times were not measured again after the change | Sound, clean | [ ] keep [ ] not valid [ ] simplify |
+| AU-notes-page-005 | `graph.js` lines 61 to 69 and 74 to 76, `step()`: a pull on a point is divided by the root of its joins; no point moves more than 40 px a turn; a point whose move is not a finite number is stopped | "Without these a note with about a hundred joins jumps past its place, further each turn, until the numbers are too large for the loop above to end: the page then hung for good." | A fault mended, with a test (commit 0a57040, plan 1.13). The comment is history; the rule it states holds | Sound, clean | [ ] keep [ ] not valid [ ] simplify |
+| AU-notes-page-006 | `graph.js` lines 111 to 119 and 153 to 155: the layout gets at most 8 ms of each frame, up to 120 turns or 250 ms before the first picture; a settled graph draws nothing | "A frame gives the layout 8 ms at most, so a large graph stays answerable while it settles." "a large one gets a quarter of a second and goes on settling in view" | Times chosen by judgement, by the agent who did plan 1.13 (commit 0a57040). Not measured again after (`DEFERRED.md`) | Sound, clean | [ ] keep [ ] not valid [ ] simplify |
+| AU-notes-page-007 | `graph.js` lines 156 to 158 and 162: `window.graphState()`, a global that gives the points' screen positions, read only by the browser tests (10 uses in `test_knowledge.py`) | (no comment) | Decision of an agent: a canvas cannot be read by a test otherwise. Product code that serves only the tests | Sound, clean (three lines) | [ ] keep [ ] not valid [ ] simplify |
+
+### AU-notes-page-008: An open form is kept over a draw of the notebook, with its focus and caret
+
+- **Where:** `ebook_processor/web/static/notebook.js`, `keepForms()` (lines 37 to 48), `submit()` (lines 49 to 61), `watch()` (lines 63 to 67), and the `data-open` and `data-sending` marks set in `slot`, `asked`, `another`, `wording`, `item`. The same idea in `notes.js` `drawAside()` (lines 385 to 387 and 424) and in the kept form of `questionsPart()` (lines 469 to 484).
+- **The comment said:** "A form that is open (a note, a question, a wish) is kept over a draw: the drawn box of the same key is replaced by the open one, and the field being typed in keeps the focus and the caret. A form whose save worked is drawn anew from what the app now holds." and ""Edit question" after the editor".
+- **Kind:** decision of a plan, extended by an agent.
+- **Origin:** Plan or reviewer, never put to the owner: `E-pages-speed-tidiness-rename.md` E1 (K102: "a draw after a successful press never draws over an open form (the rule `watch()` already follows)") and E2 (the focus after "Edit question"). The agent went further (`PROGRESS.md`, "Departures from the plan": "E1: the notebook keeps every open form over a draw (keepForms), so the look while questions are written no longer waits for forms to close").
+- **What the code does for it:** each draw collects the open boxes by key, draws everything anew, swaps the open boxes back in, and gives the focus and the caret back; a box being sent is not kept, so that it is drawn from the app's answer; after the question editor the focus is found again by `aria-label`.
+- **Is it true?** The case is real: `watch()` draws the notebook every 1.5 s while questions are written, and before E1 a draw removed a note being typed (E1's "Today").
+- **Soundness:** sound.
+- **Cleanness:** clean. The swap is small, and it is the one rule all forms follow. The search by `aria-label` (line 47) is a special case for one button.
+- **A simpler form:** none that keeps the polling while a form is open.
+- **Owner:** [ ] valid, keep  [ ] not valid  [ ] valid, but simplify  Note:
+
+### AU-notes-page-009: A checkpoint answer whose typed text was trimmed shows its day and result
+
+- **Where:** `notebook.js`, `answer()` lines 174 to 176.
+- **The comment said:** "an answer whose typed text is no longer kept (only three are): its day and its result"
+- **Kind:** decision of the owner.
+- **Origin:** Owner, in their own words: `ANSWERS.md` Q3, "Keep the result of every answer (time, grade, and for a review its interval). Keep the typed text of three answers only: the first, the one before the latest, and the latest." The trimming itself is in `reading.py` (Core's lot).
+- **What the code does for it:** one line per trimmed answer: its day, "recalled", "skipped" or "missed", and "(what you typed is no longer kept)".
+- **Is it true?** The page follows the words: the result and the time of every answer are shown.
+- **Soundness:** sound.
+- **Cleanness:** clean.
+- **A simpler form:** none needed.
+- **Owner:** [ ] valid, keep  [ ] not valid  [ ] valid, but simplify  Note:
+
+### AU-notes-page-010: "Find connections" says what is sent before it asks the model, and offers only a link
+
+- **Where:** `ebook_processor/web/static/notes.js`, `connectionsPart()` (lines 426 to 458): `start()` asks `GET /api/assist/connections` for what would be sent, `send()` makes the call; "Link" or "Cite" puts `[[link]]` at the cursor. The limits it reports (the newest 400 notes, the 16 likeliest in full) are set in `assist.py` (Core's lot).
+- **The comment said:** ""Find connections": a model reads this note beside the others and says which belong together, and why. What is sent is told first. A proposal is a link to make in your own words: nothing is written into the note."
+- **Kind:** decision of the owner.
+- **Origin:** Owner, in their own words, as recorded by the plan: `docs/KNOWLEDGE-PLAN.md` section 6f (answers of the Phase 5 interview): "What "Find connections" may send: The note, the title and first line of every other note, and the full text of the likeliest (those the app finds related). The page says what is sent before the call" and ""Link" puts the link at the cursor. The model never writes into a note."
+- **What the code does for it:** two steps on the page (a look, then the call) and the sentence "To MODEL go: this note, the title and first line of N other notes (the newest of TOTAL), the full text of the K likeliest, and P highlighted passages."
+- **Is it true?** The page follows the words. The code sends less than the words: the owner said "the title and first line of every other note"; the app sends only the newest 400 (`DEFERRED.md`, Phase 5: "the titles and first lines of the newest 400 notes and the full text of the 16 likeliest"). The page says so when it happens.
+- **Soundness:** sound.
+- **Cleanness:** clean.
+- **A simpler form:** none. The cut at 400 is a drift from the owner's words, to be marked in Core's entry for `assist.py`.
+- **Owner:** [ ] valid, keep  [ ] not valid  [ ] valid, but simplify  Note:
+
+### AU-notes-page-011: A note changed in another program is looked for every four seconds, and the person chooses which version stays
+
+- **Where:** `notes.js`, `look()` (lines 687 to 698), `ask()` (lines 699 to 706), the token sent with each save (line 661), `watching = setInterval(look, 4000)` and the focus listener (lines 633 to 634); the header comment lines 14 to 16.
+- **The comment said:** "Every save carries the stamp the note was loaded with; when the file was changed in another program meanwhile, the app does not write over it, and asks which version to keep." and "both changed: the person says which stays".
+- **Kind:** decision of the owner; a time chosen by judgement.
+- **Origin:** Owner accepted a recommendation: `docs/KNOWLEDGE-PLAN.md`, "Choices made by the builder and confirmed by the owner ("This looks good")": "The app reloads a note that changed on disk. If the note also has unsaved changes in the app, it asks which to keep." The four seconds: Agent's own (named in `DEFERRED.md`, "Watching the folder").
+- **What the code does for it:** a timer and a focus listener per open note, a request for the token, and a notice with two buttons; a forced save for "Keep what I have here".
+- **Is it true?** It follows the words.
+- **Soundness:** sound.
+- **Cleanness:** clean.
+- **A simpler form:** none needed.
+- **Owner:** [ ] valid, keep  [ ] not valid  [ ] valid, but simplify  Note:
+
+| Id | Where | The comment said | Kind and origin | Rating | Owner |
+| --- | --- | --- | --- | --- | --- |
+| AU-notes-page-012 | `notebook.js` lines 23 to 25: the entries and what is being written come in one request (`/notebook`) | "Two could disagree: a question finished between them was in neither, and the page stopped looking for it." | A fault mended. Agent's own; the comment holds its story | Sound, clean | [ ] keep [ ] not valid [ ] simplify |
+| AU-notes-page-013 | `notebook.js` lines 1 to 6: the notebook is in a file of its own, and the reader beside it stays in `index.html` | "The reader beside the notebook (sideOpen and the rest) stays in index.html: route() and the settings listener use it." | Decision of a plan: E13 (K111, with the red team's change). Plan or reviewer, never put to the owner | Sound, clean | [ ] keep [ ] not valid [ ] simplify |
+| AU-notes-page-014 | `notebook.js` line 66: while questions are written, the notebook asks again every 1.5 s; line 28: after a lost app, every 5 s | "while questions are being written, look again; open forms are kept over the draw" | Times chosen by judgement. Agent's own | Sound, clean | [ ] keep [ ] not valid [ ] simplify |
+| AU-notes-page-015 | `notes.js` line 69, `gatheredOf` and `asWords`: the pattern of a `[[link]]` is a second copy of `LINK_RE` in `notetext.py` | "The pattern of a [[link]] in gatheredOf and in asWords follows LINK_RE of notetext.py." | Decision of an agent. Compared here: the two patterns match the same texts (the JS form only drops the group for `!`). A rule other code must know, with no test that ties them | Sound. Clean (two lines) | [ ] keep [ ] not valid [ ] simplify |
+| AU-notes-page-016 | `notes.js` line 639: a note is saved 1.2 s after the last key; line 621: a project's side is drawn again 400 ms after typing | (header: "A note is saved a moment after the last key, when the field is left, and with Ctrl/Cmd + S") | Times chosen by judgement. Agent's own | Sound, clean | [ ] keep [ ] not valid [ ] simplify |
+| AU-notes-page-017 | `notes.js` line 649: no file is made while a new note holds nothing but its "Source:" line | "nothing written yet: no file is made" | Decision of an agent. Origin not found | Sound, clean | [ ] keep [ ] not valid [ ] simplify |
+| AU-notes-page-018 | `notes.js` lines 768 to 772, `destroy(leaving)`: the last save of a note is sent after a save on its way, with `keepalive` when the page is left | "what was typed is still sent, after a save that is on its way; then nothing more happens" | Assumption about browsers (`keepalive`), see AU-app-page-001: for a note over 60,000 characters, or over about 21,800 CJK characters, the last save at `pagehide` cannot arrive. Agent's own | Doubtful for long notes; clean | [ ] keep [ ] not valid [ ] simplify |
+| AU-notes-page-019 | `notes.js` line 510: the page says "Make a question sends the model this note's title and text (up to 8,000 characters)" | (a text of the page) | A number set in `assist.py` (`[:8000]`, lines 380 and 414; Core's lot). Checked: the text matches the code | Sound, clean | [ ] keep [ ] not valid [ ] simplify |
 

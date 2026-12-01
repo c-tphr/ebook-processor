@@ -1,11 +1,12 @@
 """Small tools for the files the app keeps: the time, writes that never leave half a file, and the loading of a
 stored JSON file.
 
-Every JSON file and every output the app writes goes through here; the notes folder has its own write of the same
-kind (``Vault._write``), and a command's mark is made by ``running.take_lock``. A write goes to a temporary file beside the target and is
+Every JSON file, every output and every note the app writes goes through here; a command's mark is made by
+``running.take_lock``. A write goes to a temporary file beside the target and is
 then put in its place in one step, so a reader of the file, or a stop in the middle, sees the old file or the new
 one, never a part of one. What the tool writes is readable by the owner's account only: a file is made ``0600``
-and a new folder ``0700`` (on POSIX; on Windows a file keeps the rights of its folder).
+and a new folder ``0700`` (on POSIX; on Windows a file keeps the rights of its folder). A folder in the notes
+folder is made by ``Vault._write`` with the usual mode, as other programs keep files there too.
 """
 
 from __future__ import annotations

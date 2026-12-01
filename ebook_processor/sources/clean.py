@@ -36,7 +36,7 @@ EPUB_ROLES = {"noteref": "doc-noteref", "footnote": "doc-footnote", "endnote": "
 LAZY = ("data-src", "data-original", "data-lazy-src", "data-url", "data-orig-file")
 HEADINGS = ("h1", "h2", "h3", "h4", "h5", "h6")
 
-# What XML 1.0 does not allow in a document, and lone surrogates.
+# What XML 1.0 does not allow in a document, the delete character, and lone surrogates.
 FORBIDDEN = re.compile("[\x00-\x08\x0b\x0c\x0e-\x1f\x7f￾￿\ud800-\udfff]")
 XML_DECL = re.compile(r"^\s*<\?xml[^>]*\?>")
 HIDDEN_STYLE = re.compile(r"display\s*:\s*none|visibility\s*:\s*hidden", re.I)

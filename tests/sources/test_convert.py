@@ -417,7 +417,7 @@ def test_formats() -> None:
     assert sources.format_of("d.epub") is None and not sources.is_source("d.epub") and sources.is_source("x/y.markdown")
 
 
-# ---- step 2: the article in a page, saved pages, Word files, web addresses
+# ---- the article in a page, saved pages, Word files, web addresses
 
 
 def test_the_article_is_found_in_a_page_and_the_whole_page_can_be_taken() -> None:
@@ -573,18 +573,18 @@ def test_asking_for_pictures_stops_after_so_many_addresses_and_only_public_ones_
 
 def test_a_fetch_that_began_on_the_web_stays_on_it_and_has_one_deadline(the_web: str, monkeypatch: pytest.MonkeyPatch) -> None:
     port = the_web.rsplit(":", 1)[1]
-    # p6: a public first address that redirects to this computer
+    # a public first address that redirects to this computer
     monkeypatch.setattr(fetch, "is_private", lambda host: host == "127.0.0.1")
     with pytest.raises(fetch.FetchError) as caught:
         fetch.get(f"http://localhost:{port}/to-this-computer")
     assert caught.value.reason == "private"
-    # p7: a name that looks public the first time and leads to this computer when the connection is made
+    # a name that looks public the first time and leads to this computer when the connection is made
     monkeypatch.undo()                                                    # the real look at the reached address
     monkeypatch.setattr(fetch, "is_private", lambda host: False)
     with pytest.raises(fetch.FetchError) as caught:
         fetch.get(f"http://localhost:{port}/essay", public_only=True)
     assert caught.value.reason == "private"
-    # p8: a body that comes in time piece by piece, and late as a whole
+    # a body that comes in time piece by piece, and late as a whole
     monkeypatch.setattr(fetch, "private_address", lambda ip: False)
     with pytest.raises(fetch.FetchError) as caught:
         fetch.get(the_web + "/drip", seconds=1)

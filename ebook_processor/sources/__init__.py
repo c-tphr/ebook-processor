@@ -31,7 +31,7 @@ SAVE_IT = "Save the page in your browser (in Chrome or Edge: Save as, \"Webpage,
 TRACKING = re.compile(r"^(utm_\w+|fbclid|gclid|mc_cid|mc_eid|igshid|ref_src)$", re.I)
 TYPES = ("book", "article")
 MIN_WORDS = 150
-MAX_BYTES = 50 * 1024 * 1024  # of text or HTML; a whole library in one file is not a piece to read
+MAX_BYTES = 50 * 1024 * 1024  # of any file, its pictures included: a whole library in one file is not a piece to read
 BOOK_WORDS, BOOK_CHAPTERS = 20000, 3
 
 
@@ -62,7 +62,7 @@ class Made:
     pictures: dict[str, int]
     warnings: list[str]
     book: Any  # the made EPUB as the app reads it
-    page: dict[str, bool] | None  # for HTML: whether it looks like a page of a site, and whether all of it was taken
+    page: dict[str, bool] | None  # for HTML: as from_html.read says how it was taken (page, whole, lost)
     read_as: str | None  # the encoding the text was read in, when it had to be guessed: each surface says it
 
 
@@ -92,7 +92,8 @@ def tidy(url: str) -> str:
 
 
 def fetch_page(url: str) -> Page:
-    """Ask a web address for its page. What comes back is converted like a file (``convert`` with ``url``)."""
+    """Ask a web address for its page. What comes back is converted like a file, by ``convert`` with the page's
+    ``url``, ``fetched`` and ``charset``."""
 
     url = url.strip()
     if url and "://" not in url and re.match(r"^[\w.-]+\.[a-z]{2,}(/|$)", url, re.I):

@@ -110,7 +110,7 @@ def test_an_epub_can_be_called_an_article_and_old_runs_are_books(app):
     assert app("GET", f"/jobs/{job['id']}")[1]["type"] == "book" and app("GET", "/jobs")[1]["jobs"][0]["type"] == "book"
 
 
-# ---- step 2: web addresses, saved pages, Word files
+# ---- web addresses, saved pages, Word files
 
 
 def test_an_address_is_fetched_once_held_and_processed(app, the_web, monkeypatch):
@@ -160,7 +160,7 @@ def test_a_word_file_and_a_saved_page_through_the_app(app):
 
 
 def test_a_local_files_pictures_on_the_web_are_fetched_only_when_asked(the_web, make_web_app, tmp_path):
-    """p9: looking at a file, or processing it, must not tell its author that it was opened."""
+    """Looking at a file, or processing it, must not tell its author that it was opened."""
     from tests.sources.makers import Web, body
     page = (f"<html><head><title>Lamps</title></head><body><h1>Lamps</h1><p>{body(300)}</p>"
             f'<img src="{the_web}/light.png" alt="The light in the tower"></body></html>')

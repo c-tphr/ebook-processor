@@ -1,6 +1,7 @@
 """One web request, with limits.
 
-Used for the pictures of a document and for the page at an address. Standard library only.
+Used for the pictures of a document and for the page at an address. Standard library only, with certifi's
+certificates where Python has none of the system's.
 """
 
 from __future__ import annotations

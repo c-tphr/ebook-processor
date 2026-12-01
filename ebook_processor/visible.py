@@ -146,7 +146,6 @@ def build_visible(book: Book, draft: dict[str, Any], plan: list[PlannedSection],
             continue
         offset, host, moved = point
         doc = section.doc
-        assert doc.stream is not None
         if moved and doc.stream.range_of(host)[1] > section.end:
             notes.append(f"Checkpoint {checkpoint['id']} appears a little after the end of its section "
                          f"({last.ref}), because the section ends inside a <{host.local}>.")
@@ -166,7 +165,6 @@ def build_visible(book: Book, draft: dict[str, Any], plan: list[PlannedSection],
     replace = {}
     for sd in book.spine:
         if sd.zip_path in by_doc:
-            assert sd.doc is not None
             replace[sd.zip_path] = splice(sd.doc.data, by_doc[sd.zip_path])
     opf = retitled_opf(book, title_suffix)
     if opf is not None:

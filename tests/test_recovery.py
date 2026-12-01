@@ -175,7 +175,7 @@ def test_a_stop_ends_the_pause_between_tries():
 def hanging(tmp_path: Path, name: str = "tool") -> tuple[str, Path]:
     """A program that starts a child, notes both process ids, and then hangs. The second time it is run it
     answers as Claude Code does. It says on its standard error when it starts and how it ends, so that a call that
-    fails says which run it was (run 168 on Windows: "exited with status 0 and no output")."""
+    fails says which run it was."""
     folder = tmp_path / "bin"
     pids = folder / "pids.json"
     return make_program(folder, name, f'''import json, os, subprocess, sys, time
@@ -283,7 +283,7 @@ time.sleep(120)
     def network() -> None:
         """The connection goes once the call is under way, and comes back once the call was given up (it says that
         it waits, or the program is gone). An outage of a fixed time could end before the call looked twice: on a
-        loaded runner the program was then never given up (run 168)."""
+        loaded runner the program would then never be given up."""
         first = wait_for(pids)[0]
         state["up"] = False
         deadline = time.monotonic() + 30
@@ -358,8 +358,8 @@ def test_a_number_inside_a_longer_number_is_no_error_code():
 
 @pytest.mark.skipif(sys.platform == "win32", reason="a signal sent to oneself is not Ctrl-C on Windows")
 def test_ctrl_c_gives_up_the_calls_that_are_running(tmp_path):
-    """Ctrl-C reaches the main thread while it waits for the calls of a step. Leaving that step used to wait for
-    every call, up to its limit of half an hour, before the stop event was set."""
+    """Ctrl-C reaches the main thread while it waits for the calls of a step. The stop event is set before the step
+    is left, so the step does not wait for every call, up to its limit of half an hour."""
     import signal
     exe, pids = hanging(tmp_path, "claude")
     cancel = threading.Event()

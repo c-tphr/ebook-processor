@@ -137,7 +137,7 @@ def test_a_file_that_cannot_be_used_is_copied_aside_once_and_left_as_it_is(which
 
 
 def test_highlights_of_a_newer_file_are_kept_in_a_copy_when_one_more_is_made(make_web_app):
-    """The reproduction of the red team: a notes.json of version 2, then one more highlight."""
+    """A notes.json of version 2, then one more highlight."""
     app = make_web_app(model=None)
     jid = app.import_fixture()
     folder = app.data / jid
@@ -202,8 +202,8 @@ def test_temporary_files_older_than_a_day_are_removed(tmp_path):
 
 @pytest.mark.skipif(os.name == "nt", reason="Windows keeps the rights of a file's folder: nothing is changed there")
 def test_a_folder_is_made_private_past_a_file_removed_under_it(tmp_path, monkeypatch):
-    """F5: a command walked the library while another command's temporary file was there, and the file was gone
-    before os.chmod: the command ended with a traceback."""
+    """A command walks the library while another command's temporary file is there, and the file is gone before
+    os.chmod: the command goes on."""
     book = tmp_path / "book"
     (book / "work").mkdir(parents=True)
     for path in (book / "job.json", book / ".tmp-of-another-command.json", book / "work" / "state.json"):
@@ -223,7 +223,7 @@ def test_a_folder_is_made_private_past_a_file_removed_under_it(tmp_path, monkeyp
 
 
 def test_old_temporary_files_are_removed_while_a_folder_goes_away(tmp_path, monkeypatch):
-    """F5: on Python 3.10 and 3.11 a walk that meets a folder removed under it raised."""
+    """On Python 3.10 and 3.11 a walk that meets a folder removed under it raises; the walk goes on."""
     for book in ("a", "b", "c"):
         path = tmp_path / book / "work" / "deep" / ".tmp-1234.json"
         path.parent.mkdir(parents=True)
@@ -241,7 +241,7 @@ def test_old_temporary_files_are_removed_while_a_folder_goes_away(tmp_path, monk
 
 
 def test_a_file_that_cannot_be_used_is_not_read_again_while_it_is_unchanged(tmp_path, monkeypatch):
-    """S18: a bad file was read and hashed again at every load, only to see that its copy was there."""
+    """A bad file is not read and hashed again at every load, only to see that its copy is there."""
     path = tmp_path / "notes.json"
     path.write_text('{"version": 1, "highlights": [', encoding="utf-8")
     empty = lambda: {"version": 1, "highlights": [], "notes": []}           # noqa: E731

@@ -5,8 +5,8 @@ repository's firmware reads, so the names starting with "rsvp" are kept.
 
 Where this copy differs from the port. Each edit is small and leaves the format and the engine's output as they
 were. Paths in the docstrings below are those of the other repository: its ``tools/prep`` is this package, its
-``fixtures/`` is ``tests/data/`` here, its ``tests/`` is ``tests/prep/`` here, and ``docs/PLAN.md`` and
-``docs/spikes/`` are its own documents.
+``fixtures/`` is ``tests/data/`` here, its ``tests/`` is ``tests/prep/`` here, and ``docs/PLAN.md``,
+``docs/spikes/`` and ``tools/prep/README.md`` are its own documents, not copied here.
 
 - ``epub.py``, ``load_book_bytes``: a chapter nested thousands of levels deep is refused with an ``EpubError``.
   It ended in a ``RecursionError`` before.
@@ -46,6 +46,9 @@ were. Paths in the docstrings below are those of the other repository: its ``too
   ``validate.py``, ``validate_bytes`` takes ``original_book`` and ``prepared_book``, the same bytes already parsed by
   the caller, in place of parsing them again. The checks and their results are as before; a saved edit parses the
   book once where it parsed it seven times.
+- ``build.py``, ``checkpoint_document``: a question's ``x_form`` (its form besides its text, ``ebook_processor.forms``)
+  is written into ``rsvp/checkpoints.json``. A firmware that does not know it ignores it, as every member whose name
+  starts with ``x_``.
 """
 
 from .checkpoints import (

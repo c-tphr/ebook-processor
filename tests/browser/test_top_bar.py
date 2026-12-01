@@ -1,4 +1,4 @@
-"""The reader's top bar fits its width (E5): one row with the title where there is room, the less used buttons in
+"""The reader's top bar fits its width: one row with the title where there is room, the less used buttons in
 a "More" menu between 560 and 1,240 pixels of the reader's width, and no scrolling to the side at any width."""
 
 from __future__ import annotations
@@ -79,9 +79,8 @@ def press_while_the_bar_is_drawn(page, frame, button) -> None:
 
 
 def test_a_press_on_a_mode_is_not_lost_when_the_top_bar_is_drawn_meanwhile(reader: Reader, page: Page, book: App):
-    """2G4: the top bar was built anew at each drawing, and a drawing between the press of a mode's button and its
-    release (the count of Practice that comes back after a checkpoint, a move of the place) lost the click. Two
-    browser tests waited 30 s for a mode that never came (runs 173 and 180, Firefox)."""
+    """The top bar is not built anew at each drawing: a drawing between the press of a mode's button and its
+    release (the count of Practice that comes back after a checkpoint, a move of the place) would lose the click."""
     reader.open("2:0", "page")
     press_while_the_bar_is_drawn(page, page, page.locator("#modes button", has_text="RSVP"))
     page.wait_for_function("() => mode === 'rsvp' && !!view", timeout=5000)

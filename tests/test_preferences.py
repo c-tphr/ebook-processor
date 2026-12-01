@@ -1,4 +1,4 @@
-"""The saved settings in one table (E15): the table and the settings window agree, each changed name is judged alone,
+"""The saved settings in one table: the table and the settings window agree, each changed name is judged alone,
 a wrong value stored by hand stops nothing, and an unknown name is kept."""
 
 from __future__ import annotations
@@ -44,7 +44,7 @@ def test_each_wrong_value_stored_by_hand_can_be_corrected_alone(tmp_path):
     assert jobs.ui_settings({"measure": "wide"})["measure"] == "wide"          # each is put right alone
     assert jobs.ui_settings({"add_density": "short"})["add_density"] == "short"
     stored = json.loads((data / preferences.FILE).read_text(encoding="utf-8"))
-    stored.pop("private", None)                                               # the app's own mark (C12)
+    stored.pop("private", None)                                               # the app's own mark
     assert stored == {"measure": "wide", "add_density": "short", "size": 21, "later_name": "kept", "theme": "dark"}
     try:
         jobs.ui_settings({"size": 99})
@@ -64,7 +64,7 @@ def test_a_typed_about_me_is_used_also_when_the_interests_do_not_apply():
 
 
 def test_names_this_version_does_not_know_are_kept_within_limits(make_web_app):
-    """S19, J14: a name no table knows was stored as it came, so a page or a script could fill the file."""
+    """A name no table knows is not stored as it comes, without limits: a page or a script could fill the file."""
     app = make_web_app(model=None)
     for route in ("/api/settings", "/api/practice/settings"):
         assert app.call("PUT", route, json={"from_a_newer_page": "kept"}).status == 200

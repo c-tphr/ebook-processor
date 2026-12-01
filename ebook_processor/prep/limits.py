@@ -1,7 +1,7 @@
 """The firmware's limits on ``rsvp/checkpoints.json``, mirrored for ``prep validate``.
 
-The numbers are copied from ``lib/CheckpointCore/CheckpointLimits.h``;
-``tests/test_limits.py`` parses that header and fails if the two differ. The
+The numbers are copied from ``lib/CheckpointCore/CheckpointLimits.h``. That
+header is not in this repository, and nothing here compares the two. The
 firmware rejects a file that exceeds any of them (its issue code ``limit``),
 so a prepared book that breaks one would open on the device as an ordinary
 EPUB without checkpoints. ``check_limits`` reports every limit a file

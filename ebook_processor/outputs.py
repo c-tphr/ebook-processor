@@ -270,7 +270,7 @@ def make_report(state: dict[str, Any], doc: dict[str, Any], files: dict[str, str
         "left_out": doc["left_out"],
         "without_cue": [{"id": q["id"], "section": q["section"], "question": q["prompt"]}
                         for q in state["questions"] if q["id"] in set(state.get("without_cue") or [])],
-        # questions the drafter did not correct in three tries: never questions of the run (D6, M17)
+        # questions the drafter did not correct in three tries: never questions of the run
         "dropped": [{"section_label": next((s["label"] for s in state["sections"] if s["id"] == d["section"]), ""),
                      "question": d["prompt"], "fault": d["fault"]} for d in state.get("dropped", [])],
         "minor_notes": [{"id": q["id"], "section": q["section"], "question": q["prompt"], "note": q["minor_note"]}

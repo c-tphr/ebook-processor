@@ -1,4 +1,4 @@
-"""Parity that stays (``docs/CLI-PLAN.md``): what the app can do to prepare a book and to work on its questions, a
+"""Parity that stays: what the app can do to prepare a book and to work on its questions, a
 command can do too.
 
 Every route of the app is in one of three lists here. ``COMMANDS`` names, for a route that prepares a book or works

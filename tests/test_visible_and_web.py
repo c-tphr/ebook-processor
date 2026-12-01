@@ -107,7 +107,7 @@ def test_previews_put_a_page_of_questions_before_each_section_and_can_be_switche
 
 
 def test_the_check_of_the_visible_book_reads_the_package_document_it_rewrote(tmp_path, monkeypatch):
-    """S17: only the rewritten chapters were read again; a package document the tool broke went out unchecked."""
+    """Not only the rewritten chapters are read again: a package document the tool broke does not go out unchecked."""
     from ebook_processor import visible
     epub = make_epub(tmp_path / "b.epub", [("text/a.xhtml", xhtml("<p>One two three.</p><p>Four five six.</p>"))])
     monkeypatch.setattr(visible, "retitled_opf", lambda book, suffix: b"<package><metadata>")   # cut short
@@ -346,7 +346,7 @@ def test_only_this_computers_names_are_answered_and_a_length_below_zero_is_refus
     finally:
         server.shutdown()
         server.server_close()
-    # told to listen on another address, the check stays on: that address and this computer's names (D11, K83)
+    # told to listen on another address, the check stays on: that address and this computer's names
     assert web._host_name("[::1]:8765") == "[::1]" and web._host_name("Example.org:80") == "example.org"
     other = make_server(tmp_path / "other", "0.0.0.0", 0, claude={"ok": True, "version": "test"}, models=[])
     assert "localhost" in other.RequestHandlerClass.hosts and "evil.example" not in other.RequestHandlerClass.hosts

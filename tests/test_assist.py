@@ -125,7 +125,7 @@ def test_a_question_is_made_from_a_note_and_checked_against_it(folder, tmp_path)
     assist.propose(seen, folder, note, ["An earlier question?"], SETTINGS, "Ask why.")
     prompt = seen.calls[0]["prompt"]
     assert prompt.startswith("THE NOTE\nTitle: A duty is kept by rule\n\n~~~\nThe keeper lights the lamp whatever the weather. A rule removes "
-                             "the daily decision, as deciding once does.\n\nSource: The Almanac")   # the note's text fenced (D8)
+                             "the daily decision, as deciding once does.\n\nSource: The Almanac")   # the note's text fenced
     assert "^b1" not in prompt and "[[" not in prompt and "THE READER ASKS OF THIS QUESTION\n~~~\nAsk why.\n~~~" in prompt and "ALREADY ASKED\n- An earlier question?" in prompt
     assert "must **stand alone**" in seen.calls[0]["system"] and "$" not in seen.calls[0]["system"]
     with pytest.raises(BackendError):
@@ -190,8 +190,8 @@ def test_citations_listed_in_one_pair_of_brackets_are_kept_and_a_kept_answer_hol
      "A \\<b>bold\\</b> word and \\<img src=x onerror=y> a picture [[Loops]]."),
 ])
 def test_an_answer_kept_as_a_note_keeps_its_words_and_its_citations(answer, kept):
-    """F12: everything between a "<" and a later ">" on one line was taken for a tag, and a citation with words in
-    brackets after it was taken for a link. A tag is kept as text that no program reads as a tag (2R4)."""
+    """Not everything between a "<" and a later ">" on one line is a tag, and a citation with words in brackets
+    after it is no link. A tag is kept as text that no program reads as a tag."""
     got = {"answer": answer, "sources": [{"ref": "N1", "link": "Loops"}]}
     assert kept + "\n" in assist.answer_markdown("Why?", got, "2026-11-19")
 
@@ -208,8 +208,8 @@ def test_an_answer_kept_as_a_note_keeps_its_words_and_its_citations(answer, kept
     'Odd forms <!-- a comment --> and <?xml version="1.0"?> and </p> and \\\\<img src="http://t.example/x.png"> [N1].',  # a backslash, then a tag
 ])
 def test_an_answer_kept_as_a_note_holds_no_working_tag_or_picture(answer):
-    """2F4: a tag of a name the list did not hold, a tag on two lines, a ">" inside a tag, and a picture by
-    reference were kept as they were, so another program that draws the note could fetch from the web."""
+    """A tag of any name, a tag on two lines, a ">" inside a tag, and a picture by reference are not kept as they
+    are: another program that draws the note could fetch from the web."""
     kept = assist.answer_markdown("Why?", {"answer": answer, "sources": [{"ref": "N1", "link": "Loops"}]}, "2026-11-19")
     assert not re.search(r"(?<!\\)(?:\\\\)*<[A-Za-z/!?]", kept) and "![" not in kept
     whole = re.sub(r"<(?=[A-Za-z/!?])", r"\\<", answer).replace("![", "[").replace("[N1]", "[[Loops]]")

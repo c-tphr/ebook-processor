@@ -1,4 +1,4 @@
-"""The commands that work in the library the app shows (``docs/CLI-PLAN.md``): a book processed from a terminal is
+"""The commands that work in the library the app shows: a book processed from a terminal is
 the book the app would have made, whether the app is running (the command hands the book to it) or not (the command
 does the work with a server of its own).
 
@@ -815,7 +815,7 @@ ART = {"id": "20261130-101600-the-art-of-war", "title": "The Art of War", "file"
 
 
 def test_a_word_that_fits_two_books_by_title_and_by_id_lists_both():
-    """F14: "war" took The Art of War without a word, since the end of an id was tried before a part of a title."""
+    """"war" does not take The Art of War without a word: a part of a title is tried as well as the end of an id."""
     with pytest.raises(client.LibraryError, match="'war' fits 2 books") as said:
         client.find_book(Shelf(WAR, ART), "war")
     assert WAR["id"] in str(said.value) and ART["id"] in str(said.value)

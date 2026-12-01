@@ -1,4 +1,4 @@
-"""The library, as a command in a terminal reaches it (``docs/CLI-PLAN.md``).
+"""The library, as a command in a terminal reaches it.
 
 The app's work on the library is the class ``Jobs`` behind the routes of ``web/server.py``. A command does not get
 a second copy of that logic: it sends its requests to those same routes, in one of two ways.

@@ -1,4 +1,4 @@
-"""The commands that work in the library the app shows (``docs/CLI-PLAN.md``): processing a book or several into
+"""The commands that work in the library the app shows: processing a book or several into
 it, following a run, the trial chapter, and the library's own commands (``library``, ``continue``, ``stop``,
 ``remove``, ``type``, ``add``, ``defaults``).
 

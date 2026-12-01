@@ -105,7 +105,7 @@ ONE_PARAGRAPH = 1500  # words; a "paragraph" this long is most often a chapter w
 
 
 def one_paragraph_warnings(book: Book) -> list[str]:
-    """A chapter read as one paragraph: its questions each carry the whole chapter. Said before a run (io-F1)."""
+    """A chapter read as one paragraph: its questions each carry the whole chapter. Said before a run."""
     out = []
     number = 0
     for sd in book.spine:

@@ -1,12 +1,12 @@
-"""The worked chapter of ``docs/COMPREHENSION-PLAN.md``, as a book the tests can prepare both ways.
+"""A worked chapter of the graduated pathway, as a book the tests can prepare both ways.
 
 A messenger takes a letter to the council. Early on, the reader learns the road he takes and who knows the letter
 was forged. Later, two councillors read its delivery differently. The checkpoint asks the reader to explain their
 different reactions.
 
 ``book()`` is the chapter as an EPUB, made by the app's own converter. ``script()`` is a stand-in for the model
-(``tests/scripted.py``) that writes for it what the plan's acceptance examples describe. It goes by the instructions
-it is given, so the same stand-in serves a book prepared for general attention and one prepared with explicit links.
+(``tests/scripted.py``) that writes for it the questions a careful model is expected to write. It goes by the
+instructions it is given, so the same stand-in serves a book prepared for general attention and one prepared with explicit links.
 """
 
 from __future__ import annotations
@@ -58,7 +58,7 @@ def _paragraph(blocks: list[tuple[str, str, str]], words: str) -> str:
 
 
 def script() -> Script:
-    """A stand-in for the model that writes the plan's examples for this book."""
+    """A stand-in for the model that writes the expected questions for this book."""
     made = Script()
     made.draft_hook = lambda reply, prompt: worked(prompt, LINKED in made.system, forms_in(made.schema, "ranges", "checks"))
     return made
@@ -84,7 +84,7 @@ CHOICES = {
 
 
 def worked(prompt: str, linked: bool, check_forms: list[str] | None = None) -> dict[str, Any]:
-    """What a careful model writes for this book in the graduated pathway: the plan's acceptance examples. The
+    """What a careful model writes for this book in the graduated pathway: the expected questions. The
     chapter of the letter is one section and the short chapter after it another. ``linked``: the reader asked for
     quick checks that build toward the practice questions explicitly. ``check_forms`` are the forms the reply
     schema allows for a quick check: where open questions are not among them, they are multiple choice."""

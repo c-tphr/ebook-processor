@@ -1,4 +1,4 @@
-"""The questions of a book, from a terminal (``docs/CLI-PLAN.md``, stages 5 and 6).
+"""The questions of a book, from a terminal.
 
     ebook-processor questions BOOK                 the book's page as text
     ebook-processor question show BOOK ID          one question in full, with its passage

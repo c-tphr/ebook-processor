@@ -1,4 +1,4 @@
-"""A book that is not in English is said, not refused (D10)."""
+"""A book that is not in English is said, not refused."""
 
 from __future__ import annotations
 
@@ -48,7 +48,7 @@ RULES = "The tool's rules were written for English books: section lengths and qu
 
 
 def test_an_english_text_gives_no_warning_whatever_its_metadata_says():
-    """F13, J12: "eng" gave "This book is in eng.", and an English text marked "de" got the German warning."""
+    """"eng" does not give "This book is in eng.", and an English text marked "de" does not get the German warning."""
     for code in ("eng", "en-GB", "de", "", None, "und"):
         assert warnings_of(code, ENGLISH) == [], code
 
@@ -63,7 +63,7 @@ def test_a_text_that_is_not_english_is_said_whatever_its_metadata_says():
 
 
 def test_the_command_takes_the_language_warning_from_the_app_and_reads_the_book_once(tmp_path, capsys, monkeypatch):
-    """S21: the command parsed the whole EPUB only to print this warning, and the app parsed it again."""
+    """The command does not parse the whole EPUB only to print this warning: the warning comes from the app."""
     from pathlib import Path
     book = german(tmp_path)
     read: list[str] = []

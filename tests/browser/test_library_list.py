@@ -1,4 +1,4 @@
-"""The library's list: a filter by title, an order kept in the browser, and the time under a repeated title (E6).
+"""The library's list: a filter by title, an order kept in the browser, and the time under a repeated title.
 
 The page alone decides these, so the list the app gives is replaced here by one made from the session's book: ten
 entries, three of them with one title, some read and some not."""
@@ -87,8 +87,8 @@ def test_each_order_is_right_and_survives_a_reload(page: Page, book: App):
 
 
 def test_the_book_read_last_and_the_order_by_reading_compare_instants_across_two_zones(page: Page, book: App):
-    """2S5: the times carry their zone (S6), and the page compared them as text: 10:00 in Paris (09:00 UTC) came
-    before 09:30 in London."""
+    """The times carry their zone, so the page compares them as instants, not as text: 10:00 in Paris (09:00 UTC)
+    comes before 09:30 in London."""
     library(page, book, {1: "2026-11-30T10:00:00+01:00", 4: "2026-11-30T09:30:00+00:00"})
     expect(page.locator("#app h1.book")).to_have_text("Book E of the sea")          # London's, read last
     page.locator("#lib-order").select_option("read")

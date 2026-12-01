@@ -1,6 +1,6 @@
 """What the tool makes of the messages of Claude Code and Codex: a limit of the plan, a failure that may pass, a
 tool that is not ready, or an error. The messages here are written by hand from what the tools are known to say.
-When a real message is met, add it to the table with what it must give (``docs/implementation`` section 6)."""
+When a real message is met, add it to the table with what it must give."""
 
 from __future__ import annotations
 

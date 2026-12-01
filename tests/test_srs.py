@@ -523,8 +523,8 @@ def test_an_answer_is_taken_back_and_the_card_is_as_it_was(app):
 
 
 def test_an_answer_is_not_taken_back_when_the_card_changed_since(app):
-    """S5, J13: Undo put back a copy of the whole card, so an answer taken into the card in between (a checkpoint
-    met in the reader's tab) was lost without a word."""
+    """Undo does not put back a copy of the whole card when an answer was taken into the card in between (a
+    checkpoint met in the reader's tab): that answer would be lost without a word."""
     call, clock = app
     jid, _ = two_books(call)
     met_at_its_checkpoint(call, jid, "c0001-p1", D)
@@ -589,8 +589,8 @@ FIRST_VERSION_CARD = {"state": "learned", "interval": 3.0, "due": "2026-12-04", 
 
 
 def test_a_card_of_the_first_version_is_read_without_a_word(make_web_app):
-    """F9: a card of the first version has no "last", as the module's docstring says. It was counted as mended:
-    the file was copied aside and the book's page said its cards could not be read, for ever."""
+    """A card of the first version has no "last", as the module's docstring says. It is no damaged card: the file is
+    not copied aside, and the book's page does not say its cards cannot be read."""
     app = make_web_app(model=None)
     jid = app.import_fixture()
     folder = app.data / jid
@@ -627,8 +627,8 @@ def test_a_card_that_is_damaged_is_still_mended_and_its_file_kept_aside(damage, 
 
 
 def test_the_count_on_the_practice_button_reads_each_deck_once_while_nothing_changes(app, monkeypatch):
-    """S1: the library page asks for the list every few seconds, and the count read every deck and every notes.json
-    at each request."""
+    """The library page asks for the list every few seconds: the count does not read every deck and every
+    notes.json at each request."""
     call, clock = app
     first, second = two_books(call)
     for jid in (first, second):
@@ -649,8 +649,8 @@ def test_the_count_on_the_practice_button_reads_each_deck_once_while_nothing_cha
 
 
 def test_the_number_on_the_button_is_the_number_practice_counts_before_and_after_an_answer(make_web_app, tmp_path):
-    """2N4: the button's number and the Practice page made the line of each deck in two ways. The button's did not
-    take in what the reader had answered at a checkpoint since, as Practice does first."""
+    """The button's number and the Practice page make the line of each deck in one way: both take in what the
+    reader has answered at a checkpoint since, first."""
     import shutil
 
     from ebook_processor import assist

@@ -1,7 +1,7 @@
 """The computer stays awake while books are processed, so that a batch started in the evening is done by morning.
 
-``hold()`` when a run takes its turn and ``release()`` when it ends: the system is asked to stay awake while at
-least one run is processing, and is let go at the last release. The display may still turn off.
+``hold()`` when a book is put in line and ``release()`` when its run ends: the system is asked to stay awake while
+at least one book waits or is processing, and is let go at the last release. The display may still turn off.
 
     macOS     ``caffeinate -i -w <this process>``, ended at the last release (it also ends with this process)
     Windows   ``SetThreadExecutionState(ES_CONTINUOUS | ES_SYSTEM_REQUIRED)`` from one thread of its own, which

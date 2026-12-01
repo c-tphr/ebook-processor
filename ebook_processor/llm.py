@@ -405,7 +405,7 @@ def extract_json(text: str) -> dict[str, Any] | None:
 
 # How Claude Code is held to the folder of a book's pictures in figures mode. "rule": its Read tool is allowed only
 # under that folder (a permission rule); "restricted": its own --restricted option. Which form the installed Claude
-# Code accepts together with -p waits for the owner's check (docs/implementation/00-START-HERE.md, section 6).
+# Code accepts together with -p is not confirmed (docs/OWNER-CHECKS.md).
 FIGURES_FORM = "rule"
 
 

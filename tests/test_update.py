@@ -398,7 +398,7 @@ def beta_copy(request, tmp_path):
     """A copy and the remote's beta ("beta one"), in two forms. In the first, beta is made after the copy was
     cloned, so the copy's first fetch of beta writes a line in its reflog. In the second, beta was there when the
     copy was cloned, as a copy made by the install script finds it: git writes no reflog for the remote's branches
-    at a clone, so the reflog knows nothing of the head the copy took (2F1)."""
+    at a clone, so the reflog knows nothing of the head the copy took."""
     origin, work, clone = tmp_path / "origin.git", tmp_path / "work", tmp_path / "clone"
     subprocess.run(["git", "init", "-q", "--bare", "-b", "main", str(origin)], check=True)
     subprocess.run(["git", "clone", "-q", str(origin), str(work)], check=True, capture_output=True)
@@ -418,8 +418,8 @@ def beta_copy(request, tmp_path):
 
 
 def test_a_fresh_copy_on_beta_takes_beta_written_anew_at_the_first_try(tmp_path):
-    """2F1: a copy cloned while beta was there, switched to beta by hand, and beta then written anew. The copy holds
-    nothing of its own, and was told that it did, at every try."""
+    """A copy cloned while beta was there, switched to beta by hand, and beta then written anew. The copy holds
+    nothing of its own, and is not told that it does."""
     origin, work, clone = tmp_path / "origin.git", tmp_path / "work", tmp_path / "clone"
     subprocess.run(["git", "init", "-q", "--bare", "-b", "main", str(origin)], check=True)
     subprocess.run(["git", "clone", "-q", str(origin), str(work)], check=True, capture_output=True)
@@ -446,7 +446,7 @@ def test_beta_written_anew_is_taken_by_a_fresh_copy_after_a_fetch_by_hand(beta_c
 
 
 def test_beta_written_anew_tells_a_copy_with_commits_of_its_own_so_at_every_try(beta_copy):
-    """F6: the second try gave git's own text ("Diverging branches can't be fast-forwarded")."""
+    """The second try does not give git's own text ("Diverging branches can't be fast-forwarded")."""
     clone, work = beta_copy
     update.pull(clone, "beta")
     (clone / "mine.txt").write_text("my own\n")
@@ -467,8 +467,8 @@ def test_beta_written_anew_is_taken_at_the_first_try(beta_copy):
 
 
 def test_beta_written_anew_is_taken_after_a_try_that_ended_after_its_fetch(beta_copy):
-    """F6: a clean copy, and a first try that fetched and then ended (the app did not stop, the terminal was
-    closed): every later try gave git's own text."""
+    """A clean copy, and a first try that fetched and then ended (the app did not stop, the terminal was closed):
+    a later try does not give git's own text."""
     clone, work = beta_copy
     update.pull(clone, "beta")
     anew = beta_branch(work, "beta written anew\n")

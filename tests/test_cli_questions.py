@@ -491,7 +491,7 @@ def test_a_check_prints_its_verdict_and_removes_nothing(make_kit, capsys, where)
     capsys.readouterr()
     with pytest.raises(REFUSED, match="There is no question with this id in the book."):
         kit.q("check", "c0099-p1")
-    assert "Checking" not in capsys.readouterr().err     # an id the book does not have is said first (E4)
+    assert "Checking" not in capsys.readouterr().err     # an id the book does not have is said first
 
 
 @pytest.mark.parametrize("where", WHERE)
@@ -592,7 +592,7 @@ def test_a_quick_check_is_changed_in_the_editor_before_it_is_kept(make_kit, caps
     capsys.readouterr()
     assert kit.q("keep", "s0001-e2") == 0
     assert capsys.readouterr().out == "Nothing was kept. s0001-e2 is a quick check as before.\n" and kit.state()["quick_checks"][1]["promoted"] is None
-    editor("")                                                  # closed at once (D15): an offered wording is not kept
+    editor("")                                                  # closed at once: an offered wording is not kept
     assert kit.q("keep", "s0001-e2") == 0
     assert "The editor closed at once. Nothing was changed." in capsys.readouterr().err and kit.state()["quick_checks"][1]["promoted"] is None
     editor("import time; time.sleep(1.2)")                      # read for a moment, and saved as it is
@@ -806,7 +806,7 @@ def test_an_editor_that_cannot_be_started_or_that_fails_changes_nothing(make_kit
     assert kit.state() == before and drafts(tmp_path) == []
     monkeypatch.delenv("VISUAL")
     monkeypatch.delenv("EDITOR")
-    if os.name == "nt":  # started by its full path there (D15, K100)
+    if os.name == "nt":  # started by its full path there
         assert cli_questions.editor_command()[0].lower().endswith("notepad.exe")
     else:
         assert cli_questions.editor_command() == ["vi"]

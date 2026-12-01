@@ -642,7 +642,7 @@ class Run:
             raise
         with self.lock:
             count_call(self.state["usage"], role, completion)
-            # the instructions' version of each call: a run continued across a change says so (D6, M13)
+            # the instructions' version of each call: a run continued across a change says so
             seen = self.state["usage"].setdefault("instructions", {})
             seen[INSTRUCTIONS_VERSION] = seen.get(INSTRUCTIONS_VERSION, 0) + 1
         return completion
@@ -870,7 +870,7 @@ class Run:
         gone: set[str] = set()
         for r, entry in enumerate(ranges):
             if entry["kind"] == "section":
-                # kept apart, with the fault, for the report (D6, M17); they are no questions of the run
+                # kept apart, with the fault, for the report; they are no questions of the run
                 entry["dropped"] = [{"prompt": q.get("prompt", ""), "answer": q.get("answer", ""), "fault": fault[(r, k)]}
                                     for k, q in enumerate(entry["prompts"]) if (r, k) in drop]
                 gone.update(q["key"] for k, q in enumerate(entry["prompts"]) if (r, k) in drop and q.get("key"))
@@ -1239,7 +1239,7 @@ def read_check(reply: Any, wanted: dict[str, tuple[dict[str, Any], set[str]]], j
                        "evidence": clean_text(entry.get("evidence")),
                        "problem": "" if passed else clean_text(entry.get("problem")) or "The checker gave no reason.",
                        "suggested_fix": "" if passed else clean_text(entry.get("suggested_fix")),
-                       # a problem stated beside a pass is kept as a note: the question still passes (D6, M6)
+                       # a problem stated beside a pass is kept as a note: the question still passes
                        "minor_note": " ".join(t for t in (clean_text(entry.get("minor_note")), clean_text(entry.get("problem")))
                                               if t) if passed else ""}
     for qid in wanted:

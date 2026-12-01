@@ -177,8 +177,8 @@ def press_while(page: Page, happens) -> dict:
 
 @pytest.mark.parametrize("how", ["batch", "one book"])
 def test_an_estimate_that_comes_during_a_press_does_not_move_the_process_button(page: Page, tmp_path, files, how: str):
-    """Run 158 and Experiment run 3 (Firefox on Windows): the estimate came above the buttons between the press of
-    "Process" and its release; the button moved down and the release ended on the estimate's text: no click."""
+    """The estimate must not come above the buttons between the press of "Process" and its release: the button
+    would move down, the release would end on the estimate's text, and there would be no click."""
     app = started(tmp_path)
     try:
         almanac, letter, _, _ = files

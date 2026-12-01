@@ -215,10 +215,9 @@ def load(folder: Path) -> dict[str, Any]:
 def _taken(store: dict[str, Any], reading_state: dict[str, Any] | None) -> dict[str, str]:
     """Which answers of ``reading.json`` the cards have taken in, by question and time.
 
-    A file written before this was kept holds a count instead, ``seen``: the first so many answers were taken in.
-    That count went wrong whenever the list of answers became shorter (a question left the book, or a second page
-    of the book saved an older list): the answers given after that were counted as taken in and never were. They
-    are found here, once: an answer that was graded, whose question has no card and was not started over."""
+    An older file holds a count instead, ``seen``: the first so many answers were taken in. Such a count is wrong
+    when the list of answers became shorter (a question left the book, or a second page of the book saved an older
+    list): the answers given after that count as taken in and never were. They are found here, once: an answer that was graded, whose question has no card and was not started over."""
     if isinstance(store.get("taken"), dict):
         return store["taken"]
     state = reading_state or {}

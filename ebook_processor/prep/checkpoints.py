@@ -14,7 +14,7 @@ anything stops validation, so every issue list comes from exactly one layer.
 4. ``cross-reference``: rules the schema cannot express (see
    ``validate_cross_references``).
 
-The rules and issue codes are documented in ``ebook_processor/prep/README.md``.
+The rules and issue codes are documented in ``tools/prep/README.md``.
 """
 
 from __future__ import annotations

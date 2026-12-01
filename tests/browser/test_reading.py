@@ -231,9 +231,9 @@ def test_answers_are_stamped_in_local_time(reader: Reader, page: Page):
 
 
 def test_a_move_made_while_the_previous_chapter_is_fetched_is_where_the_reader_stays(reader: Reader, page: Page):
-    """Run 184 (Firefox): back from a chapter's first page, the previous chapter is fetched. A move made meanwhile
-    (a contents entry, a jump) was undone when the fetch came back: the page view was sent to the end of the chapter
-    the reader had moved to."""
+    """Back from a chapter's first page, the previous chapter is fetched. A move made meanwhile (a contents entry, a
+    jump) is not undone when the fetch comes back: the page view is not sent to the end of the chapter the reader
+    has moved to."""
     held: list = []
     page.route("**/api/jobs/*/book/chapter/1", lambda route: held.append(route))
     reader.open("2:0", "page")

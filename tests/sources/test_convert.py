@@ -129,7 +129,7 @@ def test_title_and_author_can_be_overruled() -> None:
 
 
 def test_a_short_piece_joined_to_the_next_chapter_takes_the_longer_ones_title() -> None:
-    """F11: a dedication of 30 words before "Chapter One" gave a chapter of 8,000 words called "Dedication"."""
+    """A dedication of 30 words before "Chapter One" does not give a chapter of 8,000 words called "Dedication"."""
     dedication = "For my mother, who kept the lamp lit through every storm of every winter on the rock, and for all the keepers who came before her and after."
     text = f"# The Book\n\n## Dedication\n\n{dedication}\n\n## Chapter One\n\n{body(8000)}\n\n## Chapter Two\n\n{body(3000)}"
     made = sources.convert("book.md", text.encode())
@@ -148,7 +148,7 @@ def test_a_long_file_is_cut_at_its_headings_and_a_short_one_is_not() -> None:
     assert made.found == {"rule": "headings", "count": 4, "example": "Part 3"} and made.words > 5000
     # a piece under 300 words is joined to the next: each is a file, and the e-reader's checkpoint file names 256
     joined = sources.convert("long.md", f"# The Book\n\nA few words before.\n\n{chapters}".encode())
-    assert [sd.title for sd in joined.book.spine] == ["Part 1", "Part 2", "Part 3"]   # the longer piece's title (J19)
+    assert [sd.title for sd in joined.book.spine] == ["Part 1", "Part 2", "Part 3"]   # the longer piece's title
     assert "A few words before." in shown(joined) and ">Part 1<" in shown(joined)
     whole = sources.convert("long.md", f"# The Book\n\n{chapters}".encode(), split_how="none")
     assert len(whole.book.spine) == 1 and whole.found is None
@@ -237,7 +237,7 @@ def test_html_file() -> None:
     assert made.origin["published"] == "2024-03-09" and made.book.language == "fr"
     html = shown(made)
     assert "Home" not in html and "Shore Review" not in html and "var x" not in html and html.count("</h1>") == 1
-    assert "Gannet Rock." in html and "[The light]" in html and made.pictures == {"kept": 0, "missing": 0, "web": 1}  # not asked for (D13)
+    assert "Gannet Rock." in html and "[The light]" in html and made.pictures == {"kept": 0, "missing": 0, "web": 1}  # not asked for
 
 
 def test_html_declared_encoding() -> None:
@@ -292,12 +292,12 @@ def test_pictures_from_the_web(site: str, monkeypatch: pytest.MonkeyPatch) -> No
     monkeypatch.setattr(fetch, "private_address", lambda ip: False)  # the address a connection reaches, too
     made = sources.convert("l.md", text.encode())
     assert made.pictures == {"kept": 2, "missing": 2}
-    assert sources.convert("l.md", text.encode(), web=False).pictures == {"kept": 0, "missing": 0, "web": 4}  # not asked for (D13)
+    assert sources.convert("l.md", text.encode(), web=False).pictures == {"kept": 0, "missing": 0, "web": 4}  # not asked for
 
 
 def test_a_web_picture_used_twice_is_counted_twice_and_not_as_missing() -> None:
-    """S15: the pictures not fetched were taken from the missing ones by address, and the missing ones counted by
-    use: one web picture used twice left "1 missing"."""
+    """The pictures not fetched are not taken from the missing ones by address, and the missing ones are counted by
+    use: one web picture used twice does not leave "1 missing"."""
     text = f"# Lamps\n\n![a](https://example.org/light.png)\n\n{body(150)}\n\n![again](https://example.org/light.png)\n\n{body(150)}"
     assert sources.convert("l.md", text.encode(), web=False).pictures == {"kept": 0, "missing": 0, "web": 2}
 
@@ -321,12 +321,12 @@ class StandInProxy(http.server.BaseHTTPRequestHandler):
 
 
 def test_a_fetch_through_a_proxy_on_this_computer_is_not_taken_for_the_local_network(site: str, monkeypatch) -> None:
-    """S7, J11: the connection's other end is the proxy, on this computer or the local network: every fetch of a
-    public page failed as "local network". With a proxy, the proxy looks the name up, and guards the network."""
+    """With a proxy, the connection's other end is the proxy, on this computer or the local network, and a fetch of
+    a public page must not fail as "local network". The proxy looks the name up, and guards the network."""
     for name in ("http_proxy", "HTTP_PROXY", "https_proxy", "HTTPS_PROXY", "no_proxy", "NO_PROXY"):
         monkeypatch.delenv(name, raising=False)
     monkeypatch.setattr(fetch, "is_private", lambda host: False)        # the tests' site stands for a public one
-    with pytest.raises(fetch.FetchError) as caught:                      # without a proxy the checks of D11 hold
+    with pytest.raises(fetch.FetchError) as caught:                      # without a proxy the checks of the local network hold
         fetch.get(site + "/light.png", public_only=True)
     assert caught.value.reason == "private"
     proxy = http.server.ThreadingHTTPServer(("127.0.0.1", 0), StandInProxy)
@@ -341,8 +341,8 @@ def test_a_fetch_through_a_proxy_on_this_computer_is_not_taken_for_the_local_net
 
 
 def test_a_redirect_that_needs_no_proxy_is_still_checked_where_it_connects(site: str, monkeypatch) -> None:
-    """2S3: whether a proxy was used was decided once, from the first address. With a proxy for http only, a
-    redirect to an https address went straight to it, and where its connection ended was not checked."""
+    """Whether a proxy is used is decided for each request, not once from the first address. With a proxy for http
+    only, a redirect to an https address goes straight to it, and where its connection ends is checked."""
     for name in ("http_proxy", "HTTP_PROXY", "https_proxy", "HTTPS_PROXY", "no_proxy", "NO_PROXY"):
         monkeypatch.delenv(name, raising=False)
     monkeypatch.setattr(fetch, "is_private", lambda host: False)        # every name looks public, as a name can
@@ -420,7 +420,7 @@ class Listener:
 
 
 def test_an_https_name_that_leads_to_this_computer_is_refused_before_tls(monkeypatch) -> None:
-    """3T6: the address an https connection reached is checked before the TLS handshake: nothing is sent to it."""
+    """The address an https connection reached is checked before the TLS handshake: nothing is sent to it."""
     for name in ("http_proxy", "HTTP_PROXY", "https_proxy", "HTTPS_PROXY", "no_proxy", "NO_PROXY"):
         monkeypatch.delenv(name, raising=False)
     monkeypatch.setattr(fetch, "is_private", lambda host: False)        # the name looks public when it is checked
@@ -435,7 +435,7 @@ def test_an_https_name_that_leads_to_this_computer_is_refused_before_tls(monkeyp
 
 
 def test_an_https_fetch_through_a_proxy_is_left_to_the_proxy(monkeypatch) -> None:
-    """3T6: through a proxy for https, the connection reaches the proxy, which is asked for a tunnel to the name;
+    """Through a proxy for https, the connection reaches the proxy, which is asked for a tunnel to the name;
     the proxy on this computer is not taken for the local network."""
     for name in ("http_proxy", "HTTP_PROXY", "https_proxy", "HTTPS_PROXY", "no_proxy", "NO_PROXY"):
         monkeypatch.delenv(name, raising=False)
@@ -452,7 +452,7 @@ def test_an_https_fetch_through_a_proxy_is_left_to_the_proxy(monkeypatch) -> Non
 
 
 def test_the_guard_reads_no_private_name_of_the_standard_library() -> None:
-    """3T6: a new Python may change a private name without a word, and the guard would break with it."""
+    """A new Python may change a private name without a word, and the guard would break with it."""
     import ast
     import inspect
     tree = ast.parse(inspect.getsource(fetch))
@@ -684,7 +684,7 @@ def test_a_fetch_that_began_on_the_web_stays_on_it_and_has_one_deadline(the_web:
     ("cp1252", "Premier chapitre. C'était un soir d'été très chaud, et tous les habitants du village s'étaient réunis sur la place. "),
 ])
 def test_a_file_in_a_windows_code_page_comes_back_unchanged_and_says_how_it_was_read(encoding, sample) -> None:
-    """io-F6: the detector's best answer is taken; preferring Windows-1252 garbled Central European and Turkish text."""
+    """The detector's answer is taken for a text in another Windows code page: Windows-1252 would garble Central European and Turkish text."""
     text = sample * 30
     made = sources.convert("t.txt", text.encode(encoding))
     assert sample.split(".")[1].strip() in shown(made)
@@ -692,7 +692,7 @@ def test_a_file_in_a_windows_code_page_comes_back_unchanged_and_says_how_it_was_
 
 
 def test_a_command_says_how_a_file_was_read_in_its_own_words(tmp_path, capsys) -> None:
-    """S24: the command printed the Add form's sentence, "Check the title above.", where no title stands above."""
+    """A command does not print the Add form's sentence, "Check the title above.", where no title stands above."""
     from ebook_processor import cli
     path = tmp_path / "t.txt"
     path.write_bytes(("První kapitola. Byl teplý letní večer a všichni obyvatelé vesnice se shromáždili na náměstí. " * 30).encode("cp1250"))
@@ -703,7 +703,7 @@ def test_a_command_says_how_a_file_was_read_in_its_own_words(tmp_path, capsys) -
 
 
 def test_a_saved_viewer_gives_the_page_of_its_frame_and_a_script_page_file_says_why() -> None:
-    """io-F14: refused before as "only 1 word", with no word of the frame or of JavaScript."""
+    """Such files are not refused as "only 1 word": the sentence names the frame or JavaScript."""
     from email.mime.text import MIMEText
 
     from tests.sources.makers import make_mhtml
@@ -723,7 +723,7 @@ def test_a_saved_viewer_gives_the_page_of_its_frame_and_a_script_page_file_says_
 
 
 def test_a_saved_viewer_gives_the_frame_with_the_most_words() -> None:
-    """S23: the first frame the saved file held was taken, though an advertisement's frame may come first."""
+    """Of the frames a saved file holds, the one with the most words is taken: an advertisement's frame may come first."""
     import email
     from email.mime.text import MIMEText
 
@@ -742,7 +742,7 @@ def test_a_saved_viewer_gives_the_frame_with_the_most_words() -> None:
 
 
 def test_headings_in_plain_text_that_are_not_chapters() -> None:
-    """io-F10: a contents list, a sentence that starts like a heading, and lines in capitals that are speech."""
+    """A contents list, a sentence that starts like a heading, and lines in capitals that are speech are no chapter headings."""
     heads = [f"Chapter {i}" for i in range(1, 6)]
     contents = "My Book\n\nContents\n\n" + "\n\n".join(heads) + "\n\n" + "\n\n".join(f"{h}\n\n{body(1500)}" for h in heads)
     made = sources.convert("book.txt", contents.encode())
@@ -761,8 +761,8 @@ def test_headings_in_plain_text_that_are_not_chapters() -> None:
 ], ids=["the-next-number", "its-own-number", "a-part"])
 def test_a_paragraph_that_claims_the_number_of_a_heading_is_no_heading(heads: list[str], paragraph: str,
                                                                        after: int) -> None:
-    """2F3: a short paragraph that starts "Chapter N" and reads as a sentence, where a real heading has the same
-    number, became a heading of its own."""
+    """A short paragraph that starts "Chapter N" and reads as a sentence, where a real heading has the same number,
+    is no heading of its own."""
     parts = [f"{h}\n\n{body(2000)}" for h in heads]
     parts[after] += f"\n\n{paragraph}\n\n{body(500)}"
     made = sources.convert("book.txt", "\n\n".join(parts).encode())
@@ -785,7 +785,7 @@ def test_a_roman_numeral_is_read_only_in_its_usual_form() -> None:
     ["Chapter One. The sea.", "Chapter Two. The shore."],
 ], ids=["moby-dick", "colon", "question", "number-alone", "alice", "small-letters", "two-in-words"])
 def test_chapter_headings_of_the_usual_forms_are_chapters(heads: list[str]) -> None:
-    """F2: a heading that ends like a sentence is still a heading. The forms are those of Project Gutenberg's books."""
+    """A heading that ends like a sentence is still a heading. The forms are those of Project Gutenberg's books."""
     text = "\n\n".join(f"{h}\n\n{body(3000)}" for h in heads)
     assert len(sources.convert("book.txt", text.encode()).book.spine) == len(heads)
 

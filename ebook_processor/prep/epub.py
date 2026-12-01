@@ -13,7 +13,7 @@ from ``words.word_stream``, and a block's words are the stream words that
 start inside its element (``Block.start``/``Block.end``). This module only
 decides which elements are blocks.
 
-Block rules (also in ebook_processor/prep/README.md, "Paragraph identity"):
+Block rules (also in tools/prep/README.md, "Paragraph identity"):
 
 1. Only the ``body`` of an XHTML spine document is read. Text that is in no
    word (``head``, ``style``, ``script``, ``title``, ``rp``, ``rt``, elements

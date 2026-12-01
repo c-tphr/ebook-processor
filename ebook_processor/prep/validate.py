@@ -6,7 +6,7 @@
 Everything a script can verify about a prepared book is verified here
 (docs/PLAN.md section 8, "What the validator script checks"). Each check is
 named, and each failure has a stable ``code``, a location and a message; the
-checks and codes are listed in ebook_processor/prep/README.md ("prep validate"). The
+checks and codes are listed in tools/prep/README.md ("prep validate"). The
 result is pass only when every check has status ``pass``: a check that
 could not run (EPUBCheck unavailable, say) or ran on only part of the book
 because an earlier check failed is not a pass.
@@ -511,7 +511,7 @@ def _check_coverage(original: Book | None, prepared: Book, data: dict[str, Any],
     return mode, draft_data, excluded
 
 
-# What may be excluded (INSTRUCTIONS.md section 3; ebook_processor/prep/README.md, "The exclusions check").
+# What may be excluded (INSTRUCTIONS.md section 3; tools/prep/README.md, "The exclusions check").
 EXCLUSION_CATEGORIES = ("Front matter", "Back matter", "Editorial matter")
 MAX_EXCLUDED_BODY_PERCENT = 10
 

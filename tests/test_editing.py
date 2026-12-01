@@ -282,11 +282,10 @@ def app(make_web_app):
 
 
 def test_a_saved_question_is_answered_when_each_write_to_a_database_file_is_slow(app, monkeypatch, tmp_path):
-    """3T3: a save of a book's questions builds the book's files again, the Anki deck among them. On Windows a save
-    was once not answered within 5 seconds: the report showed the thread writing the deck's database, in genanki's
-    schema, which makes each table in a transaction of its own on a file. Here each statement run on a database
-    file takes 0.2 seconds, as on a slow disk; the deck's database is made in memory and written to its file at
-    once, so the save is answered as before."""
+    """A save of a book's questions builds the book's files again, the Anki deck among them. genanki's schema makes
+    each table in a transaction of its own on a file, which can take seconds on Windows. Here each statement run on
+    a database file takes 0.2 seconds, as on a slow disk; the deck's database is made in memory and written to its
+    file at once, so the save is answered in time."""
     connect = sqlite3.connect
 
     def slow(database, *args, **kwargs):  # type: ignore[no-untyped-def]
@@ -311,7 +310,7 @@ def test_a_saved_question_is_answered_when_each_write_to_a_database_file_is_slow
 
 
 def test_the_deck_is_packed_as_genanki_packs_it(tmp_path):
-    """3T3 packs the Anki deck itself (exports._write_package) in place of genanki's write_to_file. A new genanki
+    """The tool packs the Anki deck itself (exports._write_package) in place of genanki's write_to_file. A new genanki
     that packs another way fails here: the same files in the package, the same tables, the same rows."""
     import genanki
 
@@ -424,8 +423,8 @@ def test_a_book_made_elsewhere_cannot_be_edited_and_a_highlights_own_question_ca
 
 
 def test_a_question_too_many_for_a_section_is_refused_and_the_book_stays(app):
-    """The e-reader's file holds 32 questions for one checkpoint. The 33rd used to be written into the run, the
-    build then failed, and the book's file was deleted: the book could no longer be opened."""
+    """The e-reader's file holds 32 questions for one checkpoint. A 33rd is not written into the run: the build
+    would fail, and the book could not be opened."""
     folder = app.data / app.id
     sid = app("GET", f"/jobs/{app.id}/book")[1]["sections"][0]["id"]
     state_file = folder / "work" / "state.json"
@@ -456,7 +455,7 @@ def test_looking_at_a_question_writes_nothing(app):
 
 
 def test_a_deleted_questions_answers_do_not_show_under_a_new_one(app):
-    """study-D6: the answers of a deleted question are gone with it, and its number is not given again."""
+    """The answers of a deleted question are gone with it, and its number is not given again."""
     at = f"/jobs/{app.id}/book-questions"
     added = app("POST", at, json_body={"section": "s0001", "question": "Why?", "answer": "Because."})[1]
     state = app("GET", f"/jobs/{app.id}/reading")[1]
@@ -474,7 +473,7 @@ def test_a_deleted_questions_answers_do_not_show_under_a_new_one(app):
 
 
 def test_a_question_that_left_the_book_keeps_its_answers_and_is_not_counted(app):
-    """study-D7: the answer of a question that was taken out stays, and the library counts the book's own only."""
+    """The answer of a question that was taken out stays, and the library counts the book's own only."""
     state = app("GET", f"/jobs/{app.id}/reading")[1]
     answer = {"id": "c0001-p1", "at": "2026-11-20T10:00:00", "grade": "correct", "text": "", "where": "read"}
     state.update(position={"chapter": 3, "word": 0, "mode": "page"}, x_attempts=[answer],
@@ -491,7 +490,7 @@ def test_a_question_that_left_the_book_keeps_its_answers_and_is_not_counted(app)
 
 
 def test_a_question_started_over_twice_gets_no_grade_back_from_an_old_tab(app):
-    """study-D8: the latest start-over time is kept, and anything older is not taken in again."""
+    """The latest start-over time is kept, and anything older is not taken in again."""
     at = f"/jobs/{app.id}/book-questions"
     state = app("GET", f"/jobs/{app.id}/reading")[1]
     old_tab = {**state, "position": {"chapter": 3, "word": 0, "mode": "page"}, "x_furthest": {"chapter": 3, "word": 0},
@@ -512,7 +511,7 @@ def test_a_question_started_over_twice_gets_no_grade_back_from_an_old_tab(app):
 
 
 def test_the_tab_that_read_last_has_the_place_and_continue_here_wins_over_both(app):
-    """study-D9 and the owner's answer to Q2."""
+    """The tab that read last has the place (the owner's decision), and "continue here" wins over both."""
     state = app("GET", f"/jobs/{app.id}/reading")[1]
     tab_a = {**state, "position": {"chapter": 2, "word": 10, "mode": "page"}, "x_furthest": {"chapter": 2, "word": 10},
              "x_stats": {**state["x_stats"], "last_read": "2026-11-20T10:00:00"}}

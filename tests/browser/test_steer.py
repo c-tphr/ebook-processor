@@ -26,7 +26,7 @@ def test_wishes_are_said_read_back_tried_on_a_chapter_and_kept_with_the_book(pag
     # the chosen book is looked at: its length gives an estimate that follows the options
     page.locator("#app form input[type=file]").set_input_files(str(FIXTURE))
     estimate = page.locator("#estimate")
-    expect(estimate).to_contain_text("from 1,400 words in the chapters")   # a short document's words count too (D2)
+    expect(estimate).to_contain_text("from 1,400 words in the chapters")   # a short document's words count too
     before = estimate.inner_text()
     page.locator("#app form .st-seg label", has_text="short").click()
     page.wait_for_function("(old) => document.querySelector('#estimate').innerText !== old", arg=before)
@@ -42,7 +42,7 @@ def test_wishes_are_said_read_back_tried_on_a_chapter_and_kept_with_the_book(pag
     expect(page.locator("#app .tick", has_text="The Lamp Room")).to_have_count(1)
     page.get_by_label("Do you mean the lamp or the fog?").fill("The lamp.")
     page.get_by_label("What should change").fill("The fog matters too.")
-    page.reload()                                         # what was typed is kept for the tab until it is sent (E4)
+    page.reload()                                         # what was typed is kept for the tab until it is sent
     page.locator("#confirm-whole").wait_for(timeout=30000)
     expect(page.get_by_label("What should change")).to_have_value("The fog matters too.")
     expect(page.get_by_label("Do you mean the lamp or the fog?")).to_have_value("The lamp.")
@@ -57,7 +57,7 @@ def test_wishes_are_said_read_back_tried_on_a_chapter_and_kept_with_the_book(pag
     expect(page.locator("#tried")).to_contain_text("text/chapter-2.xhtml")
     expect(page.locator(".stats .stat b").first).to_have_text("6")
     other = page.get_by_role("button", name="Try another chapter").locator("xpath=following-sibling::select")
-    assert other.evaluate("(s) => s.selectedOptions[0].textContent") != "The Fog Season / 608 words"   # the next chapter (E4)
+    assert other.evaluate("(s) => s.selectedOptions[0].textContent") != "The Fog Season / 608 words"   # the next chapter
     job_id = page.url.rsplit("/", 1)[1]
     assert book.call("GET", f"/jobs/{job_id}")["status"] == "tried"
     # the whole book keeps the chapter, and the book keeps the wish

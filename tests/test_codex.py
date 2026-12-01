@@ -212,7 +212,7 @@ def test_a_failure_that_looks_temporary_is_tried_again(tmp_path):
 
 
 def test_a_failed_try_of_codex_is_counted_and_its_cost_is_not_known(tmp_path):
-    """S4: Codex says no price, and its failed tries were not counted at all: the report said "none"."""
+    """Codex says no price: its failed tries are counted, and the report does not say "none"."""
     from ebook_processor import outputs
     from ebook_processor.usage import count_failed, failed_totals
     exe, _ = fake_codex(tmp_path, [{"fail": "stream disconnected before completion"}, {"answer": {"ranges": []}}])

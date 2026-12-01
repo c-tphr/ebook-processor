@@ -1,4 +1,4 @@
-"""What the tool takes in from outside (D11): the Host check under --host, a Word file's links, download names."""
+"""What the tool takes in from outside: the Host check under --host, a Word file's links, download names."""
 
 from __future__ import annotations
 
@@ -37,7 +37,7 @@ def test_under_host_the_host_and_origin_are_still_checked(tmp_path):
 
 
 def test_under_host_a_phone_reaches_the_app_by_the_computers_address(tmp_path):
-    """F4: a Host written in numbers is the app's own origin (DNS rebinding needs a name), so it is answered. A name
+    """A Host written in numbers is the app's own origin (DNS rebinding needs a name), so it is answered. A name
     is refused with a sentence that says what to do."""
     import http.client
     import json
@@ -104,7 +104,7 @@ def test_a_download_name_cannot_break_its_header(name):
 
 @pytest.mark.parametrize("form", ["rule", "restricted"])
 def test_figures_mode_holds_claude_code_to_the_folder_of_the_pictures(form, tmp_path, monkeypatch):
-    """Which form the owner's Claude Code accepts with -p waits for the owner; both are built (D12)."""
+    """Which form the installed Claude Code accepts with -p is not confirmed; both are built."""
     import json
 
     from ebook_processor import llm
@@ -132,7 +132,7 @@ def test_figures_mode_holds_claude_code_to_the_folder_of_the_pictures(form, tmp_
 
 
 def test_a_python_without_certificates_gets_certifis(monkeypatch):
-    """K98: the python.org Python on a Mac has none until its "Install Certificates" step has run."""
+    """The python.org Python on a Mac has none until its "Install Certificates" step has run."""
     import ssl
 
     import certifi
@@ -150,8 +150,8 @@ def test_a_python_without_certificates_gets_certifis(monkeypatch):
 
 
 def test_certificates_in_a_folder_count_as_the_systems(monkeypatch, tmp_path):
-    """S13: certificates in a folder (capath) are loaded when they are needed, so they are not counted at the start;
-    certifi's were then added to the system's."""
+    """Certificates in a folder (capath) are loaded when they are needed, so they are not counted at the start:
+    they count as the system's, and certifi's are not added."""
     import ssl
 
     import certifi
@@ -170,7 +170,7 @@ def test_certificates_in_a_folder_count_as_the_systems(monkeypatch, tmp_path):
 
 
 def test_a_note_titled_in_decomposed_letters_is_found_by_its_composed_name(tmp_path):
-    """K99: a title made on HFS+ or a network share can come back in another Unicode form."""
+    """A title made on HFS+ or a network share can come back in another Unicode form."""
     from ebook_processor.vault import Vault
     vault = Vault(tmp_path / "notes")
     vault.ensure()
@@ -181,7 +181,7 @@ def test_a_note_titled_in_decomposed_letters_is_found_by_its_composed_name(tmp_p
 
 @pytest.mark.parametrize("case", ["stub", "java_home"])
 def test_java_that_is_not_there_is_said_plainly(case, tmp_path, monkeypatch):
-    """K101: macOS's /usr/bin/java without a Java behind it, and a JAVA_HOME that holds no bin/java."""
+    """macOS's /usr/bin/java without a Java behind it, and a JAVA_HOME that holds no bin/java."""
     import sys
 
     from ebook_processor.prep import epubcheck
@@ -205,7 +205,7 @@ def test_java_that_is_not_there_is_said_plainly(case, tmp_path, monkeypatch):
 
 
 def test_a_java_home_without_java_falls_back_to_the_java_on_the_path_and_says_so(tmp_path, monkeypatch, capsys):
-    """S12, J10: an old JAVA_HOME after a Java update stopped EPUBCheck, where the java on PATH was used before."""
+    """An old JAVA_HOME after a Java update does not stop EPUBCheck: the java on PATH is used, as the engine always did."""
     from ebook_processor.prep import epubcheck
     monkeypatch.setenv("JAVA_HOME", str(tmp_path / "old-jdk"))
     on_path = str(tmp_path / "bin" / "java")
@@ -224,9 +224,9 @@ def test_the_systems_own_words_go_to_the_log_not_the_sentence(capsys):
 
 
 def test_a_burst_of_connections_waits_for_the_server_and_is_not_refused():
-    """Run 187 (Windows): a page that loads asks for several files at once. The server's queue of connections not
-    yet taken held 5, Python's default: on Windows the next ones were refused (net::ERR_CONNECTION_REFUSED, three of
-    a page's scripts), and on Linux they waited a second or more before the system tried them again."""
+    """A page that loads asks for several files at once. A queue of 5 connections not yet taken, Python's default,
+    is too short: on Windows the next ones are refused (net::ERR_CONNECTION_REFUSED), and on Linux they wait a second
+    or more before the system tries them again."""
     import socket
 
     app = web.listen("127.0.0.1", 0)                       # not serving yet: no connection is taken from the queue

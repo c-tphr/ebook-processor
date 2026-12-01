@@ -138,7 +138,7 @@ def test_a_tag_keeps_the_letters_of_every_script():
 
 
 def test_the_readers_search_marks_the_right_words_after_a_dotted_capital_i(tmp_path):
-    """io-F13: "İ" folds to two characters, so every place after it was one off."""
+    """"İ" folds to two characters, and every place after it must still be right."""
     from ebook_processor.reading import ReadingBook
     text = "İstanbul has a lighthouse. The keeper trims the wick at dusk and logs the hour. " * 30
     epub = make_epub(tmp_path / "i.epub", [("c1.xhtml", xhtml(f"<h1>İzmir</h1><p>{text}</p>"))])
@@ -148,7 +148,7 @@ def test_the_readers_search_marks_the_right_words_after_a_dotted_capital_i(tmp_p
 
 
 def test_a_passage_that_fills_its_room_exactly_gets_no_paragraph_of_only_the_mark():
-    """S14: when the paragraphs before filled the 4,000 characters exactly, a paragraph of only " …" was added."""
+    """When the paragraphs before fill the 4,000 characters exactly, no paragraph of only " …" is added."""
     from ebook_processor.exports import PASSAGE_MAX, card_passage
     first = ("The keeper trims the wick. " * 200)[:PASSAGE_MAX - 2]
     shown = card_passage({"passage": [{"text": first}, {"text": "The ships see the coast."}]})
@@ -156,8 +156,8 @@ def test_a_passage_that_fills_its_room_exactly_gets_no_paragraph_of_only_the_mar
 
 
 def test_a_search_that_finds_nothing_in_a_long_book_is_quick(tmp_path):
-    """F15: the search mapped every character of every paragraph back to its place, also where nothing was found:
-    about 120 ms over 200,000 words. The map is made only for a paragraph that holds the words."""
+    """Mapping every character of every paragraph back to its place, also where nothing is found, takes about 120 ms
+    over 200,000 words. The map is made only for a paragraph that holds the words."""
     import time
 
     from ebook_processor.reading import ReadingBook
@@ -175,7 +175,7 @@ def test_a_search_that_finds_nothing_in_a_long_book_is_quick(tmp_path):
 
 
 def test_a_chapter_that_declares_another_encoding_is_read_as_utf8_or_refused_plainly(tmp_path):
-    """io-F8: a Latin-1 declaration over UTF-8 bytes gave "CafÃ©" in every card; Latin-1 bytes gave broken XML."""
+    """A Latin-1 declaration over UTF-8 bytes must not give "CafÃ©" in every card, nor Latin-1 bytes broken XML."""
     text = xhtml("<h1>Chapter 1</h1>" + "<p>Café naïve résumé. " + TEXT * 6 + "</p>" * 1).replace('encoding="UTF-8"', 'encoding="ISO-8859-1"')
     told = make_epub(tmp_path / "told.epub", [("c1.xhtml", text), ("c2.xhtml", chapter(2))])
     book = load_book(told)
@@ -196,7 +196,7 @@ def test_a_chapter_that_declares_another_encoding_is_read_as_utf8_or_refused_pla
 
 
 def test_a_chapter_in_iso_8859_1_that_says_so_is_read_in_it_as_before(tmp_path):
-    """F3: the parser always read a chapter in ISO-8859-1 that declares it; D14 refused it."""
+    """A chapter in ISO-8859-1 that declares it is read in it, as the parser always does; it is not refused."""
     latin = xhtml("<h1>Chapter 1</h1><p>Café naïve résumé. " + TEXT * 6 + "</p>").replace('encoding="UTF-8"', 'encoding="ISO-8859-1"')
     epub = make_epub(tmp_path / "latin.epub", [("c1.xhtml", chapter(1)), ("c2.xhtml", chapter(2))])
     rewritten(epub, "OEBPS/c1.xhtml", latin.encode("latin-1"))
@@ -207,14 +207,14 @@ def test_a_chapter_in_iso_8859_1_that_says_so_is_read_in_it_as_before(tmp_path):
 
 
 def test_a_chapter_of_plain_ascii_that_declares_iso_8859_1_gives_no_warning(tmp_path):
-    """F3: ASCII reads the same in both encodings, so a warning would say nothing."""
+    """ASCII reads the same in both encodings, so a warning would say nothing."""
     plain = chapter(1).replace('encoding="UTF-8"', 'encoding="ISO-8859-1"')
     book = load_book(make_epub(tmp_path / "plain.epub", [("c1.xhtml", plain), ("c2.xhtml", chapter(2))]))
     assert book.warnings == [] and "keeper" in book.spine[0].words
 
 
 def test_a_chapter_of_loose_words_is_said_before_the_run_and_the_reader_can_place_a_mark_in_it(tmp_path, make_web_app):
-    """io-F1: loose words in a chapter's body make it one paragraph; nobody was told, and the reader lost its place."""
+    """Loose words in a chapter's body make it one paragraph: this is said, and the reader can place a mark in it."""
     from ebook_processor.reading import ReadingBook, render_chapter
     loose = "Some loose words <em>and an inline element</em> " + TEXT * 80
     epub = make_epub(tmp_path / "loose.epub", [("c1.xhtml", chapter(1)), ("c2.xhtml", xhtml(loose))])

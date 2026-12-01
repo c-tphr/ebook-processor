@@ -93,7 +93,7 @@ def test_an_answered_question_comes_back_in_practice(reader: Reader, page: Page,
 
 
 def test_the_library_asks_again_when_the_app_did_not_answer(page: Page, book: App):
-    """One request that failed (the app being started again, the computer waking) used to stop the page for good."""
+    """One request that fails (the app being started again, the computer waking) does not stop the page for good."""
     page.goto(book.url + "/#/add")
     page.wait_for_function("() => !!info")
     page.route("**/api/jobs", lambda route: route.abort())

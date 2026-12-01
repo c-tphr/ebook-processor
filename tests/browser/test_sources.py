@@ -35,7 +35,7 @@ def finish(page: Page) -> str:
 
 
 def test_web_pictures_of_a_file_are_fetched_only_when_the_tick_asks(page: Page, own: App, tmp_path: Path):
-    """D13's tick, which no browser test saw: off for each file, with the line under it, and sent when ticked."""
+    """The tick for the pictures on the web: off for each file, with the line under it, and sent when ticked."""
     essay = tmp_path / "lamps.md"
     essay.write_text(MARKDOWN + "\n\n![The lamp room](https://example.org/lamp.png)\n\n" + body(900), encoding="utf-8")
     add(page, own, essay)

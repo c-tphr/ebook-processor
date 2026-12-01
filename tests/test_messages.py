@@ -1,5 +1,5 @@
-"""Routes and messages that no test read (the tests follow-up, section 4: item 14, the cite route, and item 16, the
-messages of refused requests). Each refusal is checked in the words a page shows."""
+"""Routes and messages that no other test reads: the cite route, and the messages of refused requests. Each refusal
+is checked in the words a page shows."""
 
 from __future__ import annotations
 

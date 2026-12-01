@@ -1,7 +1,7 @@
-"""The graduated pathway (``docs/COMPREHENSION-PLAN.md``) outside the browser: what a run holds of it, the rules a
+"""The graduated pathway outside the browser: what a run holds of it, the rules a
 model's reply is held to, what the checker is shown, the reader's record, Practice, and promotion.
 
-The book is the plan's worked chapter (``tests/messenger.py``), prepared both ways, and the made-up book of the
+The book is a worked chapter (``tests/messenger.py``), prepared both ways, and the made-up book of the
 other tests for what needs several sections.
 """
 
@@ -251,7 +251,7 @@ def test_a_citation_is_held_to_the_passages_the_question_may_use(tmp_path):
     assert seen == set(refs[: refs.index(check["after"]) + 1])                       # only what was read when it is asked
     later = refs[refs.index(check["after"]) + 1]
     _, _, wrong = read_check(verdict(check["id"], [later]), {check["id"]: (check, seen)}, {})
-    assert f"comes after [{check['after']}], where the question is asked" in wrong[0]   # its own section: only later (D6, M11)
+    assert f"comes after [{check['after']}], where the question is asked" in wrong[0]   # its own section: only later
     usable, _, wrong = read_check(verdict(check["id"], [check["after"]]), {check["id"]: (check, seen)}, {})
     assert not wrong and usable[check["id"]]["citations"] == [check["after"]]
     question = {**question, "earlier_paragraphs": ["d00-p009"]}
@@ -424,10 +424,6 @@ def test_the_command_line_takes_the_choice(tmp_path, capsys):
     with pytest.raises(SystemExit):
         make_parser().parse_args(["process", "book.epub", "--quick-checks", "often"])
     capsys.readouterr()
-
-
-# --------------------------------------------------------------------------
-# What a review of this work found (November 2026)
 
 
 def test_a_check_stands_after_a_paragraph_of_text_never_after_a_table_or_a_picture():

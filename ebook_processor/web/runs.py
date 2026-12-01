@@ -219,7 +219,7 @@ class Runs:
             self.start(job_id)
         return self.detail(job_id)
 
-    # ---- other sources than EPUB (docs/SOURCES-PLAN.md), and the files the Add form holds
+    # ---- other sources than EPUB, and the files the Add form holds
 
     HELD, HELD_SECONDS = 4, 30 * 60
 

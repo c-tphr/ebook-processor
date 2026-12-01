@@ -1,4 +1,4 @@
-"""A higher-order question without help gets a recall prompt from the model (D9)."""
+"""A higher-order question without help gets a recall prompt from the model."""
 
 from __future__ import annotations
 

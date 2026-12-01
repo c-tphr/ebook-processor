@@ -7,8 +7,6 @@
 It processes the 53,000-word test book once with the tests' stand-in model, copies the result to make the library,
 writes a notes folder of made-up notes, and prints how long the pages' requests take, how much memory the app
 holds and how many EPUBs were read. Everything is written to a temporary folder, which is removed unless --keep.
-
-The numbers this printed when it was written (Linux, 4 cores, Python 3.13) are in docs/reviews/PLAN.md, section 9.
 """
 
 from __future__ import annotations

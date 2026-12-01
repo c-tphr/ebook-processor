@@ -6,7 +6,7 @@ put back to "never opened": no place, no grades, no highlights, no cards, defaul
 
 A test that fails has what its page said added to its report, which CI prints in the job's log: the page's console
 lines and script errors, the requests that failed, the last 20 answers of the app with their status and path, and
-the requests not answered yet. The report also says what the app was doing at the failure (3T3): the requests each
+the requests not answered yet. The report also says what the app was doing at the failure: the requests each
 running app has taken and not answered yet, and the stack of every thread of the test's process, where the apps run.
 """
 
@@ -108,7 +108,7 @@ def _listen(page: Page, request: pytest.FixtureRequest) -> list[str]:
 @pytest.fixture
 def page(page: Page, request: pytest.FixtureRequest) -> Page:
     """A page that fails its test on any script error, which a passing assertion could otherwise hide, and on an
-    answer of the app that worked but could not be read (2J5): a test that cuts answers short on purpose is marked
+    answer of the app that worked but could not be read: a test that cuts answers short on purpose is marked
     ``cuts_answers``."""
     errors: list[str] = []
     page.on("pageerror", lambda exc: errors.append(str(exc)))

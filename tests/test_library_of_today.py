@@ -94,7 +94,7 @@ def test_the_notes_folder_and_its_question_are_there(app):
 
 def test_the_settings_come_back_as_stored(app, library):
     stored = json.loads((LIBRARY / "books" / "reader-settings.json").read_text(encoding="utf-8"))   # as kept, before the start
-    assert {"add_ephemeral", "add_ephemeral_forms"} <= set(stored)        # the kept library is of before E17's rename
+    assert {"add_ephemeral", "add_ephemeral_forms"} <= set(stored)        # the kept library is of before the rename to quick checks
     stored = conversions.renamed(stored)[0]                               # the start converted the two names once
     shown = app.call("GET", "/api/settings").data
     assert {k: shown.get(k) for k in stored} == stored

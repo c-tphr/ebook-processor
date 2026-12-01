@@ -700,7 +700,7 @@ def safe_output() -> None:
                 pass  # a stream that cannot be changed now is left as it is
 
 
-RENAMED_OPTIONS = {"--ephemeral": "--quick-checks", "--ephemeral-forms": "--quick-check-forms"}  # the names before E17
+RENAMED_OPTIONS = {"--ephemeral": "--quick-checks", "--ephemeral-forms": "--quick-check-forms"}  # the names before the rename to quick checks
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -710,7 +710,7 @@ def main(argv: list[str] | None = None) -> int:
     if argv and argv[0] not in COMMANDS and not argv[0].startswith("-"):
         argv.insert(0, "process")
     parser = make_parser()
-    for given in argv:  # the options of before the rename to quick checks (E17) say what they are now
+    for given in argv:  # an option of before the rename to quick checks says its new name
         old = given.split("=", 1)[0]
         if old in RENAMED_OPTIONS:
             parser.error(f"{old} is now {RENAMED_OPTIONS[old]}.")

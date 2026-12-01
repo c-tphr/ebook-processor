@@ -1,4 +1,4 @@
-"""A saved edit reads the book once (E8): the parsed run is kept between edits, the builder hands its parsed books to
+"""A saved edit reads the book once: the parsed run is kept between edits, the builder hands its parsed books to
 the validator and the book with visible checkpoints, and the build writes the reader's outline itself.
 
 The rule that makes the kept run safe is that nobody changes a parsed book. The test of that rule prints the kept

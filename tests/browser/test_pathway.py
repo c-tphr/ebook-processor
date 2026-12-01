@@ -1,7 +1,7 @@
-"""The graduated pathway in the reader, on the worked chapter of ``docs/COMPREHENSION-PLAN.md`` (``tests/messenger.py``):
+"""The graduated pathway in the reader, on a worked chapter (``tests/messenger.py``):
 a messenger takes a forged letter to the council, by the slow road, and two councillors read its delivery differently.
 
-The chapter is prepared both ways the plan offers, through the app's own upload. Prepared for general attention it
+The chapter is prepared both ways the pathway offers, through the app's own upload. Prepared for general attention it
 has three quick checks (the road, who knows of the forgery, what the gatekeeper was told) and a cue for the
 checkpoint's question. Prepared with explicit links it has one, about who knows of the forgery, which supports the
 checkpoint's question about the councillors' reactions. Prepared with open practice questions and multiple-choice
@@ -150,7 +150,7 @@ def test_the_reader_chooses_how_many_questions_are_asked_while_reading(page: Pag
     expect(page.locator(".cp.qc [data-freq=fewer]")).to_have_attribute("aria-pressed", "true")
     reading.key("Enter"), reading.key("Enter")
     assert reading.on()["check"]["id"] == GATE                 # every second one: the question between is left out
-    with setting_saved(page):                                  # before the page is made anew (Experiment run 2)
+    with setting_saved(page):                                  # before the page is made anew
         page.locator(".cp.qc [data-freq=off]").click()
     page.locator("#qc-skip").click()
     stop = reading.on()
@@ -244,7 +244,7 @@ def test_help_is_a_cue_where_no_check_is_linked_and_is_there_without_any_check_b
 
 
 def test_a_higher_order_question_without_help_says_that_it_has_no_recall_prompt(page: Page, prepared):
-    """D9's line, which no browser test saw: a question that builds on others, with no cue and no linked check."""
+    """The line of a question that builds on others, with no cue and no linked check."""
     app = prepared("attention")
     reading = Reading(page, app)
     page.evaluate("() => AppSettings.set('read_checks', 'off')")
@@ -385,9 +385,6 @@ def test_the_add_form_offers_both_purposes_and_a_book_keeps_the_one_chosen(page:
     assert job["settings"]["quick_checks"] == "linked"
     expect(page.locator("#inside-s0001")).to_contain_text("Builds toward c0001-p1")
     road.call("PUT", "/api/settings", json={"add_quick_checks": None})   # the form remembers the choice: put it back
-
-
-# ---- what a review of this work found (November 2026)
 
 
 def test_in_the_scroll_view_the_next_question_is_still_asked_after_one_was_kept_for_practice(page: Page, road: WebApp):

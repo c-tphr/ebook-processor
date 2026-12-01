@@ -201,7 +201,7 @@ function compose() {
 /* ---------- one form for a question the reader writes or rewords, and one field for a wish ---------- */
 // Each page keeps its own frame and its own classes: `css` names the classes of the box (`box`), the row of buttons
 // (`row`), the two buttons (`save`, `cancel`) and the line of a refusal (`error`). A refused save leaves the form as
-// it is, says the sentence under it, and gives the keyboard back to the field (the rule of E1).
+// it is, says the sentence under it, and gives the keyboard back to the field.
 // One send at a time (Enter in a field sends too), and the buttons come back also when the work throws.
 function sending(buttons, line, focus, work) {
   let busy = false;

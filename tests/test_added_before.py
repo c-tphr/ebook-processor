@@ -1,4 +1,4 @@
-"""A notice when an EPUB was added before (E10): the entry keeps the SHA-256 of its file, older entries get it once at
+"""A notice when an EPUB was added before: the entry keeps the SHA-256 of its file, older entries get it once at
 a start (in a thread, without holding up the library), and the look at a dropped EPUB says when the same file was
 added last."""
 
@@ -50,7 +50,7 @@ def test_older_entries_get_their_fingerprint_once_from_their_runs_state(tmp_path
     shutil.copytree(LIBRARY, data)
     books = data / "books"
     before = {p.parent.name: json.loads(p.read_text(encoding="utf-8")) for p in books.glob("*/job.json")}
-    assert before and not any("sha256" in j for j in before.values())     # the kept library is of before E10
+    assert before and not any("sha256" in j for j in before.values())     # the kept library is of before the fingerprints
     jobs = web.Jobs(books, backend_factory=lambda s: Script().backend())
     wait_for(lambda: all("sha256" in j for j in jobs.jobs.values()))
     for job_id, job in jobs.jobs.items():
@@ -59,7 +59,7 @@ def test_older_entries_get_their_fingerprint_once_from_their_runs_state(tmp_path
         want = state["source"]["sha256"] if state else hashlib.sha256(jobs.prepared(job_id).read_bytes()).hexdigest()
         assert stored["sha256"] == job["sha256"] == want
         assert {k: v for k, v in stored.items() if k not in ("sha256", "updated")} == \
-            {k: v for k, v in conversions.renamed(before[job_id])[0].items() if k != "updated"}   # nothing else changes (but E17's names)
+            {k: v for k, v in conversions.renamed(before[job_id])[0].items() if k != "updated"}   # nothing else changes (but the names of the quick checks)
     filled = {p: p.read_bytes() for p in books.glob("*/job.json")}
     again = web.Jobs(books, backend_factory=lambda s: Script().backend())   # a second start has nothing to do
     again.fingerprint_once()

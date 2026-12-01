@@ -11,7 +11,7 @@ nothing, because later checks are noise on a draft that failed earlier:
 1. parse (as for checkpoints.json: UTF-8, one JSON value, no duplicate keys)
    and ``schema/draft.schema.json``;
 2. ``source-mismatch``: ``book.source_sha256`` is the SHA-256 of this EPUB;
-3. cross-reference rules (ebook_processor/prep/README.md, "The draft file"), all
+3. cross-reference rules (tools/prep/README.md, "The draft file"), all
    reported together.
 """
 

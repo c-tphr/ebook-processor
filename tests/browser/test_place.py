@@ -1,9 +1,9 @@
-"""The place a reader is opened at holds while a view draws itself (3T1).
+"""The place a reader is opened at holds while a view draws itself.
 
 A view's own first drawing is no move of the reader's. Opened at a word inside a long paragraph, each view must
 still hold that word a second later: the place on the page, the place it saves, and the word RSVP starts from when
-the reader switches to it. The scroll view once took its own first scroll for the reader's and moved the place to
-the paragraph's first word 200 ms after it opened (the picture test of runs 175, 184 and 185 in WebKit).
+the reader switches to it. The scroll view must not take its own first scroll for the reader's and move the place
+to the paragraph's first word.
 """
 
 from __future__ import annotations

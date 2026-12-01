@@ -1,4 +1,4 @@
-"""The graduated pathway through a book (``docs/COMPREHENSION-PLAN.md``; the words are in ``GLOSSARY.md``).
+"""The graduated pathway through a book (the words are in ``GLOSSARY.md``).
 
 A book prepared with ``Settings.quick_checks`` set to ``attention`` or ``linked`` has questions of two roles.
 

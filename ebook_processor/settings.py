@@ -9,7 +9,7 @@ from typing import Any
 from .forms import FORMS, FormError, clean_forms
 from .errors import UserError
 
-INSTRUCTIONS_VERSION = "2.5"  # 2.4 for D8 and D9 together; 2.5 for E17: the quick checks have their name in the instructions
+INSTRUCTIONS_VERSION = "2.5"  # 2.5: the quick checks have their name in the instructions
 INSTRUCTIONS = Path(__file__).resolve().parent / "instructions"
 _read: dict[str, str] = {}
 

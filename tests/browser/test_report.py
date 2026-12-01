@@ -1,4 +1,4 @@
-"""What the report of a failed browser test says about the app (3T3): the requests it has taken and not answered,
+"""What the report of a failed browser test says about the app: the requests it has taken and not answered,
 and where each thread of the test's process stands. A save that waits inside the app is made here on purpose."""
 
 from __future__ import annotations

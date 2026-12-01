@@ -46,7 +46,7 @@ def answer(jobs: web.Jobs, jid: str, pid: str) -> None:
 
 
 def test_practice_the_library_and_the_notebook_read_no_book(tmp_path, opened, monkeypatch):
-    """They need each book's outline only. They used to read every EPUB of the library, and keep all of them."""
+    """They need each book's outline only, and read no EPUB of the library."""
     jobs, jid = processed(tmp_path)
     first = jobs.manifest(jid)["sections"][0]
     answer(jobs, jid, first["prompts"][0]["id"])

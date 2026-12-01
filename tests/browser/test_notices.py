@@ -53,9 +53,9 @@ def test_a_setting_the_app_does_not_keep_is_said_and_taken_back(page: Page, book
 
 
 def test_a_setting_whose_save_was_cut_off_with_the_page_is_sent_again_by_the_next_page(page: Page, book: App):
-    """Experiment run 2 (Firefox on Windows): the page was made anew before the app had taken the save of a setting,
-    the browser cut the save off, and the new page showed the old value. Here the save waits in the browser (held by
-    the test) while the page is left, and never reaches the app. The page that follows in the tab shows the change
+    """A page made anew before the app has taken the save of a setting cuts the save off, and the new page would
+    show the old value. Here the save waits in the browser (held by the test) while the page is left, and never
+    reaches the app. The page that follows in the tab shows the change
     and sends it again."""
     page.goto(f"{book.url}/read/{book.id}?go=2:0")
     page.wait_for_function(READY)
@@ -108,8 +108,8 @@ CUT_SHORT = '{"version": 1, "highlights": [{"id": "h'   # an answer that worked,
 
 @pytest.mark.cuts_answers
 def test_an_answer_cut_short_keeps_the_readers_highlights_and_is_said(reader: Reader):
-    """F16: an answer that worked but could not be read was taken for the book's notes. The reader lost its lists,
-    and every draw after it was a script error."""
+    """An answer that worked but cannot be read is not taken for the book's notes: the reader keeps its lists, and
+    draws with no script error."""
     reader.open("2:0", "scroll")
     highlight(reader, 2, 7)
     page = reader.page
@@ -131,7 +131,7 @@ def test_the_reader_beside_the_notebook_keeps_its_highlights_when_an_answer_is_c
     page.route("**/api/jobs/*/notes", lambda route: route.fulfill(status=200, content_type="application/json", body=CUT_SHORT))
     with page.expect_response("**/api/jobs/*/notes"):
         page.evaluate("() => sideTell({ ep: 'notes' })")                    # as the notebook says that a note changed
-    page.wait_for_timeout(300)   # the answer is read; on the code before F16's change, NB was replaced by now
+    page.wait_for_timeout(300)   # the answer is read
     assert frame.evaluate("() => { paint(); return [NB.highlights.length, NB.notes.length]; }") == [1, 0]
 
 
@@ -145,7 +145,7 @@ def test_a_list_of_the_library_cut_short_is_said_and_asked_again(page: Page, boo
     page.evaluate("() => { location.hash = '#/x'; location.hash = '#/'; }")
     expect(page.locator("#lost")).to_contain_text("The app gave an unreadable answer.")
     why = next(line for line in said if line.startswith("ebook-processor: an unreadable answer to /api/jobs"))   # the line the page fixture looks for
-    assert re.search(r"\(SyntaxError: .+; status 200; Content-Length \d+; page being left: no; frame in a page: yes\)$", why), why   # 3T4: the reason is kept
+    assert re.search(r"\(SyntaxError: .+; status 200; Content-Length \d+; page being left: no; frame in a page: yes\)$", why), why   # the reason is kept
     page.unroute("**/api/jobs")
     expect(page.locator("#lost")).to_have_count(0, timeout=15000)                 # the page asked again, and was answered
 
@@ -177,11 +177,10 @@ def halves(monkeypatch, app: App, ending: str, pause: float) -> None:
 
 @pytest.mark.cuts_answers
 def test_a_page_left_while_a_highlights_answer_is_on_the_way_draws_nothing_wrong_and_loses_nothing(reader: Reader, page: Page, book: App, monkeypatch):
-    """Run 167 (WebKit): the test made a second highlight and went to the notebook at once, while the answer to the
-    highlight was on its way. WebKit then rejects response.json() of an answer that worked ("TypeError: Load
-    failed"), and runs the page's code still: App.api gave its error object as the answer, and the reader drew it
-    ("undefined is not an object (evaluating 'n of NB.notes')"). Here the answer comes in two halves, and the page is
-    left between them."""
+    """A second highlight, and the notebook opened at once, while the answer to the highlight is on its way. WebKit
+    then rejects response.json() of an answer that worked ("TypeError: Load failed"), and runs the page's code still:
+    App.api must not give its error object as the answer, for the reader to draw. Here the answer comes in two halves,
+    and the page is left between them."""
     reader.open("2:0", "scroll")
     highlight(reader, 2, 7)
     halves(monkeypatch, book, "/notes/highlight", 1.5)
@@ -198,8 +197,8 @@ def test_a_page_left_while_a_highlights_answer_is_on_the_way_draws_nothing_wrong
 
 
 def test_a_highlight_made_in_a_test_is_drawn_before_the_test_goes_on(reader: Reader, book: App, monkeypatch):
-    """The helper ``highlight`` waited for "a highlight", which the second one found at once: the test then went on
-    with the second highlight's answer still on its way (run 167)."""
+    """The helper ``highlight`` waits for one highlight more, not for "a highlight", which a second one finds at
+    once: the test would then go on with the second highlight's answer still on its way."""
     reader.open("2:0", "scroll")
     highlight(reader, 2, 7)
     halves(monkeypatch, book, "/notes/highlight", 1.0)

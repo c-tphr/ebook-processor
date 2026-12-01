@@ -86,7 +86,7 @@ def test_the_cost_of_a_failed_try_is_kept_when_the_call_is_made_again_or_given_u
 
 
 def test_a_failed_try_is_counted_in_one_way_in_a_run_and_in_the_library(tmp_path):
-    """S4, J9: the totals are the calls that gave an answer; the failed tries are apart, in the run's state and in
+    """The totals are the calls that gave an answer; the failed tries are apart, in the run's state and in
     the library's usage.json alike."""
     tried = Completion(data={}, cost_usd=0.25, input_tokens=40, output_tokens=2)
     first = {"left": 1}

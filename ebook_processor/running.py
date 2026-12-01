@@ -13,8 +13,7 @@ in a library by itself, and the one rule for when such a file may be removed.
   computer whose app or command works in it, with a counter that goes up every few seconds. Another computer that
   sees the folder (a synced folder, a network drive) refuses to start while the counter moves.
 
-``client.py`` and ``update.py`` use these and keep their old names for them. This module imports nothing of the
-tool but its base class of errors."""
+``client.py`` and ``update.py`` use these. This module imports nothing of the tool but its base class of errors."""
 
 from __future__ import annotations
 

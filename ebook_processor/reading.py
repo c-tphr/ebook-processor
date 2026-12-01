@@ -339,7 +339,7 @@ def render_chapter(book: Book, sd: SpineDoc) -> str:
 
     body = next((c for c in sd.doc.root.elements() if c.local == "body"), None)
     if body is not None:
-        whole = id(body) in blocks  # loose words in the body make the whole chapter one block (io-F1)
+        whole = id(body) in blocks  # loose words in the body make the whole chapter one block
         if whole:
             out.append(f"<div{marks(body)}>")
         for child in body.children:

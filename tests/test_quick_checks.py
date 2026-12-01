@@ -1,4 +1,4 @@
-"""The rename to "Quick check" (E17): one name everywhere, the old options say their new names, and a library or a
+"""The rename to "Quick check": one name everywhere, the old options say their new names, and a library or a
 run made before the rename is converted once, with its data intact."""
 
 from __future__ import annotations
@@ -56,7 +56,7 @@ def files(books: Path) -> dict[str, bytes]:
 
 
 def settled(jobs: web.Jobs) -> None:
-    """The start's fill of the entries' fingerprints (E10) has written every entry."""
+    """The start's fill of the entries' fingerprints has written every entry."""
     for _ in range(500):
         if all(j.get("sha256") for j in jobs.jobs.values()):
             return
@@ -100,8 +100,8 @@ def test_a_run_in_a_folder_of_its_own_is_converted_when_it_is_opened(library, tm
 
 
 def test_a_second_start_of_a_converted_library_reads_no_run(library, monkeypatch):
-    """F7: the conversion walked every run's state at every start, about 12 ms for each megabyte, for ever, and the
-    trim of typed answers read every reader's file. Done once, each is marked in the library's folder
+    """The conversion does not walk every run's state at every start (about 12 ms for each megabyte), and the trim of
+    typed answers does not read every reader's file each time. Done once, each is marked in the library's folder
     (conversions.json)."""
     settled(web.Jobs(library, backend_factory=lambda s: Script().backend()))
     assert json.loads((library / conversions.DONE_FILE).read_text(encoding="utf-8"))["done"] == ["quick_checks", "answers_trimmed"]

@@ -416,8 +416,8 @@ def test_a_question_on_a_note_from_another_program_keeps_its_card_when_the_note_
 
 
 def test_the_books_to_process_are_ordered_by_when_they_were_read_across_two_zones(app):
-    """2S5: the times of last_read carry their zone (S6), and were ordered as text: 10:00 in Paris (09:00 UTC) came
-    before 09:30 in London."""
+    """The times of last_read carry their zone, so they are ordered as instants, not as text: 10:00 in Paris
+    (09:00 UTC) comes before 09:30 in London."""
     paris, london = app.book("paris.prepared.epub"), app.book("london.prepared.epub")
     for jid, at in ((paris, "2026-11-30T10:00:00+01:00"), (london, "2026-11-30T09:30:00+00:00")):
         state = app("GET", f"/api/jobs/{jid}/reading")[1]

@@ -1,4 +1,4 @@
-"""The computer stays awake while books are processed (B13). The part that asks the system (``awake.STARTER``) is
+"""The computer stays awake while books are processed. The part that asks the system (``awake.STARTER``) is
 replaced by a recorder: no test keeps the machine it runs on awake."""
 
 from __future__ import annotations
@@ -120,7 +120,7 @@ def ended(pid: int) -> bool:
 
 @pytest.mark.skipif(not sys.platform.startswith("linux"), reason="systemd-inhibit is Linux's; the test reads /proc")
 def test_a_keeper_and_the_program_it_started_both_end_at_the_release(tmp_path):
-    """S10: terminate() of systemd-inhibit could leave its child "sleep infinity" running."""
+    """terminate() of systemd-inhibit alone can leave its child "sleep infinity" running: the child must end too."""
     told = tmp_path / "child"
     program = ("import pathlib, subprocess, sys, time\n"
                "child = subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(600)'])\n"
@@ -154,8 +154,8 @@ exit $?
 
 @pytest.mark.skipif(not sys.platform.startswith("linux"), reason="systemd-inhibit is Linux's; the test reads /proc")
 def test_the_helper_ends_by_itself_when_the_app_is_killed(tmp_path):
-    """2F2: the helper runs in a session of its own, so a process that ends without release() left it, and the
-    computer was held awake for ever."""
+    """The helper runs in a session of its own, so a process that ends without release() leaves it: the helper must
+    still end, or the computer would be held awake for ever."""
     import os
     import signal
     import subprocess
@@ -197,7 +197,7 @@ def test_the_helper_ends_by_itself_when_the_app_is_killed(tmp_path):
 
 @pytest.mark.skipif(not sys.platform.startswith("linux"), reason="systemd-inhibit is Linux's; the test reads /proc")
 def test_the_helper_ends_when_the_app_is_killed_whatever_else_it_started_and_before_it_is_reaped(tmp_path):
-    """3T5: the helper must not judge by the app's process number. A number stays taken after the app is gone: by
+    """The helper must not judge by the app's process number. A number stays taken after the app is gone: by
     the app itself until its parent reaps it, or by another process given the same number. Here the app is killed
     and not reaped, and it has started another program that lives on: the helper must still end."""
     import os

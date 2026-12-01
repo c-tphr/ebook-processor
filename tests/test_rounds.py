@@ -1,4 +1,4 @@
-"""Fewer looks (E11): the pass that writes every book's file in the notes folder walks the folder once, and a command
+"""Fewer looks: the pass that writes every book's file in the notes folder walks the folder once, and a command
 that follows many books asks for the list once a round and does not ask a waiting book in full."""
 
 from __future__ import annotations

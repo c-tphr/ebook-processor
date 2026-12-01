@@ -102,7 +102,7 @@ def test_the_model_sees_the_highlight_inside_its_section_with_the_note_and_what_
     assert place["section"]["id"] == section["id"] and place["blocks"][0].start >= section["start"] and place["blocks"][-1].start < section["end"]
     message = hq.propose_message(book, place, h, ["An earlier question about it?"], Settings())
     assert "Title: The Lighthouse Keeper's Almanac" in message and f"HIGHLIGHT (in {place['marked'][0].ref})\n{h['text']}" in message
-    assert "THE READER'S NOTE\n~~~\nWhy does the speed matter?\n~~~" in message   # fenced: data (D8) and "ALREADY ASKED\n- An earlier question about it?" in message
+    assert "THE READER'S NOTE\n~~~\nWhy does the speed matter?\n~~~" in message   # fenced: data, and "ALREADY ASKED\n- An earlier question about it?" in message
     assert all(f"[{b.ref}]" in message for b in place["blocks"])  # the whole section, as numbered blocks
     bare = hq.propose_message(book, place, {**h, "note": ""}, [], Settings())
     assert "THE READER'S NOTE" not in bare and "ALREADY ASKED" not in bare

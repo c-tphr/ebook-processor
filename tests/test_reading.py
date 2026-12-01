@@ -233,7 +233,7 @@ def test_settings_are_merged_key_by_key_so_two_pages_do_not_undo_each_other(app)
     # null puts a default back by removing the key; a name the app does not know is left out when it is not a plain value
     kept = app("PUT", "/api/settings", json_body={"size": None, "nb_beside": False, "list": [1]})[1]
     assert kept == {"nb_side": "right", "theme": "dark", "nb_beside": False}
-    # a known name with a value it cannot take is refused with a sentence, and nothing of the change is kept (E15)
+    # a known name with a value it cannot take is refused with a sentence, and nothing of the change is kept
     status, reply = app("PUT", "/api/settings", json_body={"add_model": "x" * 201, "theme": "light"})
     assert status == 400 and reply["error"] == "The setting add_model is a text of at most 200 characters."
     assert app("GET", "/api/settings")[1] == kept
@@ -282,8 +282,8 @@ def test_entries_of_one_long_name_added_in_one_second_each_get_an_id(tmp_path, m
 
 
 def test_the_tab_that_read_last_wins_across_two_zones():
-    """S6: the times were compared as text. Under --host a phone may write its times in another zone than the
-    computer's: 09:30 in London is later than 10:00 in Paris."""
+    """The times are compared as instants, not as text. Under --host a phone may write its times in another zone than
+    the computer's: 09:30 in London is later than 10:00 in Paris."""
     old = reading.new_state("ab" * 32)
     old.update(position={"chapter": 2, "word": 10, "mode": "page"})
     old["x_stats"]["last_read"] = "2026-12-01T10:00:00+01:00"

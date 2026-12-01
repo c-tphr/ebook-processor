@@ -1,4 +1,4 @@
-"""Small defects and dead ends of the pages (E4): each test fails on the pages as they were before."""
+"""Small defects and dead ends of the pages."""
 
 from __future__ import annotations
 
@@ -13,7 +13,7 @@ from tests.browser.helpers import App
 
 
 def test_a_bad_stored_setting_is_dropped_for_its_default(page: Page, book: App):
-    stored = book.data / "reader-settings.json"           # written by hand: the app refuses such values (E15)
+    stored = book.data / "reader-settings.json"           # written by hand: the app refuses such values
     stored.write_text(json.dumps({**(json.loads(stored.read_text(encoding="utf-8")) if stored.is_file() else {}),
                                   "add_density": "tiny", "measure": "huge", "size": "large"}), encoding="utf-8")
     page.goto(book.url + "/#/add")
@@ -104,8 +104,8 @@ def test_settings_names_every_key_and_the_notes_panel_names_q_and_i(page: Page, 
 
 @pytest.mark.parametrize("where, field", [("#/notes", "#nz-q"), ("#/add", "#purpose")])
 def test_a_placeholder_is_as_readable_as_the_other_quiet_text(where: str, field: str, page: Page, book: App):
-    """An input and a text area. Before E4 only inputs had the quiet colour: a text area's hint was the browser's
-    lighter grey (rgb(117, 117, 117) in Chromium, where the quiet text is rgb(104, 104, 104))."""
+    """An input and a text area have the quiet colour; the browser's own hint is a lighter grey (rgb(117, 117, 117)
+    in Chromium, where the quiet text is rgb(104, 104, 104))."""
     page.goto(f"{book.url}/{where}")
     found = page.locator(field)
     found.wait_for()
@@ -120,8 +120,8 @@ def test_each_word_count_says_what_it_counts(page: Page, book: App):
 
 
 def test_a_wish_is_sent_once_and_a_send_that_throws_gives_the_buttons_back(page: Page, book: App):
-    """S11: Enter in the wish field sent again while a send was under way, and a send that threw left Save and
-    Cancel disabled."""
+    """Enter in the wish field does not send again while a send is under way, and a send that throws does not
+    leave Save and Cancel disabled."""
     page.goto(f"{book.url}/#/")
     page.locator("#app h1").wait_for()
     page.evaluate("""() => {

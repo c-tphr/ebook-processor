@@ -1,4 +1,4 @@
-"""The entry of the library (E9): its members are those ``web/library_entry.py`` lists, and an add does its slow work
+"""The entry of the library: its members are those ``web/library_entry.py`` lists, and an add does its slow work
 (writing the upload, copying a folder, reading the book) without the library's lock, leaving no folder when it
 fails."""
 

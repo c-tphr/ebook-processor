@@ -1,4 +1,4 @@
-"""One form for a question the reader writes or rewords (E12), and a question from a highlight reworded where it is
+"""One form for a question the reader writes or rewords, and a question from a highlight reworded where it is
 met: at a checkpoint and in Practice, keeping its grade and its card."""
 
 from __future__ import annotations

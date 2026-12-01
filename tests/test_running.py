@@ -63,8 +63,8 @@ def test_a_mark_whose_port_another_web_server_holds_is_removed(tmp_path):
 
 
 def test_a_mark_whose_app_answers_with_an_error_of_its_own_is_kept(tmp_path):
-    """S20: any error answer of /api/info counted as proof that the app was gone; a 500 of the tool's own app,
-    busy with a fault, removed the mark of a command that still worked."""
+    """An error answer of /api/info is no proof that the app is gone: a 500 of the tool's own app, busy with a fault,
+    must not remove the mark of a command that still works."""
     class Faulty(http.server.BaseHTTPRequestHandler):
         server_version = "ebook-processor/9.9"
 
@@ -150,16 +150,16 @@ def test_two_commands_started_in_the_same_instant_take_turns(tmp_path):
 
 @pytest.mark.repeated
 def test_two_commands_started_in_the_same_instant_take_turns_200_times(tmp_path):
-    """F5 failed about once in ten CI runs. Run by hand (-m repeated) and by CI once a day."""
+    """A race of this kind fails only in some runs. Run by hand (-m repeated) and by CI once a day."""
     for n in range(200):
         (tmp_path / str(n)).mkdir()
         two_commands_take_turns(tmp_path / str(n))
 
 
 def test_a_command_takes_the_mark_before_it_builds_the_library(tmp_path, monkeypatch):
-    """F5: a command built the whole library, with the passes of a start (the conversions, the trim of answers, the
-    rights of the files), before it took the mark. Two commands started in the same instant ran them at once in one
-    folder. A command that does not get the mark now builds nothing."""
+    """A command takes the mark before it builds the library with the passes of a start (the conversions, the trim
+    of answers, the rights of the files), so two commands started in the same instant do not run them at once in one
+    folder. A command that does not get the mark builds nothing."""
     from ebook_processor import conversions
     seen: list[str] = []
     real_take, real_passes = running.take_lock, conversions.run_all
@@ -378,7 +378,7 @@ def test_a_mark_that_appears_while_the_app_runs_holds_back_the_waiting_books(qui
         assert app.call("GET", "/api/jobs").data["other_computer"] == {"name": "Kitchen"}
         gate.set()
         assert app.wait(first)["status"] == "done"                 # a run under way is not cut off
-        held = app.wait(waiting)                                    # the other computer is still at work (R7)
+        held = app.wait(waiting)                                    # the other computer is still at work
         assert held["status"] == "stopped" and held["held"] and "also open on the computer 'Kitchen'" in held["message"]
         stop.set()
     finally:
@@ -388,7 +388,7 @@ def test_a_mark_that_appears_while_the_app_runs_holds_back_the_waiting_books(qui
 
 
 def test_a_mark_of_the_other_computer_caught_while_it_is_written_is_not_taken_for_gone(quick, tmp_path):
-    """R7's rule forgets the other computer when its mark is gone. A mark read in the middle of its writing (empty,
+    """The other computer is forgotten when its mark is gone. A mark read in the middle of its writing (empty,
     or half of it) is still there: it keeps what was last read of it."""
     data, told = tmp_path / "data", []
     presence = running.Presence(data, "app", lambda text: None, told.append)
@@ -415,8 +415,8 @@ def test_the_other_computer_is_forgotten_at_once_when_its_mark_goes(quick, tmp_p
 
 
 def test_a_mark_that_stays_and_does_not_move_is_forgotten_only_after_a_longer_time(quick, tmp_path):
-    """2S1: a slow sync program brings the marks after minutes. A mark that stopped moving for one watch was taken
-    for a computer that left, while it was still at work there."""
+    """A slow sync program brings the marks after minutes. A mark that stopped moving for one watch is not taken for
+    a computer that left, while it may still be at work there."""
     data, told = tmp_path / "data", []
     presence = running.Presence(data, "app", lambda text: None, told.append)
     mark = foreign(data, beat=1)
@@ -435,8 +435,8 @@ def test_a_mark_that_stays_and_does_not_move_is_forgotten_only_after_a_longer_ti
 
 @pytest.mark.parametrize("leaves", ["its mark goes", "its mark stops moving"])
 def test_the_other_computer_is_forgotten_when_it_leaves_and_continue_starts_the_held_book(leaves, quick, tmp_path, make_web_app):
-    """F8: once seen, the other computer was never forgotten. Every new run was held back and Continue did nothing,
-    until this app was started again."""
+    """The other computer, once seen, is forgotten when it leaves: new runs are not held back for ever, and Continue
+    starts them."""
     data = tmp_path / "data"
     app = make_web_app(data)
     presence = running.Presence(data, "app", lambda text: None, app.jobs.seen_elsewhere)

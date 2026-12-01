@@ -888,7 +888,7 @@ function showLibrary() {
     for (const j of jobs) titles.set(j.title, (titles.get(j.title) || 0) + 1);
     const shown = ordered.filter((j) => !only || j.type === only);
     // While a run goes on the list is asked for every 2.5 seconds. Only the rows whose data changed are replaced:
-    // a row that has the keyboard's place keeps it, where the whole list used to be drawn anew.
+    // a row that has the keyboard's place keeps it.
     const rows = shown.map((j) => ({ key: j.id, sig: JSON.stringify([j, mixed, titles.get(j.title) > 1]), make: () => runRow(j, mixed, titles.get(j.title) > 1) }));
     const old = [...runs.children].filter((el) => el.dataset.key);
     if (rows.length && old.length === rows.length && old.length === runs.children.length && rows.every((r, i) => old[i].dataset.key === r.key)) {

@@ -1,4 +1,4 @@
-"""The model's replies are read and reported rightly (D6): each case is a reply fed through the stand-in."""
+"""The model's replies are read and reported rightly: each case is a reply fed through the stand-in."""
 
 from __future__ import annotations
 
@@ -141,7 +141,7 @@ def test_questions_the_drafter_never_corrected_are_kept_apart_and_listed_with_th
 
 
 def test_each_question_gets_the_reason_of_its_own_revision():
-    """S2: the id c0002-p1 is also found in a problem of c0002-p10, so the wrong reason could be shown."""
+    """The id c0002-p1 is also found in a problem of c0002-p10: the reason shown must be the question's own."""
     from ebook_processor.pipeline import problem_of
     problems = ["c0002-p10: the answer is not in the passage", "c0002-p1 has no entry; revise or withdraw every question listed"]
     assert problem_of("c0002-p1", problems) == problems[1] and problem_of("c0002-p10", problems) == problems[0]
@@ -149,7 +149,7 @@ def test_each_question_gets_the_reason_of_its_own_revision():
 
 
 def test_a_question_whose_revision_could_not_be_used_is_revised_again_with_more_rounds_or_after_an_edit(tmp_path):
-    """S3, J17: the mark was never cleared, so the question was never revised again."""
+    """The mark is cleared, so the question is revised again."""
     from ebook_processor import editing
     from ebook_processor.prep.epub import load_book
     from ebook_processor.settings import from_options

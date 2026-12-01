@@ -66,8 +66,9 @@ MARKS = preferences.MARKS
 
 
 def shown_settings(stored: dict[str, Any]) -> dict[str, Any]:
-    """The stored settings as the pages get them: without the app's own marks."""
-    return {k: v for k, v in stored.items() if k not in MARKS}
+    """The stored settings as the pages get them: without the app's own marks, and without a value the table
+    refuses, so that a page never has to draw a value it has no control for."""
+    return {k: v for k, v in preferences.usable(stored).items() if k not in MARKS}
 
 
 PAGES = {"index.html": "text/html; charset=utf-8", "reader.html": "text/html; charset=utf-8",

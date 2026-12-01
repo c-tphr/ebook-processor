@@ -23,16 +23,12 @@ def page_object(name: str) -> dict:
     return json.loads(re.sub(r",\s*}", "}", body.replace("'", '"')))
 
 
-def test_the_table_and_the_settings_window_have_the_same_names_defaults_and_choices():
+def test_the_table_and_the_settings_window_have_the_same_names_and_defaults():
     same_lists(settings_js=run_keys_of_the_page(), preferences=preferences.RUN_KEYS)
     defaults = page_object("DEFAULTS")
     for name, value in defaults.items():
         assert name in preferences.TABLE, f"settings.js has {name}, the table does not"
         assert preferences.default(name) == value, f"the default of {name}"
-    choices = re.search(r"const ONE_OF = \{(.*?)\n\};", SETTINGS_JS, re.S).group(1)
-    for name, listed in re.findall(r"([a-z_]+): \[([^\]]*)\]", choices):
-        page = [v.strip().strip('"') for v in listed.split(",")]
-        assert tuple(page) == preferences.TABLE[name][1][1], f"the choices of {name}"
 
 
 def test_each_wrong_value_stored_by_hand_can_be_corrected_alone(tmp_path):

@@ -177,7 +177,7 @@ def answer(backend: Backend, vault: Vault, question: Any, settings: Settings) ->
     """An answer from the reader's notes and highlights: ``{"covered", "answer", "missing", "sources", "closest",
     "sent", "model"}``. ``answer`` names its sources as ``[N1]``; ``sources`` are those it names. When the folder
     holds nothing related, or the model's answer names no source, the question counts as not covered."""
-    asked = _flat(str(question or "")) if isinstance(question, str) else ""
+    asked = _flat(question) if isinstance(question, str) else ""
     if len(asked) < 3:
         raise AssistError("Ask a question.")
     if len(asked) > 600:

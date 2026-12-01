@@ -544,11 +544,7 @@ class Vault:
         """The note, written once with an id of its own when it has none yet (a note made in another program),
         so that what is made for it (a question, a card) keeps finding it."""
         note = self.get(note_id)
-        if note.provisional:
-            with self.lock:
-                saved = self.save(note.id, force=True)
-            note = self.get(saved["id"])
-        return note
+        return self.get(self.save(note.id, force=True)["id"]) if note.provisional else note
 
     def _reread(self, *relative: str) -> None:
         """After the app wrote or moved files itself."""
@@ -1087,9 +1083,7 @@ class Vault:
             note = self.get(note_id)
             if note.source and note.path.startswith(SOURCES[note.kind] + "/"):
                 raise VaultError("A book's file is named by the app.")
-            if note.provisional:  # a file made outside the app: it gets its id before it moves
-                saved = self.save(note.id, force=True)
-                note = self.by_id[saved["id"]]
+            note = self.with_own_id(note.id)  # until then its id is made from its path, which is about to change
             if title == note.title and not note.inbox:
                 return self.detail(note)
             taken = self.taken(title, but=note)

@@ -45,7 +45,7 @@ def tls_context() -> ssl.SSLContext:
     Mac, before its "Install Certificates" step), so that a web address can be fetched at all. Certificates in a
     folder (``capath``) are read only when needed, so they are not counted: such a folder with files is enough."""
     context = ssl.create_default_context()
-    if not context.get_ca_certs() and not context.cert_store_stats().get("x509_ca") and not _certificate_folder():
+    if not context.cert_store_stats().get("x509_ca") and not _certificate_folder():
         import certifi
         context.load_verify_locations(certifi.where())
     return context

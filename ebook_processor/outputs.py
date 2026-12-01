@@ -172,13 +172,8 @@ def build_outputs(book: Book, original: bytes, state: dict[str, Any], out_dir: P
         (out_dir / pathway.FILE).unlink(missing_ok=True)
     write_text(out_dir / f"{stem}.cards.tsv", exports.tsv_text(doc, cards))
     files["tsv"] = f"{stem}.cards.tsv"
-    try:
-        exports.write_anki(doc, out_dir / f"{stem}.anki.apkg", cards)
-        files["anki"] = f"{stem}.anki.apkg"
-    except ImportError:
-        files["anki"] = None
-        notes.append("The Anki deck was not written: the Python package 'genanki' is not installed "
-                     "(pip install genanki).")
+    exports.write_anki(doc, out_dir / f"{stem}.anki.apkg", cards)
+    files["anki"] = f"{stem}.anki.apkg"
 
     files["report"] = f"{stem}.report.md"
     files["report_json"] = f"{stem}.report.json"
@@ -324,7 +319,7 @@ def report_markdown(r: dict[str, Any]) -> str:
          + ("" if r["firmware_format_ok"] or not f["prepared"] else " **Its structure checks did not all pass; see below.**")),
         (f["visible"], "For any other reading app: each question on its own page, its answer on the next."),
         (f["questions"], "The questions as structured data."),
-        (f["anki"] or "(not written)", "Anki deck: one card per question, with the supporting passage on the back."),
+        (f["anki"], "Anki deck: one card per question, with the supporting passage on the back."),
         (f["tsv"], "The same cards as tab-separated text, for other spaced-repetition apps."),
     ]
     lines += _table(("File", "What it is"), rows)

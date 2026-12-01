@@ -505,6 +505,21 @@ def test_a_rebuild_of_a_run_stopped_while_drafting_says_so_and_how_to_go_on(tmp_
     assert sorted(p.name for p in out.iterdir()) == ["work"] and not (out / "work" / "draft.json").exists()
 
 
+def test_without_genanki_the_build_stops_and_is_not_reported_as_made(tmp_path, monkeypatch):
+    """genanki is one of the tool's dependencies: an install without it is broken, and no report says otherwise."""
+    import sys
+
+    from ebook_processor import outputs
+
+    run(tmp_path)
+    report = (tmp_path / "out" / "fixture.report.json").read_bytes()
+    monkeypatch.setitem(sys.modules, "genanki", None)
+    with pytest.raises(ImportError):
+        rebuild(tmp_path / "out")
+    assert (tmp_path / "out" / "fixture.report.json").read_bytes() == report
+    assert (tmp_path / "out" / "work" / outputs.BUILDING).exists()      # built again at the next look
+
+
 def test_a_build_without_a_pathway_removes_its_file(tmp_path):
     from ebook_processor import pathway
     from ebook_processor.store import write_json

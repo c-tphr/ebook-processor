@@ -76,7 +76,8 @@ def test_every_file_of_the_library_and_a_note_is_the_owners_only(make_web_app):
 
 
 def test_the_reader_s_stores_are_forced_to_the_disk(make_web_app, monkeypatch):
-    """notes.json, srs.json, process.json and the notes' questions: a power cut must not leave one empty."""
+    """reading.json, notes.json, srs.json, process.json and the notes' questions: a power cut must not leave one
+    empty."""
     events: list[str] = []
     real_sync, real_place = os.fsync, store.put_in_place
     monkeypatch.setattr(os, "fsync", lambda fd: (events.append("sync"), real_sync(fd))[1])
@@ -87,8 +88,7 @@ def test_the_reader_s_stores_are_forced_to_the_disk(make_web_app, monkeypatch):
     first = next(i["id"] for b in items["books"] for i in b["items"])
     assert app.call("POST", "/api/process/aside", json={"job": jid, "ids": [first]}).status == 200
     synced = {name for before, name in zip(events, events[1:]) if before == "sync"}
-    assert {"notes.json", "srs.json", "process.json", "questions.json"} <= synced
-    assert "reading.json" not in synced   # saved every few seconds: not forced until its cost is known
+    assert {"reading.json", "notes.json", "srs.json", "process.json", "questions.json"} <= synced
 
 
 def test_a_library_made_before_is_made_private_once_at_the_start(make_web_app, tmp_path):

@@ -592,6 +592,12 @@ def load_state(folder: Path) -> dict[str, Any] | None:
     return None
 
 
+def save_state(folder: Path, state: dict[str, Any]) -> None:
+    """Forced to the disk, as the reader's other files are: a power cut must not leave the file empty and the place,
+    the answers and the grades lost."""
+    write_json(folder / STATE_FILE, state, sync=True)
+
+
 def _drop_malformed(state: dict[str, Any]) -> bool:
     """Take out of a stored state the grades and answers of a shape the app cannot use, by the rules
     ``clean_state`` applies at every save. True when something was taken out."""

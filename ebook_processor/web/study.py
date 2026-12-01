@@ -54,7 +54,7 @@ class Study:
             state = reading.merge_state(old, reading.clean_state(raw, book.data["book"]["source_sha256"], known, checks),
                                         [c["index"] for c in manifest["chapters"]])
             state["x_progress"] = reading.progress_at(manifest, state.get("x_furthest"))  # the furthest place may be the stored one
-            write_json(self.folder(job_id) / reading.STATE_FILE, state)
+            reading.save_state(self.folder(job_id), state)
         return state
 
     def set_place(self, job_id: str, raw: Any) -> dict[str, Any]:
@@ -69,7 +69,7 @@ class Study:
                 reading.place(state, book.manifest(), raw["chapter"], raw["word"])
             except ValueError as exc:
                 raise ApiError(HTTPStatus.BAD_REQUEST, str(exc)) from exc
-            write_json(self.folder(job_id) / reading.STATE_FILE, state)
+            reading.save_state(self.folder(job_id), state)
         return state
 
     def trim_answers_once(self) -> None:
@@ -87,7 +87,7 @@ class Study:
                 if state is not None and state.get("trimmed") != 1:
                     state["x_attempts"] = reading.trim_texts(state.get("x_attempts") or [])
                     state["trimmed"] = 1
-                    write_json(folder / reading.STATE_FILE, state)
+                    reading.save_state(folder, state)
                 if (folder / srs.FILE).is_file():
                     cards = srs.load(folder)
                     if cards.get("trimmed") != 1:

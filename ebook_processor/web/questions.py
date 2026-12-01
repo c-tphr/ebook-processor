@@ -140,7 +140,7 @@ class Questions:
                 state.get(part, {}).pop(qid, None)
             if deleted:
                 state["x_attempts"] = [a for a in state.get("x_attempts", []) if a.get("id") != qid]
-            write_json(folder / reading.STATE_FILE, state)
+            reading.save_state(folder, state)
 
     def delete_question(self, job_id: str, qid: str) -> dict[str, Any]:
         with self.booked(job_id):

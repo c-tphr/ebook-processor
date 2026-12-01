@@ -10,9 +10,9 @@ A new route that is in none of the lists fails the first test: give it a command
 
 from __future__ import annotations
 
+import ast
 import io
 import json
-import re
 import sys
 import threading
 
@@ -22,7 +22,6 @@ from tests.helpers import Terminal
 from tests.paths import FIXTURE, PREPARED, REPO
 from tests.scripted import Script
 
-ROUTE = re.compile(r'^\s*case \("([A-Z]+)", \[(.*?)\]\)', re.M)
 
 COMMANDS = {
     # preparing books
@@ -83,12 +82,16 @@ APP = (
 
 
 def app_routes() -> list[str]:
-    """Every route of the app, as ``METHOD /path`` with ``*`` for a part that is a name."""
-    source = (REPO / "ebook_processor" / "web" / "server.py").read_text(encoding="utf-8")
+    """Every route of the app, as ``METHOD /path`` with ``*`` for a part that is a name. They are the cases of the
+    server's ``match`` on a method and a path, read from the parse tree: how a case is laid out on its lines does
+    not hide it."""
+    tree = ast.parse((REPO / "ebook_processor" / "web" / "server.py").read_text(encoding="utf-8"))
     found = []
-    for method, inside in ROUTE.findall(source):
-        parts = [part.strip() for part in inside.split(",") if part.strip()]
-        found.append(method + " /" + "/".join(part.strip('"') if part.startswith('"') else "*" for part in parts))
+    for match in (n for n in ast.walk(tree) if isinstance(n, ast.Match) and isinstance(n.subject, ast.Tuple)):
+        for case in match.cases:
+            method, path = case.pattern.patterns
+            found.append(method.value.value + " /" + "/".join(p.value.value if isinstance(p, ast.MatchValue) else "*"
+                                                                for p in path.patterns))
     return found
 
 

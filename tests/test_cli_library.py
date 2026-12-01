@@ -639,6 +639,12 @@ def test_while_a_command_works_alone_others_use_its_server_or_wait_and_the_app_l
         for method, path in (("POST", "continue"), ("POST", "cancel"), ("DELETE", "")):
             refused = app.call(method, f"/api/jobs/{job_id}" + ("/" + path if path else ""))
             assert refused.status == 409 and "command in a terminal" in refused.data["error"]
+        # nor does it write the book's entry, which the command writes from its own copy: such a change would be lost
+        for method, path, body in (("POST", "type", {"type": "article"}), ("PUT", "steer", {"purpose": "Lamps."})):
+            refused = app.call(method, f"/api/jobs/{job_id}/{path}", json=body)
+            assert refused.status == 409 and "command in a terminal" in refused.data["error"]
+        entry = json.loads((data / job_id / "job.json").read_text(encoding="utf-8"))
+        assert entry.get("type") != "article" and not (entry.get("steer") or {}).get("purpose")
         assert (data / job_id).is_dir()
         # a second command that wants to run books waits for the first
         told: list[str] = []

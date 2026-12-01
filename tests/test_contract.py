@@ -115,9 +115,14 @@ def test_what_is_sent_only_sometimes_is_still_read(route):
 
 
 def test_the_collection_finds_what_a_page_reads():
+    """Each collection is made by reading a page's script as text. One that came back empty, after a rename in the
+    page, would compare nothing: so each must hold members the page is known to read."""
     assert {"id", "title", "status", "counts"} <= READ["GET /api/jobs: an entry"]
     assert {"report", "settings", "steer"} <= READ["GET /api/jobs/<id>"]
     assert {"card", "counts"} <= READ["GET /api/practice"]
+    assert {"id", "question", "job"} <= READ["GET /api/practice: its card"]
+    assert {"id", "label", "chapter"} <= READ["the review of a book: a section"]
+    assert {"id", "answer", "status"} <= READ["the review of a book: a question"]
 
 
 def test_the_settings_are_one_object(answers):

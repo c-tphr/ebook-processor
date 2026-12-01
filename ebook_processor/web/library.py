@@ -342,6 +342,7 @@ class Library:
             raise ApiError(HTTPStatus.BAD_REQUEST, "an entry is a book or an article")
         with self.lock:
             job = self.get(job_id)
+            self._ours(job_id)  # the command writes its own copy of the entry: a change made here would be lost
             job["type"] = kind
             self._store(job)
             self.filed.pop(job_id, None)

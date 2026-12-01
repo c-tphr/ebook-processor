@@ -195,6 +195,7 @@ class Runs:
         purpose = _text(request.get("purpose"))
         with self.lock:
             job = self.get(job_id)
+            self._ours(job_id)  # before anything is written: the command writes its own copy of the entry
             waiting = job["status"] in library_entry.WAITING and job_id not in self.cancels
             if not waiting and job["status"] != "done":
                 raise ApiError(HTTPStatus.CONFLICT, "This can be changed when the run has finished, or while it waits for you.")

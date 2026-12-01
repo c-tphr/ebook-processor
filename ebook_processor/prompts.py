@@ -468,6 +468,13 @@ def problem_block(problem: str) -> str:
     return "PROBLEM WITH YOUR EARLIER REPLY (fix it and reply with the complete object again)\n" + problem
 
 
+def _head(book: Book, items: list[dict[str, Any]], task: str, feedback: str | None) -> list[str]:
+    """The start of a task about the sections of ``items``: the book, the task, and what was wrong with the reply
+    before, when it is sent again."""
+    parts = [book_header(book, {i["doc"].index for i in items}), "", "TASK", task]
+    return parts + (["", feedback_block(feedback)] if feedback else []) + [""]
+
+
 def book_header(book: Book, current: set[int]) -> str:
     lines = [book_line(book),
              "Documents in reading order (-> marks the ones this task is about):"]
@@ -551,11 +558,8 @@ def cue_system() -> str:
 def cue_message(book: Book, items: list[dict[str, Any]], settings: Settings, images: dict[str, list[str]] | None,
                 feedback: str | None = None) -> str:
     """``items``: one per section, with ``doc``, ``section``, ``blocks``, ``first``, ``last`` and ``questions``."""
-    parts = [book_header(book, {i["doc"].index for i in items}), "", "TASK",
-             "Write one recall prompt for every question listed below. Reply with the JSON object only."]
-    if feedback:
-        parts += ["", feedback_block(feedback)]
-    parts.append("")
+    parts = _head(book, items, "Write one recall prompt for every question listed below. Reply with the JSON object only.",
+                  feedback)
     for item in items:
         parts += section_view(item, settings, images)
         for q in item["questions"]:
@@ -570,12 +574,8 @@ def check_message(book: Book, items: list[dict[str, Any]], settings: Settings,
     """``items``: one per section, with ``doc``, ``section``, ``blocks``, ``first``, ``last``, ``questions`` (to
     judge) and ``judge_break``. ``practice`` are the run's practice questions by id, for the quick checks
     that support some of them."""
-    parts = [book_header(book, {i["doc"].index for i in items}), "", "TASK",
-             "Judge every question listed below against its own section, and the break of each section marked "
-             "JUDGE THE BREAK. Reply with the JSON object only."]
-    if feedback:
-        parts += ["", feedback_block(feedback)]
-    parts.append("")
+    parts = _head(book, items, "Judge every question listed below against its own section, and the break of each section "
+                  "marked JUDGE THE BREAK. Reply with the JSON object only.", feedback)
     for item in items:
         parts += section_view(item, settings, images)
         parts.append(f"JUDGE THE BREAK of {item['section']['id']}: {'yes' if item['judge_break'] else 'no'}")
@@ -593,25 +593,22 @@ def revise_message(book: Book, items: list[dict[str, Any]], settings: Settings,
                    practice: dict[str, dict[str, Any]] | None = None) -> str:
     """``items``: one per section, with ``doc``, ``section``, ``blocks``, ``first``, ``last``, ``failed`` (the
     questions to fix) and ``others`` (the section's other questions)."""
-    parts = [book_header(book, {i["doc"].index for i in items}), "", "TASK",
-             "A checker judged the questions below and found a problem with each one marked QUESTION TO FIX. Revise "
-             "each of them as section 9 of your instructions says: fix exactly what is flagged, keep the rest. "
-             "Reply with one JSON object: {\"revisions\": [{\"id\": ..., \"action\": \"revise\" or \"withdraw\", "
-             "\"prompt\": ..., \"answer\": ..., \"supporting_paragraphs\": [...]}]}, one entry per question to fix. "
-             "For \"withdraw\", leave the other members empty."
-             + ("" if settings.all_forms == ("open",) else " Each entry also has `form` and the members of the forms, as a "
-                "question in a draft has. Keep a question's form unless its form is what is wrong with it.")
-             + ("" if not _split(settings) else " A practice question takes one of these forms: " + _allowed(tuple(settings.forms))
-                + "; a quick check one of these: " + _allowed(tuple(settings.quick_check_forms)) + ".")
-             + ("" if not settings.pathway else " Each entry also has `reasoning`, `earlier_paragraphs`, `accounts_for`, "
-                "`cue_prompt` and `cue_answer`, as a practice question in a draft has: give them again as they should "
-                "be now (of the earlier paragraphs only those shown with the question). Leave them empty for an "
-                "quick check, which keeps its role, its place and the questions it supports: its revision is "
-                "as brief as section 12.1 asks, and its supporting paragraphs still come no later than the paragraph "
-                "it follows.")]
-    if feedback:
-        parts += ["", feedback_block(feedback)]
-    parts.append("")
+    task = ("A checker judged the questions below and found a problem with each one marked QUESTION TO FIX. Revise "
+            "each of them as section 9 of your instructions says: fix exactly what is flagged, keep the rest. "
+            "Reply with one JSON object: {\"revisions\": [{\"id\": ..., \"action\": \"revise\" or \"withdraw\", "
+            "\"prompt\": ..., \"answer\": ..., \"supporting_paragraphs\": [...]}]}, one entry per question to fix. "
+            "For \"withdraw\", leave the other members empty."
+            + ("" if settings.all_forms == ("open",) else " Each entry also has `form` and the members of the forms, as a "
+               "question in a draft has. Keep a question's form unless its form is what is wrong with it.")
+            + ("" if not _split(settings) else " A practice question takes one of these forms: " + _allowed(tuple(settings.forms))
+               + "; a quick check one of these: " + _allowed(tuple(settings.quick_check_forms)) + ".")
+            + ("" if not settings.pathway else " Each entry also has `reasoning`, `earlier_paragraphs`, `accounts_for`, "
+               "`cue_prompt` and `cue_answer`, as a practice question in a draft has: give them again as they should "
+               "be now (of the earlier paragraphs only those shown with the question). Leave them empty for an "
+               "quick check, which keeps its role, its place and the questions it supports: its revision is "
+               "as brief as section 12.1 asks, and its supporting paragraphs still come no later than the paragraph "
+               "it follows."))
+    parts = _head(book, items, task, feedback)
     for item in items:
         parts += section_view(item, settings, images)
         for q in item["others"]:

@@ -217,10 +217,11 @@ def make_report(state: dict[str, Any], doc: dict[str, Any], files: dict[str, str
     questions = state["questions"]
     sections = state["sections"]
     kept_questions = [q for q in questions if kept(q)]
+    asked = {q["section"] for q in kept_questions}
     inside = pathway.quick_checks(state)
     counts = {
         "sections": len(sections),
-        "checkpoints": len({q["section"] for q in kept_questions}),
+        "checkpoints": len(asked),
         "questions": len(kept_questions),
         "passed": sum(q["status"] == "passed" for q in kept_questions),
         "unchecked": sum(q["status"] in ("unchecked", "unverified") for q in kept_questions),
@@ -272,8 +273,7 @@ def make_report(state: dict[str, Any], doc: dict[str, Any], files: dict[str, str
         "doubted_breaks": [{"id": s["id"], "label": s["label"], "first_paragraph": s["first_paragraph"],
                             "last_paragraph": s["last_paragraph"], "note": s["boundary_note"]}
                            for s in sections if s["natural_boundary"] is False],
-        "sections_without_questions": [s["id"] for s in sections
-                                       if not any(q["section"] == s["id"] for q in kept_questions)],
+        "sections_without_questions": [s["id"] for s in sections if s["id"] not in asked],
         "excluded": [{"first_paragraph": e["first_paragraph"], "last_paragraph": e["last_paragraph"],
                       "chapter_href": e["chapter_href"], "reason": e["reason"], "acceptable": e["acceptable"],
                       "note": e["note"]} for e in state["excluded"]],

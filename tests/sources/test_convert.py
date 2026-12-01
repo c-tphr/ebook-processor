@@ -692,6 +692,11 @@ def test_headings_in_plain_text_that_are_not_chapters() -> None:
 
 
 
+def test_a_text_whose_only_headings_are_a_contents_list_is_one_piece() -> None:
+    made = sources.convert("book.txt", f"My Book\n\nContents\n\nChapter 1\n\nChapter 2\n\nChapter 3\n\n{body(2000)}".encode())
+    assert made.found is None and len(made.book.spine) == 1 and "Chapter 1 / Chapter 2 / Chapter 3" in shown(made)
+
+
 @pytest.mark.parametrize("heads, paragraph, after", [
     (["Chapter 1", "Chapter 2", "Chapter 3", "Chapter 4"], "Chapter 3 explains why this matters.", 1),
     (["Chapter 1", "Chapter 2", "Chapter 3", "Chapter 4"], "Chapter 2 of the report was missing, he said.", 1),

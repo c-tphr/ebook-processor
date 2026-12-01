@@ -203,5 +203,5 @@ def read(text: str) -> tuple[str, dict[str, Any], dict[str, Any] | None]:
             out.append("<pre>" + escape("\n".join(line[margin:] for line in block)) + "</pre>")
             continue
         out.append("<p>" + escape(" ".join(line.strip() for line in block)) + "</p>")
-    found = {"rule": rule, "count": len(headings), "example": headings[0]} if rule else None
+    found = {"rule": rule, "count": len(headings), "example": headings[0]} if headings else None
     return "\n".join(out), facts, found

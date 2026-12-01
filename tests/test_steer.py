@@ -13,7 +13,7 @@ import pytest
 
 from ebook_processor import prompts, steer
 from ebook_processor import highlight_questions as hq
-from ebook_processor.llm import BackendError, ScriptedBackend
+from ebook_processor.llm import BackendError
 from ebook_processor.pipeline import PipelineError
 from ebook_processor.prep.epub import load_book
 from ebook_processor.runner import review_data, run_book, trial_dir, try_chapter
@@ -21,7 +21,7 @@ from ebook_processor.settings import MAX_QUESTIONS, Settings, SettingsError, fro
 from ebook_processor.steer import Steer
 from tests.helpers import state_of
 from tests.paths import FIXTURE
-from tests.scripted import Script
+from tests.scripted import Script, ScriptedBackend
 
 SHORT = from_options(density="short")
 WANT = Steer(purpose="I want to know how the lamp is kept burning.", about="I keep a lighthouse.",

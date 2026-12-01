@@ -198,7 +198,7 @@ def test_a_command_stopped_for_a_moment_keeps_its_mark_and_its_book(tmp_path, ma
     app_calls: list[str] = []
 
     def app_model(settings):
-        from ebook_processor.llm import ScriptedBackend
+        from tests.scripted import ScriptedBackend
         from tests.scripted import Script
 
         script = Script()

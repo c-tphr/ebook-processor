@@ -224,7 +224,6 @@ The tests never ask a real model, never reach the web, and never touch the user'
 | `the_web` | `tests/conftest.py` | A small web site on this computer, for the tests that give the app an address |
 | `epubcheck.REPORTS` | `ebook_processor/prep/epubcheck.py` | Keeps EPUBCheck's reports within one test run |
 | `awake.STARTER` | `ebook_processor/awake.py` | What asks the system to stay awake; the tests replace it with a recorder |
-| `llm.ScriptedBackend` | `ebook_processor/llm.py` | A backend whose replies come from a function, and which notes every call |
 
 The browser tests (`tests/browser/`) drive the real pages with Playwright, against one app per session (`tests/browser/conftest.py`). They fail on a script error and on an `alert()`.
 

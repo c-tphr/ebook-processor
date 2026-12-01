@@ -13,13 +13,13 @@ from typing import Any
 import pytest
 
 from ebook_processor import editing, pipeline, reading
-from ebook_processor.llm import BackendError, ScriptedBackend
+from ebook_processor.llm import BackendError
 from ebook_processor.runner import change_run, rebuild, review_data, run_book
 from ebook_processor.settings import from_options
 from ebook_processor.steer import Steer
 from tests.helpers import state_of
 from tests.paths import FIXTURE
-from tests.scripted import Script
+from tests.scripted import Script, ScriptedBackend
 
 ALL = from_options(density="short", forms="all")
 

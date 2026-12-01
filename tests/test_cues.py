@@ -4,12 +4,12 @@ from __future__ import annotations
 
 import pytest
 
-from ebook_processor.llm import ScriptedBackend, UsageLimitError
+from ebook_processor.llm import UsageLimitError
 from ebook_processor.runner import run_book
 from ebook_processor.settings import from_options
 from tests.helpers import state_of
 from tests.paths import FIXTURE
-from tests.scripted import Script
+from tests.scripted import Script, ScriptedBackend
 
 ATTENTION = from_options(density="short", quick_checks="attention")
 

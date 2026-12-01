@@ -13,11 +13,10 @@ import time
 from pathlib import Path
 from typing import Any, Callable
 
-from ebook_processor.llm import ScriptedBackend
 from ebook_processor.runner import run_book
 from ebook_processor.settings import Settings, from_options
 from tests.paths import FIXTURE, REPO
-from tests.scripted import Script
+from tests.scripted import Script, ScriptedBackend
 
 SHORT = from_options(density="short")
 
@@ -160,8 +159,7 @@ faulthandler.dump_traceback_later(40, file=sys.stderr)  # for a command that han
 from tests.helpers import install_guard
 install_guard(data=pathlib.Path(sys.argv[2]))
 from ebook_processor import cli, runner
-from ebook_processor.llm import ScriptedBackend
-from tests.scripted import Script
+from tests.scripted import Script, ScriptedBackend
 
 gate = pathlib.Path(sys.argv[1])
 

@@ -12,7 +12,7 @@ A call can be given up while it runs: when the run is stopped, and when the serv
 while (``Connection``). A call lost to the network is made again when the network is back, however long that
 takes, so a run that loses its connection goes on by itself.
 
-Anything with a ``complete`` method of the same shape (``Backend``) can stand in; the tests use ``ScriptedBackend``.
+Anything with a ``complete`` method of the same shape (``Backend``) can stand in.
 """
 
 from __future__ import annotations
@@ -845,16 +845,3 @@ def available_models(claude: ClaudeCodeBackend | None, codex: CodexBackend | Non
 def service_urls() -> dict[str, str]:
     """The address asked to learn whether each tool's service can be reached."""
     return {"claude": os.environ.get("ANTHROPIC_BASE_URL") or "https://api.anthropic.com", "codex": "https://chatgpt.com"}
-
-
-@dataclass
-class ScriptedBackend:
-    """A stand-in for the tests: ``reply(role, system, prompt, schema)`` returns the object to answer with."""
-
-    reply: Callable[[str, str, str, dict[str, Any]], dict[str, Any]]
-    calls: list[dict[str, Any]] = field(default_factory=list)
-
-    def complete(self, *, role: str, system: str, prompt: str, schema: dict[str, Any], model: str | None = None,
-                 read_dir: Path | None = None) -> Completion:
-        self.calls.append({"role": role, "system": system, "prompt": prompt, "model": model, "read_dir": read_dir})
-        return Completion(data=self.reply(role, system, prompt, schema), model=model or "scripted")

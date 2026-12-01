@@ -15,15 +15,15 @@ from pathlib import Path
 import pytest
 
 from ebook_processor import cli, prompts
-from ebook_processor.llm import (BackendError, Backends, BackendUnavailable, CodexBackend, Completion, ScriptedBackend,
-                                 UsageLimitError, available_models, find_program, native_codex, split_model)
+from ebook_processor.llm import (BackendError, Backends, BackendUnavailable, CodexBackend, Completion, UsageLimitError,
+                                 available_models, find_program, native_codex, split_model)
 from ebook_processor.outputs import _price
 from ebook_processor.runner import run_book
 from ebook_processor.settings import from_options
 from ebook_processor.web.server import make_server
 from tests.paths import FIXTURE
 from tests.programs import make_program
-from tests.scripted import Script
+from tests.scripted import Script, ScriptedBackend
 
 def _model(name: str, shown: str, about: str, *efforts: str) -> dict:
     return {"id": name, "model": name, "displayName": shown, "description": about,

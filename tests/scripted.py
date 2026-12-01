@@ -9,10 +9,11 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass, field
+from pathlib import Path
 from typing import Any, Callable
 
 from ebook_processor.forms import NAMES
-from ebook_processor.llm import ScriptedBackend
+from ebook_processor.llm import Completion
 from ebook_processor.prompts import CRITERIA, ONE_RIGHT
 
 GROUP_RE = re.compile(r"^=== (d\d+) (\S+) ===$", re.M)
@@ -29,6 +30,19 @@ EMPTY_FORM = {"correct_choice": "", "wrong_choices": [], "truth": False, "blank"
 # the graduated pathway: what a practice question has when none of it applies
 EMPTY_PATHWAY = {"reasoning": "", "earlier_paragraphs": [], "accounts_for": [], "cue_prompt": "", "cue_answer": ""}
 LINKED = "building toward the practice questions"  # in the drafting instructions of a book prepared with links
+
+
+@dataclass
+class ScriptedBackend:
+    """A backend whose replies come from ``reply(role, system, prompt, schema)``, and which notes every call."""
+
+    reply: Callable[[str, str, str, dict[str, Any]], dict[str, Any]]
+    calls: list[dict[str, Any]] = field(default_factory=list)
+
+    def complete(self, *, role: str, system: str, prompt: str, schema: dict[str, Any], model: str | None = None,
+                 read_dir: Path | None = None) -> Completion:
+        self.calls.append({"role": role, "system": system, "prompt": prompt, "model": model, "read_dir": read_dir})
+        return Completion(data=self.reply(role, system, prompt, schema), model=model or "scripted")
 
 
 def formed(form: str, cite: str, href: str, n: int = 0) -> dict[str, Any]:

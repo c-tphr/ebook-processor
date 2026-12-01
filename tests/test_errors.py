@@ -214,7 +214,7 @@ def test_a_full_disk_during_a_run_holds_back_every_waiting_book(make_web_app, mo
     import threading
 
     from ebook_processor import pipeline
-    from ebook_processor.llm import ScriptedBackend
+    from tests.scripted import ScriptedBackend
 
     gate = threading.Event()
 

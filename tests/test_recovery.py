@@ -19,7 +19,7 @@ import pytest
 
 from ebook_processor import llm, prompts
 from ebook_processor.llm import (BackendCancelled, BackendError, Backends, ClaudeCodeBackend, CodexBackend, Connection,
-                                 ScriptedBackend, _transient, _with_retries, run_process)
+                                 _transient, _with_retries, run_process)
 from ebook_processor.pipeline import Cancelled
 from ebook_processor.web import runs
 from ebook_processor.runner import default_backend, run_book
@@ -27,6 +27,7 @@ from ebook_processor.settings import from_options
 from ebook_processor.web.server import Jobs
 from tests.paths import FIXTURE
 from tests.programs import alive, gone, make_program
+from tests.scripted import ScriptedBackend
 
 
 class Clock:

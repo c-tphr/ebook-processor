@@ -4,11 +4,10 @@ from __future__ import annotations
 
 import json
 
-from ebook_processor.llm import ScriptedBackend
 from ebook_processor.runner import run_book
 from tests.helpers import SHORT, state_of
 from tests.paths import FIXTURE
-from tests.scripted import Script
+from tests.scripted import Script, ScriptedBackend
 
 
 def through(script: Script, change) -> ScriptedBackend:

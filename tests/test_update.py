@@ -192,7 +192,7 @@ def test_the_command_reports_what_stops_it(monkeypatch, capsys, tmp_path, checko
 def test_update_sees_a_book_that_is_being_processed(tmp_path, checkout, monkeypatch, make_web_app):
     import threading as th
 
-    from ebook_processor.llm import ScriptedBackend
+    from tests.scripted import ScriptedBackend
     from tests.scripted import Script
 
     gate = th.Event()
@@ -252,7 +252,7 @@ def test_update_asks_the_app_with_no_proxy(proxy, tmp_path, monkeypatch, make_we
     import threading as th
     import urllib.request
 
-    from ebook_processor.llm import ScriptedBackend
+    from tests.scripted import ScriptedBackend
     from tests.scripted import Script
 
     gate = th.Event()
@@ -308,7 +308,7 @@ def test_update_will_not_change_the_files_under_a_command_at_work(tmp_path, chec
 
 def test_a_run_keeps_the_instructions_it_started_with(tmp_path, monkeypatch):
     from ebook_processor import settings as settings_mod
-    from ebook_processor.llm import ScriptedBackend
+    from tests.scripted import ScriptedBackend
     from tests.helpers import SHORT
     from tests.paths import FIXTURE
     from tests.scripted import Script

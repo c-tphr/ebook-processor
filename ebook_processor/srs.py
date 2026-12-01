@@ -163,11 +163,15 @@ def preview(card: dict[str, Any], today: _dt.date, settings: dict[str, Any]) -> 
     return out
 
 
+def _good_review(r: Any) -> bool:
+    return isinstance(r, dict) and isinstance(r.get("at"), str) and isinstance(r.get("kind"), str)
+
+
 def load(folder: Path) -> dict[str, Any]:
     """One deck's cards. A member that a card lacks takes the value a new card has, and the file is not kept aside
-    for it. A card that is not a card is dropped and reviews that are not reviews are left out, so that one bad entry
-    leaves Practice working; then the file is kept aside first (``store.keep_aside``). A file without ``taken``
-    holds a count instead, which ``_taken`` converts."""
+    for it. A card that is not a card is dropped and reviews that are not reviews (without a time or a kind, which
+    the line of Practice reads) are left out, so that one bad entry leaves Practice working; then the file is kept
+    aside first (``store.keep_aside``). A file without ``taken`` holds a count instead, which ``_taken`` converts."""
     store = load_json(folder / FILE, VERSION, lambda: {"version": VERSION, "taken": {}, "cards": {}},
                       lambda d: isinstance(d.get("cards"), dict))
     cards, damaged = {}, False
@@ -178,8 +182,8 @@ def load(folder: Path) -> dict[str, Any]:
         whole = {**new_card(), **card}
         if not isinstance(whole["reviews"], list):
             whole["reviews"], damaged = [], True
-        elif not all(isinstance(r, dict) for r in whole["reviews"]):
-            whole["reviews"], damaged = [r for r in whole["reviews"] if isinstance(r, dict)], True
+        elif not all(_good_review(r) for r in whole["reviews"]):
+            whole["reviews"], damaged = [r for r in whole["reviews"] if _good_review(r)], True
         cards[pid] = whole
     if "taken" in store and not isinstance(store["taken"], dict):
         del store["taken"]  # worked out again by ``_taken``, as for a file that holds a count

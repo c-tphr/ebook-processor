@@ -621,6 +621,7 @@ def test_a_learned_card_that_lost_its_due_date_leaves_practice_and_the_library_w
     {"c0001-p1": "not a card"},
     {"c0001-p1": {**FIRST_VERSION_CARD, "reviews": "not a list"}},
     {"c0001-p1": {**FIRST_VERSION_CARD, "reviews": ["not a review"]}},
+    {"c0001-p1": {**FIRST_VERSION_CARD, "reviews": [{"remembered": True}]}},   # a review without its time and kind
 ])
 def test_a_card_that_is_damaged_is_still_mended_and_its_file_kept_aside(damage, make_web_app):
     app = make_web_app(model=None)

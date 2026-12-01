@@ -643,13 +643,16 @@ function showAdd() {
   // The chosen book's length and chapters: for the estimate, and for trying one chapter.
   const est = h("div", { class: "est", hidden: true, id: "estimate", "aria-live": "polite" }), chapterBox = h("span");
   let chapter = null, estTimer = null, estCall = 0;
+  // What a look draws comes above the buttons: Process waits while a look is under way, so that it does not move
+  // between a press and its release (a batch waits the same way, in drawBatch).
+  const waitLook = (on) => { const go = $("go"); if (go && !adding && !batch.length) go.disabled = on; };
   async function look(again) {          // again: the same file, with another choice for its chapters
     const path = pathInput.value.trim(), key = file || path;
-    if (!key) { looked = lookedOf = null; drawSeen(); return estimate(); }
+    if (!key) { looked = lookedOf = null; waitLook(false); drawSeen(); return estimate(); }
     if (lookedOf === key && !again) return;
     const held = again && looked && looked.held;
     if (!again) { splitHow = "auto"; wholeHow = null; webPictures.checked = false; }
-    lookedOf = key; error.hidden = true;
+    lookedOf = key; error.hidden = true; waitLook(true);
     const address = !file && isAddress(path);
     if (address && !again) { looked = null; put(seen, h("p", { class: "m mute", style: "margin:0", id: "fetching" }, "Fetching the page")); seen.hidden = false; }
     const fresh = () => (file ? api(`/look?name=${encodeURIComponent(file.name)}&split=${splitHow}`, { method: "POST", body: file, headers: { "Content-Type": "application/octet-stream" } })
@@ -663,7 +666,7 @@ function showAdd() {
       if (!again) { titleIn.value = got.title || ""; authorIn.value = got.author || ""; kindSel.value = got.type || "book"; }
       looked = got;
     } catch (err) { if (lookedOf !== key) return; looked = lookedOf = null; error.textContent = err.message; error.hidden = false; }
-    drawSeen(); noun();
+    waitLook(false); drawSeen(); noun();
     // a trial is of one chapter among several: a piece that is one document has nothing to try it on
     chapter = looked && looked.chapters.filter((c) => c.words >= 100).length > (looked.held ? 1 : 0) ? chapterSelect(looked.chapters, looked.suggested) : null;
     put(chapterBox, chapter);
@@ -711,11 +714,14 @@ function showAdd() {
     options.main,
     h("details", { class: "adv" }, h("summary", {}, "Advanced"), options.advanced),
     want, batchNote,
-    est, error, tooLarge,
+    error, tooLarge,
     batchTooLarge,
     h("div", { class: "actions" }, h("button", { class: "primary", type: "submit", id: "go", onclick: () => { trial = false; } }, "Process book"),
       h("span", { class: "row want", id: "try", hidden: true }, h("button", { type: "submit", id: "go-try", onclick: () => { trial = true; } }, "Try on a chapter"), chapterBox),
       h("button", { class: "text", type: "button", style: "margin-left:auto", onclick: () => AppSettings.open("add") }, "Change what this form starts with")),
+    // The estimate comes when the app has answered, and changes with every option: under the buttons it moves none
+    // of them between a press and its release.
+    est,
     after,
     h("small", { class: "mute", style: "display:block;margin-top:10px;font-size:13px;max-width:80ch" }, "The original file is only read. Runs use your Claude plan, or your ChatGPT plan for Codex models. A trial writes and checks the questions of one chapter, so that you can see them before the whole book is processed; the chapter is kept if you go on unchanged."));
 

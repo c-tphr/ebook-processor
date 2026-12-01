@@ -159,3 +159,74 @@ def test_the_library_continues_every_book_that_was_held_back_with_one_press(page
         assert [app.wait(i)["status"] for i in ids] == ["done"] * 3
     finally:
         app.close()
+
+
+def press_while(page: Page, happens) -> dict:
+    """Press the Process button with the mouse, and let ``happens`` run between the press and its release, as a
+    reader's slow click meets an answer of the app. Gives where the button was at the press and at the release."""
+    go = page.locator("#go")
+    go.scroll_into_view_if_needed()
+    box = go.bounding_box()
+    page.mouse.move(box["x"] + box["width"] / 2, box["y"] + box["height"] / 2)
+    page.mouse.down()
+    happens()
+    after = go.bounding_box()
+    page.mouse.up()
+    return {"down": box["y"], "up": after["y"]}
+
+
+@pytest.mark.parametrize("how", ["batch", "one book"])
+def test_an_estimate_that_comes_during_a_press_does_not_move_the_process_button(page: Page, tmp_path, files, how: str):
+    """Run 158 and Experiment run 3 (Firefox on Windows): the estimate came above the buttons between the press of
+    "Process" and its release; the button moved down and the release ended on the estimate's text: no click."""
+    app = started(tmp_path)
+    try:
+        almanac, letter, _, _ = files
+        held: list = []
+        page.route("**/api/estimate", lambda route: held.append(route))
+        page.goto(app.url + "/#/add")
+        page.locator("#app form").wait_for()
+        page.locator("#app form .drop input[type=file]").set_input_files([str(almanac), str(letter)] if how == "batch" else [str(almanac)])
+        expect(page.locator("#go")).to_have_text("Process 2 books" if how == "batch" else "Process book")
+        expect(page.locator("#go")).to_be_enabled()
+        for _ in range(100):
+            if held:
+                break
+            page.wait_for_timeout(50)
+        assert held, "the estimate was not asked for"
+
+        def estimate_comes() -> None:
+            for route in held:
+                route.continue_()
+            page.unroute("**/api/estimate")
+            expect(page.locator("#estimate")).to_be_visible()
+        with page.expect_request(lambda r: r.method == "POST" and "/api/jobs?name=" in r.url, timeout=10000):
+            where = press_while(page, estimate_comes)
+        assert where["up"] == where["down"]
+    finally:
+        app.close()
+
+
+def test_the_process_button_waits_while_the_chosen_file_is_looked_at(page: Page, tmp_path, files):
+    """What the look at a file draws comes above the buttons (its title and author, its chapters): the button is not
+    pressed while it may still move."""
+    app = started(tmp_path)
+    try:
+        almanac, _, _, _ = files
+        held: list = []
+        page.route("**/api/look?**", lambda route: held.append(route))
+        page.goto(app.url + "/#/add")
+        page.locator("#app form").wait_for()
+        page.locator("#app form .drop input[type=file]").set_input_files([str(almanac)])
+        for _ in range(100):
+            if held:
+                break
+            page.wait_for_timeout(50)
+        assert held, "the file was not looked at"
+        expect(page.locator("#go")).to_be_disabled()
+        held[0].continue_()
+        page.unroute("**/api/look?**")
+        expect(page.locator("#seen")).to_be_visible()
+        expect(page.locator("#go")).to_be_enabled()
+    finally:
+        app.close()

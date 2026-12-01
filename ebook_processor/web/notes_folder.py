@@ -200,13 +200,14 @@ class NotesFolder:
 
     def vault_home(self) -> dict[str, Any]:
         """The front page of Notes. Asking for it is what makes the folder, the first time."""
-        vault = self.vault(make=True)
+        waiting = self.process_view()["counts"]["waiting"]  # makes the folder and gives every book its file
+        vault = self.vault()
         rows = vault.listing()
         books = [{**r, "job": bookfile.job_of(r["id"]), "in_library": self._readable(bookfile.job_of(r["id"]) or ""),
                   "entries": len(vault.get(r["id"]).blocks)} for r in rows if r["kind"] in SOURCE_KINDS]
         aside = {r["id"] for r in rows if r["kind"] == "quick" and vault.prop_of(r["id"], "aside") is True}
         return {"folder": str(vault.root), "inbox": [r for r in rows if r["inbox"] and r["id"] not in aside],
-                "waiting": self.process_view()["counts"]["waiting"], "revisit": vault.revisit(self.today())["today"],
+                "waiting": waiting, "revisit": vault.revisit(self.today())["today"],
                 "recent": [r for r in rows if not r["inbox"] and r["kind"] in ("idea", "quick")][:40],
                 "indexes": [r for r in rows if r["kind"] == "index" and not r["inbox"]], "projects": vault.projects(),
                 "notes": sum(1 for r in rows if r["kind"] not in SOURCE_KINDS), "tags": vault.tags(),

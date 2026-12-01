@@ -21,7 +21,7 @@ from . import __version__
 from .bookinfo import authors, chapter_titles
 from .content import passage_text
 from .pipeline import KEPT as KEPT_STATUSES, BookIndex, kept
-from .store import TEMPORARY, now, private, put_in_place
+from .store import TEMPORARY, now, write_bytes
 from .prep.epub import Book, SpineDoc
 
 QUESTIONS_FORMAT = "ebook-processor-questions"
@@ -233,28 +233,28 @@ def _write_package(package: Any, path: Path, stamp: float | None = None) -> None
     system's temporary folder. On Windows that can take more than 5 seconds, inside a save of a book's questions.
     ``stamp`` is the time given to the notes and cards, as genanki's ``timestamp``."""
     stamp = time.time() if stamp is None else stamp
+    database = path.with_name(f"{TEMPORARY}{secrets.token_hex(4)}.anki2")
     memory = sqlite3.connect(":memory:")
+    packed = io.BytesIO()
     try:
         package.write_to_db(memory.cursor(), stamp, itertools.count(int(stamp * 1000)))
         memory.commit()
-        database = path.with_name(path.name + ".anki2")
         target = sqlite3.connect(database)
         try:
             memory.backup(target)
         finally:
             target.close()
+        with zipfile.ZipFile(packed, "w") as deck:
+            deck.write(database, "collection.anki2")
+            deck.writestr("media", json.dumps({}))   # the deck has no pictures or sounds
     finally:
         memory.close()
-    try:
-        with zipfile.ZipFile(path, "w") as packed:
-            packed.write(database, "collection.anki2")
-            packed.writestr("media", json.dumps({}))   # the deck has no pictures or sounds
-    finally:
         database.unlink(missing_ok=True)
+    write_bytes(path, packed.getvalue())
 
 
-def write_anki(doc: dict[str, Any], path: Path, cards: str = "all") -> int:
-    """Write the deck; return the number of notes. Needs the ``genanki`` package."""
+def write_anki(doc: dict[str, Any], path: Path, cards: str = "all") -> None:
+    """Write the deck. Needs the ``genanki`` package."""
     import genanki
 
     model = genanki.Model(
@@ -278,12 +278,4 @@ def write_anki(doc: dict[str, Any], path: Path, cards: str = "all") -> int:
             # and keeps their review history. A new run of the book makes new cards.
             guid=genanki.guid_for(source, doc["run_id"], q["id"]),
             tags=q["tags"]))
-    path.parent.mkdir(parents=True, exist_ok=True)
-    tmp = path.with_name(f"{TEMPORARY}{secrets.token_hex(4)}{path.suffix}")  # through a temporary file, as every output is
-    try:
-        _write_package(genanki.Package(deck), tmp)
-        private(tmp)
-        put_in_place(str(tmp), path)
-    finally:
-        tmp.unlink(missing_ok=True)
-    return len(deck.notes)
+    _write_package(genanki.Package(deck), path)

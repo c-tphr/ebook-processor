@@ -259,11 +259,13 @@ def _end_tree(proc: subprocess.Popen[str]) -> None:
         pass
 
 
-def run_short(cmd: list[str], timeout: float, input: str = "", cwd: str | None = None) -> subprocess.CompletedProcess[str]:
-    """A short call of a tool (its version, its models), like ``subprocess.run`` with a time limit. At the limit
+def run_short(cmd: list[str], timeout: float, input: str = "") -> subprocess.CompletedProcess[str]:
+    """A short call of a tool (its version, its login, its models), like ``subprocess.run`` with a time limit, in an
+    empty folder as every call of a model, so that no project file of the caller reaches the tool. At the limit
     the whole of it is ended, also what a script (npm's ``.cmd`` on Windows) started, and
     ``subprocess.TimeoutExpired`` is raised: ``subprocess.run`` would wait for such a grandchild."""
-    return run_process(cmd, input, cwd or os.getcwd(), timeout)
+    with tempfile.TemporaryDirectory(prefix="ebook-processor-", ignore_cleanup_errors=True) as empty:
+        return run_process(cmd, input, empty, timeout)
 
 
 def run_process(cmd: list[str], prompt: str, cwd: str, timeout: float,
@@ -445,8 +447,7 @@ class ClaudeCodeBackend(_Tool):
         cmd = [self.program(), "-p", "--input-format", "stream-json", "--output-format", "stream-json", "--verbose",
                *_CLAUDE_ALONE, "--tools", ""]
         try:
-            with tempfile.TemporaryDirectory(prefix="ebook-processor-") as tmp:
-                proc = run_short(cmd, timeout, request + "\n", tmp)
+            proc = run_short(cmd, timeout, request + "\n")
         except (OSError, subprocess.TimeoutExpired):
             return []
         for line in proc.stdout.splitlines():
@@ -630,7 +631,8 @@ class CodexBackend(_Tool):
         model can still be named by typing it.
         """
         try:
-            found = self._models_from_app_server(timeout)
+            with tempfile.TemporaryDirectory(prefix="ebook-processor-", ignore_cleanup_errors=True) as empty:
+                found = self._models_from_app_server(timeout, empty)
         except (OSError, subprocess.SubprocessError, ValueError) as exc:
             found, note = [], str(exc).strip()[:300] or type(exc).__name__
         else:
@@ -638,10 +640,11 @@ class CodexBackend(_Tool):
         self.models_note = note and f"app server: {note}"
         return found
 
-    def _models_from_app_server(self, timeout: float) -> list[dict[str, Any]]:
-        """Ask ``codex app-server`` over its standard input and output: one JSON message per line."""
+    def _models_from_app_server(self, timeout: float, folder: str) -> list[dict[str, Any]]:
+        """Ask ``codex app-server``, started in ``folder``, over its standard input and output: one JSON message
+        per line."""
         proc = subprocess.Popen([self.program(), "app-server"], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
-                                stderr=subprocess.DEVNULL, text=True, encoding="utf-8")
+                                stderr=subprocess.DEVNULL, text=True, encoding="utf-8", cwd=folder)
         lines: queue.Queue[str | None] = queue.Queue()
 
         def read() -> None:

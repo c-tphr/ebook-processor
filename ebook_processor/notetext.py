@@ -7,7 +7,8 @@
 
 These are the patterns, and the small functions that read with them. The notes folder (``vault.py``) reads its
 notes with them. The Markdown converter and a book's file use them too, and need no notes folder for it. The link
-patterns of the pages (two in ``notes.js``, ``WIKI`` in the editor) follow ``LINK_RE``.
+patterns of the pages (two in ``notes.js``, ``WIKI`` in the editor) follow ``LINK_RE``; the editor's ``plainCell``,
+which reads a link in a table cell, does not: it takes a "[" in a link's target.
 """
 
 from __future__ import annotations
@@ -21,7 +22,7 @@ BLOCK_ID = r"\^([A-Za-z0-9-]+)"  # a block id as it is written, for the patterns
 BLOCK_RE = re.compile(rf"(?:^|\s){BLOCK_ID}\s*$")
 NOTE_END = "-note"  # the block id of the note on a highlight: the highlight's id, and this
 FENCE_RE = re.compile(r"^ {0,3}(```|~~~)")
-ESCAPE_RE = re.compile(r"\\[\\`*_\[\]<>#~=^|!]")  # a backslash before a mark of Markdown
+ESCAPE_RE = re.compile(r"\\[\\`*_\[\]<>#~=^|!]")
 
 
 def head_of(line: str) -> tuple[int, str] | None:

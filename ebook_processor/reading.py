@@ -507,11 +507,8 @@ def merge_state(old: dict[str, Any] | None, new: dict[str, Any], order: list[int
                 new.get("x_cleared", {}).pop(pid, None)
             if str(new.get("x_previewed", {}).get(pid, "~")) <= at:
                 new["x_previewed"].pop(pid, None)
-        mine = {pid: at for pid, at in (new.get("x_restarted") or {}).items() if isinstance(at, str)}
-        for pid, at in restarted.items():  # the latest time a question was started over is kept
-            mine[pid] = max(at, mine.get(pid, ""))
-        if mine:
-            new["x_restarted"] = mine
+        if restarted:  # a page never sends it (clean_state): only the app starts a question over
+            new["x_restarted"] = restarted
     new["x_attempts"] = trim_texts(new.get("x_attempts") or [])  # after the merge: an old tab brings no text back
     new["trimmed"] = 1
     return new

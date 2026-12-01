@@ -416,15 +416,6 @@ class Vault:
             raise VaultError("that is outside the notes folder")
         return path
 
-    def _there(self, relative: str) -> bool:
-        """A file of exactly this name is in the folder. Windows and macOS say yes to any letter case of a name,
-        so the folder's own list is asked."""
-        path = self.root / relative
-        try:
-            return path.is_file() and path.name in os.listdir(path.parent)
-        except OSError:
-            return False
-
     def _listed(self) -> Iterator[tuple[str, tuple[int, int]]]:
         """Every note of the folder with its stamp: (path below the folder, (time, size)), in the order of the
         names. One listing of each folder gives both; a ``Path`` made and asked for each file takes about seven
@@ -529,10 +520,18 @@ class Vault:
         return self.get(self.save(note.id, force=True)["id"]) if note.provisional else note
 
     def _reread(self, *relative: str) -> None:
-        """After the app wrote or moved files itself."""
+        """After the app wrote or moved files itself. A file is there when its folder lists its exact name:
+        Windows and macOS say yes to any letter case of a name. Each folder is listed once."""
+        names: dict[Path, set[str]] = {}
         for rel in relative:
             path = self.root / rel
-            if self._there(rel):
+            try:
+                if path.parent not in names:
+                    names[path.parent] = set(os.listdir(path.parent))
+                there = path.name in names[path.parent] and path.is_file()
+            except OSError:
+                there = False
+            if there:
                 self.notes[rel] = read_text(path.read_bytes().decode("utf-8", errors="replace"), rel, self._stamp(path))
             else:
                 self.notes.pop(rel, None)

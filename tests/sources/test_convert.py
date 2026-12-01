@@ -158,6 +158,14 @@ def test_notes_of_a_text_cut_into_chapters_are_still_reached() -> None:
     assert 'class="noteref"' in shown(made, 0) and 'data-go="3:a1"' in shown(made, 0)
 
 
+def test_a_long_text_without_a_title_is_cut_at_its_headings() -> None:
+    """The heading put in front for the title is measured like the others when the text is cut into chapters."""
+    text = f"An opening before the first part.\n\n## Part one\n\n{body(3000)}\n\n## Part two\n\n{body(3000)}"
+    made = sources.convert("notes.md", text.encode())
+    assert made.title == "notes" and [sd.title for sd in made.book.spine] == ["Part one", "Part two"]
+    assert "An opening before the first part." in shown(made) and ">notes</h1>" in shown(made)
+
+
 def test_a_long_book_with_chapters_is_guessed_a_book() -> None:
     chapters = "\n\n".join(f"## Chapter {n}\n\n{body(7000)}" for n in range(1, 4))
     assert sources.convert("book.md", f"# The Book\n\n{chapters}".encode()).type == "book"

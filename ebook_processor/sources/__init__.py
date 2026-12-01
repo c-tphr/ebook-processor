@@ -13,7 +13,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Callable
 
-import lxml.etree as ET
+import lxml.html
 
 from ..prep.epub import EpubError, load_book_bytes
 from ..store import now, safe_stem
@@ -245,7 +245,7 @@ def convert(name: str, data: bytes, *, url: str | None = None, folder: Path | No
     final = (title or "").strip()[:300] or said
     mine = top if top is not None and C.plain(top) == said else opening if opening is not None and C.plain(opening) == said else None
     if mine is None and top is None:
-        head = ET.Element("h1")
+        head = lxml.html.Element("h1")
         head.text = final
         root.insert(0, head)
     elif mine is not None and final != said:  # the reader renamed the piece: its heading follows

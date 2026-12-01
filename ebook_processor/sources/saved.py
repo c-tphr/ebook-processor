@@ -14,10 +14,19 @@ from typing import Any
 from . import SourceError
 
 
+class _Utf8(email.policy.Compat32):
+    """compat32 gives a header with bytes outside ASCII as a Header object, which has no ``strip``; its bytes are
+    read as UTF-8 here. The default policy's parser would read them too, but it raises on some broken headers (a
+    parameter ``name*``) and slows down on a header of many encoded words."""
+
+    def header_fetch_parse(self, name: str, value: str) -> str:
+        return value.encode("ascii", "surrogateescape").decode("utf-8", "replace")
+
+
 def read(data: bytes) -> tuple[bytes, str | None, str | None, dict[str, bytes]]:
     """The page's HTML, the encoding it is in, the address it was saved from, and its other parts by address."""
     try:
-        message = email.message_from_bytes(data, policy=email.policy.compat32)
+        message = email.message_from_bytes(data, policy=_Utf8())
     except Exception as exc:  # noqa: BLE001 - whatever the email parser raises on a message it cannot read
         raise SourceError("This file cannot be read as a saved page.") from exc
     page: bytes | None = None

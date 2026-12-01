@@ -453,6 +453,23 @@ def test_a_saved_page_brings_its_pictures() -> None:
     assert 'data-src="OEBPS/images/p001.png"' in shown(made)
 
 
+def test_a_saved_page_whose_addresses_hold_letters_outside_ascii_is_read() -> None:
+    """A saved file may give an address with such letters as they are, not encoded: the page and its picture are read."""
+    page = CLUTTER.replace('src="/light.png"', 'src="https://example.org/img/phare-\u00e9.png"')
+    data = make_mhtml(page, "https://example.org/essays/QQZZQQ", {"https://example.org/img/phare-QQZZQQ.png": PNG})
+    made = sources.convert("lamps.mhtml", data.replace(b"QQZZQQ", "\u00e9".encode()), web=False, whole=True)
+    assert made.origin["url"] == "https://example.org/essays/\u00e9" and made.pictures == {"kept": 1, "missing": 0}
+
+
+def test_a_saved_page_with_a_broken_parameter_in_a_header_is_read() -> None:
+    """A parameter with no value, such as ``name*``, makes some of Python's header parsers raise."""
+    data = make_mhtml(CLUTTER, "https://example.org/essays/lamps", {"https://example.org/light.png": PNG})
+    broken = data.replace(b"Content-Type: image/png", b"Content-Type: image/png; name*", 1)
+    assert broken != data
+    made = sources.convert("lamps.mhtml", broken, web=False, whole=True)
+    assert made.title == "On Keeping Lamps" and made.pictures == {"kept": 1, "missing": 0}
+
+
 def test_a_page_saved_as_one_html_file_keeps_the_pictures_written_into_it() -> None:
     inline = "data:image/png;base64," + base64.b64encode(PNG).decode()
     page = CLUTTER.replace('src="/light.png"', f'src="{inline}"')

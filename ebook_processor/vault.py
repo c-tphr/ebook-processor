@@ -137,7 +137,7 @@ def inbox_name(body: str, when: _dt.datetime | None = None) -> str:
     """The name of a note that has no title yet: the date and time, then its first words."""
     when = when or _dt.datetime.now()
     first = next((line for line in body.split("\n") if re.sub(r"[\W_]+", "", line)), "")
-    first = re.sub(r"!?\[\[([^\]|#]*)(#[^\]|]*)?(\|([^\]]*))?\]\]", lambda m: m.group(4) or m.group(1), first)
+    first = LINK_RE.sub(lambda m: m.group(4) or m.group(2), first)
     first = re.sub(r"^(source:\s*|[#>*+\-\s]+)", "", first, flags=re.I)
     words = re.sub(r"[^\w\s'’-]+", " ", first).split()[:6]
     tail = safe_title(" ".join(words), "", 44) if words else ""

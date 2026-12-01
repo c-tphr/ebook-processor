@@ -43,7 +43,6 @@ import random
 from pathlib import Path
 from typing import Any
 
-from . import preferences
 from .errors import UserError
 from .store import keep_aside, load_json, trim_typed
 
@@ -294,11 +293,11 @@ LABELS = {"remember_multiplier": "Remembered multiplies by", "forget_multiplier"
 
 def check_settings(raw: Any, stored: dict[str, Any]) -> dict[str, Any]:
     """The Practice settings with what a page changed: each name it sends is judged alone. A value out of range
-    is refused with a sentence that names the range; a name this version does not know is kept as it is, within
-    the limits of ``preferences.unknown_problem``; what was set before and is not sent stays."""
+    is refused with a sentence that names the range, and so is a name that is no setting of Practice; what was set
+    before and is not sent stays."""
     if not isinstance(raw, dict):
         raise UserError("The Practice settings are an object of names and values.")
-    out = dict(stored)
+    out = {k: v for k, v in stored.items() if k in KNOWN}
     for key, value in raw.items():
         if key in LIMITS:
             low, high = LIMITS[key]
@@ -317,11 +316,8 @@ def check_settings(raw: Any, stored: dict[str, Any]) -> dict[str, Any]:
             if not isinstance(value, bool):
                 raise UserError(f"{key.replace('_', ' ').capitalize()}: yes or no.", status=400)
             out[key] = value
-        else:  # a setting of another version: kept, within limits
-            refused = preferences.unknown_problem(out, KNOWN, key, value)
-            if refused:
-                raise UserError(refused, status=400)
-            out[key] = value
+        else:
+            raise UserError(f"There is no Practice setting {key}.", status=400)
     return out
 
 

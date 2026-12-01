@@ -4,9 +4,8 @@ take, in one table.
 The settings window (``web/static/settings.js``) has the same names and defaults; ``tests/test_preferences.py``
 holds the two together. ``Library.ui_settings`` judges each changed name alone against the table and refuses a
 wrong value with a sentence. A wrong value that is already stored is ignored where it is read, and never stops
-another change. A name the table does not know is kept as it is, so that a newer page, or a mark the app makes for
-itself, is not lost: up to ``UNKNOWN_MOST`` such names, each of a value of at most ``UNKNOWN_LONGEST`` characters
-(``unknown_problem``, also for the settings of Practice).
+another change. A name the table does not know is refused when it is sent, and left out when the file is read.
+The app also notes marks of its own in the file (``MARKS``), which are not settings and which no page sees.
 
 A rule is one of:
 
@@ -20,8 +19,7 @@ A rule is one of:
 
 from __future__ import annotations
 
-import json
-from typing import Any, Collection
+from typing import Any
 
 from .settings import CONTENT_MODES, DENSITIES, EFFORTS, KINDS, MAX_QUESTIONS
 
@@ -32,6 +30,7 @@ RUN_KEYS = ("density", "max_questions", "kind", "content", "rounds", "model", "c
             "epubcheck", "preview", "forms", "quick_checks", "quick_check_forms")
 LONG = ("steer_about", "steer_style")  # the two texts of the reader, which may be long (steer.clean)
 FORMS = ("open", "choice", "truefalse", "cloze")
+MARKS = ("private",)  # what the app notes in the file for itself (Library.private_once)
 
 # name: (default, rule). A default of None is no value: the tool's own default applies.
 TABLE: dict[str, tuple[Any, tuple[Any, ...]]] = {
@@ -104,19 +103,6 @@ def problem(name: str, value: Any) -> str | None:
         if given is not None and given and all(isinstance(f, str) and f.strip() in FORMS for f in given):
             return None
         return f"{what} names kinds of question among {', '.join(FORMS)}."
-    return None
-
-
-UNKNOWN_MOST = 50  # names a table does not know, kept for a newer version
-UNKNOWN_LONGEST = 200  # characters of such a value, written as JSON
-
-
-def unknown_problem(stored: dict[str, Any], known: Collection[str], key: str, value: Any) -> str | None:
-    """Why a name that ``known`` does not hold cannot be kept in ``stored``, in a sentence; None when it can."""
-    if len(json.dumps(value)) > UNKNOWN_LONGEST:
-        return f"The setting {key} is not known to this version: it is kept only with a value of at most {UNKNOWN_LONGEST} characters."
-    if key not in stored and sum(k not in known for k in stored) >= UNKNOWN_MOST:
-        return f"There are {UNKNOWN_MOST} settings this version does not know already: {key} is not kept."
     return None
 
 

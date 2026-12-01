@@ -177,8 +177,8 @@ def test_practice_settings_and_the_daily_limit(app):
         {"id": pid, "at": "2026-12-01T10:00:00", "grade": "skipped", "text": "", "where": "read"} for pid in ("c0001-p1", "c0002-p1", "c0002-p2")])
     call("PUT", f"/api/jobs/{jid}/reading", json_body=state)
     assert call("GET", "/api/practice")[1]["counts"]["new"] == 3
-    saved = call("PUT", "/api/practice/settings", json_body={"new_per_day": 1, "remember_multiplier": 3, "max_interval": None, "junk": 1})[1]
-    assert saved["new_per_day"] == 1 and saved["remember_multiplier"] == 3.0 and saved["max_interval"] is None and "junk" not in saved
+    saved = call("PUT", "/api/practice/settings", json_body={"new_per_day": 1, "remember_multiplier": 3, "max_interval": None})[1]
+    assert saved["new_per_day"] == 1 and saved["remember_multiplier"] == 3.0 and saved["max_interval"] is None
     limited = call("GET", "/api/practice")[1]
     assert limited["counts"]["new"] == 1 and limited["left"] == 1 and limited["settings"]["new_per_day"] == 1
     after = call("POST", "/api/practice/answer", json_body={"job": jid, "id": limited["card"]["id"], "remembered": True})[1]
@@ -449,9 +449,10 @@ def test_practice_settings_refuse_a_value_out_of_range_and_keep_the_rest(app):
     assert status == 400 and said["error"] == "Remembered multiplies by: a number from 1.1 to 5."
     status, kept = call("PUT", "/api/practice/settings", json_body={"fuzz": False})         # a body with one name
     assert status == 200 and kept["new_per_day"] == 12 and kept["remember_multiplier"] == 2.0 and kept["fuzz"] is False
-    assert call("PUT", "/api/practice/settings", json_body={"a_later_setting": 3})[0] == 200
+    status, said = call("PUT", "/api/practice/settings", json_body={"no_such_setting": 3})
+    assert status == 400 and said["error"] == "There is no Practice setting no_such_setting."
     stored = json.loads((call.app.data / "srs-settings.json").read_text(encoding="utf-8"))
-    assert stored["a_later_setting"] == 3 and stored["new_per_day"] == 12                  # a name it does not know is kept
+    assert "no_such_setting" not in stored and stored["new_per_day"] == 12
     assert call("PUT", "/api/practice/settings", json_body={"new_per_day": 2.5})[0] == 400
 
 

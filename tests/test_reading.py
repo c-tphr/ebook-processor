@@ -187,7 +187,7 @@ def test_what_is_not_a_prepared_book_is_refused_and_settings_are_kept(app):
     assert status == 400 and "not a prepared book" in reply["error"] and app("GET", "/api/jobs")[1]["jobs"] == []
     assert app("GET", "/read/20260101-000000-nothing")[0] == 404
     assert app("GET", "/api/settings")[1] == {}
-    assert app("PUT", "/api/settings", json_body={"size": 21, "face": "sans", "bad": {"x": 1}})[1] == {"size": 21, "face": "sans"}
+    assert app("PUT", "/api/settings", json_body={"size": 21, "face": "sans"})[1] == {"size": 21, "face": "sans"}
     assert app("GET", "/api/settings")[1] == {"size": 21, "face": "sans"}
 
 
@@ -230,15 +230,15 @@ def test_pages_are_the_ones_the_app_started_with(tmp_path, monkeypatch):
 def test_settings_are_merged_key_by_key_so_two_pages_do_not_undo_each_other(app):
     assert app("PUT", "/api/settings", json_body={"size": 21, "nb_side": "right"})[1] == {"size": 21, "nb_side": "right"}
     assert app("PUT", "/api/settings", json_body={"theme": "dark"})[1] == {"size": 21, "nb_side": "right", "theme": "dark"}
-    # null puts a default back by removing the key; a name the app does not know is left out when it is not a plain value
-    kept = app("PUT", "/api/settings", json_body={"size": None, "nb_beside": False, "list": [1]})[1]
+    # null puts a default back by removing the key
+    kept = app("PUT", "/api/settings", json_body={"size": None, "nb_beside": False})[1]
     assert kept == {"nb_side": "right", "theme": "dark", "nb_beside": False}
     # a known name with a value it cannot take is refused with a sentence, and nothing of the change is kept
     status, reply = app("PUT", "/api/settings", json_body={"add_model": "x" * 201, "theme": "light"})
     assert status == 400 and reply["error"] == "The setting add_model is a text of at most 200 characters."
     assert app("GET", "/api/settings")[1] == kept
-    status, reply = app("PUT", "/api/settings", json_body={f"k{n}": "v" * 200 for n in range(30)})
-    assert status == 400 and app("GET", "/api/settings")[1] == kept
+    status, reply = app("PUT", "/api/settings", json_body={"theme": "light", "no_such": 1})   # a name that is no setting
+    assert status == 400 and reply["error"] == "There is no setting no_such." and app("GET", "/api/settings")[1] == kept
     assert app("GET", "/api/practice/settings")[1]["remember_multiplier"] == 1.8
 
 

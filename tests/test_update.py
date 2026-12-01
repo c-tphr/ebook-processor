@@ -90,7 +90,6 @@ def test_beta_switches_to_the_development_branch_and_update_goes_back_to_main(tm
     assert git(clone, "rev-parse", "--abbrev-ref", "HEAD") == "dev/next"
     # the command: beta takes the development branch, and names another with --branch; update takes main
     monkeypatch.setenv("EBOOK_PROCESSOR_HOME", str(tmp_path / "home"))
-    monkeypatch.setattr(update, "unrecorded", lambda port=update.DEFAULT_PORT: False)
     monkeypatch.setattr(update, "repo_root", lambda: clone)
     asked = []
     monkeypatch.setattr(update, "update", lambda **kw: asked.append(kw) or 0)
@@ -98,7 +97,6 @@ def test_beta_switches_to_the_development_branch_and_update_goes_back_to_main(tm
     assert [(kw["branch"], kw["serve"], kw["force"]) for kw in asked] == [(update.BETA_BRANCH, False, False), ("dev/next", True, False), ("main", True, True)]
     monkeypatch.undo()
     monkeypatch.setenv("EBOOK_PROCESSOR_HOME", str(tmp_path / "home"))
-    monkeypatch.setattr(update, "unrecorded", lambda port=update.DEFAULT_PORT: False)
     monkeypatch.setattr(update, "repo_root", lambda: clone)
     said, installed = [], []
     assert update.update(serve=False, say=said.append, installer=installed.append, branch="main") == 0
@@ -159,7 +157,6 @@ def test_update_stops_the_app_updates_and_starts_it_again_as_it_was(app, checkou
 
 def test_update_without_a_running_app_and_without_starting_one(tmp_path, checkout, monkeypatch):
     monkeypatch.setenv("EBOOK_PROCESSOR_HOME", str(tmp_path / "home"))
-    monkeypatch.setattr(update, "unrecorded", lambda port=update.DEFAULT_PORT: False)
     clone, _ = checkout
     monkeypatch.setattr(update, "repo_root", lambda: clone)
     said, installed, launched = [], [], []
@@ -179,10 +176,6 @@ def test_update_will_not_interrupt_a_book_or_an_app_it_cannot_stop(app, checkout
     with pytest.raises(update.UpdateError, match="is processing Essays"):
         update.update(say=lambda s: None, installer=lambda r: None, launch=lambda c: None)
     assert running.listening("127.0.0.1", record["port"]) and (clone / "file.txt").read_text() == "one\n"  # untouched
-    monkeypatch.setattr(update, "servers", lambda: [])
-    monkeypatch.setattr(update, "unrecorded", lambda port=update.DEFAULT_PORT: True)
-    with pytest.raises(update.UpdateError, match="started before this command existed"):
-        update.update(say=lambda s: None, installer=lambda r: None, launch=lambda c: None)
 
 
 def test_the_command_reports_what_stops_it(monkeypatch, capsys, tmp_path, checkout):
@@ -193,7 +186,6 @@ def test_the_command_reports_what_stops_it(monkeypatch, capsys, tmp_path, checko
     real = update.update
     monkeypatch.setattr(update, "update", lambda **how: real(**how, installer=lambda repo: None))   # pip is not run
     monkeypatch.setenv("EBOOK_PROCESSOR_HOME", str(tmp_path / "home"))
-    monkeypatch.setattr(update, "unrecorded", lambda port=update.DEFAULT_PORT: False)
     assert cli.main(["update", "--no-serve"]) == 0 and (clone / "file.txt").read_text() == "two\n"
 
 
@@ -304,7 +296,6 @@ def test_update_will_not_change_the_files_under_a_command_at_work(tmp_path, chec
     from ebook_processor import client
 
     monkeypatch.setenv("EBOOK_PROCESSOR_HOME", str(tmp_path / "home"))
-    monkeypatch.setattr(update, "unrecorded", lambda port=update.DEFAULT_PORT: False)
     clone, _ = checkout
     monkeypatch.setattr(update, "repo_root", lambda: clone)
     server = make_web_app(client.DEFAULT_DATA)                             # stands for the command's own server

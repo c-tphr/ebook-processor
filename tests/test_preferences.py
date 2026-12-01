@@ -1,5 +1,5 @@
 """The saved settings in one table: the table and the settings window agree, each changed name is judged alone,
-a wrong value stored by hand stops nothing, and an unknown name is kept."""
+a wrong value stored by hand stops nothing, and a name that is no setting is refused."""
 
 from __future__ import annotations
 
@@ -38,14 +38,14 @@ def test_the_table_and_the_settings_window_have_the_same_names_defaults_and_choi
 def test_each_wrong_value_stored_by_hand_can_be_corrected_alone(tmp_path):
     data = tmp_path / "data"
     data.mkdir()
-    (data / preferences.FILE).write_text(json.dumps({"measure": "huge", "add_density": "tiny", "size": 21, "later_name": "kept"}), encoding="utf-8")
+    (data / preferences.FILE).write_text(json.dumps({"measure": "huge", "add_density": "tiny", "size": 21, "no_setting": "x"}), encoding="utf-8")
     jobs = web.Jobs(data, backend_factory=lambda s: Script().backend())
     assert jobs.ui_settings({"theme": "dark"})["theme"] == "dark"              # the wrong values stop nothing
     assert jobs.ui_settings({"measure": "wide"})["measure"] == "wide"          # each is put right alone
     assert jobs.ui_settings({"add_density": "short"})["add_density"] == "short"
     stored = json.loads((data / preferences.FILE).read_text(encoding="utf-8"))
     stored.pop("private", None)                                               # the app's own mark
-    assert stored == {"measure": "wide", "add_density": "short", "size": 21, "later_name": "kept", "theme": "dark"}
+    assert stored == {"measure": "wide", "add_density": "short", "size": 21, "theme": "dark"}   # a name that is no setting is left out
     try:
         jobs.ui_settings({"size": 99})
     except web.ApiError as exc:
@@ -63,15 +63,9 @@ def test_a_typed_about_me_is_used_also_when_the_interests_do_not_apply():
     assert Runs._own_texts(ui, True)["about"] == "From the settings."
 
 
-def test_names_this_version_does_not_know_are_kept_within_limits(make_web_app):
-    """A name no table knows is not stored as it comes, without limits: a page or a script could fill the file."""
+def test_a_name_that_is_no_setting_is_refused(make_web_app):
     app = make_web_app(model=None)
-    for route in ("/api/settings", "/api/practice/settings"):
-        assert app.call("PUT", route, json={"from_a_newer_page": "kept"}).status == 200
-        refused = app.call("PUT", route, json={"too_long": "x" * 300})
-        assert refused.status == 400 and "at most 200 characters" in refused.data["error"], route
-        for n in range(60):
-            reply = app.call("PUT", route, json={f"newer_{n}": n})
-            if reply.status != 200:
-                break
-        assert reply.status == 400 and "50 settings this version does not know" in reply.data["error"], route
+    for route, said in (("/api/settings", "There is no setting no_such."), ("/api/practice/settings", "There is no Practice setting no_such.")):
+        refused = app.call("PUT", route, json={"no_such": "x"})
+        assert refused.status == 400 and refused.data["error"] == said, route
+    assert "private" not in app.call("PUT", "/api/settings", json={"private": 2}).data   # the app's own mark is not a page's to set

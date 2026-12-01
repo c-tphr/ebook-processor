@@ -40,8 +40,7 @@ RENAMES = {"ephemeral": "quick_checks", "ephemeral_forms": "quick_check_forms",
 
 
 def renamed(value: Any) -> tuple[Any, bool]:
-    """``value`` with every key of RENAMES given its new name, at any depth; and whether one was. Where a file
-    holds both names (written by two versions), the new one is kept."""
+    """``value`` with every key of RENAMES given its new name, at any depth; and whether one was."""
     if isinstance(value, dict):
         out: dict[str, Any] = {}
         changed = False
@@ -50,8 +49,6 @@ def renamed(value: Any) -> tuple[Any, bool]:
             changed = changed or inner
             if key in RENAMES:
                 changed = True
-                if RENAMES[key] in value:
-                    continue
                 key = RENAMES[key]
             out[key] = new_item
         return out, changed

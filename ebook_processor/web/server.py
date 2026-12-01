@@ -34,7 +34,7 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import parse_qs, quote, unquote, urlparse
 
-from .. import __version__, conversions, notes, reading, runner, running
+from .. import __version__, conversions, notes, preferences, reading, runner, running
 from .. import steer as steering
 from ..llm import BackendError, ClaudeCodeBackend, CodexBackend, available_models
 from ..outputs import BUILDING, stem_of
@@ -63,7 +63,7 @@ RUN_SETTINGS = ("density", "max_questions", "kind", "content", "rounds", "model"
                 "epubcheck", "preview", "forms", "quick_checks", "quick_check_forms", "section_words", "part_words",
                 "title_suffix")
 ONLY_THE_COMMAND_LINE = ("section_words", "part_words", "title_suffix")
-MARKS = ("private",)  # what the app notes in the settings file for itself (see Library.private_once): not a setting
+MARKS = preferences.MARKS
 
 
 def shown_settings(stored: dict[str, Any]) -> dict[str, Any]:

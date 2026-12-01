@@ -35,7 +35,7 @@ from .common import JOB_ID_RE, LONG_SETTINGS, ApiError, _safe_name, _slug, estim
 # (``self.lock``) second and for moments only, never across a call to a model or while a book's files are built. The
 # whole rule is in ``Jobs.__init__`` (server.py).
 
-KNOWN_SETTINGS = (*preferences.TABLE, *LONG_SETTINGS)  # the names of reader-settings.json this version knows
+KNOWN_SETTINGS = (*preferences.TABLE, *LONG_SETTINGS, *preferences.MARKS)  # every name reader-settings.json may hold
 
 
 def _refuse_links(path: Path) -> None:
@@ -557,12 +557,13 @@ class Library:
             if not isinstance(stored, dict):
                 keep_aside(path)  # copied before a change writes new settings over it
                 stored = {}
+            stored = {k: v for k, v in stored.items() if k in KNOWN_SETTINGS}
             if change is None:
                 return stored
             if not isinstance(change, dict):
                 raise ApiError(HTTPStatus.BAD_REQUEST, "settings are an object of names and values")
             for key, value in change.items():
-                if not isinstance(key, str) or not 0 < len(key) <= 32:
+                if not isinstance(key, str):
                     continue
                 if value is None:
                     stored.pop(key, None)
@@ -571,8 +572,8 @@ class Library:
                     raise ApiError(HTTPStatus.BAD_REQUEST, wrong)
                 elif key == "notes_folder":
                     stored[key] = self._folder_setting(value)
-                elif key not in KNOWN_SETTINGS and (refused := preferences.unknown_problem(stored, KNOWN_SETTINGS, key, value)):
-                    raise ApiError(HTTPStatus.BAD_REQUEST, refused)
+                elif key not in KNOWN_SETTINGS:
+                    raise ApiError(HTTPStatus.BAD_REQUEST, f"There is no setting {key}.")
                 elif isinstance(value, (bool, int, float)) or (isinstance(value, str) and len(value) <= 200):
                     stored[key] = value
                 elif key in LONG_SETTINGS and isinstance(value, str):

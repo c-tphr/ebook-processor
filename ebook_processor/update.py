@@ -6,8 +6,7 @@ followed by ``pip install -e`` for anything the new version needs.
 Finding the running app: ``ebook-processor serve`` writes a small record while it runs, one file per port, in
 ``~/.ebook-processor/servers/`` (``$EBOOK_PROCESSOR_HOME`` overrides the folder). The record holds the process id,
 the address, the data folder and a one-time token. The app is stopped by asking it, with that token, to stop
-itself; only if it does not answer is the process signalled. An app started by a version from before this command
-existed leaves no record and has to be stopped by hand.
+itself; only if it does not answer is the process signalled.
 
 ``ebook-processor beta`` does the same with the development branch in place of ``main``: the checkout is switched
 to that branch and brought up to date. ``ebook-processor update`` switches it back to ``main``.
@@ -29,7 +28,7 @@ from pathlib import Path
 from typing import Any, Callable
 
 from .errors import UserError
-from .running import _reach, listening, local_request, lock_holder, record_path, remove_record, servers
+from .running import _reach, listening, local_request, lock_holder, remove_record, servers
 
 BRANCH = "main"
 BETA_BRANCH = "beta"  # where work goes before it reaches main; ``beta --branch`` names another
@@ -80,17 +79,6 @@ def stop(record: dict[str, Any], timeout: float = 20.0) -> bool:
             signalled = True
         time.sleep(0.2)
     return False
-
-
-def unrecorded(port: int = DEFAULT_PORT) -> bool:
-    """Whether an app with no record answers on the usual port: one started before this command existed."""
-    if record_path(port).is_file() or not listening("127.0.0.1", port):
-        return False
-    try:
-        info = _call({"host": "127.0.0.1", "port": port}, "GET", "/api/info")
-    except (OSError, ValueError):
-        return False
-    return isinstance(info, dict) and "version" in info and "densities" in info
 
 
 # --------------------------------------------------------------------------
@@ -270,11 +258,6 @@ def update(serve: bool = True, force: bool = False, say: Callable[[str], None] =
     becoming the app."""
     repo = repo_root()
     running = servers()
-    if not running and unrecorded() and not force:
-        raise UpdateError(
-            f"An app started before this command existed is running on port {DEFAULT_PORT}, and it cannot be "
-            "stopped from here. Stop it with Ctrl-C in its terminal, then give this command again. (--force "
-            "updates without stopping it; it must then be restarted by hand.)")
     working = commands_at_work(running)
     if working and not force:
         raise UpdateError(f"A command in a terminal is working in a library ({working[0]}). Wait for it, or use --force.")

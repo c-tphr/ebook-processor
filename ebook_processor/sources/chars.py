@@ -10,14 +10,10 @@ BOMS = ((codecs.BOM_UTF8, "utf-8-sig"), (codecs.BOM_UTF32_LE, "utf-32"), (codecs
 META = re.compile(rb"""<meta[^>]+charset\s*=\s*["']?\s*([\w-]+)""", re.I)
 
 
-def decode(data: bytes, declared: str | None = None) -> str:
-    """A byte-order mark decides; then what the file or the server declares; then UTF-8 when the bytes are valid
-    UTF-8; then a guess."""
-    return decoded(data, declared)[0]
-
-
 def decoded(data: bytes, declared: str | None = None) -> tuple[str, str | None]:
-    """``decode``, and the encoding that was guessed (None when the file or the server said it, or it is UTF-8)."""
+    """The text, and the encoding that had to be guessed: None when the file or the server said it, or it is UTF-8.
+    A byte-order mark decides; then what the file or the server declares; then UTF-8 when the bytes are valid
+    UTF-8; then a guess."""
     for bom, name in BOMS:
         if data.startswith(bom):
             return data.decode(name, errors="replace"), None

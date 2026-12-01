@@ -17,7 +17,7 @@ from ebook_processor import reading, sources
 from ebook_processor.prep.epub import load_book_bytes
 from ebook_processor.sources import clean as C
 from ebook_processor.sources import fetch, from_text, pack
-from ebook_processor.sources.chars import decode
+from ebook_processor.sources.chars import decoded
 from tests.sources.makers import CLUTTER, FILL, MARKDOWN, PAGE, PAGES, PNG, Site, body, make_docx, make_mhtml
 
 
@@ -214,7 +214,7 @@ def test_text_encodings() -> None:
     for raw in (text.encode("utf-8"), text.encode("utf-8-sig"), text.encode("utf-16"), text.encode("latin-1")):
         made = sources.convert("t.txt", raw)
         assert made.title == "Café de la mer" and "naïve façade" in shown(made)
-    assert decode(b"\xff\xfeh\x00i\x00") == "hi"
+    assert decoded(b"\xff\xfeh\x00i\x00")[0] == "hi"
 
 
 def test_gutenberg_wrapper() -> None:
@@ -534,7 +534,7 @@ def test_a_page_that_is_not_free_to_read_says_so(the_web: str) -> None:
 
 
 def test_an_encoding_python_refuses_is_treated_as_unknown() -> None:
-    assert decode(b'<meta charset="undefined"><p>caf\xc3\xa9</p>', "undefined").endswith("café</p>")
+    assert decoded(b'<meta charset="undefined"><p>caf\xc3\xa9</p>', "undefined")[0].endswith("café</p>")
 
 
 def test_a_file_nested_too_deeply_is_refused_with_a_sentence() -> None:

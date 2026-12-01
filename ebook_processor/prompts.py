@@ -436,15 +436,13 @@ EXCLUSION_SCHEMA = _obj(exclusions={"type": "array", "items": _obj(
     index={"type": "integer"}, acceptable=_BOOL, evidence=_STR)})
 
 
-def question_lines(q: dict[str, Any], mark: str, prompt: str | None = None, answer: str | None = None,
-                   questions: dict[str, dict[str, Any]] | None = None) -> list[str]:
+def question_lines(q: dict[str, Any], mark: str, questions: dict[str, dict[str, Any]] | None = None) -> list[str]:
     """One question as a checker or a reviser is shown it. ``questions`` are the run's practice questions by id,
     for a quick check that supports some of them."""
     graded = qforms.form_of(q) != "open"
     return [mark, *pathway.model_lines(q, questions), *qforms.model_lines(q),
-            f"{'Statement' if graded and q['form'] != 'choice' else 'Question'}: "
-            f"{q['prompt'] if prompt is None else prompt}",
-            f"{'Explanation shown after answering' if graded else 'Reference answer'}: {q['answer'] if answer is None else answer}",
+            f"{'Statement' if graded and q['form'] != 'choice' else 'Question'}: {q['prompt']}",
+            f"{'Explanation shown after answering' if graded else 'Reference answer'}: {q['answer']}",
             *pathway.after_lines(q)]
 
 

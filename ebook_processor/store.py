@@ -165,8 +165,8 @@ def keep_aside(path: Path) -> Path | None:
 
 def trim_typed(entries: list[dict[str, Any]], by: str | None) -> list[dict[str, Any]]:
     """Every answer's result is kept; what was typed only for three answers of each question (``by`` names the
-    member that tells the questions apart; None: one question): the first, the one before the latest and the latest
-    (the owner's rule). Another answer loses its text and says ``trimmed``."""
+    member that tells the questions apart; None: one question): the first, the one before the latest and the latest.
+    Another answer loses its text and says ``trimmed``, so that the file does not grow with every answer typed."""
     times: dict[Any, list[tuple[str, int]]] = {}
     for n, entry in enumerate(entries):
         times.setdefault(entry.get(by) if by else None, []).append((str(entry.get("at", "")), n))

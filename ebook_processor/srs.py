@@ -277,8 +277,8 @@ def take_in(store: dict[str, Any], reading_state: dict[str, Any] | None, setting
 
 
 def new_today(store: dict[str, Any], today: _dt.date) -> int:
-    """New cards shown in Practice for the first time today, remembered or not (the owner's rule for the daily
-    limit)."""
+    """New cards shown in Practice for the first time today, remembered or not. The daily limit bounds how many
+    new questions a reader meets in a day, so a card that was shown and forgotten has used its place."""
     shown = 0
     for card in store["cards"].values():
         first = next((r for r in card["reviews"] if r["kind"] == "new"), None)
@@ -428,8 +428,9 @@ def join_lines(lines: list[tuple[str, dict[str, Any]]], today: _dt.date, new_per
     total["new"] = len(fresh) + len(later)
     line = sorted(kinds["due"]) + sorted(kinds["again"], key=lambda t: t[1]) + fresh \
         + sorted(kinds["first"], key=lambda t: t[1]) + later
-    # The card just forgotten does not come straight back while another card waits: one other card comes between
-    # (the owner's rule). With several forgotten cards they already take turns.
+    # The card just forgotten does not come straight back while another card waits: one other card comes between,
+    # so that its answer has to be recalled and is not still in view. With several forgotten cards they already
+    # take turns.
     answered = {(deck, pid): seen for deck, cards in last_answers(lines).items() for pid, seen in cards.items()}
     latest = max((at for at, _ in answered.values()), default="")
     if len(line) > 1:

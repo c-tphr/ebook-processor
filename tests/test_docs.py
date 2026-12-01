@@ -1,7 +1,6 @@
 """The kept documents stay true of the code: their paths, links, commands, options and module map exist, and no
-document or comment points to the history the repository does not keep. No network is used.
-
-``docs/AUDIT.md`` is exempt: it is the owner's working material, and it quotes the old comments and documents."""
+document or comment points to the history the repository does not keep, or gives a decision as its reason. No
+network is used."""
 
 from __future__ import annotations
 
@@ -106,6 +105,9 @@ HISTORY = [
 # repository it was ported from)
 PLAN_ID = re.compile(r"\b(?:[A-E](?:1[0-7]|[1-9])|K\d{1,3}|Q(?:[1-9]|[12]\d|3[0-4])|J(?:[1-9]|1\d)|R(?:[1-9]|1\d|2[0-5])|"
                      r"[23][JSRTFNG][1-9]\d?)\b")
+# a decision given as a reason: a comment says what the code needs, not who chose it
+DECIDED = re.compile(r"\bowner(?:'s)? (?:rule|decision|answer|choice|wish|word|decided|chose|said|wants|wanted|asked|agreed|approved)\b"
+                     r"|\b(?:was|as|were) (?:decided|agreed)\b", re.I)
 CODE = (".py", ".js", ".mjs", ".html", ".yml", ".toml", ".sh", ".ps1")
 
 
@@ -139,7 +141,7 @@ def test_no_document_or_comment_points_to_the_history():
     for rel, path in sources():
         said = comments(path)
         engine = rel.startswith(("ebook_processor/prep/", "tests/prep/"))
-        found += [f"{rel}: {m.group(0)}" for rx in (*HISTORY, *(() if engine else (PLAN_ID,))) for m in rx.finditer(said)]
+        found += [f"{rel}: {m.group(0)}" for rx in (*HISTORY, DECIDED, *(() if engine else (PLAN_ID,))) for m in rx.finditer(said)]
     assert found == []
 
 

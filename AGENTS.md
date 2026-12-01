@@ -44,7 +44,7 @@ python3 -m pip install -e '.[test]'
 
 The tests that start the real EPUBCheck are skipped without Java, or without EPUBCheck, which is downloaded once only when `EBOOK_PROCESSOR_TESTS_MAY_DOWNLOAD=1`. Tests marked `repeated` run only when `-m repeated` names them.
 
-CI is the workflow "Tests" (`.github/workflows/tests.yml`), 13 jobs: the suite on Linux, Windows and macOS (and Python 3.10 on Linux), the linter with the editor's build and ESLint, the install script on each system, and the browser tests in Chromium and Firefox on Linux and Windows and in WebKit on macOS. A newer push to the same branch cancels the run before it, so read a run to its end before you push again. The workflow "Repeated" (`.github/workflows/repeated.yml`) runs the tests of races and of WebKit many times.
+CI is the workflow "Tests" (`.github/workflows/tests.yml`), 13 jobs: the suite on Linux, Windows and macOS (and Python 3.10 on Linux), the linter with the editor's build and ESLint, the install script on each system, and the browser tests in Chromium and Firefox on Linux and Windows and in WebKit on macOS. A newer push to the same branch cancels the run before it, so read a run to its end before you push again. The workflow "Repeated" (`.github/workflows/repeated.yml`) runs the test of a race between two commands 200 times.
 
 ## Where things are
 
@@ -65,8 +65,7 @@ How the parts fit: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). The stored file
 
 - **Documents describe the present.** A change to the code changes its document in the same commit. `tests/test_docs.py` checks the paths, links, commands, options and the module map of the documents.
 - **No plans, records, reviews or reports in the repository.** They belong to the task that needs them, and they go stale.
-- **Comments say why, in the present tense, with no ids and no history.** A comment that guards against a mistake states the rule that must hold.
-- **`docs/AUDIT.md` is the owner's working material.** Nothing in it is a decision, and nothing in it is a task.
-- **A remark of the owner is not a requirement.** When a comment or a document says "the owner decided" and the code needed to follow it looks out of proportion, stop and ask.
+- **A comment gives the functional and technical reason for a choice, or it does not exist.** It is written in the present tense, with no ids and no history. It never names a person, a decision or a rule as its reason: "the owner decided" justifies nothing. Code whose only reason is such a sentence is to be doubted, not defended. A comment that restates the code is deleted. `tests/test_docs.py` fails on a comment that cites a decision.
+- **What the product does is stated in [docs/MANUAL.md](docs/MANUAL.md), and nowhere else.** A remark of the owner is not a requirement: when the code needed to follow one looks out of proportion, stop and ask.
 - **Plain English** in all prose, for readers who are not native speakers: short sentences, no idioms, standard technical terms. The words of the product are in [GLOSSARY.md](GLOSSARY.md).
 - What only the owner can confirm in real use is in [docs/OWNER-CHECKS.md](docs/OWNER-CHECKS.md); what the owner chose to do later is in [docs/ROADMAP.md](docs/ROADMAP.md).

@@ -511,7 +511,7 @@ def test_a_question_started_over_twice_gets_no_grade_back_from_an_old_tab(app):
 
 
 def test_the_tab_that_read_last_has_the_place_and_continue_here_wins_over_both(app):
-    """The tab that read last has the place (the owner's decision), and "continue here" wins over both."""
+    """The tab that read last has the place, and "continue here" wins over both."""
     state = app("GET", f"/jobs/{app.id}/reading")[1]
     tab_a = {**state, "position": {"chapter": 2, "word": 10, "mode": "page"}, "x_furthest": {"chapter": 2, "word": 10},
              "x_stats": {**state["x_stats"], "last_read": "2026-11-20T10:00:00"}}

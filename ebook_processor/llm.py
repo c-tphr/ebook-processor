@@ -363,7 +363,7 @@ _RATE_RE = re.compile(r"\brate\b|rate.?limit|too many requests", re.I)  # a shor
 _RATE_LIMIT_RE = re.compile(r"rate.?limit\w*(?: (?:was |is |has been )?reached)?", re.I)  # "Rate limit reached"
 _STRUCTURED_RE = re.compile(r"structured.?output", re.I)  # its reply did not fit the schema: one more try at most
 _OLD_RE = re.compile(r"unknown option|unrecognized option|unexpected argument", re.I)
-_TRANSIENT_RE = re.compile(r"overloaded|rate.?limit|timed? ?out|timeout|connection|temporarily|\b5\d\d\b|ECONNRESET|socket", re.I)
+_TRANSIENT_RE = re.compile(r"overloaded|timed? ?out|timeout|connection|temporarily|\b5\d\d\b|ECONNRESET|socket", re.I)
 _LOGIN_RE = re.compile(r"/login|not logged in|invalid api key|authentication|unauthorized|\b401\b", re.I)
 
 

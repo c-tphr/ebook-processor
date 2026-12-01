@@ -452,6 +452,13 @@ def _merge_attempts(old: list[dict[str, Any]], new: list[dict[str, Any]]) -> lis
     return out
 
 
+def _further(order: list[int], place: dict[str, Any], than: dict[str, Any] | None) -> bool:
+    """Whether ``place``, whose chapter ``order`` (the chapters in reading order) holds, lies past ``than``: also
+    when there is no ``than``, or its chapter is not in ``order``."""
+    return not than or than.get("chapter") not in order \
+        or (order.index(place["chapter"]), place.get("word", 0)) > (order.index(than["chapter"]), than.get("word", 0))
+
+
 def merge_state(old: dict[str, Any] | None, new: dict[str, Any], order: list[int] | None = None) -> dict[str, Any]:
     """``new`` with what ``old`` holds and a page must not take away put back.
 
@@ -482,10 +489,8 @@ def merge_state(old: dict[str, Any] | None, new: dict[str, Any], order: list[int
                     now[part][mode] = value
         if isinstance(was.get("last_read"), str) and earlier(now.get("last_read"), was["last_read"]):
             now["last_read"] = was["last_read"]
-        far, mine = old.get("x_furthest"), new.get("x_furthest")
-        if order and far and far.get("chapter") in order and (
-                not mine or mine.get("chapter") not in order
-                or (order.index(far["chapter"]), far.get("word", 0)) > (order.index(mine["chapter"]), mine.get("word", 0))):
+        far = old.get("x_furthest")
+        if order and far and far.get("chapter") in order and _further(order, far, new.get("x_furthest")):
             new["x_furthest"] = far
         # what was done with a quick check stays: of two records of one question the later wins
         met = new.setdefault("x_checks", {})
@@ -572,9 +577,7 @@ def place(state: dict[str, Any], manifest: dict[str, Any], chapter: int, word: i
         raise ValueError("the chapter has no such word")
     mode = (state.get("position") or {}).get("mode")
     state["position"] = {"chapter": chapter, "word": word, "mode": mode if mode in MODES else "page"}
-    far = state.get("x_furthest")
-    if not far or far.get("chapter") not in order \
-            or (order.index(chapter), word) > (order.index(far["chapter"]), far.get("word", 0)):
+    if _further(order, {"chapter": chapter, "word": word}, state.get("x_furthest")):
         state["x_furthest"] = {"chapter": chapter, "word": word}
     state["x_progress"] = progress_at(manifest, state["x_furthest"])
     state.setdefault("x_stats", {})["last_read"] = zoned_now()  # a place set on purpose is the newest

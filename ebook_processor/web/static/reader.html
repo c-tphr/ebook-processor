@@ -325,9 +325,8 @@ function save(now, leaving) {
   const send = () => {
     const fresh = S.x_attempts.filter((a) => !sentAttempts.has(attemptKey(a)));   // the app keeps the answers it already has
     const body = JSON.stringify({ ...S, x_attempts: fresh });
-    // A request that may outlive the page can carry 64 KiB at most, and a browser refuses a larger one without a word.
-    // So only the save made as the page is left asks for that, and only when it fits.
-    const keepalive = !!leaving && new TextEncoder().encode(body).length < 60000;
+    // Only the save made as the page is left has to outlive it, and only a body that fits can (App.outlives).
+    const keepalive = !!leaving && App.outlives(body);
     return fetch(`/api/jobs/${ID}/reading`, { method: "PUT", keepalive, headers: { "X-Ebook-Processor": "1", "Content-Type": "application/json" }, body })
       .then((r) => { if (!r.ok) throw new Error(String(r.status)); for (const a of fresh) sentAttempts.add(attemptKey(a)); unsaved(false); })
       .catch(() => unsaved(true));

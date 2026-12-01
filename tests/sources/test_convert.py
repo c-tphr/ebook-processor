@@ -223,6 +223,10 @@ def test_gutenberg_wrapper() -> None:
             f"*** END OF THE PROJECT GUTENBERG EBOOK THE LAMP ***\n\nLicence words that are no part of the book.")
     made = sources.convert("pg1.txt", text.encode())
     assert (made.title, made.author) == ("The Lamp", "I. Hartwell") and "Licence" not in shown(made) and "eBook" not in shown(made)
+    assert made.book.language == "en"
+    # a book in another language is not labelled English: its code where the tool can name the language, else "und"
+    assert sources.convert("pg2.txt", text.replace("Language: English", "Language: French").encode()).book.language == "fr"
+    assert sources.convert("pg3.txt", text.replace("Language: English", "Language: Esperanto").encode()).book.language == "und"
 
 
 # ---- HTML files

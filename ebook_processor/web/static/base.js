@@ -7,6 +7,7 @@
                                   `options.json` is sent as JSON. An answer that is an error is thrown, with the
                                   app's message, its `status` and its `data`. An answer that worked but cannot be
                                   read is thrown too, and written to the console with its path and the error.
+     App.outlives(body)           whether a request with this body can be sent with `keepalive`
      App.put(el, ...kids)         put these children in place of the element's own; arrays are flattened, and null
                                   and false are left out.
      App.notice(text, options)    a quiet notice at the edge of the window, in place of an alert: what failed, or
@@ -29,10 +30,14 @@ window.App = (() => {
     for (const kid of kids.flat(Infinity)) if (kid != null && kid !== false) el.append(kid.nodeType ? kid : document.createTextNode(String(kid)));
     return el;
   }
+  // Whether a request with this body can be sent with keepalive. A browser lets the keepalive requests in flight
+  // carry 64 KiB between them, counted in bytes, and refuses a larger one outright, at any time. A larger body is
+  // sent as an ordinary request, which a page that closes may cut off.
+  const outlives = (body) => new TextEncoder().encode(body).length < 60000;
   async function api(path, options = {}) {
     const headers = { "X-Ebook-Processor": "1", ...(options.headers || {}) };
     if (options.json !== undefined) { options.body = JSON.stringify(options.json); headers["Content-Type"] = "application/json"; }
-    if (options.keepalive && options.body && options.body.length > 60000) options.keepalive = false;   // browsers refuse more on a page that is closing
+    if (options.keepalive && options.body && !outlives(options.body)) options.keepalive = false;
     const response = await fetch("/api" + path, { ...options, headers });
     let data;
     try { data = await response.json(); } catch (error) {
@@ -68,5 +73,5 @@ window.App = (() => {
     return box;
   }
   const put = (el, ...kids) => el.replaceChildren(...kids.flat(Infinity).filter((k) => k != null && k !== false));
-  return { h, api, put, notice };
+  return { h, api, put, notice, outlives };
 })();

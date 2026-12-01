@@ -6,6 +6,8 @@ import re
 from html import escape
 from typing import Any
 
+from .language import NAMES
+
 START = re.compile(r"^\*\*\*\s*START OF (THE|THIS) PROJECT GUTENBERG EBOOK.*$", re.I | re.M)
 END = re.compile(r"^\*\*\*\s*END OF (THE|THIS) PROJECT GUTENBERG EBOOK.*$", re.I | re.M)
 HEADER = re.compile(r"^(Title|Author|Language):[ \t]*(.+)$", re.M)
@@ -151,10 +153,10 @@ def read(text: str) -> tuple[str, dict[str, Any], dict[str, Any] | None]:
     if start:
         for m in HEADER.finditer(text[:start.start()]):
             facts.setdefault({"Title": "title", "Author": "author", "Language": "language"}[m.group(1)], m.group(2).strip())
-        if facts.get("language", "").lower() == "english":
-            facts["language"] = "en"
-        elif "language" in facts:
-            del facts["language"]
+        said = facts.get("language", "").lower()
+        if said:  # the EPUB names a language by its code: "und" for a name with no code here claims nothing false
+            facts["language"] = "en" if said == "english" else next(
+                (code for code, name in NAMES.items() if name.lower() == said), "und")
         end = END.search(text, start.end())
         text = text[start.end():end.start() if end else len(text)]
     blocks = _blocks(text)

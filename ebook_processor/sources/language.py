@@ -1,8 +1,8 @@
 """Whether a book is in English: the script most of its letters are in, its words, and what its metadata says.
 
 The tool's rules (section lengths in words, the questions' wording) were written for English books. A book in
-another language is not refused; it is said once, on the Add form, in the estimate and at the start of a
-command (the owner's decision).
+another language is not refused, because the reader may still want its checkpoints; it is said once, on the Add
+form, in the estimate and at the start of a command.
 
 A book in Latin letters is judged by its text, as the metadata of converted files is often wrong and a text file
 or a web page has none: English has words of its own that make up a large share of any text (``COMMON``). The

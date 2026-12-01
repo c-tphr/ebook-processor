@@ -4,7 +4,7 @@ Every converter hands its HTML to ``clean``. What comes back is a ``div`` whose 
 as XHTML: only tags the reader shows, only a handful of attributes, no scripts, no menus, no forms. Nothing else in
 the package decides what markup survives.
 
-The tree is lxml's, because its parser mends broken markup the way a browser does.
+The tree is lxml's, because its parser mends broken markup.
 """
 
 from __future__ import annotations

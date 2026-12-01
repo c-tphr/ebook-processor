@@ -4,34 +4,15 @@ from __future__ import annotations
 
 import copy
 import json
-import re
 
 import pytest
 
 from ebook_processor.prep import checkpoints as cp
 from ebook_processor.prep import limits as L
-from tests.prep.prepkit import REPO, PREPARED_BYTES
+from tests.prep.prepkit import PREPARED_BYTES
 from ebook_processor.prep.epubzip import Archive
 
-HEADER = REPO / "lib" / "CheckpointCore" / "CheckpointLimits.h"
-CONSTANT_RE = re.compile(r"inline\s+constexpr\s+(?:uint\d+_t|size_t)\s+([A-Z_]+)\s*=\s*([^;]+);")
-# Buffer sizes derived from the limits (not limits themselves); the test evaluates them too.
-DERIVED = {"ID_BUFFER_BYTES", "PROMPT_BUFFER_BYTES", "ANSWER_BUFFER_BYTES", "LABEL_BUFFER_BYTES",
-           "TITLE_BUFFER_BYTES", "PATH_BUFFER_BYTES"}
 SAMPLE = json.loads(Archive(PREPARED_BYTES).read("OEBPS/rsvp/checkpoints.json"))
-
-
-def header_constants() -> dict[str, str]:
-    text = re.sub(r"//[^\n]*", "", HEADER.read_text(encoding="utf-8"))
-    return dict(CONSTANT_RE.findall(text))
-
-
-def evaluate(expr: str, known: dict[str, int]) -> int:
-    expr = re.sub(r"(\d+)u\b", r"\1", expr)
-    expr = re.sub(r"textBufferBytes\(([A-Z_]+)\)", r"(\1 * 4 + 1)", expr)
-    expr = re.sub(r"static_cast<size_t>\(([^)]*)\)", r"(\1)", expr)
-    assert re.fullmatch(r"[A-Z_0-9\s*+()]+", expr), expr
-    return int(eval(expr, {"__builtins__": {}}, dict(known)))  # noqa: S307 - digits, names, * and + only
 
 
 def test_schema_carries_the_limits_a_schema_can_express():

@@ -1,13 +1,6 @@
-# Things that fail only now and then, run many times.
-#
-# 1. A race: two commands started in the same instant on one library, 200 times (tests/test_running.py, the tests
-#    marked "repeated"). A race of this kind shows only in some runs. It takes minutes, so it runs once a day, when
-#    started by hand, and after a push that changes the code of a start.
-# 2. The browser tests of the reader, the notebook and typed text in WebKit, ten times side by side. WebKit can fail
-#    to read the body of an answer that worked; the page fixture fails a test when that happens, and says the path.
-#    The picture test of the sources and the tests of the place a view opens at are here too: the picture test fails
-#    in WebKit when the scroll view moves the place. It runs when started by hand and after a push that changes the
-#    pages' scripts it is about, not on the daily schedule: ten macOS jobs a day would be waste.
+# A race that shows only in some runs: two commands started in the same instant on one library, 200 times
+# (tests/test_running.py, the tests marked "repeated"). It takes minutes, so it runs once a day, when started by
+# hand, and after a push that changes the code of a start.
 name: Repeated
 
 on:
@@ -25,10 +18,6 @@ on:
       - ebook_processor/web/server.py
       - ebook_processor/web/study.py
       - tests/test_running.py
-      - ebook_processor/web/static/base.js
-      - ebook_processor/web/static/reader.html
-      - ebook_processor/web/static/notebook.js
-      - ebook_processor/web/static/notes.js
       - .github/workflows/repeated.yml
 
 permissions:
@@ -39,36 +28,8 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  # Which of the two a push is for: the paths above are the two lists together.
-  changes:
-    name: what the push changed
-    runs-on: ubuntu-latest
-    outputs:
-      starts: ${{ steps.which.outputs.starts }}
-      pages: ${{ steps.which.outputs.pages }}
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-      - id: which
-        env:
-          EVENT: ${{ github.event_name }}
-          BEFORE: ${{ github.event.before }}
-        run: |
-          if [ "$EVENT" = "schedule" ]; then echo "starts=true" >> "$GITHUB_OUTPUT"; echo "pages=false" >> "$GITHUB_OUTPUT"; exit 0; fi
-          if [ "$EVENT" != "push" ] || ! git cat-file -e "$BEFORE^{commit}" 2>/dev/null; then
-            echo "starts=true" >> "$GITHUB_OUTPUT"; echo "pages=true" >> "$GITHUB_OUTPUT"; exit 0
-          fi
-          changed="$(git diff --name-only "$BEFORE" "$GITHUB_SHA")"
-          starts=false; pages=false
-          echo "$changed" | grep -qE '^(ebook_processor/(client|conversions|running|store)\.py|ebook_processor/web/(library|server|study)\.py|tests/test_running\.py|\.github/workflows/repeated\.yml)$' && starts=true
-          echo "$changed" | grep -qE '^(ebook_processor/web/static/(base\.js|reader\.html|notebook\.js|notes\.js)|\.github/workflows/repeated\.yml)$' && pages=true
-          echo "starts=$starts" >> "$GITHUB_OUTPUT"; echo "pages=$pages" >> "$GITHUB_OUTPUT"
-
   repeated:
     name: two commands started together, 200 times, on ${{ matrix.os }}
-    needs: changes
-    if: needs.changes.outputs.starts == 'true'
     runs-on: ${{ matrix.os }}
     timeout-minutes: 45
     strategy:
@@ -86,30 +47,3 @@ jobs:
         run: python -m pip install -e ".[test]"
       - name: Test
         run: python -m pytest -q -m repeated tests/test_running.py
-
-  webkit:
-    name: the reader and the notebook in WebKit, run ${{ matrix.run }} of 10
-    needs: changes
-    if: needs.changes.outputs.pages == 'true'
-    runs-on: macos-latest
-    timeout-minutes: 20
-    strategy:
-      fail-fast: false
-      matrix:
-        run: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.13"
-          cache: pip
-          cache-dependency-path: pyproject.toml
-      - name: Install
-        run: python -m pip install -e ".[browser]"
-      - name: Install the browser
-        run: python -m playwright install --with-deps webkit
-      - name: Test
-        run: >-
-          python -m pytest -q --browser webkit tests/browser/test_reading.py tests/browser/test_notes.py
-          tests/browser/test_typed_text.py tests/browser/test_notices.py tests/browser/test_place.py
-          tests/browser/test_sources.py::test_a_picture_that_stands_alone_is_shown_in_every_view

@@ -7,8 +7,6 @@ import http.server
 import socket
 import threading
 import time
-import urllib.error
-import urllib.request
 import zipfile
 from io import BytesIO
 from pathlib import Path
@@ -302,90 +300,6 @@ def test_a_web_picture_used_twice_is_counted_twice_and_not_as_missing() -> None:
     assert sources.convert("l.md", text.encode(), web=False).pictures == {"kept": 0, "missing": 0, "web": 2}
 
 
-class StandInProxy(http.server.BaseHTTPRequestHandler):
-    """A proxy on this computer, as a network that reaches the web only through one has: it fetches the address of
-    each request for the asker."""
-
-    def do_GET(self) -> None:
-        no_proxy = urllib.request.build_opener(urllib.request.ProxyHandler({}))
-        with no_proxy.open(self.path, timeout=10) as answer:
-            data = answer.read()
-            self.send_response(answer.status)
-            self.send_header("Content-Type", answer.headers.get("Content-Type") or "text/html")
-        self.send_header("Content-Length", str(len(data)))
-        self.end_headers()
-        self.wfile.write(data)
-
-    def log_message(self, *args) -> None:
-        pass
-
-
-def test_a_fetch_through_a_proxy_on_this_computer_is_not_taken_for_the_local_network(site: str, monkeypatch) -> None:
-    """With a proxy, the connection's other end is the proxy, on this computer or the local network, and a fetch of
-    a public page must not fail as "local network". The proxy looks the name up, and guards the network."""
-    for name in ("http_proxy", "HTTP_PROXY", "https_proxy", "HTTPS_PROXY", "no_proxy", "NO_PROXY"):
-        monkeypatch.delenv(name, raising=False)
-    monkeypatch.setattr(fetch, "is_private", lambda host: False)        # the tests' site stands for a public one
-    with pytest.raises(fetch.FetchError) as caught:                      # without a proxy the checks of the local network hold
-        fetch.get(site + "/light.png", public_only=True)
-    assert caught.value.reason == "private"
-    proxy = http.server.ThreadingHTTPServer(("127.0.0.1", 0), StandInProxy)
-    threading.Thread(target=proxy.serve_forever, daemon=True).start()
-    try:
-        monkeypatch.setenv("http_proxy", f"http://127.0.0.1:{proxy.server_address[1]}")
-        assert fetch.get(site + "/light.png", public_only=True).data[:4] == b"\x89PNG"
-    finally:
-        proxy.shutdown()
-        proxy.server_close()
-
-
-
-def test_a_redirect_that_needs_no_proxy_is_still_checked_where_it_connects(site: str, monkeypatch) -> None:
-    """Whether a proxy is used is decided for each request, not once from the first address. With a proxy for http
-    only, a redirect to an https address goes straight to it, and where its connection ends is checked."""
-    for name in ("http_proxy", "HTTP_PROXY", "https_proxy", "HTTPS_PROXY", "no_proxy", "NO_PROXY"):
-        monkeypatch.delenv(name, raising=False)
-    monkeypatch.setattr(fetch, "is_private", lambda host: False)        # every name looks public, as a name can
-    port = site.rsplit(":", 1)[1]
-
-    class Away(http.server.BaseHTTPRequestHandler):
-        def do_GET(self) -> None:                                       # a public page that sends the reader on
-            self.send_response(302)
-            self.send_header("Location", f"https://127.0.0.1:{port}/light.png")
-            self.send_header("Content-Length", "0")
-            self.end_headers()
-
-        def log_message(self, *args) -> None:
-            pass
-
-    class Kept(urllib.request.HTTPRedirectHandler):
-        def redirect_request(self, *args, **kwargs):  # type: ignore[no-untyped-def]
-            return None                                                 # a redirect is handed on, not followed
-
-    class Passing(Away):                                                # the proxy, for http only
-        def do_GET(self) -> None:
-            try:
-                urllib.request.build_opener(urllib.request.ProxyHandler({}), Kept()).open(self.path, timeout=10)
-            except urllib.error.HTTPError as moved:
-                self.send_response(moved.code)
-                self.send_header("Location", moved.headers["Location"])
-                self.send_header("Content-Length", "0")
-                self.end_headers()
-
-    servers = [http.server.ThreadingHTTPServer(("127.0.0.1", 0), handler) for handler in (Away, Passing)]
-    for server in servers:
-        threading.Thread(target=server.serve_forever, daemon=True).start()
-    try:
-        monkeypatch.setenv("http_proxy", f"http://127.0.0.1:{servers[1].server_address[1]}")
-        with pytest.raises(fetch.FetchError) as caught:
-            fetch.get(f"http://127.0.0.1:{servers[0].server_address[1]}/page", public_only=True)
-        assert caught.value.reason == "private"
-    finally:
-        for server in servers:
-            server.shutdown()
-            server.server_close()
-
-
 class Listener:
     """A port on this computer that notes what each connection sends first, and answers ``reply`` if it is given."""
 
@@ -434,19 +348,17 @@ def test_an_https_name_that_leads_to_this_computer_is_refused_before_tls(monkeyp
         port.server.close()
 
 
-def test_an_https_fetch_through_a_proxy_is_left_to_the_proxy(monkeypatch) -> None:
-    """Through a proxy for https, the connection reaches the proxy, which is asked for a tunnel to the name;
-    the proxy on this computer is not taken for the local network."""
-    for name in ("http_proxy", "HTTP_PROXY", "https_proxy", "HTTPS_PROXY", "no_proxy", "NO_PROXY"):
-        monkeypatch.delenv(name, raising=False)
-    monkeypatch.setattr(fetch, "is_private", lambda host: False)
-    proxy = Listener(b"HTTP/1.1 502 Bad Gateway\r\nContent-Length: 0\r\n\r\n")
+def test_a_fetch_of_a_web_address_uses_no_proxy_so_that_its_other_end_can_be_checked(site: str, monkeypatch) -> None:
+    """A connection to a proxy ends at the proxy, and the address the page comes from could not be checked. So the
+    proxy of the environment is not used: the connection goes to the address itself, and is checked there."""
+    monkeypatch.setattr(fetch, "is_private", lambda host: False)        # the tests' site stands for a name on the web
+    proxy = Listener(b"HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\nok")
     try:
-        monkeypatch.setenv("https_proxy", f"http://127.0.0.1:{proxy.port}")
+        for kind in ("http_proxy", "https_proxy"):
+            monkeypatch.setenv(kind, f"http://127.0.0.1:{proxy.port}")
         with pytest.raises(fetch.FetchError) as caught:
-            fetch.get("https://localhost:9/page", public_only=True)       # it stands for a name on the web
-        assert caught.value.reason == "unreachable" and "502" in caught.value.detail   # the proxy's answer, not "private"
-        assert proxy.first().startswith(b"CONNECT localhost:9 ")
+            fetch.get(site + "/light.png", public_only=True)
+        assert caught.value.reason == "private" and proxy.got == []    # checked where it connected; the proxy saw nothing
     finally:
         proxy.server.close()
 

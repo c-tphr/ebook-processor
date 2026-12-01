@@ -115,29 +115,9 @@ class _HTTPS(http.client.HTTPConnection):
         self.sock = self.context.wrap_socket(self.sock, server_hostname=self.host)
 
 
-class _Proxies(urllib.request.ProxyHandler):
-    """urllib's proxies, from the system's settings. A request is noted (``proxied``) at the moment this handler
-    hands it to a proxy, for each request and each redirect: its connection then reaches the proxy, which looks the
-    name up and guards the network, so the other end of that connection is not checked."""
-
-    def proxy_open(self, req, proxy, type):  # type: ignore[no-untyped-def]
-        set_proxy = req.set_proxy
-
-        def noted(host: str, kind: str) -> None:
-            req.proxied = True
-            set_proxy(host, kind)
-        req.set_proxy = noted
-        return super().proxy_open(req, proxy, type)
-
-
-def _through_proxy(req: urllib.request.Request) -> bool:
-    """Whether ``_Proxies`` handed this request to a proxy."""
-    return bool(getattr(req, "proxied", False))
-
-
 class _Public(urllib.request.HTTPHandler):
     def http_open(self, req):  # type: ignore[no-untyped-def]
-        return self.do_open(http.client.HTTPConnection if _through_proxy(req) else _HTTP, req)
+        return self.do_open(_HTTP, req)
 
 
 class _PublicS(urllib.request.HTTPSHandler):
@@ -146,7 +126,7 @@ class _PublicS(urllib.request.HTTPSHandler):
         super().__init__(context=self.tls)
 
     def https_open(self, req):  # type: ignore[no-untyped-def]
-        return self.do_open(http.client.HTTPSConnection if _through_proxy(req) else _HTTPS, req, context=self.tls)
+        return self.do_open(_HTTPS, req, context=self.tls)
 
 
 class _Guard(urllib.request.HTTPRedirectHandler):
@@ -171,14 +151,13 @@ def check(url: str, public_only: bool) -> None:
 def get(url: str, limit: int = PAGE_LIMIT, seconds: float = PAGE_SECONDS, public_only: bool = False,
         accept: str = "text/html,application/xhtml+xml;q=0.9,*/*;q=0.5") -> Fetched:
     check(url, public_only)
-    # after a first address on the web, the answer must stay there: no redirect, and no second look-up of a name,
-    # may lead to this computer or the local network. A request through a proxy reaches the proxy, which looks the
-    # name up: where that page comes from is the proxy's to guard. This is decided for each request and redirect,
-    # as a proxy may be set for http or https only.
+    # After a first address on the web, the answer must stay there: no redirect, and no second look-up of a name,
+    # may lead to this computer or the local network. Such a fetch uses no proxy: a connection to a proxy ends at
+    # the proxy, so the address the page really comes from could not be checked.
     public = public_only or not is_private(urllib.parse.urlsplit(url).hostname or "")
     request = urllib.request.Request(url, headers={"User-Agent": AGENT, "Accept": accept,
                                                    "Accept-Language": "en,*;q=0.5", "Accept-Encoding": "gzip, deflate"})
-    opener = urllib.request.build_opener(_Guard(public), *([_Proxies(), _Public(), _PublicS()] if public else
+    opener = urllib.request.build_opener(_Guard(public), *([urllib.request.ProxyHandler({}), _Public(), _PublicS()] if public else
                                                             [urllib.request.HTTPSHandler(context=tls_context())]))
     until = time.monotonic() + seconds  # one limit of time for the whole answer, not for each read of it
     try:

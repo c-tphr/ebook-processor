@@ -67,6 +67,14 @@ def test_what_cannot_be_taken_is_said(app):
     assert app("POST", "/look?name=a.epub", body=b"not a zip")[1]["error"].startswith("This file cannot be read as an EPUB")
 
 
+def test_a_second_look_still_counts_the_pictures_on_the_web(app):
+    text = f"# Lamps\n\n![The light](https://example.org/light.png)\n\n{body(300)}"
+    seen = app("POST", "/look?name=lamps.md", body=text.encode())[1]
+    again = app("POST", "/look/held", json_body={"held": seen["held"], "split": "none"})[1]
+    assert seen["pictures"] == again["pictures"] == {"kept": 0, "missing": 0, "web": 1}
+    assert again["warnings"] == seen["warnings"]
+
+
 def test_only_a_few_files_are_held(app):
     tokens = [app("POST", f"/look?name=n{n}.md", body=(f"# Piece {n}\n\n" + body(300)).encode())[1]["held"] for n in range(6)]
     assert len(app.jobs.held) == 4 and tokens[0] not in app.jobs.held and tokens[-1] in app.jobs.held

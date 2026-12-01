@@ -26,10 +26,6 @@ from .common import CITED, NOTES_FOLDER, ApiError, _text, home_path
 
 
 class NotesFolder:
-    """What ``Jobs`` does with the notes folder (see vault.py, bookfile.py, process.py and assist.py)."""
-
-    # ---- the folder, and each book's file in it (see vault.py and bookfile.py)
-
     @staticmethod
     def _folder_setting(value: Any) -> str:
         if not isinstance(value, str) or not value.strip() or len(value) > 400:
@@ -122,8 +118,6 @@ class NotesFolder:
         except (VaultError, OSError):
             pass
 
-    # ---- a note and the passages it cites, as a page is shown them
-
     def _cited(self, to: dict[str, Any]) -> dict[str, Any]:
         """What a link into a book's file leads to, with the way to open the reader there."""
         if to.get("kind") not in SOURCE_KINDS or bookfile.job_of(to.get("id") or "") is None:
@@ -170,7 +164,7 @@ class NotesFolder:
             detail["written"] = {"title": where["title"], "job": where.get("job"), "in_library": where.get("in_library"),
                                  "go": {"chapter": int(at.group(1)), "word": int(at.group(2))} if at and where.get("job") else None}
         vault = self.vault()
-        with vault.lock:  # what a project holds, and which project a note belongs to or was gathered for
+        with vault.lock:
             mine = vault.by_id.get(detail["id"])
             if mine is not None and detail["kind"] == "project":
                 detail["project"] = {"status": "finished" if held.get("status") == "finished" else "active",
@@ -196,10 +190,8 @@ class NotesFolder:
         except VaultError as exc:
             raise ApiError(HTTPStatus.BAD_REQUEST, str(exc)) from exc
 
-    # ---- the notes
-
     def vault_home(self) -> dict[str, Any]:
-        """The front page of Notes. Asking for it is what makes the folder, the first time."""
+        """Asking for it is what makes the folder, the first time."""
         waiting = self.process_view()["counts"]["waiting"]  # makes the folder and gives every book its file
         vault = self.vault()
         rows = vault.listing()
@@ -326,12 +318,10 @@ class NotesFolder:
         return self._vaulted(work)
 
     def vault_restore(self, name: Any) -> dict[str, Any]:
-        """Put a note back from the trash, and give it as its page shows it."""
         vault = self.vault()
         return self._note(self._vaulted(lambda: vault.restore(name)))
 
     def vault_neighbourhood(self, note_id: str) -> dict[str, Any]:
-        """A note and what is joined to it, for the graph."""
         vault = self.vault()
         return self._vaulted(lambda: vault.neighbourhood(note_id))
 
@@ -347,7 +337,6 @@ class NotesFolder:
         return self._vaulted(lambda: vault.get(note_id)).token
 
     def vault_conflict(self, conflict: Conflict) -> dict[str, Any]:
-        """What a page is told when the note it saves has changed on disk: why, and the note as it now is."""
         return {"error": str(conflict), "current": self._note(conflict.current)}
 
     def vault_related(self, r: dict[str, Any]) -> dict[str, Any]:
@@ -412,8 +401,6 @@ class NotesFolder:
         return {"days": ordered[:most], "more": len(ordered) > most}
 
     DAY_SHOWN = 200
-
-    # ---- processing: making something of what was marked (see process.py)
 
     def process_view(self, only: str | None = None) -> dict[str, Any]:
         """Everything that can be processed, with what became of each item: quick notes, then each book's
@@ -507,8 +494,6 @@ class NotesFolder:
             return self._note(self._vaulted(merge))
         link = self.vault_cite(r)["link"]
         return self._note(self._vaulted(lambda: vault.add_to(target, source=link)))
-
-    # ---- the model's help in the notes folder (see assist.py)
 
     def _helper(self, roles: list[str]) -> tuple[Settings, Any]:
         """The settings and a backend for a call the reader asked for: the models of the Add a book tab."""

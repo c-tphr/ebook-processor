@@ -288,8 +288,10 @@ def system(settings: Settings) -> str:
 
 
 def plain_note(vault: Vault, note: Note) -> str:
-    """The note as the model reads it: links as the words they show, no block ids."""
-    return vault.plain(note.body).strip()
+    """The note as the model reads it: links as the words they show, no block ids. Made under the folder's lock,
+    which the caller must not hold across the call to the model."""
+    with vault.lock:
+        return vault.plain(note.body).strip()
 
 
 def propose(backend: Backend, vault: Vault, note: Note, asked: list[str], settings: Settings, instruction: str = "") -> dict[str, Any]:

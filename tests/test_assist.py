@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import re
+import threading
 from pathlib import Path
 
 import pytest
@@ -151,6 +152,35 @@ def test_a_question_is_made_from_a_note_and_checked_against_it(folder, tmp_path)
     assert list(prompts) == [q["id"]] and prompts[q["id"]][0].id == note.id and prompts[q["id"]][1]["prompt"].startswith("Why does a rule")
     folder.delete(note.id)
     assert assist.practice_prompts(folder, store) == {}                          # the note is in the trash: its card rests
+
+
+def lock_taken_while(vault: Vault, monkeypatch, method: str) -> list[bool]:
+    """Whether another thread finds the folder's lock taken each time ``method`` of the folder runs."""
+    taken: list[bool] = []
+    real = getattr(Vault, method)
+
+    def look() -> None:
+        got = vault.lock.acquire(blocking=False)
+        if got:
+            vault.lock.release()
+        taken.append(not got)
+
+    def watched(self, *args, **kwargs):
+        other = threading.Thread(target=look)
+        other.start()
+        other.join()
+        return real(self, *args, **kwargs)
+    monkeypatch.setattr(Vault, method, watched)
+    return taken
+
+
+def test_the_text_a_model_reads_of_a_note_is_made_under_the_folders_lock(folder, monkeypatch):
+    """A link with a folder is resolved by walking every note, and another request may add or remove notes at the
+    same time: without the lock the walk can fail."""
+    note = folder.get(folder.create("Asker", "See [[sub/Target]] and [[The Almanac#^h3f9a]].")["id"])
+    taken = lock_taken_while(folder, monkeypatch, "resolve")
+    assert assist.plain_note(folder, note).startswith("See sub/Target and The Almanac")
+    assert taken and all(taken)
 
 
 def test_a_question_of_a_note_can_take_a_form_the_reader_ticked(folder):

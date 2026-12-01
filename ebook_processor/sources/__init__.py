@@ -199,7 +199,6 @@ def convert(name: str, data: bytes, *, url: str | None = None, folder: Path | No
     parts: dict[str, bytes] = {}
     warnings: list[str] = []
     read_as = None
-    signs: dict[str, Any] = {}
     if kind == "docx":
         from . import from_docx
         html, facts, unknown = from_docx.read(data)
@@ -225,7 +224,6 @@ def convert(name: str, data: bytes, *, url: str | None = None, folder: Path | No
             from . import from_html
             html, facts, how, written = from_html.read(text, whole, url)
             parts = {**parts, **written}
-            signs = from_html.signs(text)
             if fetched is not None:
                 how["page"] = True  # what an address gave is a page, however plain: the reader may choose how much of it
             if how["lost"]:
@@ -278,9 +276,9 @@ def convert(name: str, data: bytes, *, url: str | None = None, folder: Path | No
     from_web = fetched is not None
     if words < MIN_WORDS:
         few = f"only {words} word{'' if words == 1 else 's'} of text"
-        if from_web and signs.get("script"):
+        if from_web and facts.get("script"):
             raise SourceError(f"The page builds its text with JavaScript, and a program is given {few}. {SAVE_IT}")
-        if signs.get("script"):  # a file of such a page, as it came before the browser ran its program
+        if facts.get("script"):  # a file of such a page, as it came before the browser ran its program
             raise SourceError(f"The page builds its text with JavaScript, and this file holds {few}. Save it from the "
                               "browser after it has loaded, as \"Webpage, Single File\", and add that file.")
         if from_web:
@@ -288,11 +286,11 @@ def convert(name: str, data: bytes, *, url: str | None = None, folder: Path | No
                               f"login, or build its text with JavaScript. {SAVE_IT}")
         raise SourceError(f"This has {few}. That is too short to make questions from.")
     if how is not None and not how["whole"]:
-        if signs.get("free") is False:
+        if facts.get("free") is False:
             warnings.append("The page says it is not free to read. What was taken may be only its opening."
                             + (f" {SAVE_IT}" if from_web else ""))
-        elif signs.get("words") and words < signs["words"] * 0.6:
-            warnings.append(f"The page says the piece has about {signs['words']:,} words, and {words:,} were found. The rest may "
+        elif facts.get("words") and words < facts["words"] * 0.6:
+            warnings.append(f"The page says the piece has about {facts['words']:,} words, and {words:,} were found. The rest may "
                             "be behind a login." + (f" {SAVE_IT}" if from_web else ""))
     chapters = sum(1 for sd in book.spine if sd.blocks and sd.words)
     a_page = from_web or kind == "saved" or (how is not None and how["page"])

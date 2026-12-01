@@ -13,9 +13,7 @@ SPACE = re.compile(r"\s+")
 NEEDS_SCRIPT = re.compile(r"(enable|requires?|turn on|activate)\s+javascript|javascript (is )?(required|disabled|needed)", re.I)
 
 
-def facts(html: str) -> dict[str, Any]:
-    root = C.parse(html).getroottree().getroot()
-
+def facts(root: Any) -> dict[str, Any]:
     def meta(*names: str) -> str | None:
         for name in names:
             for el in root.iter("meta"):
@@ -38,20 +36,18 @@ def facts(html: str) -> dict[str, Any]:
             "language": (root.get("lang") or "").strip() or None}
 
 
-def is_page(html: str) -> bool:
+def is_page(root: Any) -> bool:
     """Whether the HTML is a page of a web site (a menu, scripts, the marks sites put in their heads), and not a
     document that someone wrote or exported as HTML."""
-    root = C.parse(html).getroottree().getroot()
     marks = any((el.get("property") or "").lower().startswith(("og:", "article:")) for el in root.iter("meta"))
     canonical = any("canonical" in (el.get("rel") or "").lower().split() for el in root.iter("link"))
     scripts = len(list(root.iter("script")))
     return root.find(".//nav") is not None or marks or canonical or scripts >= 3
 
 
-def signs(html: str) -> dict[str, Any]:
+def signs(root: Any) -> dict[str, Any]:
     """What a page says of how much of it a program is given: whether it is free to read, how long the piece is
     said to be, and whether it asks for JavaScript."""
-    root = C.parse(html).getroottree().getroot()
     out: dict[str, Any] = {"free": None, "words": None, "script": False}
 
     def look(data: Any) -> None:
@@ -145,11 +141,12 @@ def article(html: str, url: str | None) -> tuple[str | None, dict[str, Any]]:
 
 
 def read(html: str, whole: bool | None, url: str | None) -> tuple[str, dict[str, Any], dict[str, Any], dict[str, bytes]]:
-    """The HTML to clean; what is known of the piece; how it was taken: ``page`` (it looks like a page of a
-    site), ``whole`` (all of it was taken) and ``lost`` (an article was looked for and not found); and the
-    pictures that were written into the page, by the addresses they now have."""
-    known = facts(html)
-    page = is_page(html)
+    """The HTML to clean; what is known of the piece, with the keys of ``signs``; how it was taken: ``page`` (it
+    looks like a page of a site), ``whole`` (all of it was taken) and ``lost`` (an article was looked for and not
+    found); and the pictures that were written into the page, by the addresses they now have."""
+    root = C.parse(html).getroottree().getroot()
+    known = {**facts(root), **signs(root)}
+    page = is_page(root)
     how = {"page": page, "whole": True, "lost": False}
     if whole is True or (whole is None and not page):
         return html, known, how, {}

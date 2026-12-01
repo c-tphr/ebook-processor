@@ -191,10 +191,6 @@ def card_passage(q: dict[str, Any]) -> list[str]:
     return out
 
 
-def _passage_plain(q: dict[str, Any]) -> str:
-    return "\n\n".join(card_passage(q))
-
-
 def tsv_text(doc: dict[str, Any], cards: str = "all") -> str:
     """One row per question, tab-separated, with a header row. Fields that hold a line break are quoted."""
     out = io.StringIO()
@@ -204,7 +200,7 @@ def tsv_text(doc: dict[str, Any], cards: str = "all") -> str:
         front, back, choices = card_text(q)
         front += "".join(f"\n{'ABCD'[n]}. {c}" for n, c in enumerate(choices))
         writer.writerow([q["id"], front, back, doc["book"]["title"], q["chapter"], q["section_label"],
-                         _passage_plain(q), " ".join(q["tags"])])
+                         "\n\n".join(card_passage(q)), " ".join(q["tags"])])
     return out.getvalue()
 
 

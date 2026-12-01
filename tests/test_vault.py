@@ -152,6 +152,26 @@ A closing thought. ^last
     assert note.excerpt.startswith("A link to Prices carry information") and note.kind == "idea" and note.title == "A note"
 
 
+def test_a_block_id_on_a_callout_of_a_persons_note_is_found_and_its_text_has_no_mark(vault):
+    """Obsidian finds a block id on a callout. The mark of a callout ([!type], a fold sign, a title after it) is drawn
+    as a box, so a peek and an embed show the title and the text only. A book's file keeps its callouts out."""
+    vault.create("Mine", "A paragraph before.\n\n"
+                         "> [!tip] Keep the wick trimmed.\n> It burns clean. ^c1\n\n"
+                         "> [!faq]- Why trim it?\n> A long wick smokes. ^c2\n\n"
+                         "> [!NOTE]+\n> No title here. ^c3\n\n"
+                         "> [!info|wide] With metadata\n> and a text\n\n^c4\n\n"
+                         "> [!warning] Lazy\nthe next line has no mark ^c5\n\n[!x] Not quoted, so no callout ^p2\n")
+    other = vault.create("Other", "See [[Mine#^c1]] and [[Mine#^c4]].")
+    assert [k["to"]["found"] for k in vault.detail(vault.get(other["id"]))["links"]] == [True, True]
+    assert vault.anchors("Mine")["blocks"] == [
+        {"id": "c1", "text": "Keep the wick trimmed.\nIt burns clean."}, {"id": "c2", "text": "Why trim it?\nA long wick smokes."},
+        {"id": "c3", "text": "No title here."}, {"id": "c4", "text": "With metadata\nand a text"},
+        {"id": "c5", "text": "Lazy\nthe next line has no mark"}, {"id": "p2", "text": "[!x] Not quoted, so no callout"}]
+    assert vault.peek("Mine", "^c1", full=True)["body"] == "Keep the wick trimmed.\nIt burns clean."
+    book = vault.put_book("b-1", "A Book", "---\nid: b-1\nkind: book\n---\n> [!info] A notice. ^n0\n\n> words ^h1\n")
+    assert book.blocks == {"h1": "words"} and [p.text for p in book.passages] == ["words"]
+
+
 def test_a_file_without_properties_is_a_quick_note_in_the_inbox_and_an_idea_note_elsewhere(vault):
     drop(vault, "Inbox/dropped thought.md", "Just text\r\nwith Windows line ends")
     drop(vault, "Made in Obsidian.md", "\ufeffSome text")
@@ -215,6 +235,28 @@ def test_save_changes_text_and_properties_and_keeps_what_it_does_not_know(vault)
         vault.save(saved["id"], "x" * (V.BODY_MAX + 1), None, saved["token"])
     with pytest.raises(V.Missing):
         vault.save("n00000000", "x", None, "0-0")
+
+
+def test_lines_of_the_properties_the_app_does_not_read_keep_their_place_when_a_property_changes(vault):
+    """Another program, or the reader, may write comments and values the app does not read among the properties."""
+    head = ("---\nid: n12345678\n# about the kind\nkind: idea\ncreated: 2026-01-01T00:00:00Z\nstatus: draft\n"
+            "nested:\n  a: 1\n\n# the end of my properties\n---\n")
+    path = vault.root / "Mine.md"
+    path.write_text(head + "Text\n", encoding="utf-8")
+    vault.refresh(force=True)
+
+    def change(edit) -> str:
+        note = vault.detail(vault.get("n12345678"))
+        vault.save(note["id"], None, edit(note["props"]), note["token"])
+        return path.read_text(encoding="utf-8")
+    assert change(lambda props: [{**p, "value": "done"} if p["key"] == "status" else p for p in props]) \
+        == head.replace("status: draft", "status: done") + "Text\n"
+    # the page sends a changed kind last ("Make this an idea note"): it stays where it was
+    assert change(lambda props: [p for p in props if p["key"] != "kind"] + [{"key": "kind", "value": "index"}]) \
+        == head.replace("status: draft", "status: done").replace("kind: idea", "kind: index") + "Text\n"
+    assert change(lambda props: [p for p in props if p["key"] != "status"] + [{"key": "rating", "value": 3}]) == (
+        "---\nid: n12345678\n# about the kind\nkind: index\ncreated: 2026-01-01T00:00:00Z\nnested:\n  a: 1\n\n"
+        "# the end of my properties\nrating: 3\n---\nText\n")
 
 
 def test_a_note_changed_on_disk_is_not_written_over(vault):
@@ -502,6 +544,18 @@ def test_a_project_gathers_notes_keeps_its_own_and_exports_its_outline(vault):
     with pytest.raises(VaultError):
         vault.export(rule["id"])
     assert vault.export(done["id"]) == "# Old talk\n"
+
+
+def test_a_books_title_that_is_no_text_is_not_written_as_a_value(vault):
+    """A book's file names its title in a property; edited by hand into something else, the text sent to a model and
+    the export name the book as the lists do, by its file's name."""
+    for n, title in enumerate(("{name: The Almanac}", "[The, Almanac]", "5", "true")):
+        vault.put_book(f"b-{n}", f"Book {n}", f"---\nid: b-{n}\nkind: book\ntitle: {title}\n---\n> The lamp is lit. ^h{n}\n")
+    note = vault.create("Mine", "".join(f"See [[Book {n}#^h{n}]].\n" for n in range(4)))
+    assert vault.plain(vault.get(note["id"]).body) == "See Book 0.\nSee Book 1.\nSee Book 2.\nSee Book 3.\n"
+    project = vault.create("Talk", "## Outline\n\n" + "".join(f"- [[Book {n}#^h{n}]]\n" for n in range(4)), "project")
+    assert vault.export(project["id"]).count("> The lamp is lit.\n>\n> (Book ") == 4
+    assert "OPAQUE" not in vault.export(project["id"]) and "[" not in vault.export(project["id"])
 
 
 def test_an_embed_shows_the_note_a_part_of_it_or_one_block(vault):

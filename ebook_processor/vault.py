@@ -44,7 +44,7 @@ from pathlib import Path
 from typing import Any, Iterator
 
 from .frontmatter import OPAQUE, Prop, clean_tags, compose, parse_props, prop, set_prop, split
-from .notetext import BLOCK_RE, LINK_RE, TAG_RE, entry_of, head_of, mask_code, unescape
+from .notetext import BLOCK_RE, CALLOUT_RE, LINK_RE, TAG_RE, entry_of, head_of, mask_code, unescape
 from .store import RESERVED, now, write_bytes
 from .errors import UserError
 
@@ -277,6 +277,13 @@ def _unquoted(line: str) -> str:
     return re.sub(r"^ {0,3}(> ?)+", "", line)
 
 
+def _shown_title(note: Note) -> str:
+    """The title a text names a note by. A book's or an article's file keeps its book's title, which a file's name
+    cannot always hold, in its properties; another program may have made that no text."""
+    title = prop(note.props, "title") if note.source else None
+    return title if isinstance(title, str) and title else note.title
+
+
 def _plain_text(text: str) -> str:
     """A line or two of Markdown as words, for a list or a search result."""
     text = LINK_RE.sub(lambda m: m.group(4) or m.group(2) or m.group(3) or "", text)
@@ -306,9 +313,13 @@ def read_text(text: str, path: str, stamp: tuple[int, int]) -> Note:
             return
         quote = all(line.lstrip().startswith(">") for line in para)
         words = "\n".join(_unquoted(line) for line in para).strip()
+        callout = para[0].lstrip().startswith(">")
         para = []
-        if words.startswith("[!"):  # every callout is left out: the app's notice at the top of a book's file is one
-            return
+        if words.startswith("[!"):
+            if note.source:  # the app's notice at the top of a book's file is a callout
+                return
+            if callout:  # drawn as a box: its words are the title and the text
+                words = CALLOUT_RE.sub("", words, count=1)
         for line in words.split("\n")[:-1]:  # an item of a list can carry a block id of its own
             inner = BLOCK_RE.search(line)
             if inner:
@@ -767,9 +778,9 @@ class Vault:
             if m.group(4):
                 return m.group(4).strip()
             to = self.resolve(m.group(2))
-            name = (prop(to.props, "title") if to is not None and to.source else None) or (to.title if to is not None else m.group(2).strip())
+            name = _shown_title(to) if to is not None else m.group(2).strip()
             part = (m.group(3) or "").strip()
-            return str(name) if not part or part.startswith("^") else f"{name}, {part}" if name else part
+            return name if not part or part.startswith("^") else f"{name}, {part}" if name else part
         return BLOCK_RE.sub("", LINK_RE.sub(shown, text)).rstrip()
 
     def plain(self, body: str) -> str:
@@ -795,7 +806,7 @@ class Vault:
                     words = to.blocks.get(m.group(3)[1:])
                     if words:
                         out += ["> " + line if line else ">" for line in words.split("\n")]
-                        out += [">", f"> ({prop(to.props, 'title') or to.title})", ""]
+                        out += [">", f"> ({_shown_title(to)})", ""]
                     continue
                 if to is not None and not to.source:
                     if parent:
@@ -896,25 +907,26 @@ class Vault:
         return body
 
     def _merge(self, note: Note, incoming: Any) -> list[Prop]:
-        """The note's properties after the page sent ``incoming``: a list of {key, value}, in the order to keep."""
+        """The note's properties after the page sent ``incoming``, a list of {key, value}. A property already in the
+        file keeps its place, and so does a line that is no property (a comment); a new property goes at the end."""
         old = {p.key: p for p in note.props if p.key}
         if incoming is None:
             return list(note.props)
         if not isinstance(incoming, list) or len(incoming) > 60:
             raise VaultError("properties are a list of names and values")
-        out: list[Prop] = []
+        out: dict[str, Prop] = {}
         for item in incoming:
             if not isinstance(item, dict) or not isinstance(item.get("key"), str):
                 raise VaultError("a property has a name")
             name = item["key"].strip()
-            if not re.match(r"^\w[^:#\n]*$", name) or len(name) > 60 or any(p.key == name for p in out):
+            if not re.match(r"^\w[^:#\n]*$", name) or len(name) > 60 or name in out:
                 raise VaultError(f"'{name}' cannot be the name of a property, or is there twice")
             if name in PROTECTED:
                 continue
             had = old.get(name)
             if "value" not in item:  # one the app does not read: kept as it was
                 if had is not None and had.value is OPAQUE:
-                    out.append(had)
+                    out[name] = had
                 continue
             value = item["value"]
             if isinstance(value, list):
@@ -932,11 +944,10 @@ class Vault:
                 if value not in WRITABLE and value != note.kind:
                     raise VaultError("a note is an idea note, an index note, a quick note or a project note")
             same = had is not None and had.value == value and type(had.value) is type(value)
-            out.append(had if same else Prop(name, value))
-        kept = [old[k] for k in PROTECTED if k in old]
-        if [(p.key, p.value) for p in kept + out] == [(p.key, p.value) for p in note.props if p.key]:
-            return list(note.props)  # nothing changed: comments and spacing stay as they were
-        return kept + out
+            out[name] = had if same else Prop(name, value)
+        kept = [p if p.key is None or p.key in PROTECTED else out.pop(p.key) for p in note.props
+                if p.key is None or p.key in PROTECTED or p.key in out]
+        return kept + list(out.values())
 
     def _stamp_props(self, note: Note, props: list[Prop]) -> list[Prop]:
         """Every note the app saves names its id, its kind and when it was made."""

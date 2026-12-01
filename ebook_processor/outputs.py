@@ -90,6 +90,10 @@ def build_outputs(book: Book, original: bytes, state: dict[str, Any], out_dir: P
     """Write every output file and return the report. ``prepared`` is the build of the book for the e-reader when
     the caller has made it from this very state already (``runner._fits``). ``book`` is never changed: a finished
     run's parsed original is kept between edits (``runner._open_run``)."""
+    if state["stage"] == "draft":  # the run keeps its sections only once every part is drafted
+        raise PipelineError("This run stopped while its questions were being written, before the book had its "
+                            "sections, so there are no files to build yet. Give the command that started the run "
+                            "again to continue it.")
     work = out_dir / "work"
     stem = stem_of(state["source"]["file"])
     files: dict[str, str | None] = {}
@@ -98,7 +102,7 @@ def build_outputs(book: Book, original: bytes, state: dict[str, Any], out_dir: P
     draft_raw = draft_bytes(state)
     write_bytes(work / "draft.json", draft_raw)
     draft, issues, plan = check_draft(draft_raw, book)
-    if issues:  # a run stopped while drafting has no sections yet; a state edited by hand may not fit its book
+    if issues:  # a state edited by hand may not fit its book
         raise PipelineError("The saved run no longer fits its book: its files were changed by hand.\n"
                             + "\n".join(f"  {i}" for i in issues[:20]))
     # The files are written one by one. A build cut off between two of them leaves some new and some old: this

@@ -162,7 +162,7 @@ The library from a terminal:
 
 `BOOK` is a book's id, its title, the name of the file it was made from, or a part of its title or the end of its id. When a name fits two books, the command lists both and does nothing. For the commands of a book's questions, `BOOK` may also be the folder of a run made with `-o`.
 
-If a run stops (the usage limit of your plan, a closed laptop, Ctrl-C), `ebook-processor continue BOOK` goes on where it stopped. A run in a folder of its own is continued by giving the same command again.
+If a run stops (the usage limit of your plan, a closed laptop, Ctrl-C), `ebook-processor continue BOOK` goes on where it stopped. A run in a folder of its own is continued by giving the same command again. `rebuild` on a folder whose run stopped while its questions were being written builds nothing: the book has no sections yet, and the command says so.
 
 The exit status is 0 when the work is done, 1 for a problem with the input or the run, 2 for a usage error, and 3 when the run stopped before its end and can be continued.
 

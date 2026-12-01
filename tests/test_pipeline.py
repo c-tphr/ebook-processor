@@ -440,6 +440,28 @@ def test_a_book_the_firmware_cannot_hold_keeps_the_one_built_before(tmp_path, mo
     assert (out / "fixture.checkpoints.epub").is_file() and (out / "fixture.anki.apkg").is_file()
 
 
+def test_a_rebuild_of_a_run_stopped_while_drafting_says_so_and_how_to_go_on(tmp_path, capsys):
+    """Such a run has no sections yet. Its files were not changed by hand, and the command that started it goes on."""
+    from ebook_processor import cli
+
+    script = Script()
+
+    def reply(role, system, prompt, schema):
+        if role == "draft":
+            raise UsageLimitError("the plan's limit")
+        return script.reply(role, system, prompt, schema)
+    out = tmp_path / "out"
+    with pytest.raises(UsageLimitError):
+        run_book(FIXTURE, out, SHORT, backend=ScriptedBackend(reply))
+    assert helpers.state_of(out)["stage"] == "draft"
+    capsys.readouterr()
+    assert cli.main(["rebuild", str(out)]) == 1
+    said = capsys.readouterr().err
+    assert "This run stopped while its questions were being written" in said and "Give the command that started" in said
+    assert "changed by hand" not in said
+    assert sorted(p.name for p in out.iterdir()) == ["work"] and not (out / "work" / "draft.json").exists()
+
+
 def test_a_build_without_a_pathway_removes_its_file(tmp_path):
     from ebook_processor import pathway
     from ebook_processor.store import write_json

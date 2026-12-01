@@ -332,10 +332,10 @@ def report_markdown(r: dict[str, Any]) -> str:
         parts = [f"{c[k]} {word}" for k, word in (("failed", "failed the check"), ("withdrawn", "withdrawn by the drafter"),
                                                    ("removed", "removed by you")) if c[k]]
         summary += f" {c['left_out']} left out ({', '.join(parts)})."
-    if c.get("quick_checks") or c.get("quick_checks_left_out"):
+    if c["quick_checks"] or c["quick_checks_left_out"]:
         summary += (f" Inside the sections, the app's reader asks {c['quick_checks']} quick check{'s' if c['quick_checks'] != 1 else ''}"
                     + (f"; {c['quick_checks_left_out']} more were left out" if c["quick_checks_left_out"] else "")
-                    + (f". {c['higher_order']} of the questions at checkpoints ask for reasoning" if c.get("higher_order") else "")
+                    + (f". {c['higher_order']} of the questions at checkpoints ask for reasoning" if c["higher_order"] else "")
                     + ".")
     lines += [summary, ""]
 
@@ -352,7 +352,7 @@ def report_markdown(r: dict[str, Any]) -> str:
     ]
     lines += _table(("File", "What it is"), rows)
 
-    if r["left_out"] or r.get("dropped"):
+    if r["left_out"] or r["dropped"]:
         lines += ["## Questions left out", ""]
         rows = []
         for q in r["left_out"]:
@@ -362,10 +362,10 @@ def report_markdown(r: dict[str, Any]) -> str:
             if q["problem"] and q["status"] != "removed":
                 why += " Checker: " + q["problem"]
             rows.append((q["id"], q["section_label"], q["question"], why))
-        for d in r.get("dropped") or []:
+        for d in r["dropped"]:
             rows.append(("", d["section_label"], d["question"], f"The drafter did not correct it in {DRAFT_ATTEMPTS} tries: {d['fault']}"))
         lines += _table(("Id", "Section", "Question", "Why"), rows)
-    if r.get("without_cue"):
+    if r["without_cue"]:
         lines += ["## Kept without a recall prompt", "",
                   "These higher-order questions have no prompt for \"Help me recall\": the model gave none that could be used.", ""]
         lines += _table(("Id", "Section", "Question"), [(q["id"], q["section"], q["question"]) for q in r["without_cue"]])
@@ -405,7 +405,7 @@ def report_markdown(r: dict[str, Any]) -> str:
     lines += _table(("", ""), [
         ("Source", f"{r['book']['source_file']} (SHA-256 {r['book']['source_sha256']})"),
         ("Section length", f"{s['min_words']} to {s['max_words']} words; at most {s['max_questions']} questions each"),
-        ("What you wanted from the book", "nothing given" if not r.get("steer") else
+        ("What you wanted from the book", "nothing given" if not r["steer"] else
          ("as you confirmed it; see below" if r["steer"]["confirmed"] else "in your own words; see below")),
         ("Tables, code, formulas, figures", {"prose": "not shown to the model", "text": "shown as text; figures by caption only",
                                              "figures": "shown as text; figures viewed"}[s["content"]]),
@@ -420,7 +420,7 @@ def report_markdown(r: dict[str, Any]) -> str:
         *_retry_rows(u),
         ("Tool", f"ebook-processor {r['tool_version']}, run {r['run_id']}, {r['generated']}"),
     ])
-    if r.get("steer"):
+    if r["steer"]:
         lines += ["", "## What the questions were written for", ""]
         for title, text in (("What mattered to you", r["steer"]["focus"]), ("How you like questions", r["steer"]["style"])):
             if text:

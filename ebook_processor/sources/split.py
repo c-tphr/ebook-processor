@@ -33,7 +33,7 @@ def _raise(root: Any, name: str) -> bool:
     return False
 
 
-def split(root: Any, title: str, how: str = "auto") -> list[Doc]:
+def split(root: Any, title: str, how: str) -> list[Doc]:
     """The body as the documents of a book. ``how`` is ``auto`` (chapters when the piece is long and has them) or
     ``none`` (one document)."""
     name = level(root) if how == "auto" and C.words(root) >= LONG else None

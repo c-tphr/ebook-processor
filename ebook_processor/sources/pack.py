@@ -127,10 +127,9 @@ def _page(title: str, body: str, language: str) -> str:
             f"<head>\n<title>{escape(title)}</title>\n</head>\n<body>\n{body}\n</body>\n</html>\n")
 
 
-def pack(title: str, authors: list[str], docs: list[Doc], files: dict[str, bytes] | None = None, language: str = "en",
-         published: str | None = None, url: str | None = None, site: str | None = None) -> bytes:
-    files = files or {}
-    language = language if re.fullmatch(r"[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8})*", language or "") else "en"
+def pack(title: str, authors: list[str], docs: list[Doc], files: dict[str, bytes], language: str, published: str | None,
+         url: str | None, site: str | None) -> bytes:
+    language = language if re.fullmatch(r"[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8})*", language) else "en"
     names = [f"d{n:03d}.xhtml" for n in range(1, len(docs) + 1)]
     # A link to another place of the text, when the text was cut into chapters, names the chapter's file.
     home = {el.get("id"): name for name, d in zip(names, docs) for top in d.elements for el in top.iter() if el.get("id")}

@@ -12,7 +12,7 @@ import re
 import sys
 import urllib.parse
 from collections import Counter
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Callable
 
@@ -59,11 +59,11 @@ class Made:
     words: int
     origin: dict[str, Any]
     found: dict[str, Any] | None  # how chapters were found, when they were
-    pictures: dict[str, int] = field(default_factory=lambda: {"kept": 0, "missing": 0})
-    warnings: list[str] = field(default_factory=list)
-    book: Any = None  # the made EPUB as the app reads it
-    page: dict[str, bool] | None = None  # for HTML: whether it looks like a page of a site, and whether all of it was taken
-    read_as: str | None = None  # the encoding the text was read in, when it had to be guessed: each surface says it
+    pictures: dict[str, int]
+    warnings: list[str]
+    book: Any  # the made EPUB as the app reads it
+    page: dict[str, bool] | None  # for HTML: whether it looks like a page of a site, and whether all of it was taken
+    read_as: str | None  # the encoding the text was read in, when it had to be guessed: each surface says it
 
 
 def format_of(name: str) -> str | None:

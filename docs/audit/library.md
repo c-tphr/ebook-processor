@@ -16,6 +16,7 @@ Origins: **Owner, in their own words**; **Owner accepted a recommendation**; **P
 - Group 2, the library and its files: `web/library.py`, `web/library_entry.py`, `store.py`, `conversions.py`, `bookfile.py`, `bookinfo.py`, `visible.py`, `errors.py`, `tests/test_store.py`, `tests/test_library_entry.py`, `tests/test_library_of_today.py`, `tests/test_locks.py`, `tests/test_private.py`, `tests/test_bookfile.py`, `tests/test_visible_and_web.py`, `tests/test_added_before.py`, `tests/test_too_large.py`.
 - Group 3, the exports: `exports.py`, `outputs.py`.
 - Group 4, the sources: every module of `sources/`, `tests/sources/makers.py`, `tests/sources/test_convert.py`, `tests/sources/test_sources_web.py`, `tests/sources/__init__.py` (empty).
+- Group 5, the command line: `cli.py`, `cli_library.py`, `cli_questions.py`, `client.py`, `run_editor.py`, `tests/test_cli.py`, `tests/test_cli_library.py`, `tests/test_cli_parity.py`, `tests/test_cli_questions.py` (lines 330 to 945 read by their tests, comments and docstrings), `tests/test_command_lines.py`.
 
 ## Area: notes (the notes folder)
 
@@ -401,4 +402,86 @@ Origins: **Owner, in their own words**; **Owner accepted a recommendation**; **P
 | AU-sources-036 | `tests/sources/test_convert.py`, `test_a_large_file_is_cleaned_in_good_time` (lines 86 to 91) | 60,000 paragraphs cleaned in under 20 seconds | Assumption about the speed of CI machines | Origin not found | Sound as a loose limit, clean | [ ] valid [ ] not valid [ ] simplify |
 | AU-sources-037 | `tests/sources/test_sources_web.py`, `test_only_a_few_files_are_held` (lines 72 to 74) | The app holds four looked-at files (`Jobs.held`, Core's lot) | Limit chosen by judgement | Origin not found | Sound, clean | [ ] valid [ ] not valid [ ] simplify |
 | AU-sources-038 | `tests/sources/makers.py`, module docstring and `make_mhtml` | "Word files and saved pages built inside the tests (nothing binary is committed)"; a saved page "as Chrome writes it" | Rule; assumption about Chrome | Plan (`SOURCES-PLAN.md`) | Sound, clean | [ ] valid [ ] not valid [ ] simplify |
+
+## Area: cli (the command line)
+
+### AU-cli-001: A book is named by its id, its title, its file's name, or a part of its title or the end of its id
+
+- **Where:** `ebook_processor/client.py`, `find_book` (lines 174 to 195); tests `tests/test_cli_library.py::test_a_book_is_found_by_the_name_of_its_file_or_the_end_of_its_id`, `test_a_title_that_fits_two_books_names_neither`, `test_two_books_made_from_files_of_one_name_are_listed`, `test_a_word_that_fits_two_books_by_title_and_by_id_lists_both`.
+- **The comment said:** "The rules are tried in this order, and the first that fits any book decides: the book's whole id; its whole title; the name of the file it was made from, with or without its ending; last, a part of its title or the end of its id from a hyphen on ("of-war", not "ar"), together. When a rule fits more than one book, none is taken: the books are listed."
+- **Kind:** decision of the owner; decision of a reviewer (the order).
+- **Origin:** Owner, in their own words: `ANSWERS.md`, Q25: "Also by the end of its id or by its file's name, when that fits one book only (option b)". The order and the hyphen are `REMEDIATION.md` J18 (a), accepted without a word, after fault F14 ("war" took The Art of War).
+- **What the code does for it:** four rules in order; a rule that fits two books lists them and does nothing.
+- **Is it true?** Confirmed by the four tests named above.
+- **Soundness:** sound.
+- **Cleanness:** clean. The whole title as its own rule, before a part of it, is a small addition beyond the owner's words; it is what lets a title that holds another title be named.
+- **A simpler form:** none.
+- **Owner:** [ ] valid, keep  [ ] not valid  [ ] valid, but simplify  Note:
+
+### AU-cli-002: A command that works alone takes its port, then the library's mark, then builds the library
+
+- **Where:** `ebook_processor/client.py`, `open_library` (lines 129 to 167); `Library._terminal` in `web/library.py` (see AU-library-006); the loop of 200 starts in `.github/workflows/repeated.yml`.
+- **The comment said:** "First the port, then the library's mark with that port, then the library: a command that does not get the mark has read nothing and run none of the passes of a start (Jobs.__init__), which would meet the other command's files."
+- **Kind:** decision of a reviewer, after a fault.
+- **Origin:** Owner accepted a recommendation, without a word: `REMEDIATION.md` J1 (c) (fault F5: two commands started together could end with a traceback, 1 start in 60).
+- **What the code does for it:** binds a socket first, writes `terminal.json` with its port, claims the library against another computer (Q4 (iii)), and only then builds the app's server; a command that loses the race closes its socket and tries again.
+- **Is it true?** Confirmed by the "Repeated" workflow (200 starts) that `PROGRESS.md` reports green, and by `tests/test_running.py` (Core's lot).
+- **Soundness:** sound.
+- **Cleanness:** clean.
+- **A simpler form:** none.
+- **Owner:** [ ] valid, keep  [ ] not valid  [ ] valid, but simplify  Note:
+
+### AU-cli-003: The command line does what the app does with a book, and a test holds every route to it
+
+- **Where:** `tests/test_cli_parity.py` (both tests, 202 lines); the commands in `cli.py`, `cli_library.py`, `cli_questions.py`.
+- **The comment said:** "Every route of the app is in one of three lists here ... A new route that is in none of the lists fails the first test: give it a command, or say why it needs none."
+- **Kind:** decision of the owner; a rule other code must follow.
+- **Origin:** Owner, in their own words: `docs/CLI-PLAN.md`, "What the owner decided": "Everything on the book's page: preparing books (one, several, a trial chapter, an estimate, other sources) and what follows the run"; `DEFERRED.md`: "owner's decision: parity is for processing books and working on their questions".
+- **What the code does for it:** the test reads the routes out of `web/server.py` with a pattern (`case ("METHOD", [...])`), and requires each to be in `COMMANDS`, `OWN` or `APP`; the second test runs every command and sees its route asked.
+- **Is it true?** The tests pass in CI.
+- **Soundness:** sound.
+- **Cleanness:** clean in proportion to the owner's rule. One coupling: the first test reads the routes from the text of `server.py`, so a change of how routes are written there (not of what they are) breaks it.
+- **A simpler form:** none needed.
+- **Owner:** [ ] valid, keep  [ ] not valid  [ ] valid, but simplify  Note:
+
+### AU-cli-004: Where nobody can be asked, the model's reading of the reader's wishes is used as it is
+
+- **Where:** `ebook_processor/cli.py`, `confirmed_steer` (lines 402 and 403); `ebook_processor/cli_library.py`, `Follower.__init__` (line 127) and `Follower.reading` (lines 236 to 238); test `tests/test_cli_library.py::test_the_reading_of_the_readers_wishes_is_used_as_it_is_where_nobody_can_be_asked`. The same shape for the model's choice of paragraphs: `cli_questions._add` (lines 834 to 847).
+- **The comment said:** "without it, as with `--yes` or in a script, a reading is used as it is"; in `_add`: "with --yes, or with nobody to ask, it is taken as it is."
+- **Kind:** decision.
+- **Origin:** origin not found for one book in a script. `docs/CLI-PLAN.md` gives the owner's rules for nearby cases: "After a trial chapter: At a terminal the command asks what next. In a script, or with `--yes`, it prints and exits", and for several files "`--purpose` applies to every book and needs `--yes` or `--no-reading`". `CONSOLIDATED.md` table 6.9 (arch-D3) decided that "the end of input means "leave it for later"".
+- **What the code does for it:** when the standard input is not a terminal, the reading is confirmed and the run goes on, with no word from the person.
+- **Is it true?** The behaviour is what the test asserts.
+- **Soundness:** doubtful. For several files the owner asked for an explicit `--yes`; for a trial chapter in a script the command stops and prints. For one book in a script, the model's reading is taken as the person's word without either. The owner may want the trial rule here too (stop and say how to go on). This is for the owner to decide.
+- **Cleanness:** clean.
+- **A simpler form:** treat "no terminal" as "leave it for later" for a reading, as for a trial; a script gives `--yes` or `--no-reading`. Tests that change: the test named above. Size: small.
+- **Owner:** [ ] valid, keep  [ ] not valid  [ ] valid, but simplify  Note:
+
+### Smaller entries of the command line
+
+| Id | Where | Reason given | Kind | Origin | Rating | Owner |
+| --- | --- | --- | --- | --- | --- | --- |
+| AU-cli-005 | `cli.py`, module docstring (lines 24 to 26), `EXIT_*` | Exit status 3: "the run stopped before it was finished and can be continued (usage limit reached, or Ctrl-C)" | Decision | Plan (`docs/CLI-PLAN.md`) | Sound, clean | [ ] valid [ ] not valid [ ] simplify |
+| AU-cli-006 | `cli.py`, `RENAMED_OPTIONS` and `main` (lines 703 to 716) | "the options of before the rename to quick checks (E17) say what they are now" | Decision of the owner | Owner, in their own words (`ANSWERS.md` Q27: "the options become `--quick-checks` and `--quick-check-forms` and the old option names stop working"); the message naming the new option is the agent's | Sound; the old names stop working, with a sentence; clean | [ ] valid [ ] not valid [ ] simplify |
+| AU-cli-007 | `cli.py`, `safe_output` (lines 691 to 700); test `test_a_console_in_another_encoding_shows_what_it_cannot_write_as_an_escape` | "A console or a pipe that cannot write every character (a Windows console in cp1252, say) shows a character it cannot write as an escape" | Assumption about Windows | Plan, never put to the owner (`CONSOLIDATED.md` Q31: one of the four faults on Windows itself) | Sound, clean | [ ] valid [ ] not valid [ ] simplify |
+| AU-cli-008 | `cli.py`, `fetched` and `_kept_page` (lines 466 to 501); test `test_the_command_line_takes_an_address` | "The page is kept in that folder, and a later run with the same address reads it from there: the same page gives the same EPUB, so a run that was stopped goes on, whatever the site shows by then." | Decision | Plan (`SOURCES-PLAN.md`) | Sound, clean | [ ] valid [ ] not valid [ ] simplify |
+| AU-cli-009 | `cli.py`, `confirmed_steer` (lines 384 to 390); test `test_the_command_line_shows_the_reading_and_tries_a_chapter` | "a run or a trial made from these same words: its reading stands" | Decision (no second paid reading) | Origin not found | Sound, clean | [ ] valid [ ] not valid [ ] simplify |
+| AU-cli-010 | `cli.py`, `estimate_line` (lines 350 to 360) | "for sections of this length the model seldom writes more than about N at a checkpoint" | Assumption about the model | Agent's own; the numbers come from `steer.estimate` (Core's lot), which `DEFERRED.md` says "was fitted to two expository books" | Doubtful: not seen for fiction or technical books; clean | [ ] valid [ ] not valid [ ] simplify |
+| AU-cli-011 | `cli.py`, `serve --host` help (lines 275 and 276) and `--allow-host` (lines 282 to 284) | "Any other address opens the app, which has no password, to everyone who can reach that address"; names allowed with `--host` | Decision of the owner; decision of a reviewer | Owner, in their own words for "no key" (`ANSWERS.md` Q8: "No key; a sentence in the README (option a)"); `--allow-host` is `REMEDIATION.md` J5, accepted without a word | Sound, clean | [ ] valid [ ] not valid [ ] simplify |
+| AU-cli-012 | `cli_library.py`, `ask` (lines 39 to 48) | "The prompt goes to the standard error, so that it is seen when the output goes to a file. None at the end of the input ...: the caller leaves the work for later" | Decision | Plan, put before the owner to overrule in `CONSOLIDATED.md` table 6.9 (arch-D3, K14, K17) | Sound, clean | [ ] valid [ ] not valid [ ] simplify |
+| AU-cli-013 | `cli_library.py`, `run_options` (line 72) | "a wrong value stored by hand is ignored" | Decision | Agent's own, recorded in `PROGRESS.md` (departure of E15: "a wrong stored add_ value is ignored by the commands") | Sound, clean | [ ] valid [ ] not valid [ ] simplify |
+| AU-cli-014 | `cli_library.py`, `process` (lines 340 to 342, 354, 355) | "With several books, --purpose applies to each of them. Give --yes ... or --no-reading"; "Starting from the settings saved in ..." | Decision of the owner | Owner, in their own words (`docs/CLI-PLAN.md`: "`--purpose` applies to every book and needs `--yes` or `--no-reading`"); the line about saved settings is the plan's ("The command prints one line when it starts from saved Settings") | Sound, clean | [ ] valid [ ] not valid [ ] simplify |
+| AU-cli-015 | `cli_library.py`, `Follower.POLL`, `SETTLE`, `settle(seconds=15.0)`; `client.Library.call` (`timeout=900`), `close` (`stop_all(wait=5.0)`), `open_library` (`poll_interval=0.05`: "the command ends as soon as its work does") | Times chosen by judgement | Numbers | Agent's own (origin not found) | Sound, clean | [ ] valid [ ] not valid [ ] simplify |
+| AU-cli-016 | `cli_library.py`, `add_one` (lines 396 to 400) | A file whose book is in the library and not finished is refused, unless `--again` | Decision | Origin not found | Sound; it applies to EPUB files only, not to other sources; clean | [ ] valid [ ] not valid [ ] simplify |
+| AU-cli-017 | `cli_library.py`, `rebuild_in_library` (lines 611 and 612) | "EPUBCheck is run on a library book when it was asked for at its run; this option is left out here." | Decision | Origin not found | Doubtful: the option is accepted and then ignored with a note; a parity gap with `rebuild FOLDER`; clean | [ ] valid [ ] not valid [ ] simplify |
+| AU-cli-018 | `cli_library.py`, `cmd_remove` (lines 498 to 503) | Without `--yes`, a script is refused and a terminal is asked; the end of the input is not "y" | Decision | Plan (`docs/CLI-PLAN.md`; table 6.9, arch-D3) | Sound, clean | [ ] valid [ ] not valid [ ] simplify |
+| AU-cli-019 | `client.py`, `open_library` (lines 164 to 166) | "Another command is working in this library. This one starts when it has finished." | Decision of a plan | Plan (`docs/CLI-PLAN.md`: "A second command that wants to process books waits its turn behind the first") | Sound, clean | [ ] valid [ ] not valid [ ] simplify |
+| AU-cli-020 | `cli_questions.py`, `LibraryBook` docstring and `through_editor` (line 537) | "a command does not hold the library while a person writes in an editor" | Decision | Plan (`docs/CLI-PLAN.md`) | Sound: `test_with_nothing_running_a_command_reaches_the_library_by_itself_and_lets_go_of_it`; clean | [ ] valid [ ] not valid [ ] simplify |
+| AU-cli-021 | `cli_questions.py`, `read_layout` (line 471) and the help of `question edit` | "A question keeps its kind." | Decision of the owner | Owner, in their own words (`ANSWERS.md` Q18 (ii): "No change of kind") | Sound, clean | [ ] valid [ ] not valid [ ] simplify |
+| AU-cli-022 | `cli_questions.py`, `editor_command` (lines 516 to 529) | Notepad on Windows and vi elsewhere; on Windows "the quotes around a path with spaces stay in the parts"; "code or subl from npm or an installer is a .cmd script: it is started by its full path" | Assumptions about Windows | Plan, never put to the owner (`D-runs-model-security-input.md` D15, K100) | Sound; the Windows part is shown in CI only; clean | [ ] valid [ ] not valid [ ] simplify |
+| AU-cli-023 | `cli_questions.py`, `through_editor` (lines 558 to 563) and the help of `question edit` (lines 1057 and 1058) | "an editor that returns at once (one that opens a window and goes on, like "code" without --wait) did not give the person a chance: an offered wording is not taken as kept"; "a script used as the editor must take longer, or change the text" | Assumption about editors | Plan or reviewer, never put to the owner (`REMEDIATION.md` S22: "Leave. Say it in the help of `question`") | Sound, clean | [ ] valid [ ] not valid [ ] simplify |
+| AU-cli-024 | `cli_questions.py`, `cmd_rewrite` (lines 920 to 923) | Where nobody can be asked, a rewrite is shown and not kept; "With --keep the command keeps what the model writes; the model is asked again then, so the words can differ." | Decision | Origin not found | Sound; the person pays a second call to keep words they saw; clean | [ ] valid [ ] not valid [ ] simplify |
+| AU-cli-025 | `run_editor.py`, module docstring and `QUICK_CHECK_ID` (lines 12, 13, 24) | "An id that names nothing is refused before a model is looked for, so that a mistyped id is said as such also when a tool is not ready"; the ids keep the form `s0001-e1` | Decisions | The first: agent's own, recorded in `PROGRESS.md` (E14). The ids: Owner left it open (`ANSWERS.md` Q27: "Still open for the implementer to propose: ... the ids of the questions (`s0001-e1`)"), and the agent kept them (`PROGRESS.md`, E17) | Sound, clean | [ ] valid [ ] not valid [ ] simplify |
+| AU-cli-026 | `tests/test_command_lines.py`, module docstring | "A rename of the tool's own words must never change one of them, so each list here is a literal one" | Rule after a fault | Plan or reviewer (`REMEDIATION.md` R1, G9, after F1); the command lines are `llm.py` (Core's lot), and the figures-mode form waits for the owner's check (D12) | Sound, clean | [ ] valid [ ] not valid [ ] simplify |
+| AU-cli-027 | `tests/test_cli_library.py`, `test_the_apps_server_does_not_ask_for_the_computers_full_name` (lines 751 to 762) | "Python's own server asks the system for it when it starts. On some Macs the answer takes half a minute" | Assumption about macOS | Plan or reviewer (`DEFERRED.md`: "On GitHub's macOS machines that took 35 seconds") | Sound as seen on CI's Macs; the owner's Mac is not known; clean | [ ] valid [ ] not valid [ ] simplify |
 

@@ -12,7 +12,7 @@ The owner decided these:
 4. A file of the reader's work that cannot be used is copied aside before anything is written over it, and the book's page says so.
 5. No change may leave an existing library unreadable, or lose a reader's place, answers, grades, cards, highlights or notes.
 
-Every file below is written whole: to a temporary file in the same folder, which is then moved into place (`store.write_bytes`). A file that is cut short is therefore the old file or the new one, never half of each. A temporary file (`.tmp-...`) that a stop left behind is removed at the next start of the app once it is a day old.
+Every file below is written whole: to a temporary file in the same folder, which is then moved into place (`store.write_bytes`). A file that is cut short is therefore the old file or the new one, never half of each. A temporary file (`.tmp-...`) that a stop left behind in the library is removed at the next start of the app once it is a day old. In a notes folder outside the library (the default) nothing removes it: a save cut off there can leave a file named `.tmp-XXXX.md` beside the note. The app does not read it, as it reads no file whose name starts with a dot.
 
 ## Per library
 

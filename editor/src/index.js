@@ -16,8 +16,6 @@ import { syntaxTree, Language, LanguageSupport } from "@codemirror/language";
 import { markdownLanguage, markdownKeymap, pasteURLAsLink } from "@codemirror/lang-markdown";
 import { autocompletion, completionKeymap, startCompletion } from "@codemirror/autocomplete";
 
-/* ---------- what Markdown does not know: wiki links, tags, block ids ---------- */
-
 const WORD = "\\p{L}\\p{N}_";
 const WIKI = /^([^\[\]|#\n]*)(#[^\[\]|\n]*)?(\|[^\[\]\n]*)?\]\]/;   // what follows "[[" in a link; it follows LINK_RE of notetext.py
 const TAG = new RegExp(`^#[${WORD}/-]*[\\p{L}_][${WORD}/-]*`, "u");
@@ -80,8 +78,6 @@ const notesSyntax = {
 // which would bring the HTML, CSS and JavaScript languages with it for the HTML inside Markdown.
 const notesLanguage = new Language(markdownLanguage.data, markdownLanguage.parser.configure(notesSyntax), [], "markdown");
 
-/* ---------- formatting as you type ---------- */
-
 class Tick extends WidgetType {       // the box of a task: ticking it writes the x into the text
   constructor(done) { super(); this.done = done; }
   eq(other) { return other.done === this.done; }
@@ -99,7 +95,6 @@ class Tick extends WidgetType {       // the box of a task: ticking it writes th
   ignoreEvent() { return true; }
 }
 
-/* ---------- tables and embeds: drawn as blocks ---------- */
 // A cell as words. In a table a bar inside a link is written \\|, as Markdown asks.
 const plainCell = (text) => text.replace(/\\\|/g, "|").replace(/!?\[\[([^\]|#]*)(#[^\]|]*)?(?:\|([^\]]*))?\]\]/g, (_m, to, _part, shown) => shown || to).trim();
 const cells = (line) => line.trim().replace(/^\|/, "").replace(/\|$/, "").split(/(?<!\\)\|/);
@@ -308,8 +303,6 @@ const formatting = (links) => ViewPlugin.fromClass(class {
   }
 }, { decorations: (plugin) => plugin.decorations });
 
-/* ---------- what a link leads to: asked of the page once, then remembered ---------- */
-
 // get() gives what the page said of a link, or a promise while it is being asked; now() gives null in that time.
 // A link the page could not answer for is asked again the next time.
 function asked(view, ask) {
@@ -378,8 +371,6 @@ const hover = (links, kinds) => hoverTooltip(async (view, pos) => {
   };
 }, { hoverTime: 350 });
 
-/* ---------- completing a link while it is typed ---------- */
-
 const completeLinks = (opts) => async (context) => {
   const line = context.state.doc.lineAt(context.pos);
   const m = /\[\[([^\[\]|\n]*)$/.exec(line.text.slice(0, context.pos - line.from));
@@ -415,8 +406,6 @@ const completeLinks = (opts) => async (context) => {
   return { from: start, filter: false, options };
 };
 
-/* ---------- small commands ---------- */
-
 const wrap = (sign) => (view) => {
   view.dispatch(view.state.changeByRange((range) => {
     const inner = view.state.sliceDoc(range.from, range.to);
@@ -436,8 +425,6 @@ const startLink = (view) => {
   startCompletion(view);
   return true;
 };
-
-/* ---------- looks: the page's colours and faces, by its CSS variables ---------- */
 
 const looks = EditorView.theme({
   "&": { color: "var(--ink)", backgroundColor: "transparent", fontSize: "17px" },
@@ -492,8 +479,6 @@ const looks = EditorView.theme({
   ".cm-peek b": { display: "block", fontWeight: "500", fontSize: "12px", fontFamily: "var(--mono)", letterSpacing: "0.04em", textTransform: "uppercase" },
   ".cm-peek p": { margin: "6px 0 0", fontFamily: 'Georgia, "Iowan Old Style", serif', fontSize: "15px" },
 });
-
-/* ---------- the editor ---------- */
 
 // create(parent, options) -> the editor. The options, which notes.js gives all:
 //   doc            the text to start with

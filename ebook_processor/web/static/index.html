@@ -517,26 +517,27 @@ function showAdd() {
   function drawSeen() {
     seen.hidden = !looked;
     if (!looked) return;
-    const src = !!looked.held, f = looked.found, n = looked.chapters.length;
+    const o = looked.origin, f = looked.found, n = looked.chapters.length, pg = looked.page, pictures = looked.pictures;
     const how = !f ? null : f.rule === "headings" ? `${n} chapters, cut at its headings.`
       : `${n} chapters, found by ${{ named: "lines like", capitals: "lines in capitals like", numerals: "numbers on a line of their own like", marks: "headings like" }[f.rule] || "lines like"} “${f.example}”.`;
     const one = h("input", { type: "checkbox", id: "one-piece", checked: splitHow === "none", onchange: () => { splitHow = one.checked ? "none" : "auto"; look(true); } });
-    const pg = looked.page, all = h("input", { type: "checkbox", id: "whole-page", checked: !!(pg && pg.whole), disabled: !!(pg && pg.lost), onchange: () => { wholeHow = all.checked; look(true); } });
-    put(seen,
-      src ? h("div", { class: "grid2" }, field("Title", titleIn), field("Author", authorIn)) : null,
-      h("div", { class: "row", style: "gap:18px;align-items:flex-end;flex-wrap:wrap" }, field("Kind", kindSel),
-        src ? h("p", { class: "m mute", style: "margin:0 0 8px", id: "seen-what" }, `${SOURCE_NAMES[looked.origin.format] || "File"}${looked.origin.site ? " / " + looked.origin.site : ""}${looked.origin.published ? " / " + looked.origin.published : ""} / ${fmt(looked.words)} words`) : null),
-      src ? h("p", { id: "seen-found", style: "margin:12px 0 0" }, how || (splitHow === "none" ? `One piece of ${fmt(looked.words)} words.` : looked.origin.format === "text" ? `No chapter headings were found. It will be read as one piece of ${fmt(looked.words)} words.` : `One piece of ${fmt(looked.words)} words.`)) : null,
-      src && (f || splitHow === "none") ? h("label", { class: "check", style: "margin-top:8px" }, one, h("span", {}, "Treat it as one piece, without chapters")) : null,
-      src && pg && pg.page ? h("label", { class: "check", style: "margin-top:8px" }, all, h("span", { id: "seen-page" }, pg.lost ? "The whole page is taken"
+    const all = h("input", { type: "checkbox", id: "whole-page", checked: !!(pg && pg.whole), disabled: !!(pg && pg.lost), onchange: () => { wholeHow = all.checked; look(true); } });
+    const held = looked.held && [   // a file that is no EPUB: how it was read, and what of it the reader may change
+      h("p", { id: "seen-found", style: "margin:12px 0 0" }, how || (splitHow !== "none" && o.format === "text" ? `No chapter headings were found. It will be read as one piece of ${fmt(looked.words)} words.` : `One piece of ${fmt(looked.words)} words.`)),
+      f || splitHow === "none" ? h("label", { class: "check", style: "margin-top:8px" }, one, h("span", {}, "Treat it as one piece, without chapters")) : null,
+      pg && pg.page ? h("label", { class: "check", style: "margin-top:8px" }, all, h("span", { id: "seen-page" }, pg.lost ? "The whole page is taken"
         : pg.whole ? "The whole page is taken. Untick to take only the article in it" : "Only the article was taken. Tick to take the whole page")) : null,
-      src && f ? h("details", { class: "adv", style: "margin-top:8px" }, h("summary", {}, "The chapters"), h("ol", { class: "chapters" }, looked.chapters.map((c) => h("li", {}, c.title, h("span", { class: "m mute" }, ` / ${fmt(c.words)} words`))))) : null,
-      src && looked.pictures.kept ? h("p", { class: "m mute", style: "margin:10px 0 0" }, `${looked.pictures.kept} picture${looked.pictures.kept === 1 ? "" : "s"} kept.`) : null,
+      f ? h("details", { class: "adv", style: "margin-top:8px" }, h("summary", {}, "The chapters"), h("ol", { class: "chapters" }, looked.chapters.map((c) => h("li", {}, c.title, h("span", { class: "m mute" }, ` / ${fmt(c.words)} words`))))) : null,
+      pictures.kept ? h("p", { class: "m mute", style: "margin:10px 0 0" }, `${pictures.kept} picture${pictures.kept === 1 ? "" : "s"} kept.`) : null,
       // pictures on the web are fetched only when asked: opening a file must not tell its author (off for each file)
-      src && looked.pictures.web ? h("label", { class: "check", id: "web-pictures", style: "margin-top:8px" }, webPictures,
-        h("span", {}, `Fetch the ${looked.pictures.web} picture${looked.pictures.web === 1 ? "" : "s"} from the web`)) : null,
-      src && looked.pictures.web ? h("small", { style: "display:block;margin-top:4px" }, "Without them the book holds each picture's description in its place.") : null,
-      ...(looked.warnings || []).map((w) => h("p", { class: "msg", style: "margin:10px 0 0" }, w)),
+      pictures.web ? [h("label", { class: "check", id: "web-pictures", style: "margin-top:8px" }, webPictures, h("span", {}, `Fetch the ${pictures.web} picture${pictures.web === 1 ? "" : "s"} from the web`)),
+        h("small", { style: "display:block;margin-top:4px" }, "Without them the book holds each picture's description in its place.")] : null];
+    put(seen,
+      held ? h("div", { class: "grid2" }, field("Title", titleIn), field("Author", authorIn)) : null,
+      h("div", { class: "row", style: "gap:18px;align-items:flex-end;flex-wrap:wrap" }, field("Kind", kindSel),
+        held ? h("p", { class: "m mute", style: "margin:0 0 8px", id: "seen-what" }, `${SOURCE_NAMES[o.format] || "File"}${o.site ? " / " + o.site : ""}${o.published ? " / " + o.published : ""} / ${fmt(looked.words)} words`) : null),
+      held,
+      ...looked.warnings.map((w) => h("p", { class: "msg", style: "margin:10px 0 0" }, w)),
       looked.seen_before ? h("p", { class: "msg", id: "seen-before", style: "margin:10px 0 0" }, `You added this on ${dayMonth(looked.seen_before)}. Adding it again makes a second entry.`) : null);
   }
   function choose(files) {              // one file is the book of this form; several are a batch

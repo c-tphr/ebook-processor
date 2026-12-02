@@ -15,7 +15,7 @@ from http import HTTPStatus
 from pathlib import Path
 from typing import Any
 
-from .. import awake, sources
+from .. import awake, sources, usage
 from .. import steer as steering
 from ..llm import BackendCancelled, BackendError, BackendUnavailable, Completion, UsageLimitError, split_model
 from ..outputs import stem_of
@@ -44,6 +44,11 @@ def reader_texts(saved: dict[str, Any], interests: Any, given: dict[str, Any] | 
     given = given or {}
     about = given.get("about", str(saved.get("steer_about") or ""))
     return {"about": about if interests or "about" in given else "", "style": given.get("style", str(saved.get("steer_style") or ""))}
+
+
+def _cost(done: Completion) -> dict[str, Any]:
+    """What a call cost, as an entry's ``spent`` keeps it until the run has a state to count it in."""
+    return {k: getattr(done, k) for k in ("model", "cost_usd", "input_tokens", "output_tokens", "seconds", "priced")}
 
 
 class Unlocked:
@@ -506,12 +511,15 @@ class Runs:
             shown, done = steering.read(backend, book, self._steer_of(job), settings,
                                         again.get("previous"), again.get("feedback", ""),
                                         [tuple(a) for a in again.get("answers", [])])
-        except BackendCancelled:
-            raise Cancelled() from None
+        except BackendError as exc:
+            if exc.failed:  # no run holds a reading that ended so: what its failed tries cost is a call outside a run
+                usage.count(self.data, "reading", None, exc.failed)
+            if isinstance(exc, BackendCancelled):
+                raise Cancelled() from None
+            raise
         with self.lock:
             job.pop("again", None)
-            job["spent"] = (job.get("spent") or []) + [{k: getattr(done, k) for k in ("model", "cost_usd", "input_tokens",
-                                                                                      "output_tokens", "seconds", "priced")}]
+            job["spent"] = (job.get("spent") or []) + [{**_cost(done), "failed": [_cost(f) for f in done.failed]}]
             job.update(read_as=shown, reading_state="ready", status="asking", stage="reading", done=None, total=None,
                        message="Waiting for you: look at how your wishes were read.")
 
@@ -552,7 +560,8 @@ class Runs:
                     self._read(job, epub, settings, backend, cancel)
                     return
                 steer = self._run_steer(job)
-                spent = [Completion({}, **c) for c in job.get("spent") or []]
+                spent = [Completion({}, **{**c, "failed": [Completion({}, **f) for f in c.get("failed", [])]})
+                         for c in job.get("spent") or []]
                 trial = job.get("trial")
                 progress = lambda e: self._event(job, e)  # noqa: E731
                 try:

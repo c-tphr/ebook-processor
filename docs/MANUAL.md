@@ -422,7 +422,7 @@ Every question is written to make sense on a card weeks later, with only the boo
 ## Things to know
 
 - **A lost connection.** While a book is processed, the tool looks every ten seconds whether the model's service can be reached. When the connection goes, the run says so and waits; it goes on by itself when the connection is back. A call under way is given up after 45 seconds without a connection and made again later. **Stop** ends a run at once, and **Continue** takes it up again.
-- **Usage.** The report gives the number of calls and tokens, and what they would cost at list prices, as a measure of size. Calls outside a run (a rewrite, one check, a question on a highlight, the notes folder's help) are counted by day in `usage.json` in the library's folder.
+- **Usage.** The report gives the number of calls and tokens, and what they would cost at list prices, as a measure of size. Calls outside a run (a rewrite, one check, a question on a highlight, the notes folder's help, and the failed tries of a reading of your wishes that ended in an error) are counted by day in `usage.json` in the library's folder.
 - **Card identities.** A question keeps its card's identity in the deck when the deck of the same run is built again, so that an import into Anki updates the card. Processing the same book again from the start writes new questions, so it makes new cards.
 - **Page breaks.** The visible checkpoints use CSS page breaks in the chapter files. The book's title gets the suffix " (checkpoints)" (`--title-suffix ''` leaves it out).
 - **DRM.** A book with DRM is refused.

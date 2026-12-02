@@ -227,3 +227,39 @@ def test_a_call_outside_a_run_is_counted_in_the_library_by_day_and_role(tmp_path
         time.sleep(0.02)
     days = json.loads((tmp_path / "data" / usage.FILE).read_text(encoding="utf-8"))["days"]
     assert days[dt.date.today().isoformat()]["draft"]["calls"] == 1
+
+
+def test_what_the_failed_tries_of_a_reading_of_the_wishes_cost_is_counted(tmp_path):
+    """The reading of the reader's wishes is made before its run has a state. What its failed tries cost was lost:
+    kept without them when the reading gave an answer, and counted nowhere when it ended in an error."""
+    tried = Completion(data={}, cost_usd=0.25, input_tokens=40, output_tokens=2)
+    limit = llm.UsageLimitError("You have hit your limit.")
+    limit.failed = (tried,)
+    ends: list = [limit, "an answer after a failed try"]
+
+    def factory(settings):
+        class Reading(ScriptedBackend):
+            def complete(self, **asked):
+                if asked["role"] != "reading" or not ends:
+                    return super().complete(**asked)
+                end = ends.pop(0)
+                if isinstance(end, Exception):
+                    raise end
+                got = super().complete(**asked)
+                got.failed = [tried]
+                return got
+        return Reading(Script().reply)
+
+    jobs = web.Jobs(tmp_path / "data", backend_factory=factory)
+    job = jobs.create("fixture.epub", FIXTURE.read_bytes(), from_options(density="short"), {"purpose": "The lamps."})
+    assert wait_for_run(jobs, job["id"])["status"] == "stopped"                 # the limit, before the run had a state
+    kept = json.loads((tmp_path / "data" / usage.FILE).read_text(encoding="utf-8"))["days"][dt.date.today().isoformat()]
+    assert kept["reading"]["calls"] == 0
+    assert kept["reading"]["failed"] == {"calls": 1, "cost_usd": 0.25, "input_tokens": 40, "output_tokens": 2}
+    jobs.continue_run(job["id"])
+    assert wait_for_run(jobs, job["id"])["status"] == "asking"
+    jobs.answer_reading(job["id"], {"action": "confirm"})
+    assert wait_for_run(jobs, job["id"])["status"] == "done"
+    run = state_of(tmp_path / "data" / job["id"])["usage"]
+    assert run["by_role"]["reading"]["calls"] == 1
+    assert run["failed"] == {"calls": 1, "cost_usd": 0.25, "input_tokens": 40, "output_tokens": 2}

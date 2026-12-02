@@ -23,7 +23,8 @@ The members, with what each holds:
     reading_state   how far the reading of the reader's wishes is: one of WISHES
     read_as, confirmed, confirmed_for, again   the model's reading while it waits; the reading the reader
                     confirmed; the key of the words it was confirmed for; what the reader said should change
-    spent           the calls made before the run had a state
+    spent           the calls made before the run had a state (the reading of the wishes), each with its failed
+                    tries, until the run counts them
     trial           None, or {"doc", "state": "wanted" or "done", "sections", "questions"}
     without_ereader True when the reader chose to go on without the e-reader edition (pipeline.too_large)
     sha256          the SHA-256 of the EPUB as it was added (for a prepared book added as it is, of that file): the

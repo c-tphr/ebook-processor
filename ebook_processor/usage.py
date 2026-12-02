@@ -1,5 +1,6 @@
 """The calls to the models made outside a run: a rewrite, one check, the choice of a passage, a question on a
-highlight, the notes folder's help. A run counts its own calls in its state; these are counted in the library's
+highlight, the notes folder's help, and the failed tries of a reading of the reader's wishes that ended in an error
+(a reading that gives an answer is counted by its run). A run counts its own calls in its state; these are counted in the library's
 ``usage.json``, by day and by role:
 
     {"version": 2, "days": {"2026-11-29": {"rewrite": {"calls": 2, "cost_usd": 0.04, "input_tokens": 9000,

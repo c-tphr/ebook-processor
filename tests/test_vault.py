@@ -693,7 +693,10 @@ def test_unlinked_and_old_notes_are_brought_back_a_few_each_day(vault):
     assert {n["title"]: n["why"] for n in got["today"]} == {"Alone": "unlinked", "Cites only": "unlinked", "Other": "old"}
     two = vault.revisit(dt.date(2026, 11, 19), pick=2)["today"]
     assert two == vault.revisit(dt.date(2026, 11, 19), pick=2)["today"]           # the same all day
-    picks = {tuple(n["id"] for n in vault.revisit(dt.date(2026, 11, day), pick=1)["today"]) for day in range(1, 29)}
+    # 58 days, every day on which these three are the notes to come back to: the ids are random, and over 28 days one
+    # of the three had no day of its own once in 21,000 runs
+    days = [dt.date(2026, 10, 2) + dt.timedelta(days=n) for n in range(58)]
+    picks = {tuple(n["id"] for n in vault.revisit(day, pick=1)["today"]) for day in days}
     assert len(picks) == 3                                                         # and other notes on other days
     assert vault.revisit(dt.date(2026, 9, 15))["old"] == [] and linked["id"] not in {n["id"] for n in got["today"]}
     assert Vault(vault.root / "none").revisit() == {"unlinked": [], "old": [], "old_days": 30, "today": []}

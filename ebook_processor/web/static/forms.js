@@ -40,11 +40,11 @@ const KINDS = [["open", "Open"], ["choice", "Multiple choice"], ["truefalse", "T
 const NAME = Object.fromEntries(KINDS);
 const LETTERS = "ABCD";
 
-const { h: el, api } = App;            // base.js
+const { h: el, api } = App;
 
 const form = (q) => (q && NAME[q.form] ? q.form : "open");
 const label = (q) => (form(q) === "open" ? "" : NAME[form(q)]);
-const text = (q) => (q.prompt !== undefined ? q.prompt : q.question);   // the notebook calls it "question"
+const text = (q) => (q.prompt !== undefined ? q.prompt : q.question);   // a highlight's or a note's question, and the editor, say "question"
 function key(q) {
   const f = form(q);
   return f === "choice" ? q.choices[q.correct] : f === "truefalse" ? (q.truth ? "True" : "False") : f === "cloze" ? q.accept[0] : "";
@@ -62,7 +62,6 @@ function heading(q, filled) {
   return [before, el("span", { class: "qf-gap" + (filled ? " on" : ""), "aria-label": filled ? null : "blank" }, filled ? key(q) : ""), after || ""];
 }
 
-/* ---------- typed answers ---------- */
 // What is forgiven: capital letters, accents, punctuation, a leading article, spacing, and a slip of the keys
 // (one for an answer of five letters or more, two from nine). An answer with a digit in it must be exact.
 function tidy(s) {
@@ -97,7 +96,6 @@ function matches(typed, accept) {
   });
 }
 
-/* ---------- answering ---------- */
 function shuffled(n) {
   const order = Array.from({ length: n }, (_, i) => i);
   for (let i = n - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [order[i], order[j]] = [order[j], order[i]]; }
@@ -182,7 +180,6 @@ function edit(q) {
     read: () => ({ question: question.value, answer: answer.value, ...members() }) };
 }
 
-/* ---------- a new question, of a kind the reader picks ---------- */
 const EMPTY = { open: {}, choice: { form: "choice", choices: ["", "", "", ""], correct: 0 }, truefalse: { form: "truefalse", truth: true },
   cloze: { form: "cloze", accept: [""] } };
 function compose() {
@@ -200,7 +197,6 @@ function compose() {
   return { el: box, read: () => fields.read() };
 }
 
-/* ---------- one form for a question the reader writes or rewords, and one field for a wish ---------- */
 // Each page keeps its own frame and its own classes: `css` names the classes of the box (`box`), the row of buttons
 // (`row`), the two buttons (`save`, `cancel`) and the line of a refusal (`error`). A refused save leaves the form as
 // it is, says the sentence under it, and gives the keyboard back to the field.
@@ -254,7 +250,6 @@ function wish({ onSend, onCancel, placeholder, limit = 300, rowId = null, fieldI
   return { el: box, field, focus: () => field.focus() };
 }
 
-/* ---------- the graduated pathway: an answer with more than one defensible reading ---------- */
 // What stands beside the reader's own recall once an open question is revealed. A question that several answers
 // can meet lists the evidence a well-supported answer accounts for, and gives one such answer under it.
 function reference(q) {
@@ -266,8 +261,7 @@ function reference(q) {
 const several = (q) => ((q.accounts_for || []).length
   ? el("p", { class: "note qf-several" }, "More than one answer can be right here. Count yours as correct when it accounts for this evidence and you can say how the evidence leads to it, even if your conclusion differs.") : null);
 
-/* ---------- changing a book's own question, and adding one ---------- */
-let open = null;                        // the window that is open, if one is
+let open = null;                        // the window that is open: one at a time
 function windowFor(title, sub) {
   if (open) open.close();
   const body = el("div", { class: "qf-body" }), foot = el("div", { class: "qf-foot" }), note = el("p", { class: "qf-note", role: "status", hidden: true });

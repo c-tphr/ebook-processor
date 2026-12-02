@@ -936,7 +936,7 @@ function sideLayout(anchor) {
     const on = !!side.el, v = AppSettings.values, frame = document.querySelector(".frame");
     document.body.classList.toggle("split", on);
     document.body.classList.toggle("split-right", on && v.nb_side === "right");
-    document.documentElement.style.setProperty("--side", on ? (100 * sideShare(+v.nb_split || 0.5)).toFixed(2) + "vw" : "0px");
+    document.documentElement.style.setProperty("--side", on ? (100 * sideShare(v.nb_split)).toFixed(2) + "vw" : "0px");
     frame.classList.toggle("narrow", on && frame.clientWidth < 820);
     if (nbTidy) nbTidy();
   }, anchor);
@@ -960,7 +960,7 @@ function sideOpen(id, chapter, word, anchor) {
   grip.addEventListener("keydown", (e) => {
     const step = { ArrowLeft: -0.02, ArrowRight: 0.02 }[e.key];
     if (!step) return;
-    e.preventDefault(); AppSettings.set("nb_split", sideShare((+AppSettings.values.nb_split || 0.5) + (AppSettings.values.nb_side === "right" ? -step : step)));
+    e.preventDefault(); AppSettings.set("nb_split", sideShare(AppSettings.values.nb_split + (AppSettings.values.nb_side === "right" ? -step : step)));
   });
   Object.assign(side, { el: h("aside", { class: "side", "aria-label": "Reader" }, frame, grip), frame, id, ready: false, wants: null });
   document.body.append(side.el);

@@ -224,6 +224,15 @@ def test_a_trial_made_another_way_is_not_taken_over_and_another_chapter_replaces
     assert state_of(out)["carried"] == [] and any("=== d02 " in c["prompt"] for c in backend.calls if c["role"] == "draft")
 
 
+@pytest.mark.parametrize("damaged", ["{", '{"format": "ebook-processor-state", "version": 2}'])
+def test_a_trial_that_cannot_be_read_is_replaced_by_the_next(tmp_path, damaged):
+    out = tmp_path / "out"
+    try_chapter(FIXTURE, out, SHORT, 3, backend=Script().backend())
+    (trial_dir(out) / "work" / "state.json").write_text(damaged, encoding="utf-8")
+    tried = try_chapter(FIXTURE, out, SHORT, 3, backend=Script().backend())
+    assert [s["first_paragraph"][:3] for s in tried["sections"]] == ["d03"] * 3 and state_of(trial_dir(out))["only"] == [3]
+
+
 def test_more_questions_than_the_limit_are_sent_back(tmp_path):
     def many(reply, prompt):
         for r in reply["ranges"]:

@@ -117,16 +117,17 @@ def try_chapter(epub: Path, out_dir: Path, settings: Settings, chapter: int, bac
                 progress: Progress | None = None, cancel: threading.Event | None = None, steer: Steer | None = None,
                 spent: list[Completion] | None = None, without_ereader: bool = False) -> dict[str, Any]:
     """Write and check the questions of one document of the book (``chapter`` is its spine index), and nothing
-    else: no books are built. Returns what ``review_data`` gives for it. A trial that was made of another chapter,
-    or in another way, is replaced."""
+    else: no books are built. Returns what ``review_data`` gives for it. A trial of another chapter, made in another
+    way or that cannot be read is replaced."""
     epub, backend = _ready(epub, settings, backend, progress, cancel)
     folder = trial_dir(out_dir)
     work = work_dir(folder)
     try:
         old = load_state(work)
+        same = old is None or (old["only"] == [chapter] and drafted_alike(old, settings, steer))
     except PipelineError:
-        old = None
-    if old is not None and not (old["only"] == [chapter] and drafted_alike(old, settings, steer)):
+        same = False
+    if not same:
         shutil.rmtree(folder, ignore_errors=True)
     process(epub, work, settings, backend, progress, cancel, steer, only={chapter}, spent=spent,
             without_ereader=without_ereader)

@@ -137,8 +137,6 @@ class Settings:
         for name in ("forms", "quick_check_forms"):
             if isinstance(values.get(name), list):
                 values[name] = tuple(values[name])
-        if "quick_checks" in values and "quick_check_forms" not in values:  # saved before the two roles had forms of their own
-            values["quick_check_forms"] = values.get("forms", cls.forms)
         settings = cls(**values)
         settings.validate()
         return settings

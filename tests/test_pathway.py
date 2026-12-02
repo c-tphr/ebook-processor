@@ -555,16 +555,9 @@ def test_with_the_same_forms_for_both_roles_every_question_is_told_the_same_form
     assert "Which form for" not in system and "separately" not in system
 
 
-def test_a_run_saved_before_the_two_roles_had_forms_of_their_own_resumes_with_the_same_forms(tmp_path):
+def test_a_run_with_quick_checks_continues_only_with_the_same_forms_of_its_quick_checks(tmp_path):
     both = from_options(density="short", quick_checks="attention", forms="open,choice", quick_check_forms="open,choice")
     run(tmp_path, Script(), both)
-    path = tmp_path / "out" / "work" / "state.json"
-    state = json.loads(path.read_text(encoding="utf-8"))
-    del state["settings"]["quick_check_forms"]                    # as an earlier version wrote it
-    path.write_text(json.dumps(state), encoding="utf-8")
-    assert Settings.from_json(state["settings"]).quick_check_forms == ("open", "choice")
-    report, backend, _ = run(tmp_path, Script(), both)          # continued: nothing is drafted again
-    assert report["counts"]["quick_checks"] == len(state["quick_checks"]) and not [c for c in backend.calls if c["role"] == "draft"]
     with pytest.raises(PipelineError, match=r"quick_check_forms: \['open', 'choice'\] then, \['open'\] now"):
         run(tmp_path, Script(), from_options(density="short", quick_checks="attention", forms="open,choice"))
     with pytest.raises(PipelineError, match=r"quick_checks: attention then, none now, quick_check_forms: \['open', 'choice'\] then, not used now"):

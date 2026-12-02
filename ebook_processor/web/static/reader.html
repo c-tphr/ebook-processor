@@ -1513,10 +1513,10 @@ function contents() {
   }
   openDrawer("Contents", list);
   const here = list.querySelector(".cur") || list.querySelector(".ch");
-  here?.scrollIntoView({ block: "center" });
+  here.scrollIntoView({ block: "center" });
   // The keyboard goes to the row of the place you are at: Tab and Enter choose another. Space, while the
   // contents are open, no longer turns the page: the row has it, as a button has it.
-  here?.querySelector("a")?.focus({ preventScroll: true });
+  here.querySelector("a").focus({ preventScroll: true });
 }
 function search() {
   const hits = h("div", { class: "hits" });

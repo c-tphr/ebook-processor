@@ -95,6 +95,25 @@ def _note(text: str) -> None:
     print(text, file=sys.stderr, flush=True)
 
 
+def _app(data: Path) -> Library | None:
+    """The running app of the library in ``data``, found by its record."""
+    for record in running.servers():
+        if running.same_folder(record.get("data"), data):
+            return Library(f"http://{running._reach(str(record.get('host', '')))}:{record['port']}", data, "app")
+    return None
+
+
+def _give_way(data: Path, server: Any) -> bool:
+    """Whether an app serves the library after all: then this command's mark and server go, and it uses the app.
+    An app writes its record before it reads the library, so one started meanwhile may not have seen the mark. The
+    mark of this computer that the command wrote stays: the app renews it."""
+    if _app(data) is None:
+        return False
+    running.remove_mine(data / running.LOCK, os.getpid())
+    server.server_close()
+    return True
+
+
 def open_library(data: Path | None = None, own: bool = False, say: Callable[[str], None] = _note) -> Library:
     """Reach the library in the folder ``data``. ``own``: the command will run books itself, not only hand them to
     the app. It waits while another command works in the library by itself, also when an app was started meanwhile,
@@ -108,9 +127,9 @@ def open_library(data: Path | None = None, own: bool = False, say: Callable[[str
     while True:
         holder = running.lock_holder(data)
         if holder is None or not own:
-            for record in running.servers():
-                if running.same_folder(record.get("data"), data):
-                    return Library(f"http://{running._reach(str(record.get('host', '')))}:{record['port']}", data, "app")
+            app = _app(data)
+            if app is not None:
+                return app
         if holder is not None and holder.get("pid") is not None and not own:
             return Library(f"http://127.0.0.1:{holder['port']}", data, "terminal")
         if holder is None:
@@ -122,6 +141,8 @@ def open_library(data: Path | None = None, own: bool = False, say: Callable[[str
             if not running.take_lock(data, server.server_address[1]):
                 server.server_close()  # another command took the library in the same moment
                 continue
+            if _give_way(data, server):  # before this command reads the library
+                continue
             try:
                 presence.write()
                 make_server(data, "127.0.0.1", 0, claude={"ok": True, "version": ""}, models=[], server=server)
@@ -130,6 +151,8 @@ def open_library(data: Path | None = None, own: bool = False, say: Callable[[str
                 server.server_close()
                 (data / running.LOCK).unlink(missing_ok=True)
                 raise
+            if _give_way(data, server):  # and after: an app may have written its record while this command read it
+                continue
             presence.start()
             # a short poll: the command ends as soon as its work does, not half a second later
             threading.Thread(target=server.serve_forever, kwargs={"poll_interval": 0.05}, name="library", daemon=True).start()

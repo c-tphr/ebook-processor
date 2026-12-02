@@ -775,8 +775,8 @@ def hosts_for(host: str, allow: list[str] | None = None) -> set[str]:
 
 def listen(host: str, port: int, handler: type[Handler] = Handler) -> AppServer:
     """The app's server on its port. Without a handler of a library it answers nothing until ``make_server`` gives
-    it one and ``serve_forever`` runs; a connection meanwhile waits. A command takes the library's mark with this
-    port before it reads the library (``client.open_library``)."""
+    it one and ``serve_forever`` runs; a connection meanwhile waits. With this port, before the library is read, a
+    command takes the library's mark (``client.open_library``) and the app writes its record (``serve``)."""
     server = AppServer((host, port), handler)
     server.daemon_threads = True
     return server
@@ -822,43 +822,43 @@ def serve(data: Path, host: str, port: int, open_browser: bool, notes_folder: Pa
     presence = running.Presence(data, lambda text: print(text, flush=True))
     presence.claim()  # the library may be open on another computer: then this app does not start
     try:
-        server = make_server(data, host, port, allow_hosts=allow_hosts)
+        server = listen(host, port)
     except OSError as exc:
         presence.stop()
         raise PipelineError(f"the app cannot listen on port {port} ({exc.strerror or exc}). Is it already running? "
                             "Give --port to use another port.") from exc
-    except BaseException:
-        presence.stop()
-        raise
     port = server.server_address[1]
-    library: Jobs = server.jobs
-    presence.start()
-    if notes_folder is not None:
-        try:
-            library.ui_settings({"notes_folder": str(notes_folder)})
-        except ApiError as exc:
-            server.server_close()
-            raise PipelineError(str(exc)) from exc
-    # A record of this app while it runs, so that 'ebook-processor update' can find it and ask it to stop.
+    # The record, which 'ebook-processor update' and the commands find the app by, comes before the library is read,
+    # as a command's mark does: a command that starts meanwhile either finds this record, or left its mark before.
     record = running.write_record(host, port, data, *(allow_hosts or []))
-    server.RequestHandlerClass.shutdown_token = record["token"]
-    url = f"http://{'localhost' if host in ('127.0.0.1', '0.0.0.0') else host}:{port}/"
-    print(f"ebook-processor {__version__} is running at {url}\nRuns are kept in {data}\n"
-          f"Notes are kept in {library.notes_folder()}\nPress Ctrl-C to stop.", flush=True)
-    note = server.RequestHandlerClass.codex.get("models_note")
-    if note:
-        print(f"Codex is ready, but its models could not be listed ({note}). The Model fields offer Codex's default "
-              "and 'Another Codex model', where a name can be typed.", flush=True)
-    if open_browser:
-        threading.Timer(0.5, lambda: webbrowser.open(url)).start()
-    running.catch_hangups()  # a closed terminal stops the app as Ctrl-C does
+    library: Jobs | None = None
     try:
-        server.serve_forever()
-        print("Stopped on request.")
-    except KeyboardInterrupt:
-        print("\nStopping. Unfinished runs can be continued the next time.")
+        make_server(data, host, port, shutdown_token=record["token"], allow_hosts=allow_hosts, server=server)
+        library = server.jobs
+        presence.start()
+        if notes_folder is not None:
+            try:
+                library.ui_settings({"notes_folder": str(notes_folder)})
+            except ApiError as exc:
+                raise PipelineError(str(exc)) from exc
+        url = f"http://{'localhost' if host in ('127.0.0.1', '0.0.0.0') else host}:{port}/"
+        print(f"ebook-processor {__version__} is running at {url}\nRuns are kept in {data}\n"
+              f"Notes are kept in {library.notes_folder()}\nPress Ctrl-C to stop.", flush=True)
+        note = server.RequestHandlerClass.codex.get("models_note")
+        if note:
+            print(f"Codex is ready, but its models could not be listed ({note}). The Model fields offer Codex's default "
+                  "and 'Another Codex model', where a name can be typed.", flush=True)
+        if open_browser:
+            threading.Timer(0.5, lambda: webbrowser.open(url)).start()
+        running.catch_hangups()  # a closed terminal stops the app as Ctrl-C does
+        try:
+            server.serve_forever()
+            print("Stopped on request.")
+        except KeyboardInterrupt:
+            print("\nStopping. Unfinished runs can be continued the next time.")
     finally:
-        library.stop_all()
+        if library is not None:
+            library.stop_all()
         server.server_close()
         presence.stop()
         running.remove_record(port, os.getpid())

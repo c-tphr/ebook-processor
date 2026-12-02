@@ -174,6 +174,7 @@ The library is a folder (`~/ebook-processor-runs` by default). One process write
 
 - The running app is the writer. A command finds it through the record the app leaves in `~/.ebook-processor/servers/` (`running.servers`), and sends its requests to the app's routes (`client.open_library`).
 - With no app running, a command takes the library's mark (`terminal.json`, `running.take_lock`), and starts the app's server inside its own process. A second command that processes books waits for it.
+- An app writes its record before it reads the library, as a command takes its mark before it reads it, and a command that has taken the mark looks for an app's record once more before it reads the library and once more after. So of an app and a command that start together, one finds the other: the command hands its work to the app, or the app finds the command's mark.
 - An app started while such a command works is the case of two writers: the command writes the books it processes, and the app the rest. The app refuses to change those books, and a command that names one of them sends its requests to the command that processes it (`client.find_book`). A second command that processes books still waits for the first, and then hands its books to the app; with `--detach` it hands them to the app at once. So a book of the app may run beside the command's book, each written by one process.
 - Another computer that sees the same folder refuses to start while `open-on.json` shows that the library is open elsewhere (`running.Presence`).
 

@@ -268,6 +268,56 @@ def test_a_picture_in_rsvp_stays_on_show_when_the_text_size_changes(reader: Read
     expect(page.locator(".rv .word.stop img")).to_be_visible()
     with setting_saved(page):
         page.evaluate("() => AppSettings.set('size', 22)")
-    page.wait_for_timeout(200)
     expect(page.locator(".rv .word.stop img")).to_be_visible()
     expect(page.locator(".rv .ctx .cue")).to_have_text("A picture: look, then press play")
+
+
+RESIZERS = """(() => {   // the listeners for the window's size that are in place
+    const live = new Set(), add = window.addEventListener, remove = window.removeEventListener;
+    window.addEventListener = function (type, fn, ...rest) { if (type === "resize") live.add(fn); return add.call(this, type, fn, ...rest); };
+    window.removeEventListener = function (type, fn, ...rest) { if (type === "resize") live.delete(fn); return remove.call(this, type, fn, ...rest); };
+    window.resizers = live; })();"""
+OFF_MARKS = """() => {   // how far the centre of the RSVP focus letter is from its marks, in pixels
+    const el = document.querySelector(".rv .word"), r = document.createRange(); r.selectNodeContents(el.querySelector(".focus").firstChild);
+    const letter = r.getBoundingClientRect(), box = el.getBoundingClientRect(), mark = getComputedStyle(el, "::before");
+    return Math.abs(letter.left + letter.width / 2 - box.left - parseFloat(mark.left) - parseFloat(mark.width) / 2); }"""
+
+
+def test_the_pages_follow_a_change_of_the_windows_size_after_a_checkpoint(reader: Reader, page: Page):
+    reader.open("2:0", "page")
+    reader.read_to_checkpoint()
+    page.locator(".cp").get_by_role("button", name="Skip checkpoint").click()
+    reader.dismiss_offer()
+    page.set_viewport_size({"width": 700, "height": 900})
+    page.wait_for_function("() => document.querySelector('.pv .cols').getBoundingClientRect().width <= document.querySelector('.pv').clientWidth",
+                           timeout=3000)
+
+
+def test_reading_on_through_chapters_keeps_one_listener_for_the_windows_size(reader: Reader, page: Page):
+    """A listener for each chapter drawn would keep that chapter's pages for as long as the reader is open."""
+    sections = reader.app.call("GET", f"/jobs/{reader.app.id}/book")["sections"]
+    answered = {p["id"]: {"first": "correct", "at": "2026-12-01T09:00:00"} for s in sections for p in s["prompts"]}
+    reader.app.call("PUT", f"/jobs/{reader.app.id}/reading", json_body={**reader.app.reading(), "grades": answered})
+    page.add_init_script(RESIZERS)
+    reader.open("2:0", "page")
+    first = page.evaluate("() => resizers.size")
+    for _ in range(30):
+        if reader.state()["chapter"] == 4:
+            break
+        reader.key("ArrowRight")
+    assert reader.state()["chapter"] == 4
+    assert page.evaluate("() => resizers.size") == first == 1
+
+
+def test_the_scroll_view_keeps_its_checkpoint_in_view_when_the_window_narrows(reader: Reader, page: Page):
+    reader.open("2:0", "scroll")
+    page.set_viewport_size({"width": 500, "height": 900})
+    page.wait_for_function("""() => { const text = document.querySelector(".sv .text").getBoundingClientRect();
+        return document.querySelector(".gate").getBoundingClientRect().bottom <= text.bottom + 1; }""", timeout=3000)
+
+
+def test_the_rsvp_focus_letter_stays_on_its_marks_when_the_window_changes(reader: Reader, page: Page):
+    reader.open("2:30", "rsvp")
+    assert page.evaluate(OFF_MARKS) < 0.05
+    page.set_viewport_size({"width": 900, "height": 900})
+    page.wait_for_function(f"() => ({OFF_MARKS})() < 0.05", timeout=3000)

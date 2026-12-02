@@ -48,6 +48,7 @@ from .settings import INSTRUCTIONS_VERSION, Settings, instruction
 from .steer import Steer, fenced, highlight_rules
 from .errors import UserError
 
+
 class QuestionError(UserError, ValueError):
     """A request about a question cannot be carried out; the message says why."""
 

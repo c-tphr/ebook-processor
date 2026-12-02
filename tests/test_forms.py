@@ -123,7 +123,9 @@ def test_with_open_questions_only_nothing_about_forms_is_said():
     assert draft == ["prompt", "answer", "supporting_paragraphs"] and prompts.criteria(plain) == prompts.CRITERIA
     assert check == ["id", *prompts.CRITERIA, "citations", "evidence", "problem", "suggested_fix", "minor_note"]
     assert prompts.revise_schema(plain)["properties"]["revisions"]["items"]["required"] == ["id", "action", *draft]
-    assert prompts.question_schema(plain)["required"] == ["question", "answer"] and "The form of the question" not in hq.system(plain)
+    assert prompts.question_schema(plain) == {"type": "object", "additionalProperties": False, "required": ["question", "answer"],
+                                              "properties": {"question": {"type": "string"}, "answer": {"type": "string"}}}
+    assert "The form of the question" not in hq.system(plain)
     assert "no multiple choice" in steer.reading_system(plain) and "Practice questions" in steer.reading_system(plain)
     assert "it is the only form of question" in prompts.drafter_system(plain, steer.Steer(purpose="x"))
 

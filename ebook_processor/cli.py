@@ -576,7 +576,7 @@ def cmd_rebuild(args: argparse.Namespace) -> int:
 
 def cmd_serve(args: argparse.Namespace) -> int:
     from .web.server import serve
-    serve((args.data or client.DEFAULT_DATA).expanduser().resolve(), args.host, args.port, not args.no_open,
+    serve(cli_library.data_of(args), args.host, args.port, not args.no_open,
           args.notes.expanduser().resolve() if args.notes else None, allow_hosts=args.allow_host)
     return EXIT_OK
 

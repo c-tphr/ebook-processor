@@ -12,14 +12,13 @@ import threading
 from http import HTTPStatus
 from typing import Any
 
-from .. import editing, notes, preferences, reading, srs, usage
+from .. import notes, preferences, reading, srs, usage
 from .. import forms as qforms
 from .. import highlight_questions as hq
 from .. import steer as steering
 from ..llm import BackendCancelled, UsageLimitError
 from ..outputs import load_report
 from ..run_editor import RunEditor
-from ..pipeline import PipelineError
 from ..runner import change_run, open_run
 from ..settings import Settings, SettingsError, from_options
 from ..steer import Steer
@@ -50,12 +49,7 @@ class Questions:
         with self.booked(job_id):
             job = self._editable(job_id)
             stale = job.get("exports_stale")
-            try:
-                result = change_run(self.folder(job_id), change, build)
-            except editing.EditError as exc:
-                raise ApiError(HTTPStatus.BAD_REQUEST, str(exc)) from exc
-            except PipelineError as exc:
-                raise ApiError(HTTPStatus.BAD_REQUEST, str(exc)) from exc
+            result = change_run(self.folder(job_id), change, build)
             if build:
                 report = load_report(self.folder(job_id), job["file"])
                 self._built(job, stale, report["counts"] if report is not None else None)
@@ -66,14 +60,8 @@ class Questions:
         model, which takes seconds or minutes. Nothing ``read`` changes is kept."""
         with self.booked(job_id):
             self._editable(job_id)
-            try:
-                book, state = open_run(self.folder(job_id))
-            except PipelineError as exc:
-                raise ApiError(HTTPStatus.BAD_REQUEST, str(exc)) from exc
-        try:
-            return read(book, state)
-        except editing.EditError as exc:
-            raise ApiError(HTTPStatus.BAD_REQUEST, str(exc)) from exc
+            book, state = open_run(self.folder(job_id))
+        return read(book, state)
 
     def _models(self, job_id: str, roles: list[str]) -> tuple[Settings, Any, Steer | None]:
         """The run's settings, a backend for a call the reader asked for, and what the reader wanted from the book."""
@@ -364,10 +352,7 @@ class Questions:
         self.book(job_id)
         with self.lock:
             store = notes.load(self.folder(job_id))
-            try:
-                change(store)
-            except hq.QuestionError as exc:
-                raise ApiError(HTTPStatus.BAD_REQUEST, str(exc)) from exc
+            change(store)
             write_json(self.folder(job_id) / notes.FILE, store, sync=True)
         return self.questions_state(job_id)
 

@@ -11,6 +11,7 @@ import time
 
 import pytest
 
+from ebook_processor import editing
 from ebook_processor.web import runs
 from ebook_processor.web import server as web
 from tests.paths import FIXTURE
@@ -76,7 +77,7 @@ def test_a_verdict_is_not_kept_for_a_question_changed_while_it_was_checked(lib):
     jobs.edit_question(jid, ids[0], {"answer": "Rewritten while the check ran."})
     gate["release"].set()
     check.join(20)
-    assert isinstance(got.get("error"), web.ApiError) and "changed while it was being checked" in str(got["error"])
+    assert isinstance(got.get("error"), editing.EditError) and "changed while it was being checked" in str(got["error"])
     shown = jobs.book_question(jid, ids[0])
     assert shown["answer"] == "Rewritten while the check ran." and not shown.get("verdict")
 

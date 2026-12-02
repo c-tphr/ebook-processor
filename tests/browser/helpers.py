@@ -3,14 +3,16 @@ steps several files take. The fixtures are in ``conftest.py``."""
 
 from __future__ import annotations
 
+import re
 import sys
 import threading
 import time
 import traceback
+import urllib.parse
 from pathlib import Path
 from typing import Any
 
-from playwright.sync_api import Page
+from playwright.sync_api import Page, Request
 
 from tests import webapp
 from tests.scripted import EMPTY_FORM, Script
@@ -18,6 +20,8 @@ from tests.webapp import WebApp, start_web_app
 
 READY = "() => { try { return !!view && !!book; } catch (e) { return false; } }"   # the reader has drawn its view
 ASKED = "() => cp ? cp.section.prompts[cp.index] : null"   # the question on show
+SAVE = re.compile(r"^/api/jobs/[^/]+/reading$")   # the reader's save of its state
+QUIET = 0.25   # seconds with no save of the reader on its way, after which no save is taken to be coming
 
 
 def two_questions(reply: dict[str, Any], prompt: str) -> dict[str, Any]:
@@ -82,10 +86,30 @@ def start_app(data: Path, **settings: Any) -> App:
 
 
 class Reader:
-    """The reader page, driven as a person would, with a look at its state for the assertions."""
+    """The reader page, driven as a person would, with a look at its state for the assertions. It follows the
+    reader's saves on their way, which ``saved`` waits for."""
 
     def __init__(self, page: Page, app: App):
         self.page, self.app = page, app
+        self.saving: set[Request] = set()      # the reader's saves with no answer yet
+        self.last_save = time.monotonic()      # when a save was last sent or answered
+        page.on("request", self._sent)
+        page.on("requestfinished", self._ended)
+        page.on("requestfailed", self._ended)
+
+    @staticmethod
+    def _save(request: Request) -> bool:
+        return request.method == "PUT" and bool(SAVE.match(urllib.parse.urlsplit(request.url).path))
+
+    def _sent(self, request: Request) -> None:
+        if self._save(request):
+            self.saving.add(request)
+            self.last_save = time.monotonic()
+
+    def _ended(self, request: Request) -> None:
+        if request in self.saving:
+            self.saving.discard(request)
+            self.last_save = time.monotonic()
 
     def open(self, at: str | None = "2:0", mode: str | None = None, query: str = "") -> "Reader":
         self.page.goto(f"{self.app.url}/read/{self.app.id}" + (f"?go={at}" if at else "") + query)
@@ -136,8 +160,11 @@ class Reader:
         self.page.evaluate("() => document.querySelector('.offer')?.remove()")
 
     def saved(self) -> dict[str, Any]:
-        """What the app has stored, once the page's pending save has gone out."""
+        """What the app has stored, once the page's pending save has gone out and no save of the reader has been on
+        its way for ``QUIET``: a save the page sends just after, which it must not, lands before the app is asked."""
         self.page.evaluate("() => save(true)")    # its promise ends with the app's answer
+        while self.saving or time.monotonic() - self.last_save < QUIET:
+            self.page.wait_for_timeout(20)
         return self.app.reading()
 
 

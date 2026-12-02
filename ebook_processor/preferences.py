@@ -14,7 +14,7 @@ A rule is one of:
     ("number", low, high)   a number from low to high (an int or a float)
     ("whole", low, high)    a whole number from low to high
     ("text", longest)       a text of at most so many characters
-    ("forms", )             the kinds of question, as ``settings.clean_forms`` reads them (open, choice, truefalse, cloze)
+    ("forms", )             a text that names kinds of question, as ``settings.clean_forms`` reads it ("open,cloze")
 """
 
 from __future__ import annotations
@@ -99,7 +99,7 @@ def problem(name: str, value: Any) -> str | None:
         return None if isinstance(value, str) and len(value) <= rule[1] else f"{what} is a text of at most {rule[1]:,} characters."
     if rule[0] == "forms":
         try:
-            clean_forms(value)
+            clean_forms(value if isinstance(value, str) else None)
         except SettingsError:
             return f"{what} names kinds of question among {', '.join(FORMS)}."
     return None

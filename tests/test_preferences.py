@@ -65,6 +65,18 @@ def test_the_readers_texts_are_kept_only_as_clean_text(tmp_path):
     assert "steer_style" not in jobs.ui_settings()
 
 
+def test_the_kinds_of_question_are_kept_as_the_text_the_pages_send(tmp_path):
+    """A list passed the check and was then left out without a word: the answer said nothing was wrong."""
+    jobs = web.Jobs(tmp_path / "data", backend_factory=lambda s: Script().backend())
+    assert jobs.ui_settings({"add_forms": "open, cloze"})["add_forms"] == "open, cloze"
+    try:
+        jobs.ui_settings({"add_quick_check_forms": ["open", "choice"]})
+    except web.ApiError as exc:
+        assert str(exc) == "The setting add_quick_check_forms names kinds of question among open, choice, truefalse, cloze."
+    else:
+        raise AssertionError("a list was answered as kept")
+
+
 def test_a_typed_about_me_is_used_also_when_the_interests_do_not_apply():
     from ebook_processor.web.runs import reader_texts
     ui = {"steer_about": "From the settings.", "steer_style": ""}

@@ -681,7 +681,7 @@ class Handler(BaseHTTPRequestHandler):
                                        "models": self.models})
             case ("GET", ["settings"]):
                 stored = jobs.ui_settings()
-                kept = jobs.kept_aside(jobs.data)  # the settings file, when it could not be used
+                kept = [k for k in jobs.kept_aside(jobs.data) if k["what"] == "settings"]
                 return self.send_json({**shown_settings(stored), **({"unreadable": kept} if kept else {})})
             case ("PUT", ["settings"]):
                 change = self.json_body()

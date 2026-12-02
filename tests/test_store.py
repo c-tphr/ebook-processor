@@ -170,6 +170,18 @@ def test_settings_that_cannot_be_read_are_copied_aside_and_said(make_web_app, ca
     assert copy.read_text(encoding="utf-8") == '{"theme": "da'                  # still there after the next save
 
 
+def test_a_copy_of_another_file_of_the_library_is_not_called_the_settings(make_web_app):
+    """The copy of a usage.json that could not be used was shown as the settings file that could not be read."""
+    from ebook_processor import usage
+
+    app = make_web_app(model=None)
+    app.data.mkdir(parents=True, exist_ok=True)
+    (app.data / "usage.json").write_text('{"version": 1, "days": {}}', encoding="utf-8")
+    usage.count(app.data, "draft", None, [])                                  # the next call outside a run
+    assert len(list(app.data.glob("usage.unreadable-*.json"))) == 1
+    assert "unreadable" not in app.call("GET", "/api/settings").data
+
+
 def test_a_copy_cut_off_in_the_middle_leaves_no_short_file(tmp_path, monkeypatch):
     """The copy of a book's source EPUB was made with shutil.copyfile, and only when it was not there: a stop in the
     middle left a short file for good, and every later edit was refused."""

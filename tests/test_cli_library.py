@@ -207,7 +207,7 @@ def test_a_count_of_one_is_written_in_the_singular():
 
 
 def test_the_saved_settings_are_named_only_where_one_of_them_is_used(tmp_path, capsys):
-    """The app keeps marks of its own in the settings file; a command names the file only for what it takes from it."""
+    """A command names the settings file only for what it takes from it: not for a name that is no setting."""
     data = tmp_path / "data"
     data.mkdir()
     (data / preferences.FILE).write_text(json.dumps({"private": 2}), encoding="utf-8")

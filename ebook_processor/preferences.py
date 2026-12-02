@@ -5,7 +5,6 @@ The settings window (``web/static/settings.js``) has the same names and defaults
 holds the two together. ``Library.ui_settings`` judges each changed name alone against the table and refuses a
 wrong value with a sentence. A wrong value that is already stored is ignored where it is read, and never stops
 another change. A name the table does not know is refused when it is sent, and left out when the file is read.
-The app also notes marks of its own in the file (``MARKS``), which are not settings and which no page sees.
 
 A rule is one of:
 
@@ -30,7 +29,6 @@ RUN_KEYS = ("density", "max_questions", "kind", "content", "rounds", "model", "c
             "epubcheck", "preview", "forms", "quick_checks", "quick_check_forms")
 LONG = ("steer_about", "steer_style")  # the two texts of the reader, which may be long (steer.clean)
 FORMS = ("open", "choice", "truefalse", "cloze")
-MARKS = ("private",)  # what the app notes in the file for itself (Library.private_once)
 
 # name: (default, rule). A default of None is no value: the tool's own default applies.
 TABLE: dict[str, tuple[Any, tuple[Any, ...]]] = {

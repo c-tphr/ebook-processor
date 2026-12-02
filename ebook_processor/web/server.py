@@ -62,13 +62,6 @@ RUN_SETTINGS = ("density", "max_questions", "kind", "content", "rounds", "model"
                 "epubcheck", "preview", "forms", "quick_checks", "quick_check_forms", "section_words", "part_words",
                 "title_suffix")
 ONLY_THE_COMMAND_LINE = ("section_words", "part_words", "title_suffix")
-MARKS = preferences.MARKS
-
-
-def shown_settings(stored: dict[str, Any]) -> dict[str, Any]:
-    """The stored settings as the pages get them: without the app's own marks, and without a value the table
-    refuses, so that a page never has to draw a value it has no control for."""
-    return {k: v for k, v in preferences.usable(stored).items() if k not in MARKS}
 
 
 PAGES = {"index.html": "text/html; charset=utf-8", "reader.html": "text/html; charset=utf-8",
@@ -147,7 +140,6 @@ class Jobs(Library, Runs, Study, Questions, NotesFolder):
                 self._store(job)
             self.jobs[job["id"]] = job
         remove_old_temporary(self.data)  # what writes cut off by a stop left behind
-        self.private_once()  # a library made before everything the tool writes was private
 
     # The day, as every part asks for it. It stays on this class: the tests give ``Jobs`` another day here.
     today = staticmethod(_dt.date.today)
@@ -680,12 +672,9 @@ class Handler(BaseHTTPRequestHandler):
             case ("GET", ["settings"]):
                 stored = jobs.ui_settings()
                 kept = [k for k in jobs.kept_aside(jobs.data) if k["what"] == "settings"]
-                return self.send_json({**shown_settings(stored), **({"unreadable": kept} if kept else {})})
+                return self.send_json({**preferences.usable(stored), **({"unreadable": kept} if kept else {})})
             case ("PUT", ["settings"]):
-                change = self.json_body()
-                if isinstance(change, dict):
-                    change = {k: v for k, v in change.items() if k not in MARKS}
-                return self.send_json(shown_settings(jobs.ui_settings(change)))
+                return self.send_json(preferences.usable(jobs.ui_settings(self.json_body())))
             case ("POST", ["shutdown"]):  # asked for by 'ebook-processor update', which holds the token
                 token = self.shutdown_token
                 if not token or self.headers.get("X-Shutdown-Token") != token:

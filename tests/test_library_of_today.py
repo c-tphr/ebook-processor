@@ -7,10 +7,7 @@ from __future__ import annotations
 
 import datetime as dt
 import json
-import os
 import shutil
-import stat
-import sys
 
 import pytest
 
@@ -125,14 +122,3 @@ def test_a_question_from_a_highlight_keeps_its_paragraphs_from_its_first_showing
     after = json.loads(path.read_text(encoding="utf-8"))
     kept = after["questions"][0].pop("passage")
     assert after == before and kept and [" ".join(r["t"] for r in p) for p in shown] == [e["text"] for e in kept]
-
-
-@pytest.mark.skipif(sys.platform == "win32", reason="a file on Windows keeps the rights of its folder")
-def test_every_file_of_the_library_is_made_the_owners_only_at_the_first_start(library, make_web_app):
-    books = library / "books"
-    for path in books.rglob("*"):
-        os.chmod(path, 0o755 if path.is_dir() else 0o644)
-    settings = json.loads((books / "reader-settings.json").read_text(encoding="utf-8"))
-    make_web_app(data=books, today=LATER, model=None)
-    assert {str(p) for p in books.rglob("*") if p.is_file() and stat.S_IMODE(p.stat().st_mode) != 0o600} == set()
-    assert json.loads((books / "reader-settings.json").read_text(encoding="utf-8")) == {**settings, "private": 2}

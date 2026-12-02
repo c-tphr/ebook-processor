@@ -40,7 +40,6 @@ def test_each_wrong_value_stored_by_hand_can_be_corrected_alone(tmp_path):
     assert jobs.ui_settings({"measure": "wide"})["measure"] == "wide"          # each is put right alone
     assert jobs.ui_settings({"add_density": "short"})["add_density"] == "short"
     stored = json.loads((data / preferences.FILE).read_text(encoding="utf-8"))
-    stored.pop("private", None)                                               # the app's own mark
     assert stored == {"measure": "wide", "add_density": "short", "size": 21, "theme": "dark"}   # a name that is no setting is left out
     try:
         jobs.ui_settings({"size": 99})
@@ -90,4 +89,3 @@ def test_a_name_that_is_no_setting_is_refused(make_web_app):
     for route, said in (("/api/settings", "There is no setting no_such."), ("/api/practice/settings", "There is no Practice setting no_such.")):
         refused = app.call("PUT", route, json={"no_such": "x"})
         assert refused.status == 400 and refused.data["error"] == said, route
-    assert "private" not in app.call("PUT", "/api/settings", json={"private": 2}).data   # the app's own mark is not a page's to set

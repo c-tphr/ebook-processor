@@ -27,7 +27,7 @@ from ..errors import UserError
 from ..prep.epub import EpubError, load_book_bytes
 from ..runner import forget_run, review_data, trial_dir, work_dir
 from ..settings import Settings, SettingsError
-from ..store import UNREADABLE, copy_file, keep_aside, now, private, private_tree, write_bytes, write_json
+from ..store import UNREADABLE, copy_file, keep_aside, now, private_tree, write_bytes, write_json
 from . import library_entry
 from .common import JOB_ID_RE, LONG_SETTINGS, ApiError, safe_name, _slug, estimate
 
@@ -35,7 +35,7 @@ from .common import JOB_ID_RE, LONG_SETTINGS, ApiError, safe_name, _slug, estima
 # (``self.lock``) second and for moments only, never across a call to a model or while a book's files are built. The
 # whole rule is in ``Jobs.__init__`` (server.py).
 
-KNOWN_SETTINGS = (*preferences.TABLE, *LONG_SETTINGS, *preferences.MARKS)  # every name reader-settings.json may hold
+KNOWN_SETTINGS = (*preferences.TABLE, *LONG_SETTINGS)  # every name reader-settings.json may hold
 
 
 def _refuse_links(path: Path) -> None:
@@ -516,24 +516,6 @@ class Library:
         return full
 
     # ---- what the settings window keeps
-
-    def private_once(self) -> None:
-        """What the tool writes is readable by the owner's account only. Files written before that rule are made
-        so once, and the settings file then holds the mark ``private``: 1 after every file of the library was
-        changed, 2 after the notes were. Nothing on Windows, where a file keeps the rights of its folder.
-
-        In the notes folder only the notes themselves (``*.md``) are changed, to what the app gives a note at its
-        next save. The folder may be a vault that other programs also keep files in, and their files and the
-        folders are left as they are."""
-        done = self.ui_settings().get("private")
-        if os.name == "nt" or done == 2:
-            return
-        if done != 1:
-            private_tree(self.data, but=self.notes_folder())  # should the notes folder be inside the library
-        for note in self.notes_folder().rglob("*.md"):
-            if not note.is_symlink():
-                private(note)
-        self.ui_settings({"private": 2})  # written through a temporary file: the settings file is private too
 
     def ui_settings(self, change: Any = None) -> dict[str, Any]:
         """The stored settings, after merging ``change`` into them. A value of ``None`` removes its key."""

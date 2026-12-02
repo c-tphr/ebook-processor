@@ -27,7 +27,7 @@ from tests.helpers import SHORT, run
 from tests.paths import FIXTURE
 from tests.prep.bookmaker import make_epub, xhtml
 from tests.prep.prepkit import ok_epubcheck
-from tests.scripted import Script, ScriptedBackend
+from tests.scripted import Script, ScriptedBackend, text_groups
 
 def state_of(tmp_path: Path) -> dict:
     return helpers.state_of(tmp_path / "out")
@@ -222,6 +222,8 @@ def test_a_long_document_is_drafted_in_parts_that_continue_each_other(tmp_path):
     drafts = [c["prompt"] for c in backend.calls if c["role"] == "draft"]
     assert len(drafts) > 1 and "so you may stop" in drafts[0] and "are already divided" in drafts[1]
     assert "Every paragraph listed must be in exactly one range." in drafts[-1]
+    shown = [[ref for _, _, blocks in text_groups(prompt) for ref, _, _ in blocks] for prompt in drafts[:2]]
+    assert shown[1][0] in shown[0]          # the drafter stopped early: the next part starts where it stopped
     book = load_book(epub)
     state = state_of(tmp_path)
     index = pipeline.BookIndex(book)

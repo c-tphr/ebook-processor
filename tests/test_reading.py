@@ -123,6 +123,15 @@ def test_saved_state_keeps_what_is_well_formed_and_never_replaces_a_first_grade(
     assert reading.summary(reading.new_state("ab" * 32)) is None and reading.results(merged) == {"c0001-p1": "missed"}
 
 
+def test_an_answer_sent_with_a_member_of_no_meaning_is_kept_without_it(app):
+    jid = app("POST", "/api/books/import?name=fixture.prepared.epub", PREPARED.read_bytes())[1]["id"]
+    state = app("GET", f"/api/jobs/{jid}/reading")[1]
+    answer = {"id": "c0001-p1", "at": "2026-12-01T10:00:00", "grade": "correct", "text": "The supply boat."}
+    state["x_attempts"] = [{**answer, "where": "read"}]
+    assert app("PUT", f"/api/jobs/{jid}/reading", json_body=state)[0] == 200
+    assert app("GET", f"/api/jobs/{jid}/reading")[1]["x_attempts"] == [answer]
+
+
 def test_results_tag_the_cards_and_choose_which_are_exported(tmp_path):
     run(tmp_path)
     out = tmp_path / "out"

@@ -3,11 +3,13 @@
 from __future__ import annotations
 
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
 from ebook_processor import notes
-from tests.paths import PREPARED
+from ebook_processor.prep.epub import load_book
+from tests.paths import BOOKS, PREPARED
 
 
 def empty() -> dict:
@@ -29,6 +31,16 @@ def test_a_highlight_is_a_run_of_words_and_touching_ones_become_one(book):
     for bad in ((2, 5, 5), (2, -1, 4), (2, 0, 10**6), (99, 0, 3), ("2", 0, 3), (2, 0, 2500)):
         with pytest.raises(notes.NotesError):
             notes.add_highlight(store, book, *bad)
+
+
+def test_a_highlight_of_more_than_2000_words_is_refused_and_one_of_2000_is_taken():
+    """The made-up book's chapters are shorter than that; the third chapter of the Paine essays is not. A highlight
+    reads only the engine's book of a reading book, so that book is given alone."""
+    paine = SimpleNamespace(book=load_book(BOOKS / "paine-essays.epub"))
+    with pytest.raises(notes.NotesError, match="2,000 words at most"):
+        notes.add_highlight(empty(), paine, 3, 100, 2101)
+    taken = notes.add_highlight(empty(), paine, 3, 100, 2100)
+    assert (taken["start"], taken["end"]) == (100, 2100) and len(taken["text"].split()) == 2000
 
 
 def test_notes_have_one_place_each(book):

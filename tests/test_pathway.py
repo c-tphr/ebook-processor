@@ -23,7 +23,7 @@ from ebook_processor.settings import Settings, from_options
 from tests import messenger
 from tests.helpers import run, state_of
 from tests.paths import FIXTURE
-from tests.scripted import EMPTY_FORM, EMPTY_PATHWAY, Script
+from tests.scripted import EMPTY_FORM, EMPTY_PATHWAY, Script, ScriptedBackend
 
 ATTENTION = from_options(density="short", quick_checks="attention")
 LINKED = from_options(density="short", quick_checks="linked")
@@ -453,6 +453,36 @@ def test_a_check_with_a_problem_of_its_own_is_no_help_for_the_question_it_suppor
     assert any(k is None and "Help me recall" in m for _, k, m in flaws)
     reply = section(sd, {"reasoning": "explain"}, checks=[a_check(refs[1])])
     assert check_part(reply, [(sd, sd.blocks)], False, LINKED)[2] == []
+
+
+def test_a_revised_practice_question_takes_the_pathway_members_of_its_revision(tmp_path):
+    """Its recall prompt is what "Help me recall" shows, and its reasoning puts it first at its checkpoint."""
+    script = Script(fail={"c0001-p1": 1})
+
+    def with_cue(role, system, prompt, schema):
+        reply = script.reply(role, system, prompt, schema)
+        for r in reply.get("revisions", []) if role == "revise" else []:
+            r.update(reasoning="explain", cue_prompt="What does the keeper do at dusk?", cue_answer="He lights the lamp.")
+        return reply
+    run_book(FIXTURE, tmp_path / "out", ATTENTION, backend=ScriptedBackend(with_cue))
+    q = next(q for q in state_of(tmp_path / "out")["questions"] if q["id"] == "c0001-p1")
+    assert q["status"] == "passed" and len(q["history"]) == 1 and "(try 1)" in q["prompt"]
+    assert q["reasoning"] == "explain" and q["cue"] == {"prompt": "What does the keeper do at dusk?", "answer": "He lights the lamp."}
+
+
+def test_with_links_a_quick_check_whose_practice_question_was_left_out_is_left_out_too(tmp_path):
+    """The drafter never corrects the first section's practice question, so it is left out; its quick check, which
+    builds toward it alone, would build toward nothing."""
+    def unanswered(reply: dict, prompt: str) -> dict:
+        first = next(r for r in reply["ranges"] if r.get("checks"))
+        first["prompts"][0]["answer"] = ""
+        return reply
+    run(tmp_path, Script(draft_hook=unanswered), LINKED)
+    state = state_of(tmp_path / "out")
+    left = state["dropped"][0]
+    assert len(state["dropped"]) == 1 and left["answer"] == ""
+    assert not [c for c in state["quick_checks"] if c["section"] == left["section"]]
+    assert state["quick_checks"] and all(c["supports"] for c in state["quick_checks"])
 
 
 def test_a_promoted_question_that_was_taken_out_does_not_stand_in_the_way(tmp_path):

@@ -27,7 +27,7 @@ import threading
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Callable
+from typing import Any, Callable, Collection
 
 from . import __version__, prompts
 from . import forms as qforms
@@ -132,35 +132,27 @@ class Unit:
         return self.docs[0].prefix if len(self.docs) == 1 else f"{self.docs[0].prefix}-{self.docs[-1].prefix}"
 
 
-def plan_units(book: Book, settings: Settings, only: set[int] | None = None,
-               skip: set[str] | None = None) -> list[Unit]:
+def plan_units(book: Book, settings: Settings, only: set[int] | None = None, skip: Collection[str] = ()) -> list[Unit]:
     """The drafting work. ``only`` keeps it to the documents with these spine indexes (a trial of one chapter);
     ``skip`` leaves out documents, by prefix, whose ranges are already there (carried over from a trial)."""
     units: list[Unit] = []
     batch: list[SpineDoc] = []
     total = 0
     for sd in book.spine:
-        if not sd.is_xhtml or not sd.blocks or (only is not None and sd.index not in only):
+        words = words_of(sd.blocks) if sd.is_xhtml and (only is None or sd.index in only) else 0
+        if not words:  # pictures only: nothing to ask about, and no section can hold it alone
             continue
-        if not words_of(sd.blocks):  # pictures only: nothing to ask about, and no section can hold it alone
-            continue
-        if skip and sd.prefix in skip:
-            if batch:  # the documents on either side are not drafted as neighbours
-                units.append(Unit(batch, False))
-                batch, total = [], 0
-            continue
-        words = words_of(sd.blocks)
-        if words > settings.part_words * 1.4:
-            if batch:
-                units.append(Unit(batch, False))
-                batch, total = [], 0
-            units.append(Unit([sd], True))
-            continue
-        if batch and total + words > settings.part_words:
-            units.append(Unit(batch, False))
+        carried, long = sd.prefix in skip, words > settings.part_words * 1.4
+        if batch and (carried or long or total + words > settings.part_words):
+            units.append(Unit(batch, False))  # the documents on either side of a carried one are not neighbours
             batch, total = [], 0
-        batch.append(sd)
-        total += words
+        if carried:
+            continue
+        if long:
+            units.append(Unit([sd], True))
+        else:
+            batch.append(sd)
+            total += words
     if batch:
         units.append(Unit(batch, False))
     return units

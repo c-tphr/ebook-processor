@@ -153,3 +153,19 @@ def test_a_tab_of_the_settings_window_chosen_with_the_keyboard_keeps_the_keyboar
         page.keyboard.press(key)
         expect(page.locator(f"#stg-tab-{tab}")).to_have_attribute("aria-selected", "true")
         expect(page.locator(f"#stg-tab-{tab}")).to_be_focused()
+
+
+def test_a_default_set_on_the_command_line_is_what_the_add_form_shows_and_sends(page: Page, book: App):
+    """'ebook-processor defaults jobs=8 rounds=5' keeps values in the ranges the tool takes; the lists hold them all, in order."""
+    book.call("PUT", "/settings", json_body={"add_jobs": 8, "add_rounds": 5})
+    page.goto(book.url + "/#/add")
+    page.locator("#app form details.adv summary").click()
+    jobs = page.locator("#app form label.st-field").filter(has=page.get_by_text("Calls at the same time", exact=True)).locator("select")
+    expect(jobs.locator("option")).to_have_text([str(n) for n in range(1, 9)])
+    expect(jobs.locator("option:checked")).to_have_text("8")
+    rounds = page.locator("#app form label.st-field").filter(has=page.get_by_text("Independent check", exact=True)).locator("select")
+    expect(rounds.locator("option")).to_have_text(["Up to 5 checks", "Up to 4 checks", "Check, revise, check again (up to 3 checks)",
+                                                   "Up to 2 checks", "One check, no revision", "No check (fastest)"])
+    expect(rounds.locator("option:checked")).to_have_text("Up to 5 checks")
+    sent = page.evaluate("async () => AppSettings.processing(await AppSettings.info(), AppSettings.runDefaults()).read()")
+    assert (sent["jobs"], sent["rounds"]) == (8, 5)

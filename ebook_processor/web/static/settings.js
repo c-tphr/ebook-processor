@@ -177,7 +177,8 @@ function processing(inf, initial, onchange) {
     kind: select("kind", [["auto", "Decide section by section"], ["expository", "Exposition (essays, science, history)"],
       ["narrative", "Narrative (novels, stories, memoir)"], ["technical", "Technical (textbooks, manuals)"]], v.kind),
     content: select("content", [["text", "Read tables, code and formulas"], ["figures", "Also look at the pictures (slower)"], ["prose", "Prose only"]], v.content),
-    rounds: select("rounds", [[3, "Check, revise, check again (up to 3 checks)"], [2, "Up to 2 checks"], [1, "One check, no revision"], [0, "No check (fastest)"]], v.rounds),
+    rounds: select("rounds", [[5, "Up to 5 checks"], [4, "Up to 4 checks"], [3, "Check, revise, check again (up to 3 checks)"], [2, "Up to 2 checks"],
+      [1, "One check, no revision"], [0, "No check (fastest)"]], v.rounds),
     model: models.length
       ? modelSelect("model", [], [["", claudeDefault]], v.model)
       : text("model", "Claude Code's default", v.model),
@@ -185,7 +186,7 @@ function processing(inf, initial, onchange) {
       ? modelSelect("checker_model", [["", "Same as the model above"]], [["claude", claudeDefault]], v.checker_model)
       : text("checker_model", "Same as above", v.checker_model),
     effort: select("effort", [["", "Each tool's default"], ...Object.entries(EFFORT)], v.effort),
-    jobs: select("jobs", [[1, "1"], [2, "2"], [3, "3"], [4, "4"], [6, "6"]], v.jobs),
+    jobs: select("jobs", [1, 2, 3, 4, 5, 6, 7, 8].map((n) => [n, String(n)]), v.jobs),
     epubcheck: select("epubcheck", [["", "Skip"], ["1", "Run on both books (needs Java)"]], v.epubcheck ? "1" : ""),
     preview: select("preview", [["", "None"], ["1", "A page of questions before each section"]], v.preview ? "1" : ""),
   };

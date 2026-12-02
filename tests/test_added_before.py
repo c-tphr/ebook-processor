@@ -10,7 +10,6 @@ import shutil
 import threading
 import time
 
-from ebook_processor import conversions
 from ebook_processor.pipeline import load_state
 from ebook_processor.web import library as library_module
 from ebook_processor.web import server as web
@@ -68,7 +67,7 @@ def test_older_entries_get_their_fingerprint_once_from_their_runs_state(tmp_path
         want = state["source"]["sha256"] if state else hashlib.sha256(jobs.prepared(job_id).read_bytes()).hexdigest()
         assert stored["sha256"] == job["sha256"] == want
         assert {k: v for k, v in stored.items() if k not in ("sha256", "updated")} == \
-            {k: v for k, v in conversions.renamed(before[job_id])[0].items() if k != "updated"}   # nothing else changes (but the names of the quick checks)
+            {k: v for k, v in before[job_id].items() if k != "updated"}   # nothing else changes
     filled = {p: p.read_bytes() for p in books.glob("*/job.json")}
     again = web.Jobs(books, backend_factory=lambda s: Script().backend())   # a second start has nothing to do
     again.fingerprint_once()

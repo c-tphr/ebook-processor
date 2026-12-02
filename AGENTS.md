@@ -21,7 +21,7 @@ Two words from [GLOSSARY.md](GLOSSARY.md): a **quick check** is a brief question
 - **Every edit of `ebook_processor/prep/` adds its line to `ebook_processor/prep/__init__.py`.** That file lists where the engine differs from its port, so that the two can be compared.
 - **`editor.js` is never edited by hand.** Change `editor/src/`, build it, and commit both: CI fails when the committed file is not the build.
 - **Python 3.10 is the oldest version supported.** CI runs the suite on 3.10.
-- **A change of a stored shape writes a one-time conversion** (`ebook_processor/conversions.py`) and keeps `tests/test_library_of_today.py` passing. A user's library must never become unreadable, and no place, answer, grade, card, highlight or note may be lost.
+- **A change of a stored shape writes a one-time conversion** and keeps `tests/test_library_of_today.py` passing. A user's library must never become unreadable, and no place, answer, grade, card, highlight or note may be lost.
 - **The lock rule.** A book's lock first, the library's lock second, and no lock held across a call to a model (`tests/test_locks.py`). Otherwise the app can hang or lose a write.
 
 ## How to check your work

@@ -18,7 +18,7 @@ from http import HTTPStatus
 from pathlib import Path
 from typing import Any
 
-from .. import conversions, notes, preferences, reading, running, sources, srs
+from .. import notes, preferences, reading, running, sources, srs
 from .. import highlight_questions as hq
 from .. import steer as steering
 from ..outputs import load_report, stem_of
@@ -201,12 +201,6 @@ class Library:
             return None
         if not (JOB_ID_RE.match(job["id"]) and job["id"] == path.parent.name):
             return None
-        if conversions.is_old(job):  # a book put back from before the rename, after the library was converted
-            try:
-                conversions.book(path.parent)
-            except OSError:
-                pass  # its files are converted at the next read; the entry is used with its new names now
-            job = conversions.renamed(job)[0]
         return job
 
     def _look_elsewhere(self) -> None:

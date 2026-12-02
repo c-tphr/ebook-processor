@@ -91,7 +91,6 @@ Every module of `ebook_processor/`, by part. `tests/test_docs.py` fails when a m
 | Module | What it holds |
 | --- | --- |
 | `ebook_processor/store.py` | Writes through a temporary file, files readable by the owner's account only, the loading of a stored JSON file, the copy aside of a file that cannot be used |
-| `ebook_processor/conversions.py` | One-time conversions of stored files when a stored shape changes, and the library's `conversions.json` |
 | `ebook_processor/preferences.py` | The saved settings of the pages: every name of `reader-settings.json`, its default and the values it may take |
 
 ### Other sources than EPUB
@@ -207,7 +206,7 @@ An error meant for the user is a `UserError`: a command prints its message and e
 
 ## Stored shapes
 
-Every file the tool keeps, its shape and the one-time conversions are in [STORED-FILES.md](STORED-FILES.md). A change of a stored shape writes a one-time conversion (`conversions.py`) and keeps `tests/test_library_of_today.py` passing, which opens the library kept as test data (`tests/data/library`).
+Every file the tool keeps and its shape are in [STORED-FILES.md](STORED-FILES.md). A change of a stored shape writes a one-time conversion and keeps `tests/test_library_of_today.py` passing, which opens the library kept as test data (`tests/data/library`).
 
 The forms a question can take, and how a firmware may show them, are in [question-forms.md](question-forms.md). The words of the product are in [GLOSSARY.md](../GLOSSARY.md).
 

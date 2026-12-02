@@ -516,7 +516,6 @@ def test_the_schema_describes_every_member_the_questions_file_writes(tmp_path):
 
     from jsonschema import Draft202012Validator
 
-    from ebook_processor import conversions
     from tests.paths import LIBRARY
 
     schema = json.loads((Path(pipeline.__file__).parent / "schema" / "questions.schema.json").read_text(encoding="utf-8"))
@@ -530,7 +529,6 @@ def test_the_schema_describes_every_member_the_questions_file_writes(tmp_path):
     # questions from highlights, and the reader's answers
     almanac = tmp_path / "almanac"
     shutil.copytree(next(p for p in (LIBRARY / "books").iterdir() if (p / "notes.json").is_file() and (p / "work").is_dir()), almanac)
-    conversions.book(almanac)            # as the library's start does: the kept runs have the names of an older version
     rebuild(almanac)
     docs = [json.loads(path.read_text(encoding="utf-8")) for path in (*(tmp_path / "a" / "out").glob("*.questions.json"),
                                                                       *almanac.glob("*.questions.json"))]

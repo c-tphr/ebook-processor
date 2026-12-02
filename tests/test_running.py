@@ -391,12 +391,12 @@ def test_a_command_that_gives_way_after_its_reading_writes_nothing_after(tmp_pat
 
 
 def test_a_command_takes_the_mark_before_it_builds_the_library(tmp_path, monkeypatch):
-    """A command takes the mark before it builds the library with the passes of a start (the conversions, the trim
-    of answers, the rights of the files), so two commands started in the same instant do not run them at once in one
-    folder. A command that does not get the mark builds nothing."""
-    from ebook_processor import conversions
+    """A command takes the mark before it builds the library with the passes of a start (the entries read, the old
+    temporary files removed), so two commands started in the same instant do not run them at once in one folder. A
+    command that does not get the mark builds nothing."""
+    from ebook_processor.web import server
     seen: list[str] = []
-    real_take, real_passes = running.take_lock, conversions.run_all
+    real_take, real_passes = running.take_lock, server.remove_old_temporary
 
     def take(data: Path, port: int) -> bool:
         if "lost" not in seen:                                  # another command left its mark in the same moment
@@ -405,7 +405,7 @@ def test_a_command_takes_the_mark_before_it_builds_the_library(tmp_path, monkeyp
         seen.append("took")
         return real_take(data, port)
     monkeypatch.setattr(running, "take_lock", take)
-    monkeypatch.setattr(conversions, "run_all", lambda data: (seen.append("passes"), real_passes(data))[1])
+    monkeypatch.setattr(server, "remove_old_temporary", lambda data: (seen.append("passes"), real_passes(data))[1])
     with client.open_library(tmp_path / "data", own=True) as library:
         assert library.how == "own" and library.call("GET", "/jobs")["jobs"] == []
     assert seen == ["lost", "took", "passes"]

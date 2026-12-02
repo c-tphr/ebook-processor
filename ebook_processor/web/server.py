@@ -33,7 +33,7 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import parse_qs, quote, unquote, urlparse
 
-from .. import __version__, conversions, notes, preferences, reading, runner, running
+from .. import __version__, notes, preferences, reading, runner, running
 from .. import steer as steering
 from ..llm import BackendError, ClaudeCodeBackend, CodexBackend, available_models
 from ..outputs import BUILDING, stem_of
@@ -92,7 +92,6 @@ class Jobs(Library, Runs, Study, Questions, NotesFolder):
     def __init__(self, data: Path, backend_factory: Any = None):
         self.data = data
         self.data.mkdir(parents=True, exist_ok=True, mode=0o700)
-        conversions.run_all(self.data)  # the stored shapes of older versions, converted once, before anything is read
         self.notes_default = Path(os.path.abspath(self.data)).parent / NOTES_FOLDER
         self._vault: Vault | None = None
         self.filed: dict[str, tuple[int, int]] = {}  # book id -> what its file in the notes folder was made from

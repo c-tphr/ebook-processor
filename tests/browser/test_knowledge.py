@@ -1123,3 +1123,21 @@ def test_a_property_field_being_typed_in_outlives_the_save_of_the_text(page: Pag
         page.get_by_role("button", name="Remove authorship").click()
     saved(page)
     assert "authorship" not in (vault / "Props.md").read_text(encoding="utf-8")
+
+
+def test_words_left_in_the_quick_note_box_go_along_to_the_reader_until_they_are_saved(page: Page, book: App, vault: Path):
+    page.goto(book.url + "/#/notes")
+    page.locator(".nz-cols").wait_for()
+    page.keyboard.press("Control+.")
+    box = page.get_by_role("textbox", name="Quick note")
+    box.fill("a thought before reading on")
+    page.keyboard.press("Escape")
+    expect(page.locator(".nt-capture")).to_have_count(0)             # gone from the page once its close event is handled
+    Reader(page, book).open("2:0")
+    page.keyboard.press("Control+.")
+    expect(box).to_have_value("a thought before reading on")
+    box.press("ControlOrMeta+Enter")
+    expect(page.locator(".notice")).to_contain_text("Quick note saved")
+    Reader(page, book).open("2:0")
+    page.keyboard.press("Control+.")
+    expect(box).to_have_value("")

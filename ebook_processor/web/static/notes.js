@@ -226,12 +226,12 @@ async function neighbourhood(id, open) {
   box.showModal();
 }
 
-let captureBox = null, captureDraft = "";
+let captureBox = null;
 function capture(where) {
   if (captureBox && captureBox.open) return captureBox.querySelector("textarea").focus();
   const place = typeof where === "function" ? where() : where;
   const area = el("textarea", { "aria-label": "Quick note", placeholder: "A thought, before it goes." });
-  area.value = captureDraft;
+  try { area.value = sessionStorage.getItem("ep-quick-note") || ""; } catch (e) { /* no storage */ }
   const error = el("p", { class: "nt-err", hidden: true });
   const button = el("button", { type: "button", class: "primary", onclick: () => save() }, "Save to the inbox", el("kbd", {}, "ctrl ↵"));
   const box = captureBox = el("dialog", { class: "nt-capture", "aria-label": "Quick note" },
@@ -253,7 +253,10 @@ function capture(where) {
   }
   area.addEventListener("keydown", (e) => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); e.stopPropagation(); save(); } });
   box.addEventListener("click", (e) => { if (e.target === box) box.close(); });
-  box.addEventListener("close", () => { captureDraft = area.value; box.remove(); captureBox = null; });   // what was typed is kept for the next time
+  box.addEventListener("close", () => {    // what was typed is kept for the next time, also on another page of this tab
+    try { sessionStorage.setItem("ep-quick-note", area.value); } catch (e) { /* no storage: not kept */ }
+    box.remove(); captureBox = null;
+  });
   document.body.append(box);
   box.showModal();
   area.focus(); area.setSelectionRange(area.value.length, area.value.length);

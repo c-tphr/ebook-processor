@@ -8,27 +8,29 @@
 
      QForms.form(q)                  "open", "choice", "truefalse" or "cloze"
      QForms.label(q)                 "Multiple choice", ... ; "" for an open question
-     QForms.key(q)                   the right answer in words
      QForms.plain(q)                 { question, answer } as plain text a reader could grade themselves against
      QForms.heading(q, filled)       the question as nodes for a heading; `filled` writes the missing words in
      QForms.matches(typed, accept)   whether typed words count as one of the accepted answers
-     QForms.ask(q, onAnswer)         the place to answer: { el, key(event), focus() };
+     QForms.ask(q, onAnswer, order)  the place to answer: { el, key(event), focus(), order };
                                      onAnswer({ correct, text }) is called once, with what was given
      QForms.verdict(q, given)        what is shown after an answer: right or wrong, the right answer, the explanation
      QForms.choices(q)               the choices as a list with the right one marked, for pages that only show
-     QForms.edit(q)                  fields to change a question of any form: { el, read() }; read() gives
-                                     { question, answer } and, for a question that is not open, `form` with its members
-     QForms.compose()                the same fields for a new question, with a choice of its kind: { el, read() }
+     QForms.reference(q), QForms.several(q)   what stands beside an open question's recall once it is revealed
      QForms.ownForm(options)         the form for a question the reader writes (question null) or rewords, with Save
                                      and Cancel and a line for a refusal: { el, fields, focus() }. onSave(read) returns
-                                     a promise of null (kept) or of the app's sentence (refused: the form stays as it is)
+                                     a promise of null (kept) or of the app's sentence (refused: the form stays as it is);
+                                     read() gives { question, answer } and, for a question that is not open, `form`
      QForms.wish(options)            the field for what should be different in another question, with Write it and
                                      Cancel, Enter and Escape: { el, field, focus() }; onSend(text) as onSave
+     QForms.confirmRemoveHighlight(note, kept)   asks before a highlight goes: "keep", "remove" or null
      QForms.openEditor({ job, id, onChange })      a window to change one of a book's own questions: its wording,
                                      its answer key and its passage, with the model's rewrite to a wish, a check on
                                      request, the original put back, and the card started over
      QForms.openAdder({ job, section, onChange })  a window to write a question of your own for a section
-                                     onChange({ id, edited | added | deleted | restarted }) is called after each change
+     QForms.openPromoter({ job, id, onChange })    a window to keep a quick check for Practice
+                                     onChange({ id, edited | added | deleted | restarted | promoted }) is called after
+                                     each change
+     QForms.isOpen                   whether one of the three windows is open: it then has the keys
 */
 (function () {
 "use strict";
@@ -533,6 +535,6 @@ document.head.append(el("style", {}, `
 @media (max-width: 560px) { .qf-verdict p { grid-template-columns: minmax(0, 1fr); gap: 0; } }
 `));
 
-window.QForms = { form, label, key, plain, heading, matches, ask, verdict, choices, edit, compose, ownForm, wish, confirmRemoveHighlight, openEditor, openAdder, openPromoter, reference, several, GAP,
+window.QForms = { form, label, plain, heading, matches, ask, verdict, choices, ownForm, wish, confirmRemoveHighlight, openEditor, openAdder, openPromoter, reference, several,
   get isOpen() { return !!open; } };
 })();

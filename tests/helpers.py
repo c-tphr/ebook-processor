@@ -2,10 +2,13 @@
 
 from __future__ import annotations
 
+import errno
+import ipaddress
 import json
 import os
 import shlex
 import shutil
+import socket
 import subprocess
 import sys
 import threading
@@ -21,7 +24,8 @@ from tests.scripted import Script, ScriptedBackend
 SHORT = from_options(density="short")
 
 # --------------------------------------------------------------------------
-# The guards: no test, and no process a test starts, asks a real model, downloads, or uses the real library
+# The guards: no test, and no process a test starts, asks a real model, reaches the web, downloads, or uses the
+# real library
 
 MAY_DOWNLOAD = "EBOOK_PROCESSOR_TESTS_MAY_DOWNLOAD"  # set on GitHub: the tests may fetch EPUBCheck there, once
 
@@ -68,16 +72,50 @@ def guarded(real: type, tools: set[str]) -> type:
     return Guarded
 
 
+WEB = "the tests do not reach the web"
+
+
+def address_of(host: str) -> ipaddress.IPv4Address | ipaddress.IPv6Address | None:
+    """The address a host is written as; None for a name."""
+    try:
+        return ipaddress.ip_address(host.split("%")[0])
+    except ValueError:
+        return None
+
+
+def here(host: str) -> bool:
+    """Whether a host is this computer: ``localhost``, or an address of this computer itself."""
+    address = address_of(host)
+    return host.lower() == "localhost" if address is None else address.is_loopback or address.is_unspecified
+
+
 def install_guard(setattr: Callable[[Any, str, Any], None] = setattr, data: Path | None = None) -> None:
     """Put the guards in place in this process: the tests' (``tests/conftest.py``, for the whole session) or a
     process a test started (``COMMAND``, ``prep_command``).
 
-    Starting Claude Code or Codex fails at once. EPUBCheck is downloaded only where ``MAY_DOWNLOAD`` says so.
-    ``data`` is the library a command uses when none is named."""
+    Starting Claude Code or Codex fails at once. A name other than ``localhost`` is not looked up, and a
+    connection is made only to this computer: the rest fails as on a computer with no network, whatever part of
+    the tool asks. EPUBCheck is downloaded only where ``MAY_DOWNLOAD`` says so. ``data`` is the library a command
+    uses when none is named."""
     from ebook_processor import client
     from ebook_processor.prep import epubcheck
 
     setattr(subprocess, "Popen", guarded(subprocess.Popen, real_tools()))
+    look_up, connect = socket.getaddrinfo, socket.socket.connect
+
+    def looked_up(host: Any, *more: Any, **how: Any) -> Any:
+        name = os.fsdecode(host) if isinstance(host, (str, bytes)) else "localhost"   # None: a server's own address
+        if address_of(name) is None and not here(name):   # an address is not looked up: it stays on this computer
+            raise socket.gaierror(socket.EAI_NONAME, f"{WEB}: {name}")
+        return look_up(host, *more, **how)
+
+    def connected(sock: socket.socket, address: Any) -> None:
+        if isinstance(address, tuple) and not here(str(address[0])):  # not a tuple: the path of a local socket
+            raise OSError(errno.ENETUNREACH, f"{WEB}: {address[0]}")
+        connect(sock, address)
+
+    setattr(socket, "getaddrinfo", looked_up)
+    setattr(socket.socket, "connect", connected)
     from ebook_processor import awake
     setattr(awake, "STARTER", lambda: None)  # no test keeps the machine it runs on awake (tests/test_awake.py)
     if os.environ.get(MAY_DOWNLOAD) != "1":

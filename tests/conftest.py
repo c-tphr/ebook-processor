@@ -14,7 +14,6 @@ import threading
 collect_ignore = [] if importlib.util.find_spec("playwright") and importlib.util.find_spec("pytest_playwright") else ["browser"]
 
 
-import urllib.parse  # noqa: E402
 from pathlib import Path  # noqa: E402
 from typing import Any  # noqa: E402
 
@@ -47,22 +46,16 @@ def guards(tmp_path_factory):
     whoever runs the tests: starting either program fails the test, by any path, link or shell string
     (``tests/helpers.py``: ``install_guard``; the processes a test starts put the same guard in place). A test that
     needs such a program starts a stand-in of its own, by its path (``tests/programs.py``). Every backend the tool
-    makes is the stand-in for the model (``runner.BACKEND_FACTORY``). A page or a picture is fetched only from
-    this computer, where a test starts a server."""
+    makes is the stand-in for the model (``runner.BACKEND_FACTORY``). A connection is made only to this computer,
+    where a test starts a server. No proxy is used: a proxy on this computer would carry a request on to the web.
+    git takes only repositories in folders."""
     from ebook_processor import runner
-    from ebook_processor.sources import fetch
 
     with pytest.MonkeyPatch.context() as patch:
         install_guard(patch.setattr)
-        real = fetch.check
-
-        def check(url: str, public_only: bool) -> None:
-            parts = urllib.parse.urlsplit(url)
-            if parts.scheme.lower() in ("http", "https") and parts.hostname not in ("127.0.0.1", "localhost"):
-                raise fetch.FetchError("the tests do not reach the web", reason="unreachable")
-            real(url, public_only)
-
-        patch.setattr(fetch, "check", check)
+        patch.setenv("no_proxy", "*")
+        patch.setenv("NO_PROXY", "*")
+        patch.setenv("GIT_ALLOW_PROTOCOL", "file")
         patch.setattr(runner, "BACKEND_FACTORY", lambda settings: Script().backend())
         _new_home(patch, tmp_path_factory)
         yield

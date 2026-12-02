@@ -1,9 +1,10 @@
-"""The guards of the tests themselves: no test, and no process a test starts, asks a real model, downloads, or
-uses the library of the person who runs the tests."""
+"""The guards of the tests themselves: no test, and no process a test starts, asks a real model, reaches the web,
+downloads, or uses the library of the person who runs the tests."""
 
 from __future__ import annotations
 
 import os
+import socket
 import subprocess
 import sys
 
@@ -70,6 +71,23 @@ def test_a_command_started_by_a_test_cannot_start_a_real_tool(tmp_path, monkeypa
     result = subprocess.run([sys.executable, "-c", probe], cwd=REPO, env=env, capture_output=True, text=True, timeout=60)
     assert result.returncode != 0 and "no test asks a real model" in result.stderr
     assert "the guard let a real tool start" not in result.stderr
+
+
+def test_nothing_reaches_the_web_by_any_part_of_the_tool_a_started_process_or_git():
+    """192.0.2.1 is an address kept for examples: nothing answers there, and no packet is sent to it here."""
+    from ebook_processor import llm
+
+    with pytest.raises(OSError, match="the tests do not reach the web"):
+        socket.create_connection(("192.0.2.1", 9), timeout=2)
+    with pytest.raises(OSError, match="the tests do not reach the web"):
+        socket.getaddrinfo("example.org", 443)
+    assert not llm._probe("http://192.0.2.1:9/", 2)                        # the look at a model's service
+    probe = "from tests.helpers import install_guard\ninstall_guard()\nimport socket\nsocket.create_connection(('192.0.2.1', 9))\n"
+    child = subprocess.run([sys.executable, "-c", probe], cwd=REPO, env=child_environment(), capture_output=True, text=True,
+                           timeout=60)
+    assert "the tests do not reach the web" in child.stderr
+    git = subprocess.run(["git", "ls-remote", "https://192.0.2.1/x.git"], capture_output=True, text=True, timeout=60)
+    assert git.returncode != 0 and "not allowed" in git.stderr
 
 
 def test_a_command_started_by_a_test_uses_a_library_of_the_test(tmp_path):

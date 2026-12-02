@@ -711,8 +711,10 @@ function mount(root, options) {
     return saving;
   }
   const unsaved = () => dirty.body || dirty.props;
-  // Text that cannot reach the file (a save failed, or the page asks which version stays) is kept in this browser
-  // until a save works or the person discards it: leaving the note or closing the tab then loses nothing.
+  // What a save could not write, the text and a new title, is kept in this browser from the first failed or refused
+  // save (or while the page asks which version stays) until a save of this view works or the offer is answered; a
+  // view removes only what it kept or offered itself. Not kept: properties, and what the last save as the tab closes
+  // fails to write when no save had failed before, since its answer comes after the page is gone.
   const keyOf = () => KEPT + (note ? note.id : "new");
   function keepText() {
     const named = title.value.trim(), renamed = named && (!note || named !== note.title) ? named : undefined;

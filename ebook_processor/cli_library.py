@@ -75,7 +75,7 @@ def run_options(args: argparse.Namespace, saved: dict[str, Any]) -> dict[str, An
     return out
 
 
-def steer_texts(args: argparse.Namespace, saved: dict[str, Any], text: Any) -> dict[str, Any]:
+def steer_texts(args: argparse.Namespace, text: Any) -> dict[str, Any]:
     """What the command says about the reader's wishes, as the plan of a new book holds it. ``text`` reads an
     option's value (words, or ``@FILE``)."""
     plan: dict[str, Any] = {"purpose": text(args.purpose)}
@@ -335,7 +335,7 @@ def process(args: argparse.Namespace, text: Any, is_address: Any) -> int:
     saved = saved_for(args)
     options = run_options(args, saved)
     from_options(**options)
-    plan = steer_texts(args, saved, text)
+    plan = steer_texts(args, text)
     several = len(files) > 1
     if several and args.try_chapter is not None:
         raise PipelineError("A trial is of one book: give --try-chapter with one file.")

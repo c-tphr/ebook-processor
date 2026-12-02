@@ -603,7 +603,7 @@ def _book_of(name: str, args: argparse.Namespace) -> tuple[Any, str]:
 def cmd_estimate(args: argparse.Namespace) -> int:
     settings = settings_from(args)
     saved = cli_library.saved_for(args)
-    steered = cli_library.steered(cli_library.steer_texts(args, saved, _text), saved)  # what you want from a book is counted
+    steered = cli_library.steered(cli_library.steer_texts(args, _text), saved)  # what you want from a book is counted
     books = [_book_of(name, args) for name in args.epub]
     for book, named in books:
         print(f"{book.title or named}: {estimate_line(book, settings, steered)}")

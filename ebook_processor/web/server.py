@@ -56,12 +56,8 @@ NOTHING_HERE = ('<!doctype html><meta charset="utf-8"><title>Nothing here / eboo
                 '<body style="font:16px/1.5 system-ui,sans-serif;margin:40px">'
                 '<p>There is nothing at this address.</p><p><a href="/">Back to the library</a></p>')
 MAX_UPLOAD = 300 * 1024 * 1024
-# The settings of a run that a request may give: the Add form's (the same list as RUN_KEYS in settings.js and
-# preferences.RUN_KEYS; tests/test_contract.py compares them), then what the command line also has.
-RUN_SETTINGS = ("density", "max_questions", "kind", "content", "rounds", "model", "checker_model", "effort", "jobs",
-                "epubcheck", "preview", "forms", "quick_checks", "quick_check_forms", "section_words", "part_words",
-                "title_suffix")
-ONLY_THE_COMMAND_LINE = ("section_words", "part_words", "title_suffix")
+# the settings of a run that a request may give: the Add form's, then those of the command line alone
+RUN_SETTINGS = (*preferences.RUN_KEYS, "section_words", "part_words", "title_suffix")
 
 
 PAGES = {"index.html": "text/html; charset=utf-8", "reader.html": "text/html; charset=utf-8",

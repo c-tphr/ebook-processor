@@ -1,5 +1,4 @@
-"""The contract between the pages and the server: every member a page reads from an answer is one the server sends,
-and the lists kept on both sides are the same.
+"""The contract between the pages and the server: every member a page reads from an answer is one the server sends.
 
 The members a page reads are collected from the page's own code: in the function that draws the answer, every
 ``name.member`` of the name that holds it. When a page starts to read a member that the server sends only now and
@@ -9,15 +8,12 @@ then, add it to ``SOMETIMES`` with the reason. The answers are those of the libr
 from __future__ import annotations
 
 import datetime as dt
-import json
 import re
 import shutil
 from typing import Any
 
 import pytest
 
-from ebook_processor import preferences
-from ebook_processor.web import server
 from tests.paths import LIBRARY, REPO
 
 STATIC = REPO / "ebook_processor" / "web" / "static"
@@ -127,24 +123,3 @@ def test_the_collection_finds_what_a_page_reads():
 
 def test_the_settings_are_one_object(answers):
     assert isinstance(answers["GET /api/settings"][0], dict)
-
-
-# --------------------------------------------------------------------------
-# Lists kept on both sides
-
-
-def run_keys_of_the_page() -> list[str]:
-    text = (STATIC / "settings.js").read_text(encoding="utf-8")
-    return json.loads(re.search(r"const RUN_KEYS = (\[[^\]]*\]);", text).group(1))
-
-
-def same_lists(**lists: Any) -> None:
-    """Fail with the differences when the lists, each named, do not hold the same names in the same order."""
-    (first, wanted), *rest = lists.items()
-    for name, other in rest:
-        assert list(other) == list(wanted), f"{name} differs from {first}: {sorted(set(other) ^ set(wanted))}"
-
-
-def test_the_run_settings_are_the_same_list_on_both_sides():
-    same_lists(settings_js=run_keys_of_the_page(), preferences=preferences.RUN_KEYS,
-               server=[k for k in server.RUN_SETTINGS if k not in server.ONLY_THE_COMMAND_LINE])

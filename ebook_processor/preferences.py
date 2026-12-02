@@ -25,9 +25,6 @@ from .settings import CONTENT_MODES, DENSITIES, EFFORTS, KINDS, MAX_QUESTIONS, S
 
 FILE = "reader-settings.json"
 
-# the options of a run that the settings window keeps as add_<name> (the defaults of the Add a book form)
-RUN_KEYS = ("density", "max_questions", "kind", "content", "rounds", "model", "checker_model", "effort", "jobs",
-            "epubcheck", "preview", "forms", "quick_checks", "quick_check_forms")
 LONG = ("steer_about", "steer_style")  # the two texts of the reader, which may be long (steer.clean)
 FORMS = ("open", "choice", "truefalse", "cloze")
 
@@ -76,6 +73,8 @@ TABLE: dict[str, tuple[Any, tuple[Any, ...]]] = {
     "add_quick_checks": (None, ("one of", ("none", "attention", "linked"))),
     "add_quick_check_forms": (None, ("forms",)),
 }
+# the options of a run that the settings window keeps as add_<name> (the defaults of the Add a book form)
+RUN_KEYS = tuple(name[4:] for name in TABLE if name.startswith("add_"))
 
 
 def problem(name: str, value: Any) -> str | None:

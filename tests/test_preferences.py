@@ -10,9 +10,12 @@ from ebook_processor import preferences
 from ebook_processor.web import server as web
 from tests.paths import REPO
 from tests.scripted import Script
-from tests.test_contract import run_keys_of_the_page, same_lists
 
 SETTINGS_JS = (REPO / "ebook_processor" / "web" / "static" / "settings.js").read_text(encoding="utf-8")
+
+
+def run_keys_of_the_page() -> list[str]:
+    return json.loads(re.search(r"const RUN_KEYS = (\[[^\]]*\]);", SETTINGS_JS).group(1))
 
 
 def page_object(name: str) -> dict:
@@ -24,7 +27,7 @@ def page_object(name: str) -> dict:
 
 
 def test_the_table_and_the_settings_window_have_the_same_names_and_defaults():
-    same_lists(settings_js=run_keys_of_the_page(), preferences=preferences.RUN_KEYS)
+    assert run_keys_of_the_page() == list(preferences.RUN_KEYS)
     defaults = page_object("DEFAULTS")
     for name, value in defaults.items():
         assert name in preferences.TABLE, f"settings.js has {name}, the table does not"

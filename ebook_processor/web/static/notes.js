@@ -67,13 +67,16 @@ function withOutline(text, items) {     // the text with its outline written aga
   lines.splice(part.start, part.end - part.start, "", ...made, ...(part.end < lines.length ? [""] : []));
   return lines.join("\n").replace(/\n*$/, "\n");
 }
-// The pattern of a [[link]] in gatheredOf and in asWords follows LINK_RE of notetext.py.
-function gatheredOf(text) {             // the links under "Gathered", as written
+// A [[link]] as LINK_RE of notetext.py reads it: the note, then #heading or #^block, then |the words shown.
+const LINK = /!?\[\[([^\[\]|#\n]*)(#[^\[\]|\n]*)?(?:\|([^\[\]\n]*))?\]\]/g;
+const linkWords = (to, part, shown) => (shown || to).trim() + (part && !shown && part.startsWith("#^") ? " ¶" : "");
+function gatheredOf(text) {             // the links under "Gathered", as written, and what each leads to
   const lines = text.split("\n"), part = sectionOf(lines, "Gathered");
-  return part ? [...lines.slice(part.start, part.end).join("\n").matchAll(/!?\[\[([^\[\]|#\n]*)(#[^\[\]|\n]*)?(?:\|([^\[\]\n]*))?\]\]/g)].map((m) => ({ raw: m[0].replace(/^!/, ""), shown: (m[3] || m[1]).trim() + (m[2] && !m[3] && m[2].startsWith("#^") ? " ¶" : "") })) : [];
+  return part ? [...lines.slice(part.start, part.end).join("\n").matchAll(LINK)].map((m) => ({ raw: m[0].replace(/^!/, ""),
+    shown: linkWords(m[1], m[2], m[3]), target: m[1], anchor: (m[2] || "").split("#")[1] || "" })) : [];
 }
 const blockEnd = (items, n) => { let m = n + 1; while (m < items.length && items[m].depth > items[n].depth) m++; return m; };
-const asWords = (text) => text.replace(/!?\[\[([^\[\]|#\n]*)(#[^\[\]|\n]*)?(?:\|([^\[\]\n]*))?\]\]/g, (_m, to, part, shown) => (shown || to).trim() + (part && !shown && part.startsWith("#^") ? " ¶" : ""));
+const asWords = (text) => text.replace(LINK, (_m, to, part, shown) => linkWords(to, part, shown));
 
 const { h: el, api: call } = App;      // base.js
 const query = (values) => new URLSearchParams(Object.entries(values).filter(([, v]) => v != null && v !== "")).toString();
@@ -557,7 +560,7 @@ function mount(root, options) {
           el("button", { type: "button", title: "The outline as one Markdown file, with the text of the notes it names", onclick: async () => { await leave(); location.href = `/api/vault/notes/${encodeURIComponent(note.id)}/export.md`; } }, "Export the outline")),
         finished ? el("p", { class: "none" }, "A finished project is put away: it is not offered when a note is added to a project.") : null),
       el("section", { class: "nt-gathered" }, el("h3", {}, `Gathered${gathered.length ? " " + gathered.length : ""}`),
-        gathered.length ? gathered.map((g) => el("div", { class: "rel" }, el("a", { class: "back", href: "/#/notes?" + new URLSearchParams({ q: g.raw.slice(2, -2).split(/[#|]/)[0] }), onclick: (e) => { if (plain(e)) follow({ target: g.raw.slice(2, -2).split(/[#|]/)[0], anchor: (g.raw.slice(2, -2).split("|")[0].split("#")[1] || "") }); } }, el("b", {}, g.shown)),
+        gathered.length ? gathered.map((g) => el("div", { class: "rel" }, el("a", { class: "back", href: "/#/notes?" + new URLSearchParams({ q: g.target }), onclick: (e) => { if (plain(e)) follow({ target: g.target, anchor: g.anchor }); } }, el("b", {}, g.shown)),
           inOutline.has(g.raw.toLowerCase()) ? el("small", { style: "padding:10px 0" }, "in the outline") : el("button", { type: "button", class: "quiet", onclick: () => put([...items, { depth: 0, text: g.raw }]) }, "To the outline")))
           : el("p", { class: "none" }, "Nothing yet. “Add to a project” on a note’s page gathers it here; a passage of a book is gathered by writing its link under Gathered.")),
       el("section", { class: "nt-outline" }, el("h3", {}, "Outline"), rows.length ? rows : el("p", { class: "none" }, "Put what you gathered in order, under headings of your own."),

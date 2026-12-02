@@ -143,7 +143,8 @@ function processing(inf, initial, onchange) {
       last = s.value; sync(true); fire(key);
     } }, lead.map(option),
       codex.length ? [el("optgroup", { label: "Claude Code" }, claude), el("optgroup", { label: "Codex" }, codex, other)] : claude);
-    s.have = (val) => {                 // a Codex model that is not listed gets an option of its own
+    // a Codex model that the list lacks (typed here, or kept) gets an option: a select shows and sends only its options
+    s.have = (val) => {
       if (!codex.length || !/^codex:.+/.test(val) || val === OTHER || [...s.options].some((o) => o.value === val)) return;
       other.before(option([val, val.slice(6)]));
     };
@@ -324,7 +325,7 @@ document.head.append(el("style", {}, CSS));
 
 let dialog = null, nav = null, tab = null, current = "general";
 const row = (label, control, hint) => el("div", { class: "st-row" }, el("span", { class: "m" }, label), control, hint ? el("small", {}, hint) : null);
-function choice(key, options) {         // a setting of a few values, as buttons side by side
+function choice(key, options) {
   const box = el("span", { class: "st-choice", role: "group" });
   const draw = () => box.replaceChildren(...options.map(([v, t]) => el("button", { type: "button", "aria-pressed": String(values[key] === v), onclick: () => { set(key, v); draw(); } }, t)));
   draw();

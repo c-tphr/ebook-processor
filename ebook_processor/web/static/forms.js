@@ -281,7 +281,7 @@ function windowFor(title, sub) {
   const it = { root, body, foot, close: () => root.close(),
     say(text, bad) { note.textContent = text || ""; note.hidden = !text; note.classList.toggle("bad", !!bad); },
     async run(button, work) {         // one request at a time, with its failure said in the window
-      if (busy) return undefined;     // Enter in the wish field is no button that can be disabled
+      if (busy) return undefined;     // Enter in the wish field also sends; a key cannot be disabled as the buttons are
       busy = true;
       const buttons = [...root.querySelectorAll("button")];
       const label = button ? button.textContent : "";

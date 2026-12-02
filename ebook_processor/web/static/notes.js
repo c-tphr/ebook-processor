@@ -12,7 +12,7 @@
      Notes.KINDS                     the names of the kinds of note
      Notes.isSource(kind)            whether a kind is a book's or an article's file
 
-   A note is saved a moment after the last key, when the field is left, and with Ctrl/Cmd + S. Every save carries
+   A note is saved a moment after the last key, when the note is left, and with Ctrl/Cmd + S. Every save carries
    the stamp the note was loaded with; when the file was changed in another program meanwhile, the app does not
    write over it, and asks which version to keep. Text that a save could not write stays in the browser, and the
    note offers it when it is opened again.
@@ -60,7 +60,7 @@ function outlineOf(text) {              // the entries of the outline, in order:
   }
   return items;
 }
-function withOutline(text, items) {     // the text with its outline written again from the entries
+function withOutline(text, items) {
   let depth = 0;
   const made = items.map((i) => { depth = Math.max(0, Math.min(i.depth, depth + 1)); const line = "  ".repeat(depth) + "- " + i.text; return line; });
   const lines = text.split("\n"), part = sectionOf(lines, "Outline");

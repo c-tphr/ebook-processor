@@ -396,7 +396,7 @@ const FILES = [
   ["questions", "Questions as data", "Structured JSON: sections, questions, answers, passages, check results."],
   ["report", "Report", "What was made, what was left out and why."],
 ];
-let info = null, timer = null, view = { removed: new Set(), saved: new Set(), filter: "all" };
+let info = null, timer = null;
 
 // Each view names itself in the tab's title; a book or a note puts its own title there once it has it.
 const TITLE = "ebook-processor";
@@ -1618,28 +1618,32 @@ async function showRun(id) {
           h("a", { class: "btn", href: `/api/jobs/${id}/files/${encodeURIComponent(name)}`, download: name }, "Download")))),
       wantsBand());
   }
-  async function loadReview() {
-    try { review = await api(`/jobs/${id}/review`); }
-    catch (e) { put(body, h("p", { class: "msg err" }, e.message)); return; }
-    view.saved = new Set(review.sections.flatMap((s) => s.questions.filter((q) => q.removed).map((q) => q.id)));
-    view.removed = new Set(view.saved); view.filter = "all";
-    takeTicks(new Set(review.sections.flatMap((s) => s.questions.map((q) => q.id))));
-    drawDone();
-  }
-  // Ticks not yet in the files are kept for this tab (sessionStorage), so that they are still there, with the bar,
-  // when you come back to the book's page. A rebuild and "Undo changes" end them.
-  const TICKS = "removed:" + id;
+  // The questions removed in the files (saved) and as ticked here (removed), and the filter of the list. Ticks not yet
+  // in the files are kept for this tab (sessionStorage), so that they are still there, with the bar, when you come
+  // back to the book's page. A rebuild and "Undo changes" end them.
+  const view = { removed: new Set(), saved: new Set(), filter: "all" }, TICKS = "removed:" + id;
+  const ticked = () => ({ out: [...view.removed].filter((x) => !view.saved.has(x)), back: [...view.saved].filter((x) => !view.removed.has(x)) });
   function keepTicks() {
-    const out = [...view.removed].filter((x) => !view.saved.has(x)), back = [...view.saved].filter((x) => !view.removed.has(x));
+    const { out, back } = ticked();
     try { if (out.length || back.length) sessionStorage.setItem(TICKS, JSON.stringify({ out, back })); else sessionStorage.removeItem(TICKS); }
     catch (e) { /* no storage: the ticks last as long as the page */ }
   }
-  function takeTicks(known) {
-    let kept = null;
-    try { kept = JSON.parse(sessionStorage.getItem(TICKS) || "null"); } catch (e) { return; }
-    if (!kept) return;
-    for (const x of kept.out || []) if (known.has(x)) view.removed.add(x);
-    for (const x of kept.back || []) if (known.has(x)) view.removed.delete(x);
+  function takeReview(list, { out = [], back = [] }) {   // the questions as they now are, with the ticks put back on them
+    review = list;
+    view.saved = new Set(review.sections.flatMap((s) => s.questions.filter((q) => q.removed).map((q) => q.id)));
+    view.removed = new Set(view.saved);
+    const known = new Set(review.sections.flatMap((s) => s.questions.map((q) => q.id)));
+    for (const x of out) if (known.has(x)) view.removed.add(x);
+    for (const x of back) view.removed.delete(x);
+  }
+  async function loadReview() {
+    let list, kept = null;
+    try { list = await api(`/jobs/${id}/review`); }
+    catch (e) { put(body, h("p", { class: "msg err" }, e.message)); return; }
+    try { kept = JSON.parse(sessionStorage.getItem(TICKS) || "null"); } catch (e) { /* no storage, or nothing that can be read */ }
+    takeReview(list, kept || {});
+    view.filter = "all";
+    drawDone();
   }
   function bookMap() {
     const map = h("div", { class: "map", role: "img", "aria-label": "The book: each block is a section, each square a question" });
@@ -1773,26 +1777,21 @@ async function showRun(id) {
   // A question was edited, added, deleted or started over: the page takes the book as it now is, and keeps the
   // ticks that are not yet in the files.
   async function changed() {
-    const mine = ++changes;
-    const out = [...view.removed].filter((x) => !view.saved.has(x)), back = [...view.saved].filter((x) => !view.removed.has(x));
+    const mine = ++changes, ticks = ticked();
     let now, list;
     try { now = await api("/jobs/" + id); list = await api(`/jobs/${id}/review`); } catch (e) { return; }
     if (mine !== changes) return;       // a later change is on its way, and draws what is newest
     // the editor window gave the keyboard back to the button that opened it: it goes to that button as drawn anew
     const at = document.activeElement && document.activeElement.getAttribute("aria-label");
-    job = now; review = list;
+    job = now;
     drawHead();
-    view.saved = new Set(review.sections.flatMap((s) => s.questions.filter((q) => q.removed).map((q) => q.id)));
-    view.removed = new Set(view.saved);
-    const known = new Set(review.sections.flatMap((s) => s.questions.map((q) => q.id)));
-    for (const x of out) if (known.has(x)) view.removed.add(x);
-    for (const x of back) view.removed.delete(x);
+    takeReview(list, ticks);
     drawDone();
     if (at) document.querySelector(`#app [aria-label="${CSS.escape(at)}"]`)?.focus();
   }
   let changes = 0;
   function drawSticky() {
-    const changed = [...view.removed].filter((x) => !view.saved.has(x)).length + [...view.saved].filter((x) => !view.removed.has(x)).length;
+    const { out, back } = ticked(), changed = out.length + back.length;
     $("sticky").classList.toggle("on", changed > 0);
     keepTicks();
     $("sticky-text").textContent = `${changed} change${changed === 1 ? "" : "s"} not yet in the files / ${view.removed.size} question${view.removed.size === 1 ? "" : "s"} removed`;

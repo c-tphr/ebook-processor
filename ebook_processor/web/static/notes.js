@@ -28,7 +28,6 @@ const plain = (e) => { if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e
 const HIDDEN = ["id", "kind", "created", "tags", "sources"];   // properties that have a place of their own on the page
 const hiddenFor = (kind) => [...HIDDEN, ...(kind === "project" ? ["status"] : kind === "project-note" ? ["project"] : [])];   // so have a project's state and a project note's project
 
-/* ---------- a project's file: the two sections the page works on ---------- */
 // A project is a note whose text has a section "Gathered" (links to what was collected for it) and a section
 // "Outline" (a nested list of notes, passages and lines of the person's own). Both are found by their headings
 // in the text of the editor, and a change made on the page rewrites that text, so it is saved like typing.
@@ -78,7 +77,7 @@ function gatheredOf(text) {             // the links under "Gathered", as writte
 const blockEnd = (items, n) => { let m = n + 1; while (m < items.length && items[m].depth > items[n].depth) m++; return m; };
 const asWords = (text) => text.replace(LINK, (_m, to, part, shown) => linkWords(to, part, shown));
 
-const { h: el, api: call } = App;      // base.js
+const { h: el, api: call } = App;
 const query = (values) => new URLSearchParams(Object.entries(values).filter(([, v]) => v != null && v !== "")).toString();
 const day = (iso) => (iso ? new Date(iso).toLocaleDateString("en", { year: "numeric", month: "short", day: "numeric" }) : "");
 
@@ -170,7 +169,6 @@ dialog.nt-near::backdrop { background: color-mix(in srgb, var(--ink) 45%, transp
 `;
 document.head.append(el("style", {}, CSS));
 
-/* ---------- small things ---------- */
 let editorLoading = null;
 function loadEditor() {
   if (window.NoteEditor) return Promise.resolve();
@@ -187,7 +185,6 @@ const listeners = new Set();           // told when a note was made, saved, rena
 const tell = (what, note) => { for (const fn of listeners) fn(what, note); };
 const cite = (job, block) => call("/vault/cite", { method: "POST", json: { job, block } });
 
-/* ---------- the neighbourhood of a note ---------- */
 // A diagram of one note, what it is joined to (the inner ring) and what those are joined to (the outer ring).
 // It is drawn as SVG, so every point is a link that the keyboard reaches. `open(id)` is called for a point.
 const sv = (tag, attrs, ...kids) => {
@@ -230,7 +227,6 @@ async function neighbourhood(id, open) {
   box.showModal();
 }
 
-/* ---------- a quick note, from any page ---------- */
 let captureBox = null, captureDraft = "";
 function capture(where) {
   if (captureBox && captureBox.open) return captureBox.querySelector("textarea").focus();
@@ -272,7 +268,6 @@ function install({ where, button } = {}) {
   if (button) button.addEventListener("click", () => capture(where));
 }
 
-/* ---------- one note ---------- */
 // options: id, or draft { kind, body, sources: [link], cited: [source] } for a note that is made on its first save;
 // compact (a narrow column: one column, sources above the text); close() adds a Close button;
 // onOpen(id) another note is asked for; onPlace(source, event) a place in a book; onTag(tag); onGone(); onState(note).
@@ -312,7 +307,6 @@ function mount(root, options) {
     dirty.props = true; say("Not saved yet"); schedule();
   }
 
-  /* -- what is shown around the text -- */
   function drawHead() {
     const book = readOnly(), kind = kindNow();
     shell.classList.toggle("book", book);
@@ -592,7 +586,6 @@ function mount(root, options) {
   }
   function drawAll() { drawHead(); drawNotice(); drawProps(); drawAside(); }
 
-  /* -- taking the note from the app -- */
   function take(got, text) {
     const renamed = note && note.title !== got.title;
     note = got;
@@ -637,7 +630,6 @@ function mount(root, options) {
     if (!readOnly()) editor.focus(draft ? "start" : undefined);
   }
 
-  /* -- saving -- */
   function schedule() { clearTimeout(timer); timer = setTimeout(() => save(), 1200); }
   function payload(extra) {
     const sent = extra.kind ? [...props.filter((p) => p.key !== "kind"), { key: "kind", value: extra.kind }] : props;
@@ -691,7 +683,6 @@ function mount(root, options) {
   const unsaved = () => dirty.body || dirty.props;
   async function leave() { if (unsaved() && !asked) await save(); }
 
-  /* -- the file changed in another program -- */
   async function look() {
     if (dead || closed || !note || saving || asked || document.hidden) return;
     let now;
@@ -712,7 +703,6 @@ function mount(root, options) {
       el("button", { type: "button", onclick: () => { asked = false; dirty.body = dirty.props = false; notice.replaceChildren(); take(current, current.body); say("Saved"); } }, "Take the other version")));
   }
 
-  /* -- title, kind, delete -- */
   title.addEventListener("input", () => { titled = true; });
   async function rename(meant) {       // meant: Enter was pressed; leaving the field counts only when the title was typed in
     const wanted = title.value.trim().replace(/\s+/g, " ");
@@ -744,7 +734,6 @@ function mount(root, options) {
     opts.onGone(note);
   }
 
-  /* -- going elsewhere -- */
   async function go(id) { await leave(); opts.onOpen(id); }
   // A link the keyboard reaches: it has the note's address, and a plain click opens the note here (after a save).
   function noteLink(id, attrs, ...kids) { return el("a", { ...attrs, href: "/#/notes/" + encodeURIComponent(id), onclick: (e) => { if (plain(e)) go(id); } }, ...kids); }

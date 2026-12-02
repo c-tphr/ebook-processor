@@ -267,3 +267,21 @@ def test_what_the_failed_tries_of_a_reading_of_the_wishes_cost_is_counted(tmp_pa
     run = state_of(tmp_path / "data" / job["id"])["usage"]
     assert run["by_role"]["reading"]["calls"] == 1
     assert run["failed"] == {"calls": 1, "cost_usd": 0.25, "input_tokens": 40, "output_tokens": 2}
+
+
+def test_a_reading_of_the_wishes_answered_with_nothing_usable_is_counted(tmp_path):
+    """The model answered the reading with an empty one: the run failed, and the paid call was counted nowhere."""
+    def factory(settings):
+        class Empty(ScriptedBackend):
+            def complete(self, **asked):
+                if asked["role"] != "reading":
+                    return super().complete(**asked)
+                return Completion(data={"focus": "", "style": "", "chapters": []}, cost_usd=0.4, input_tokens=900,
+                                  output_tokens=5)
+        return Empty(Script().reply)
+
+    jobs = web.Jobs(tmp_path / "data", backend_factory=factory)
+    job = jobs.create("fixture.epub", FIXTURE.read_bytes(), from_options(density="short"), {"purpose": "The lamps."})
+    assert wait_for_run(jobs, job["id"])["message"] == "the model gave no reading of your steer"
+    kept = json.loads((tmp_path / "data" / usage.FILE).read_text(encoding="utf-8"))["days"][dt.date.today().isoformat()]
+    assert kept["reading"]["failed"] == {"calls": 1, "cost_usd": 0.4, "input_tokens": 900, "output_tokens": 5}

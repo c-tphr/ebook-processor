@@ -317,7 +317,9 @@ def read(backend: Backend, book: Book, steer: Steer, settings: Settings, previou
     data = done.data if isinstance(done.data, dict) else {}
     reading = clean_reading(data)
     if not reading["focus"] and not reading["style"]:
-        raise BackendError("the model gave no reading of your steer")
+        unread = BackendError("the model gave no reading of your steer")
+        unread.failed = (*done.failed, done)  # the call was answered, and paid for: it is counted as a failed try
+        raise unread
     known = {c["doc"]: c for c in chapter_list(book)}
     reading["chapters"] = [{**c, "title": known[c["doc"]]["title"], "words": known[c["doc"]]["words"]}
                            for c in reading["chapters"] if c["doc"] in known]

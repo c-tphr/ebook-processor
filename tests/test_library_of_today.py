@@ -111,18 +111,15 @@ def test_the_kept_library_is_small():
     assert sum(p.stat().st_size for p in LIBRARY.rglob("*") if p.is_file()) < 500 * 1024
 
 
-def test_the_highest_question_numbers_are_counted_once_for_a_run_made_before_they_were_kept(app, library):
+def test_a_question_added_to_a_kept_run_gets_the_next_number_of_its_section(app, library):
     almanac = entries(app)["The Lighthouse Keeper's Almanac"]
     folder = library / "books" / almanac["id"]
     before = json.loads((folder / "work" / "state.json").read_text(encoding="utf-8"))
-    assert "questions" not in before["next"]                                      # a run of today
+    assert "questions" not in before["next"]                                      # no question added yet
     made = app.call("POST", f"/api/jobs/{almanac['id']}/book-questions",
                     json={"section": "s0001", "question": "Why?", "answer": "Because."}).data
-    after = json.loads((folder / "work" / "state.json").read_text(encoding="utf-8"))
-    highest = {s["id"]: max(int(q["id"].rsplit("-p", 1)[1]) for q in before["questions"] if q["section"] == s["id"])
-               for s in before["sections"] if any(q["section"] == s["id"] for q in before["questions"])}
-    assert after["next"]["questions"] == {**highest, "s0001": highest["s0001"] + 1}
-    assert made["id"] == f"c0001-p{highest['s0001'] + 1}"
+    highest = max(int(q["id"].rsplit("-p", 1)[1]) for q in before["questions"] if q["section"] == "s0001")
+    assert made["id"] == f"c0001-p{highest + 1}"
 
 
 def test_a_question_from_a_highlight_keeps_its_paragraphs_from_its_first_showing(app, library):

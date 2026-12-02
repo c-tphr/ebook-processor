@@ -284,7 +284,8 @@ def review_data(out_dir: Path) -> dict[str, Any]:
             "edited": q["status"] == "edited" and not q.get("added"), "added": bool(q.get("added")), "verdict": q.get("verdict"),
             "failed_criteria": [c for c, ok in q["criteria"].items() if not ok], "problem": q["problem"],
             "minor_note": q["minor_note"], "evidence": q["evidence"], "revisions": len(q["history"]),
-            "supporting_paragraphs": q["supporting_paragraphs"]})
+            "supporting_paragraphs": q["supporting_paragraphs"],
+            **{k: q[k] for k in ("reasoning", "accounts_for", "cue", "earlier_paragraphs", "promoted_from") if q.get(k)}})
     known = {q["id"]: q for q in state["questions"]}
     inside: dict[str, list[dict[str, Any]]] = {}
     for c in state["quick_checks"]:  # the graduated pathway: the questions asked inside a section
@@ -294,10 +295,6 @@ def review_data(out_dir: Path) -> dict[str, Any]:
             "purpose": c["purpose"], "supports": [i for i in c["supports"] if i in known],
             "promoted": promoted, "failed_criteria": [k for k, ok in c["criteria"].items() if not ok],
             "problem": c["problem"], "revisions": len(c["history"])})
-    for rows in by_section.values():
-        for row in rows:
-            q = known[row["id"]]
-            row.update({k: q[k] for k in ("reasoning", "accounts_for", "cue", "earlier_paragraphs", "promoted_from") if q.get(k)})
     lost = [ref for s in state["sections"] for ref in (s["first_paragraph"], s["last_paragraph"]) if ref not in where]
     if lost:  # cannot happen after a completed run; a hand-edited state can do it
         raise PipelineError("The saved run no longer fits its book: its files were changed by hand. These paragraphs "

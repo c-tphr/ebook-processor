@@ -9,6 +9,9 @@ the app an address. Paths to the test data are in ``tests/paths.py``; small help
 
 import http.server
 import importlib.util
+import os
+import socket
+import subprocess
 import threading
 from pathlib import Path
 from typing import Any
@@ -47,7 +50,8 @@ def guards(tmp_path_factory):
     makes is the stand-in for the model (``runner.BACKEND_FACTORY``). A connection is made only to this computer,
     where a test starts a server. No proxy is used: a proxy on this computer would carry a request on to the web.
     git takes only repositories in folders."""
-    from ebook_processor import runner
+    from ebook_processor import awake, client, runner
+    from ebook_processor.prep import epubcheck
 
     with pytest.MonkeyPatch.context() as patch:
         install_guard(patch.setattr)
@@ -56,7 +60,10 @@ def guards(tmp_path_factory):
         patch.setenv("GIT_ALLOW_PROTOCOL", "file")
         patch.setattr(runner, "BACKEND_FACTORY", fresh)
         _new_home(patch, tmp_path_factory)
-        yield
+        yield {(owner, name): getattr(owner, name) for owner, name in [
+            (subprocess, "Popen"), (socket, "getaddrinfo"), (socket.socket, "connect"), (awake, "STARTER"),
+            (epubcheck, "_download"), (runner, "BACKEND_FACTORY"), (client, "DEFAULT_DATA")]} | {
+            ("environment", name): os.environ.get(name) for name in ("no_proxy", "NO_PROXY", "GIT_ALLOW_PROTOCOL", "EBOOK_PROCESSOR_HOME")}
 
 
 def _new_home(patch: pytest.MonkeyPatch, factory: pytest.TempPathFactory) -> None:
@@ -65,6 +72,24 @@ def _new_home(patch: pytest.MonkeyPatch, factory: pytest.TempPathFactory) -> Non
     home = factory.mktemp("home")
     patch.setenv("EBOOK_PROCESSOR_HOME", str(home / "records"))
     patch.setattr(client, "DEFAULT_DATA", home / "library")
+
+
+@pytest.fixture(autouse=True)
+def guards_held(guards):
+    """After each test, once its ``monkeypatch`` has undone its changes (this fixture comes before ``own_home``,
+    which takes ``monkeypatch``), the guards must be the session's. A test that set one back by plain assignment
+    fails by name, and the guard is put back for the tests after it."""
+    yield
+    left = []
+    for (owner, name), value in guards.items():
+        now = os.environ.get(name) if owner == "environment" else getattr(owner, name)
+        if now is not value and now != value:
+            left.append(name)
+            if owner == "environment":
+                os.environ[name] = value
+            else:
+                setattr(owner, name, value)
+    assert not left, f"the test left guards off, now put back: {left}"
 
 
 @pytest.fixture(autouse=True)

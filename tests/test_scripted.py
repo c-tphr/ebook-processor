@@ -11,6 +11,7 @@ import pytest
 
 from ebook_processor.runner import run_book
 from ebook_processor.settings import from_options
+from tests import messenger
 from tests.data import make_library
 from tests.paths import FIXTURE
 from tests.scripted import Script
@@ -36,6 +37,15 @@ def test_a_run_gets_only_replies_that_fit(tmp_path, wrong, how):
     script = Script(fail={"c0001-p1": 1, "c0002-p1": 9, "s0001-e1": 9}, withdraw={"c0002-p1"})
     run_book(FIXTURE, tmp_path / "out", from_options(density="short", **how), backend=script.backend())
     assert script.drafts and sum(script.checks_seen.values()) > 1 and wrong == []
+
+
+@pytest.mark.parametrize("how", [{}, {"quick_checks": "attention"}, {"forms": "open,choice", "quick_checks": "linked"}])
+def test_the_messengers_book_gets_only_replies_that_fit(tmp_path, wrong, how):
+    letter = tmp_path / "The Forged Letter.epub"
+    letter.write_bytes(messenger.book())
+    script = messenger.script()
+    run_book(letter, tmp_path / "out", from_options(density="short", **how), backend=script.backend())
+    assert script.drafts and wrong == []
 
 
 def test_a_library_made_with_the_stand_ins_gets_only_replies_that_fit(tmp_path, wrong):

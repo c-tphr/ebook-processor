@@ -61,7 +61,8 @@ def script() -> Script:
     """A stand-in for the model that writes the expected questions for this book."""
     made = Script()
     made.draft_hook = lambda reply, prompt: worked(prompt, LINKED in made.system, forms_in(made.schema, "ranges", "checks"),
-                                                   bool(forms_in(made.schema, "ranges", "prompts")))
+                                                   bool(forms_in(made.schema, "ranges", "prompts")),
+                                                   "checks" in made.schema["properties"]["ranges"]["items"]["properties"])
     return made
 
 
@@ -84,12 +85,14 @@ CHOICES = {
 }
 
 
-def worked(prompt: str, linked: bool, check_forms: list[str] | None = None, forms: bool = False) -> dict[str, Any]:
+def worked(prompt: str, linked: bool, check_forms: list[str] | None = None, forms: bool = False,
+           pathway: bool = True) -> dict[str, Any]:
     """What a careful model writes for this book in the graduated pathway: the expected questions. The
     chapter of the letter is one section and the short chapter after it another. ``linked``: the reader asked for
     quick checks that build toward the practice questions explicitly. ``check_forms`` are the forms the reply
     schema allows for a quick check: where open questions are not among them, they are multiple choice. ``forms``:
-    the practice questions have a form, which is open."""
+    the practice questions have a form, which is open. Without ``pathway`` (a book prepared without it) the same
+    practice questions come plain: no quick checks, and none of the pathway's members."""
     blocks = [(m.group(1), m.group(2), m.group(3)) for m in _BLOCK.finditer(prompt.split("\nTEXT\n", 1)[1])]
     refs = [ref for ref, _, _ in blocks]
     fork, forged = _paragraph(blocks, "At the fork he stopped"), _paragraph(blocks, "Only those two knew")
@@ -129,8 +132,13 @@ def worked(prompt: str, linked: bool, check_forms: list[str] | None = None, form
     result = {**EMPTY_PATHWAY, **form, "key": "vote", "prompt": "How did the council vote on the wardship of the Arl valley?",
               "answer": "It granted the wardship to the steward by nine votes to one, Oduya alone voting against.",
               "supporting_paragraphs": [vote]}
-    return {"ranges": [
+    ranges = [
         {"kind": "section", "first_paragraph": refs[0], "last_paragraph": refs[refs.index(second) - 1], "label": "The Council Road",
          "reason": "", "prompts": [reactions], "checks": [forgery] if linked else [road, forgery, gate]},
         {"kind": "section", "first_paragraph": second, "last_paragraph": refs[-1], "label": "The Afternoon Vote", "reason": "",
-         "prompts": [result], "checks": []}]}
+         "prompts": [result], "checks": []}]
+    if not pathway:
+        for r in ranges:
+            del r["checks"]
+            r["prompts"] = [{k: v for k, v in q.items() if k not in EMPTY_PATHWAY and k != "key"} for q in r["prompts"]]
+    return {"ranges": ranges}

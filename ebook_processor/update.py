@@ -208,7 +208,7 @@ def commands_at_work(running: list[dict[str, Any]]) -> list[str]:
 
 def update(serve: bool = True, force: bool = False, say: Callable[[str], None] = print,
            installer: Callable[[Path], None] = install,
-           launch: Callable[[list[str]], Any] = lambda cmd: restart(cmd), branch: str = BRANCH) -> int:
+           launch: Callable[[list[str]], Any] = restart, branch: str = BRANCH) -> int:
     """Run the update to the latest ``branch``. Returns the exit status (0 done). With ``serve``, it ends by
     becoming the app."""
     repo = repo_root()

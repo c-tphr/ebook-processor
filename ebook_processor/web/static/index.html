@@ -1331,8 +1331,11 @@ async function showPractice(only) {
           draw();
           return null;
         } });
+      // the field being typed in keeps the keyboard and its caret: a letter typed next is not a key of Practice
+      const had = made.el.contains(document.activeElement) ? document.activeElement : null;
+      const caret = had && typeof had.selectionStart === "number" ? [had.selectionStart, had.selectionEnd] : null;
       put(box, head, made.el);
-      if (opened) made.focus();
+      if (opened) made.focus(); else if (had) { had.focus(); if (caret) had.setSelectionRange(caret[0], caret[1]); }
       return;
     }
     const standing = h("span", { class: "m mute" }, c.state === "new" ? "New card" : c.again ? "Forgotten earlier today" : c.first ? "Learned today" : `Interval ${c.interval} days`);

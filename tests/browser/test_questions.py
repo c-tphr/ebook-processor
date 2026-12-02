@@ -293,3 +293,34 @@ def test_a_question_being_reworded_in_practice_outlives_a_change_of_a_practice_s
     page.locator(".stg").get_by_role("button", name="Close").click()
     page.locator(".pr").get_by_role("button", name="Save").click()
     expect(page.locator(".pr h1")).to_have_text("A better wording, not saved yet?")
+
+
+def test_a_question_being_reworded_in_practice_keeps_the_keyboard_when_another_tab_changes_a_setting(reader: Reader, page: Page, book: App):
+    """A letter typed after the card is drawn again goes into the form: "c" is also the key of Remembered."""
+    reader.open("2:0", "scroll")
+    highlight(reader, 2, 7)
+    hid = reader.app.notes()["highlights"][0]["id"]
+    reader.page.evaluate("() => jump(3, 0)")       # read on, past the end of the section
+    reader.saved()
+    book.call("POST", f"/jobs/{book.id}/questions", json_body={"highlight": hid, "question": "Asked later, in practice?", "answer": "Yes."})
+    other = page.context.new_page()
+    other.goto(book.url + "/")
+    other.locator("#b-settings").click()
+    other.locator("#stg-tab-practice").click()
+    page.goto(book.url + "/#/practice")
+    page.get_by_role("button", name="Reveal answer").click()
+    page.locator("#pr-edit").click()
+    field = page.locator(".pr").get_by_label("Question", exact=True)
+    field.click()
+    page.keyboard.press("ControlOrMeta+a")
+    page.keyboard.type("A better wording")
+    head = page.locator(".pr .head").element_handle()
+    other.locator(".stg .st-field", has_text="Vary due dates").get_by_role("button", name="On").click()
+    page.wait_for_function("(old) => !old.isConnected", arg=head)          # the card is drawn again
+    page.bring_to_front()
+    # every request the page starts, written down at once: a grade is sent as the key is handled
+    page.evaluate("() => { const real = window.fetch; window.asked = []; window.fetch = (url, o) => { window.asked.push(String(url)); return real(url, o); }; }")
+    page.keyboard.type("c")
+    expect(field).to_have_value("A better wordingc")
+    assert page.evaluate("() => window.asked") == []
+    other.close()

@@ -67,6 +67,14 @@ def option_text(value: str | None) -> str:
     return steering.clean(value)
 
 
+def named_file(name: str) -> Path:
+    """The file a command names, as a full path."""
+    path = Path(name).expanduser().resolve()
+    if not path.is_file():
+        raise PipelineError(f"{path} does not exist")
+    return path
+
+
 def is_address(text: str) -> bool:
     return text.lower().startswith(("http://", "https://"))
 
@@ -441,10 +449,8 @@ def add_one(library: Library, name: str, options: dict[str, Any], plan: dict[str
             raise PipelineError("A page from the web is tried as a whole: it is short. Leave --try-chapter out.")
         note(f"Fetching {name} ...")
         return library.call("POST", "/jobs/url", {"url": name, "settings": options, "plan": plan})
-    path = Path(name).expanduser().resolve()
-    if not path.is_file():
-        raise PipelineError(f"{path} does not exist")
-    again = [j for j in library.call("GET", "/jobs")["jobs"]
+    path = named_file(name)
+    again =[j for j in library.call("GET", "/jobs")["jobs"]
              if j["file"] == path.name and j["status"] != "done" and not args.again]
     if again and not sources.is_source(path.name):
         raise PipelineError(f"{path.name} is in the library already and not finished ({again[0]['id']}: {again[0]['status']}). "

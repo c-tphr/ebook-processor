@@ -498,11 +498,8 @@ def process_into_folder(args: argparse.Namespace) -> int:
         made, page = fetched(args.epub, args, out_dir)
         given = args.epub
     else:
-        path = Path(args.epub)
-        epub = path.resolve()
-        if not epub.is_file():
-            raise PipelineError(f"{epub} does not exist")
-        given = path.name
+        epub = cli_library.named_file(args.epub)
+        given = Path(args.epub).name
         if sources.is_source(epub.name):
             made = converted(epub, args)  # the same file gives the same EPUB, so a run that was stopped goes on
     if made is not None:
@@ -557,9 +554,7 @@ def _book_of(name: str, args: argparse.Namespace) -> tuple[Any, str]:
             return _say(sources.convert_page(page, **_how(args))).book, name
         except sources.SourceError as exc:
             raise PipelineError(str(exc)) from exc
-    path = Path(name).resolve()
-    if not path.is_file():
-        raise PipelineError(f"{path} does not exist")
+    path = cli_library.named_file(name)
     try:
         return (converted(path, args).book if sources.is_source(path.name) else load_book(path)), path.name
     except (EpubError, OSError) as exc:

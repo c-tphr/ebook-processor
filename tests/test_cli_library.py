@@ -14,7 +14,7 @@ from pathlib import Path
 
 import pytest
 
-from ebook_processor import cli, cli_library, client, runner, running
+from ebook_processor import cli, cli_library, client, preferences, runner, running
 from ebook_processor.llm import UsageLimitError
 from tests.helpers import Limited, Terminal, called, command
 from tests.paths import FIXTURE, PREPARED
@@ -92,6 +92,16 @@ def test_a_book_from_a_terminal_is_a_book_of_the_library(form, make_web_app, cap
     assert run("library", data=form) == 0
     row = next(line for line in capsys.readouterr().out.splitlines() if line.startswith(job_id))
     assert " done " in row and f"({listed[0]['counts']['questions']} questions)" in row
+
+
+def test_a_book_of_one_question_is_listed_in_the_singular(tmp_path, capsys):
+    essay = tmp_path / "essay.md"
+    essay.write_text("# On Keeping Lamps\n\n" + body(300), encoding="utf-8")
+    data = tmp_path / "data"
+    assert run(essay, *SHORT, data=data) == 0 and books(data)[0]["counts"]["questions"] == 1
+    capsys.readouterr()
+    assert run("library", data=data) == 0
+    assert "On Keeping Lamps  (1 question)" in capsys.readouterr().out
 
 
 def test_the_library_command_says_when_there_are_no_books(form, capsys):
@@ -190,6 +200,26 @@ def test_a_command_starts_from_the_saved_settings_and_its_options_win(form, caps
     assert plain["forms"] == ["open"] and plain["max_questions"] != 2 and plain["max_words"] == 2000
 
 
+def test_a_count_of_one_is_written_in_the_singular():
+    assert cli_library.counts_line("T", {"questions": 1, "checkpoints": 1, "sections": 1, "left_out": 1, "quick_checks": 1},
+                                   quick_checks=True) == "T: 1 question at 1 checkpoint in 1 section; 1 question left out; 1 quick check"
+    assert cli_library.counts_line("T", {"questions": 8, "checkpoints": 7, "sections": 9}) == "T: 8 questions at 7 checkpoints in 9 sections"
+
+
+def test_the_saved_settings_are_named_only_where_one_of_them_is_used(tmp_path, capsys):
+    """The app keeps marks of its own in the settings file; a command names the file only for what it takes from it."""
+    data = tmp_path / "data"
+    data.mkdir()
+    (data / preferences.FILE).write_text(json.dumps({"private": 2}), encoding="utf-8")
+    said = "Starting from the settings saved"
+    assert run(FIXTURE, *SHORT, data=data) == 0 and said not in capsys.readouterr().err
+    assert run("defaults", "density=short", "about-me=I keep a lighthouse.", data=data) == 0
+    capsys.readouterr()
+    assert run(FIXTURE, *SHORT, "--no-interests", data=data) == 0 and said not in capsys.readouterr().err   # nothing saved is taken
+    assert run(FIXTURE, *SHORT, "--no-reading", data=data) == 0 and said in capsys.readouterr().err         # the saved text is
+    assert run(FIXTURE, "--no-interests", data=data) == 0 and said in capsys.readouterr().err                # the saved density is
+
+
 def test_the_defaults_command_shows_its_values_in_one_column(tmp_path, capsys):
     assert run("defaults", data=tmp_path / "data") == 0
     rows = [line for line in capsys.readouterr().out.splitlines() if line.startswith("  ")]
@@ -268,7 +298,7 @@ def test_at_a_terminal_the_reader_confirms_changes_or_passes_the_reading(form, m
     # say what to change (not with nothing), then use the new reading
     terminal = Terminal(monkeypatch, "", "x", "f", "", "f", "More about the lamp oil.", "I mean the wick.", "")
     assert run(FIXTURE, *SHORT, *purpose, data=form) == 0
-    assert not terminal.typed and "Nothing was said to change" in capsys.readouterr().out
+    assert not terminal.typed and "Nothing was said to change" in capsys.readouterr().err
     terminal = Terminal(monkeypatch, "", "q")                               # leave it for later
     assert run(FIXTURE, *SHORT, *purpose, data=form) == 3
     waiting = [b for b in books(form) if b["status"] == "asking"]
@@ -349,7 +379,7 @@ def test_at_a_terminal_the_reader_says_what_follows_a_tried_chapter(form, monkey
     assert run(FIXTURE, *SHORT, "--try-chapter", "2", data=form) == 0
     said = capsys.readouterr()
     out = said.out
-    assert not terminal.typed and "The chapters: " in out                   # chapter 99 does not exist: they were listed
+    assert not terminal.typed and "The chapters: " in said.err              # chapter 99 does not exist: they were listed
     assert "try chapter N" in said.err and "What do you want from this book" in said.err
     book = books(form)[0]
     assert book["status"] == "tried" and "Section at d03" in out            # chapter 3 is the one that was tried last
@@ -455,7 +485,7 @@ def test_a_finished_folder_becomes_a_full_book_and_a_prepared_book_is_imported(f
     assert adopted["status"] == "done" and adopted["id"] in said and "with its questions" in said
     assert (form / adopted["id"] / "work" / "state.json").is_file()         # a copy: the folder is no longer needed
     assert run("rebuild", adopted["id"], "--remove", "c0001-p1", data=form) == 0       # its questions can be changed
-    assert "1 questions left out" in capsys.readouterr().out
+    assert "1 question left out" in capsys.readouterr().out
     assert run("add", PREPARED, data=form) == 0
     assert "prepared book" in capsys.readouterr().out and len(books(form)) == 2
     assert run("add", tmp_path / "nothing", data=form) == 1
@@ -519,7 +549,7 @@ def test_rebuild_takes_questions_out_of_a_library_book_and_puts_them_back(form, 
     before = book["counts"]["questions"]
     capsys.readouterr()
     assert run("rebuild", "Almanac", "--remove", "c0001-p1", data=form) == 0        # by a part of its title
-    assert "1 questions left out" in capsys.readouterr().out and books(form)[0]["counts"]["questions"] == before - 1
+    assert "1 question left out" in capsys.readouterr().out and books(form)[0]["counts"]["questions"] == before - 1
     assert run("rebuild", book["id"], "--restore", "c0001-p1", "--preview-questions", "on", data=form) == 0
     assert books(form)[0]["counts"]["questions"] == before
     assert run("rebuild", book["id"], "--remove", "nothing-p9", data=form) == 1
@@ -594,7 +624,7 @@ def test_rebuild_names_a_library_book_also_where_a_folder_of_that_name_holds_no_
     (tmp_path / "fixture").mkdir()                                          # a folder of that name, with no run in it
     capsys.readouterr()
     assert run("rebuild", "fixture", "--remove", "c0001-p1", data=form) == 0
-    assert "1 questions left out" in capsys.readouterr().out
+    assert "1 question left out" in capsys.readouterr().out
     assert run("rebuild", tmp_path / "nothing", data=form) == 1 and "holds no run" in capsys.readouterr().err
 
 
@@ -788,6 +818,67 @@ def test_ctrl_c_stops_the_book_and_it_can_be_continued(with_app, tmp_path, monke
     assert book["status"] == "stopped"
     gated.go.set()
     assert run("continue", book["id"], data=data) == 0 and books(data)[0]["status"] == "done"
+
+
+@pytest.mark.parametrize("with_app", [False, True], ids=["alone", "app"])
+def test_a_command_told_to_end_says_who_goes_on_with_its_books(with_app, tmp_path, monkeypatch, make_web_app, capsys):
+    """SIGHUP or SIGTERM (running.Ended) while the command follows its books: its own server holds them back for
+    'continue', and an app goes on with them."""
+    gated = Gated()
+    data = library_with(gated, with_app, tmp_path, monkeypatch, make_web_app)
+
+    class Clock:
+        """The clock of the command: the first wait after the model was asked is where the signal comes."""
+        monotonic = staticmethod(time.monotonic)
+        told = False
+
+        @classmethod
+        def sleep(cls, seconds):
+            if gated.called.is_set() and not cls.told:
+                cls.told = True
+                raise running.Ended
+            time.sleep(seconds)
+
+    monkeypatch.setattr(cli_library, "time", Clock)
+    threading.Timer(2.0, gated.go.set).start()
+    assert run(FIXTURE, *SHORT, data=data) == 3
+    said = capsys.readouterr().err
+    assert "The terminal was closed" not in said
+    if not with_app:
+        assert "The command was stopped. What was done is saved. 'ebook-processor continue' goes on with it." in said
+        assert books(data)[0]["status"] == "stopped"
+        return
+    assert "The command was stopped. The app goes on with the book; 'ebook-processor library' shows how far it is." in said
+    finished(gated, data, 1)                                                # nothing stopped it, and nobody continued it
+    essay = tmp_path / "essay.md"
+    essay.write_text(MARKDOWN + "\n\n" + body(600), encoding="utf-8")
+    gated.go.clear()
+    gated.called.clear()
+    Clock.told = False
+    assert run(FIXTURE, essay, *SHORT, "--again", data=data) == 3
+    assert "The app goes on with the books; 'ebook-processor library' shows how far they are." in capsys.readouterr().err
+    finished(gated, data, 3)
+
+
+def test_a_command_told_to_end_while_another_command_processes_the_book_names_that_command(capsys):
+    """``continue BOOK`` follows a book that a command in another terminal processes at that command's server."""
+    class Elsewhere:
+        how = "terminal"
+
+        def call(self, method, path, json_body=None):
+            raise running.Ended
+    assert cli_library.Follower(Elsewhere(), ["a"], ask=False).run() == 3
+    assert ("The command was stopped. The command that works in this library goes on with the book; 'ebook-processor "
+            "library' shows how far it is.") in capsys.readouterr().err
+
+
+def finished(gated: Gated, data: Path, count: int) -> None:
+    """Lets the model answer, and waits until the app has finished the library's ``count`` books."""
+    gated.go.set()
+    until = time.monotonic() + 30
+    while [b["status"] for b in books(data)] != ["done"] * count:
+        assert time.monotonic() < until, books(data)
+        time.sleep(0.1)
 
 
 # --------------------------------------------------------------------------

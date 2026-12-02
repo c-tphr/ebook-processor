@@ -14,7 +14,7 @@ from pathlib import Path
 from typing import Any
 
 from . import __version__, cli_library, cli_questions, client, running, sources
-from .cli_library import EXIT_INPUT, EXIT_OK, EXIT_STOPPED, is_address, option_text, print_reading
+from .cli_library import EXIT_INPUT, EXIT_OK, EXIT_STOPPED, is_address, print_reading
 from .content import one_paragraph_warnings
 from .errors import UserError
 from . import steer as steering
@@ -26,6 +26,7 @@ from .llm import UsageLimitError
 from .runner import ready_backend
 from .runner import rebuild, run_book, trial_dir, try_chapter, work_dir
 from .web.common import suggested_chapter
+from .web.runs import reader_texts
 from .store import write_bytes, write_text
 from .settings import CONTENT_MODES, DENSITIES, EFFORTS, QUICK_CHECKS, KINDS, MAX_QUESTIONS, Settings, SettingsError, from_options
 
@@ -170,7 +171,7 @@ def make_parser() -> argparse.ArgumentParser:
     add_source_options(p)
     add_run_options(p)
     add_steer_options(p)
-    p.set_defaults(func=cmd_estimate)
+    p.set_defaults(func=cmd_estimate, web_pictures=False)
 
     p = sub.add_parser("rebuild", help="build the outputs again after taking questions out (no model is called)",
                        description="Build every output again from a finished run, with some questions taken out "
@@ -286,7 +287,7 @@ def make_parser() -> argparse.ArgumentParser:
                        help="stop the app even while it is processing a book (the run can be continued afterwards)")
         if branch:
             p.add_argument("--branch", default=branch, metavar="NAME", help=f"the branch to take (default: {branch})")
-        p.set_defaults(func=cmd_update)
+        p.set_defaults(func=cmd_update, branch=branch)
     parser.commands = tuple(sub.choices)  # type: ignore[attr-defined]  # main: any other first word is a file to process
     return parser
 
@@ -313,10 +314,16 @@ def print_summary(report: dict[str, Any], out_dir: Path) -> None:
     cli_library.say_firmware_checks(report)
 
 
+def _about(e: dict[str, Any]) -> str:
+    """The estimate's sections and questions, each a range, or one number where both ends are the same."""
+    def span(low: int, high: int, word: str) -> str:
+        return cli_library.count_of(low, word) if low == high else f"{low} to {high} {word}s"
+    return f"about {span(*e['sections'], 'section')} and {span(*e['questions'], 'question')}"
+
+
 def estimate_line(book: Any, settings: Settings, steered: bool) -> str:
     e = steering.estimate([c["words"] for c in steering.chapter_list(book)], settings, steered)
-    line = (f"{e['words']:,} words: about {e['sections'][0]} to {e['sections'][1]} sections and {e['questions'][0]} to "
-            f"{e['questions'][1]} questions (at most {settings.max_questions} at a checkpoint)")
+    line = f"{e['words']:,} words: {_about(e)} (at most {settings.max_questions} at a checkpoint)"
     line += f". That maximum allows up to {e['ceiling']:,}"
     if e["usual"] < settings.max_questions:
         line += (f"; for sections of this length the model seldom writes more than about {e['usual']} at a checkpoint"
@@ -326,11 +333,11 @@ def estimate_line(book: Any, settings: Settings, steered: bool) -> str:
     return line + "."
 
 
-def confirmed_steer(args: argparse.Namespace, epub: Path, out_dir: Path, settings: Settings,
+def confirmed_steer(args: argparse.Namespace, raw: steering.Steer, epub: Path, out_dir: Path, settings: Settings,
                     cancel: threading.Event) -> tuple[steering.Steer | None, list[Any]]:
-    """What the reader wants from the book, as the question writers will be told it, and the calls it took. With
-    a terminal the model's reading is shown for the reader to confirm, to correct or to do without."""
-    raw = steering.Steer(option_text(args.purpose), option_text(args.about_me), option_text(args.question_style))
+    """What the reader wants from the book (``raw``: their words), as the question writers will be told it, and the
+    calls it took. With a terminal the model's reading is shown for the reader to confirm, to correct or to do
+    without."""
     if raw.empty:
         return None, []
     for folder in (out_dir, trial_dir(out_dir)):  # a run or a trial made from these same words: its reading stands
@@ -380,12 +387,11 @@ def _how(args: argparse.Namespace) -> dict[str, Any]:
             "title": args.title or None, "author": args.author or None}
 
 
-
 def converted(path: Path, args: argparse.Namespace) -> sources.Made:
     """A file that is no EPUB, as the EPUB that is processed in its place."""
     try:
         return _say(sources.convert(path.name, path.read_bytes(), folder=path.parent, **_how(args),
-                                    web=bool(getattr(args, "web_pictures", False))))  # estimate has no --web-pictures
+                                    web=args.web_pictures))
     except (sources.SourceError, OSError) as exc:
         raise PipelineError(str(exc)) from exc
 
@@ -453,11 +459,6 @@ def cmd_process(args: argparse.Namespace) -> int:
 def process_into_folder(args: argparse.Namespace) -> int:
     saved = cli_library.saved_for(args)
     settings = settings_from(args)
-    # no app reads this run, so the saved texts about the reader are taken here, as the app takes them for its books
-    if args.about_me is None and not args.no_interests:
-        args.about_me = saved.get("steer_about") or None
-    if args.question_style is None:
-        args.question_style = saved.get("steer_style") or None
     if saved.get("steer_confirm") is False and not args.yes:
         args.no_reading = True
     trial = args.try_chapter is not None
@@ -477,7 +478,10 @@ def process_into_folder(args: argparse.Namespace) -> int:
         print(f"{given} is read as {made.title} ({made.words:,} words"
               + (f", {made.found['count']} chapters" if made.found else "") + f"). The EPUB made from it is {epub}", file=sys.stderr)
     try:
-        steer, spent = confirmed_steer(args, epub, out_dir, settings, cancel)
+        plan = cli_library.steer_texts(args)
+        texts = reader_texts(saved, plan.get("interests") is not False, plan)
+        raw = steering.Steer(plan["purpose"], steering.clean(texts["about"]), steering.clean(texts["style"]))
+        steer, spent = confirmed_steer(args, raw, epub, out_dir, settings, cancel)
         if not trial:
             book = load_book(epub)
             print(estimate_line(book, settings, steer is not None), file=sys.stderr)
@@ -543,8 +547,7 @@ def cmd_estimate(args: argparse.Namespace) -> int:
     if len(books) > 1:
         words = [c["words"] for book, _ in books for c in steering.chapter_list(book)]
         e = steering.estimate(words, settings, steered)
-        print(f"\nTogether: {e['words']:,} words, about {e['sections'][0]} to {e['sections'][1]} sections and "
-              f"{e['questions'][0]} to {e['questions'][1]} questions.")
+        print(f"\nTogether: {e['words']:,} words, {_about(e)}.")
     print("The model decides both within your limits, so this is a range."
           + ("" if steered else " With a statement of what you want from the book, the parts that bear on it may get more."))
     for book, named in books:
@@ -573,7 +576,7 @@ def cmd_rebuild(args: argparse.Namespace) -> int:
 
 def cmd_serve(args: argparse.Namespace) -> int:
     from .web.server import serve
-    serve((args.data or client.DEFAULT_DATA).expanduser().resolve(), args.host, args.port, not args.no_open,
+    serve(cli_library.data_of(args), args.host, args.port, not args.no_open,
           args.notes.expanduser().resolve() if args.notes else None, allow_hosts=args.allow_host)
     return EXIT_OK
 
@@ -612,7 +615,7 @@ def cmd_models(args: argparse.Namespace) -> int:
 def cmd_update(args: argparse.Namespace) -> int:
     from . import update
     try:
-        return update.update(serve=not args.no_serve, force=args.force, branch=getattr(args, "branch", None) or update.BRANCH)
+        return update.update(serve=not args.no_serve, force=args.force, branch=args.branch or update.BRANCH)
     except update.UpdateError as exc:
         print(f"ebook-processor: {exc}", file=sys.stderr)
         return EXIT_INPUT

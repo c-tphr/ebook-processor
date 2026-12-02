@@ -10,7 +10,7 @@ from pathlib import Path
 
 import pytest
 
-from ebook_processor import cli, runner
+from ebook_processor import cli, preferences, runner
 from ebook_processor.runner import try_chapter
 from ebook_processor.steer import Steer
 from tests.helpers import Terminal, run
@@ -55,6 +55,15 @@ def test_the_command_line_estimates_and_lists_the_chapters(capsys):
     assert "about 3 to 4 sections" in out and "(at most 8 at a checkpoint)" in out and "    3      608 words  The Fog Season" in out
 
 
+def test_an_estimate_whose_ends_are_the_same_says_one_number(tmp_path, capsys):
+    essay = tmp_path / "essay.md"
+    essay.write_text(MARKDOWN + "\n\n" + body(600), encoding="utf-8")
+    assert cli.main(["estimate", str(FIXTURE), str(essay)]) == 0
+    out = capsys.readouterr().out
+    assert "1,400 words: about 3 sections and 4 to 9 questions" in out and "801 words: about 1 section and 1 to 3 questions" in out
+    assert "Together: 2,201 words, about 4 sections and 5 to 12 questions." in out and " to 1 section" not in out
+
+
 def test_the_end_of_the_input_at_a_reading_starts_nothing(tmp_path, monkeypatch, capsys):
     script = Script()
     roles: list[str] = []
@@ -90,12 +99,23 @@ def test_at_a_terminal_a_reading_for_a_folder_is_answered_as_in_the_library(tmp_
     Terminal(monkeypatch, "", "x", "f", "", "f", Terminal.END)
     assert cli.main(args) == 3 and roles == ["reading"]
     said = capsys.readouterr()
-    assert "Nothing was said to change." in said.out and said.err.count("Enter: use this reading") == 3
+    assert "Nothing was said to change." in said.err and said.err.count("Enter: use this reading") == 3
     roles.clear()
     Terminal(monkeypatch, "the lamp", "")
     assert cli.main(args) == 0 and roles.count("reading") == 1
     steer = json.loads((tmp_path / "out" / "trial" / "work" / "state.json").read_text(encoding="utf-8"))["steer"]
     assert "the reader said: the lamp" in steer["reading"]["focus"]
+
+
+def test_a_saved_text_that_begins_with_at_is_taken_as_words_by_a_run_with_o(tmp_path, capsys):
+    """Only what the command line gives names a file with @; the saved texts are the reader's words as they are."""
+    data = tmp_path / "data"
+    data.mkdir()
+    (data / preferences.FILE).write_text(json.dumps({"steer_about": "@sea and lamps", "steer_style": "@short ones"}), encoding="utf-8")
+    args = [str(FIXTURE), "-o", str(tmp_path / "out"), "--density", "short", "--try-chapter", "2", "--no-reading", "--data", str(data)]
+    assert cli.main(args) == 0, capsys.readouterr().err
+    steer = json.loads((tmp_path / "out" / "trial" / "work" / "state.json").read_text(encoding="utf-8"))["steer"]
+    assert (steer["about"], steer["style"]) == ("@sea and lamps", "@short ones")
 
 
 def test_a_stop_before_anything_was_saved_does_not_say_that_the_run_is_saved(tmp_path, monkeypatch, capsys):
@@ -173,7 +193,7 @@ def test_a_digit_that_is_no_number_is_refused_without_a_traceback(tmp_path: Path
     assert cli.main([str(FIXTURE), "--density", "short", "--try-chapter", "2", "--data", str(tmp_path / "data")]) == 0
     Terminal(monkeypatch, "t ²", "q")
     assert cli.main(["continue", "Almanac", "--data", str(tmp_path / "data")]) == 0
-    assert "The chapters: " in capsys.readouterr().out
+    assert "The chapters: " in capsys.readouterr().err
 
 
 def test_the_help_of_try_chapter_says_that_only_a_book_of_the_library_asks_what_next(tmp_path, monkeypatch, capsys):

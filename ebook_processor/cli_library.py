@@ -19,7 +19,8 @@ from . import client, preferences, running
 from . import steer as steering
 from .client import Library, LibraryError
 from .web import library_entry
-from .web.common import _safe_name
+from .web.common import safe_name
+from .web.runs import reader_texts
 from .prompts import CRITERIA_WORDS
 from .pipeline import PipelineError
 from .settings import Settings, SettingsError, clean_forms, from_options
@@ -33,6 +34,10 @@ OTHER_KEYS = {"about-me": "steer_about", "question-style": "steer_style", "confi
 
 def note(text: str) -> None:
     print(text, file=sys.stderr, flush=True)
+
+
+def count_of(count: int, word: str) -> str:
+    return f"{count} {word}{'' if count == 1 else 's'}"
 
 
 def event_line(event: dict[str, Any]) -> str:
@@ -111,7 +116,7 @@ def answer_reading(questions: list[str], stop: str) -> tuple[str, list[str], str
             return "later", answers, ""
         choice = choice.lower()
         if choice == "f" and not feedback and not any(a.strip() for a in answers):
-            print("Nothing was said to change.")
+            note("Nothing was said to change.")
         elif choice in ("", "f", "n"):
             return {"": "confirm", "f": "again", "n": "without"}[choice], answers, feedback
 
@@ -163,44 +168,45 @@ def steer_texts(args: argparse.Namespace) -> dict[str, Any]:
 
 
 def steered(plan: dict[str, Any], saved: dict[str, Any]) -> bool:
-    """Whether a run of this plan is steered by what the reader wants. As in the app, words given for this book
-    count also where the saved interests do not apply."""
-    about = plan["about"] if "about" in plan else (saved.get("steer_about") or "") if plan.get("interests") is not False else ""
-    return bool(plan.get("purpose") or about or plan.get("style", saved.get("steer_style") or ""))
-
+    """Whether a run of this plan is steered by what the reader wants."""
+    texts = reader_texts(saved, plan.get("interests") is not False, plan)
+    return bool(plan.get("purpose") or texts["about"] or texts["style"])
 
 
 class Follower:
     """Prints what happens to the books a command started, asks the reader what the app would ask, and ends when
     every one of them has ended or waits for another day."""
 
-    POLL = 0.4    # seconds between two looks at the books
-    SETTLE = 0.2  # seconds between two looks at runs told to stop
+    # Seconds between two looks. Each look is a request for every book followed, so a shorter pause costs the library
+    # more work for progress the person could not read faster; runs told to stop are looked at more often, so that
+    # the command ends soon after the last one has saved itself.
+    POLL = 0.4
+    SETTLE = 0.2
 
-    def __init__(self, library: Library, ids: list[str], args: argparse.Namespace, onward: bool = False, ask: bool = True):
+    def __init__(self, library: Library, ids: list[str], onward: bool = False, ask: bool = True):
         """``onward``: a chapter that was tried is followed by the whole book when nobody is asked. ``ask``: the
         reader is asked at a terminal; without it, as with ``--yes`` or in a script, a reading is used as it is."""
         self.library, self.ids, self.onward = library, list(ids), onward
-        self.last: dict[str, Any] = {}       # the last event printed of each book
-        self.shown: str | None = None        # the book whose progress is being printed
-        self.asked = ask and sys.stdin.isatty() and not args.yes
+        self.last_printed: dict[str, Any] = {}
+        self.printing: str | None = None
+        self.asked = ask and sys.stdin.isatty()
         self.ended: dict[str, dict[str, Any]] = {}
 
     def events(self, job: dict[str, Any]) -> None:
         events = job.get("events") or []
-        last = self.last.get(job["id"])
+        last = self.last_printed.get(job["id"])
         start = next((n + 1 for n in range(len(events) - 1, -1, -1) if events[n] == last), 0)
         for event in events[start:]:
-            if self.shown != job["id"] and len(self.ids) > 1:
+            if self.printing != job["id"] and len(self.ids) > 1:
                 note(f"\n{job['title']} ({self.ids.index(job['id']) + 1} of {len(self.ids)})")
-            self.shown = job["id"]
+            self.printing = job["id"]
             note(event_line(event))
         if events:
-            self.last[job["id"]] = events[-1]
+            self.last_printed[job["id"]] = events[-1]
 
     def run(self) -> int:
         pending = list(self.ids)
-        seen: dict[str, tuple[Any, ...]] = {}  # the summary of each book as last seen in full
+        last_look: dict[str, tuple[Any, ...]] = {}
         look = lambda j: tuple(j.get(k) for k in ("status", "stage", "message", "done", "total"))  # noqa: E731
         try:
             while pending:
@@ -210,10 +216,10 @@ class Follower:
                 listed = {j["id"]: j for j in self.library.call("GET", "/jobs")["jobs"]} if len(pending) > 1 else {}
                 for job_id in list(pending):
                     brief = listed.get(job_id)
-                    if brief is not None and brief["status"] == "queued" and seen.get(job_id) == look(brief):
+                    if brief is not None and brief["status"] == "queued" and last_look.get(job_id) == look(brief):
                         continue
                     job = self.library.call("GET", f"/jobs/{job_id}")
-                    seen[job_id] = look(job)
+                    last_look[job_id] = look(job)
                     self.events(job)
                     if job["status"] == "asking":
                         if not self.reading(job):
@@ -227,8 +233,16 @@ class Follower:
                         self.summary(job)
                 if pending:
                     time.sleep(self.POLL)
-        except running.Ended:  # the terminal was closed: the runs stop as at the end of the app (held back)
-            note("\nThe terminal was closed. What was done is saved. 'ebook-processor continue' goes on with it.")
+        # SIGHUP or SIGTERM: the command's own server then stops its runs as the app does at its end (held back), and
+        # a running app, or another command's server, goes on with the books it was given
+        except running.Ended:
+            if self.library.how == "own":
+                note("\nThe command was stopped. What was done is saved. 'ebook-processor continue' goes on with it.")
+            else:
+                several = len(pending) > 1
+                note("\nThe command was stopped. " + ("The app" if self.library.how == "app" else "The command that works in this library")
+                     + f" goes on with the book{'s' if several else ''}; 'ebook-processor library' shows how far "
+                     + ("they are." if several else "it is."))
             return EXIT_STOPPED
         except KeyboardInterrupt:
             for job_id in pending:
@@ -328,14 +342,15 @@ class Follower:
             if head.lower() == "t" and number.strip().isdecimal() and int(number) in chapters:
                 go({"next": "trial", "doc": int(number)})
                 return True
-            print("The chapters: " + ", ".join(f"{i} {c['title']}" for i, c in chapters.items()))
+            note("The chapters: " + ", ".join(f"{i} {c['title']}" for i, c in chapters.items()))
 
 
 def counts_line(title: str, c: dict[str, Any], quick_checks: bool = False) -> str:
     """What a finished book holds, in one sentence without its full stop."""
-    return (f"{title}: {c.get('questions', 0)} questions at {c.get('checkpoints', 0)} checkpoints in {c.get('sections', 0)} sections"
-            + (f"; {c['left_out']} questions left out" if c.get("left_out") else "")
-            + (f"; {c['quick_checks']} quick checks" if quick_checks and c.get("quick_checks") else ""))
+    return (f"{title}: {count_of(c.get('questions', 0), 'question')} at {count_of(c.get('checkpoints', 0), 'checkpoint')} in "
+            f"{count_of(c.get('sections', 0), 'section')}"
+            + (f"; {count_of(c['left_out'], 'question')} left out" if c.get("left_out") else "")
+            + (f"; {count_of(c['quick_checks'], 'quick check')}" if quick_checks and c.get("quick_checks") else ""))
 
 
 def say_firmware_checks(report: dict[str, Any]) -> None:
@@ -364,8 +379,15 @@ def print_trial(data: dict[str, Any]) -> None:
         for c in s.get("quick_checks") or []:
             print(f"  While reading, after {c['after']}:  {c['question']}{'' if c['kept'] else '  [left out]'}\n     {c['answer']}")
     count = sum(q["kept"] for s in data["sections"] for q in s["questions"])
-    print(f"\n{count} question{'s' if count != 1 else ''} in {len(data['sections'])} section{'s' if len(data['sections']) != 1 else ''}.")
+    print(f"\n{count_of(count, 'question')} in {count_of(len(data['sections']), 'section')}.")
 
+
+def takes_saved(args: argparse.Namespace, saved: dict[str, Any], options: dict[str, Any], plan: dict[str, Any]) -> bool:
+    """Whether the run takes a saved setting: an option, a text about the reader, or whether their reading is shown
+    first. The file also holds settings of the pages and marks of the app, which a run does not take."""
+    interests = plan.get("interests") is not False
+    return (options != run_options(args, {}) or reader_texts(saved, interests, plan) != reader_texts({}, interests, plan)
+            or ("confirm" not in plan and saved.get("steer_confirm") is False and steered(plan, saved)))
 
 
 def unasked_reading(args: argparse.Namespace) -> None:
@@ -401,7 +423,7 @@ def process(args: argparse.Namespace) -> int:
     for name in ("title", "author", "type"):
         if getattr(args, name):
             plan[name] = getattr(args, name)
-    if saved and (options or steered(plan, saved)):
+    if takes_saved(args, saved, options, plan):
         note(f"Starting from the settings saved in {data_of(args)} (--no-settings leaves them out).")
     with client.open_library(data_of(args), own=not args.detach) as library:
         if args.detach and library.how != "app":
@@ -427,7 +449,7 @@ def process(args: argparse.Namespace) -> int:
             note("The app goes on with " + ("them" if len(ids) > 1 else "it") + ". 'ebook-processor library' shows how far it is.")
             return EXIT_INPUT if failed else EXIT_OK
         # several books: nobody is asked book by book, so a reading of the reader's wishes is used as it is made
-        status = Follower(library, ids, args, ask=not several).run()
+        status = Follower(library, ids, ask=not (several or args.yes)).run()
         return status or (EXIT_INPUT if failed else EXIT_OK)
 
 
@@ -441,7 +463,7 @@ def add_one(library: Library, name: str, options: dict[str, Any], plan: dict[str
         return library.call("POST", "/jobs/url", {"url": name, "settings": options, "plan": plan})
     path = named_file(name)
     again = [j for j in library.call("GET", "/jobs")["jobs"]
-             if j["file"] == _safe_name(path.name) and j["status"] != "done" and not args.again]
+             if j["file"] == safe_name(path.name) and j["status"] != "done" and not args.again]
     if again:
         raise PipelineError(f"{path.name} is in the library already and not finished ({again[0]['id']}: {again[0]['status']}). "
                             f"'ebook-processor continue {again[0]['id']}' goes on with it; --again adds it a second time.")
@@ -456,7 +478,6 @@ def add_one(library: Library, name: str, options: dict[str, Any], plan: dict[str
     for said in added.get("warnings") or []:  # a book not in English is said (it is not refused)
         note(f"{path.name}: {said}")
     return added
-
 
 
 def state_of(job: dict[str, Any]) -> str:
@@ -481,14 +502,14 @@ def cmd_library(args: argparse.Namespace) -> int:
     width = max(len(j["id"]) for j in jobs)
     for j in jobs:
         c = j.get("counts") or {}
-        what = f"{c['questions']} questions" if j["status"] == "done" and c.get("questions") is not None else (j.get("message") or "")
+        what = count_of(c["questions"], "question") if j["status"] == "done" and c.get("questions") is not None else (j.get("message") or "")
         print(f"{j['id']:<{width}}  {state_of(j):<13}  {j['title']}" + (f"  ({what})" if what else ""))
         for kept in j.get("unreadable") or []:
             print(f"{'':<{width}}  Some of its {kept['what']} could not be read. A copy is kept as {kept['copy']} "
                   "in the book's folder.")
     held = sum(bool(j.get("held")) for j in jobs)
     if held:
-        print(f"\n{held} book{'s were' if held != 1 else ' was'} held back. 'ebook-processor continue' goes on with "
+        print(f"\n{count_of(held, 'book')} {'was' if held == 1 else 'were'} held back. 'ebook-processor continue' goes on with "
               + ("them." if held != 1 else "it."))
     return EXIT_OK
 
@@ -511,10 +532,10 @@ def cmd_continue(args: argparse.Namespace) -> int:
             if not ids:
                 print("No book was held back. Name a book to continue it: 'ebook-processor library' lists them.")
                 return EXIT_OK
-            note(f"Going on with {len(ids)} book{'s' if len(ids) != 1 else ''}.")
+            note(f"Going on with {count_of(len(ids), 'book')}.")
         if args.detach:
             return EXIT_OK
-        return Follower(library, ids, args, onward=True).run()
+        return Follower(library, ids, onward=True, ask=not args.yes).run()
 
 
 def cmd_stop(args: argparse.Namespace) -> int:

@@ -29,7 +29,7 @@ from ..runner import forget_run, review_data, trial_dir, work_dir
 from ..settings import Settings, SettingsError
 from ..store import UNREADABLE, copy_file, keep_aside, now, private, private_tree, write_bytes, write_json
 from . import library_entry
-from .common import JOB_ID_RE, LONG_SETTINGS, ApiError, _safe_name, _slug, estimate
+from .common import JOB_ID_RE, LONG_SETTINGS, ApiError, safe_name, _slug, estimate
 
 # The locks, as in every part of ``Jobs``: a book's lock (``self.booked(id)``) is taken first, the library's lock
 # (``self.lock``) second and for moments only, never across a call to a model or while a book's files are built. The
@@ -257,7 +257,7 @@ class Library:
             raise ApiError(HTTPStatus.BAD_REQUEST, f"{path} holds no finished run. Finish it first: give the command that "
                                                    "made it once more.")
         _refuse_links(path)
-        name = _safe_name(state["source"]["file"])
+        name = safe_name(state["source"]["file"])
         report = load_report(path, name)
         try:
             book = load_book_bytes(source.read_bytes(), name)
@@ -284,7 +284,7 @@ class Library:
 
     def import_prepared(self, name: str, data: bytes) -> dict[str, Any]:
         """Add a prepared EPUB made elsewhere. It can be read; it has no run to rebuild from."""
-        name = _safe_name(name)
+        name = safe_name(name)
         stem = name[:-len(".prepared.epub")] if name.lower().endswith(".prepared.epub") else stem_of(name)
         folder = self._reserve(stem)
         with self._or_remove(folder):          # written and read without the library's lock

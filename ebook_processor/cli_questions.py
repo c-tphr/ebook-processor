@@ -27,7 +27,7 @@ from typing import Any, Callable, Iterator
 from urllib.parse import quote
 
 from . import client, editing, runner
-from .cli_library import EXIT_INPUT, EXIT_OK, ask, data_of, failed_words, note
+from .cli_library import EXIT_INPUT, EXIT_OK, ask, count_of, data_of, failed_words, note
 from . import forms as qforms
 from .llm import BackendError, find_program
 from .pipeline import STATE_FILE, PipelineError
@@ -38,7 +38,6 @@ from .steer import Steer
 KIND_WORDS = {"open": "an open question", "choice": "a multiple-choice question", "truefalse": "a true-or-false question",
               "cloze": "a fill-in-the-blank question"}
 PASSAGE_WORDS = {"section": "section", "model": "model", "model-review": "model_review", "model_review": "model_review"}
-
 
 
 class LibraryBook:
@@ -177,18 +176,17 @@ def opened(args: argparse.Namespace) -> Iterator[Any]:
         book.release()
 
 
-
-def say(args: argparse.Namespace, text: str) -> None:
-    """A sentence about what was done. With --json the standard output holds the JSON value only."""
+def say(args: argparse.Namespace, text: str, value: Any) -> int:
+    """A sentence about what was done, and with --json ``value`` as JSON: the standard output then holds the JSON
+    value only."""
     print(text, file=sys.stderr if args.json else sys.stdout)
+    if args.json:
+        print_json(value)
+    return EXIT_OK
 
 
 def print_json(value: Any) -> None:
     print(json.dumps(value, ensure_ascii=False, indent=1))
-
-
-def _n(count: int, word: str) -> str:
-    return f"{count} {word}{'' if count == 1 else 's'}"
 
 
 def _block(label: str, text: Any, pad: str) -> str:
@@ -265,7 +263,7 @@ def listed_state(q: dict[str, Any], pad: str) -> list[str]:
     elif q["status"] not in ("passed", "edited"):
         first = "Kept. It was not checked."
     else:
-        first = "Kept." + (f" It passed after {_n(q['revisions'], 'revision')}." if q["status"] == "passed" and q.get("revisions") else "")
+        first = "Kept." + (f" It passed after {count_of(q['revisions'], 'revision')}." if q["status"] == "passed" and q.get("revisions") else "")
     out = [pad + " ".join([first, *_whose(q)])]
     out += _verdict_lines(q.get("verdict"), pad)
     if q.get("minor_note"):
@@ -299,7 +297,7 @@ def print_listed_quick_checks(c: dict[str, Any]) -> None:
 
 def _passage_lines(shown: dict[str, Any], pad: str) -> list[str]:
     cited = set(shown["supporting_paragraphs"])
-    out = [f"{pad}Passage ({len(cited)} of the section's {_n(len(shown['paragraphs']), 'paragraph')}; * marks the ones the answer rests on):"]
+    out = [f"{pad}Passage ({len(cited)} of the section's {count_of(len(shown['paragraphs']), 'paragraph')}; * marks the ones the answer rests on):"]
     out += [f"{pad}  {'*' if p['ref'] in cited else ' '} {p['ref']}  {p['text']}" for p in shown["paragraphs"]]
     return out
 
@@ -349,11 +347,12 @@ def _paragraph_list(paragraphs: list[dict[str, Any]], pad: str = "  ") -> str:
 
 _PARTS = {"question": "question", "statement": "question", "answer": "answer", "explanation": "answer", "choices": "choices",
           "accepted answers": "accept", "evidence": "evidence", "passage": "passage"}
-_PART = re.compile(r"(Question|Statement|Answer|Explanation|Choices|Accepted answers|Evidence|Passage)(?: \(.*\))?:", re.I)
+_PART = re.compile("(" + "|".join(_PARTS) + r")(?: \(.*\))?:", re.I)
 _TRUTH = re.compile(r"The statement is:(.*)", re.I)
 _MEMBER = {"choice": "choices", "truefalse": "truth", "cloze": "accept"}
 _TITLES = {"question": "Question:", "answer": "Answer:", "choices": "Choices:", "truth": "The statement is:", "accept": "Accepted answers:",
            "evidence": "Evidence:", "passage": "Passage:"}
+HELP_SENTENCE = "Lines that start with # are help and are left out."
 
 
 def layout(q: dict[str, Any], kind: str, help_lines: list[str], passage: list[str] | None, evidence: list[str] | None,
@@ -437,7 +436,7 @@ def read_layout(text: str, kind: str, inside: list[str] | None = None) -> dict[s
         given = lines("choices")
         marked = [k for k, (_, line) in enumerate(given) if line.startswith("*")]
         if len(given) != qforms.CHOICES:
-            raise _unreadable(at["choices"], f"there are {_n(len(given), 'choice')} under 'Choices:'. A multiple-choice question has "
+            raise _unreadable(at["choices"], f"there are {count_of(len(given), 'choice')} under 'Choices:'. A multiple-choice question has "
                                              f"{qforms.CHOICES}, one a line.")
         if len(marked) != 1:
             raise _unreadable(at["choices"], "mark the one right choice with * at the start of its line. "
@@ -531,7 +530,6 @@ def through_editor(book: Any, text: str, apply: Callable[[str], Any], nothing: s
     return result
 
 
-
 def add_wording_options(p: argparse.ArgumentParser, evidence: bool) -> None:
     g = p.add_argument_group("the wording (without these the question opens in your editor)")
     g.add_argument("--question", metavar="TEXT", help="the question; for true or false and fill in the blank, the statement "
@@ -602,7 +600,6 @@ def no_editor(what: str) -> int:
     return EXIT_INPUT
 
 
-
 def cmd_questions(args: argparse.Namespace) -> int:
     with opened(args) as book:
         data = book.review()
@@ -626,7 +623,7 @@ def cmd_questions(args: argparse.Namespace) -> int:
         return EXIT_OK
     print(data["book"].get("title") or data["book"].get("file") or args.book)
     for s in shown:
-        print(f"\n{s['id']}  {s['label']}  ({s['first_paragraph']} to {s['last_paragraph']}, {_n(s['words'], 'word')})")
+        print(f"\n{s['id']}  {s['label']}  ({s['first_paragraph']} to {s['last_paragraph']}, {count_of(s['words'], 'word')})")
         if s.get("natural_boundary") is False:
             print(f"  The checker doubted this section's break: {s.get('boundary_note') or ''}".rstrip())
         for q in s["questions"]:
@@ -639,9 +636,9 @@ def cmd_questions(args: argparse.Namespace) -> int:
                 print_listed_quick_checks(c)
     if not shown:
         print("\nNothing to show here.")
-    line = f"\n{_n(totals['questions'], 'question')} kept and {totals['left_out']} left out in {_n(totals['sections'], 'section')}"
+    line = f"\n{count_of(totals['questions'], 'question')} kept and {totals['left_out']} left out in {count_of(totals['sections'], 'section')}"
     if inside or data["quick_checks"] != "none":
-        line += (f"; {_n(totals['quick_checks'], 'quick check')}" + (f" ({totals['quick_checks_left_out']} left out)" if totals["quick_checks_left_out"] else "")
+        line += (f"; {count_of(totals['quick_checks'], 'quick check')}" + (f" ({totals['quick_checks_left_out']} left out)" if totals["quick_checks_left_out"] else "")
                  + f", {totals['promoted']} kept for Practice")
     print(line + ".")
     return EXIT_OK
@@ -701,16 +698,13 @@ def cmd_edit(args: argparse.Namespace) -> int:
             return no_editor("Say what to change with options: --question, --answer, --passage, and for its kind --choice with --correct, "
                              "--true or --false, --accept. 'ebook-processor question edit --help' explains them.")
         else:
-            text = layout(shown, kind, ["Lines that start with # are help and are left out. Save and close to apply. An empty file changes nothing.",
+            text = layout(shown, kind, [f"{HELP_SENTENCE} Save and close to apply. An empty file changes nothing.",
                                         f"The question {args.id}, {KIND_WORDS[kind]} of the section {shown['section']['id']} ({shown['section']['label']})."],
                           shown["supporting_paragraphs"], list(shown["accounts_for"]) if shown.get("accounts_for") else None, shown["paragraphs"])
             inside = [p["ref"] for p in shown["paragraphs"]]
             made = through_editor(book, text, lambda after: book.edit(args.id, read_layout(after, kind, inside)), "Nothing was changed.")
         if made is None or _wording(made) == _wording(shown):
-            say(args, nothing)
-            if args.json:
-                print_json(shown)
-            return EXIT_OK
+            return say(args, nothing, shown)
         return _done(args, made, f"Changed {args.id}. It is yours now and is kept as you wrote it.")
 
 
@@ -757,7 +751,7 @@ def cmd_add(args: argparse.Namespace) -> int:
             draft = {"question": "", "answer": args.answer or "", **{k: v for k, v in members.items() if k != "form"}}
             by_model = mode in ("model", "model_review") and picked is None
             passage = None if by_model else picked if picked is not None else inside if mode == "section" else []
-            text = layout(draft, kind, ["Lines that start with # are help and are left out. Save and close to add the question. An empty file adds nothing.",
+            text = layout(draft, kind, [f"{HELP_SENTENCE} Save and close to add the question. An empty file adds nothing.",
                                         f"A new question, {KIND_WORDS[kind]}, for the section {listed['section']['id']} ({listed['section']['label']})."],
                           passage, None, listed["paragraphs"],
                           "The model chooses the paragraphs the answer rests on. To name them yourself, add a part 'Passage:' with one reference a line."
@@ -768,10 +762,7 @@ def cmd_add(args: argparse.Namespace) -> int:
                 return _add(args, book, {"section": args.section, **read, "passage": "pick" if "supporting_paragraphs" in read else mode}, listed)
             made = through_editor(book, text, apply, nothing)
         if made is None:
-            say(args, nothing)
-            if args.json:
-                print_json(None)
-            return EXIT_OK
+            return say(args, nothing, None)
         rests = made["supporting_paragraphs"]
         return _done(args, made, f"Added {made['id']} to the section {made['section']['id']}. Its passage: "
                      + ("the whole section." if len(rests) == len(inside) else ", ".join(rests) + "."))
@@ -798,10 +789,7 @@ def cmd_delete(args: argparse.Namespace) -> int:
     _practice_id(args.id, "deleted")
     with opened(args) as book:
         book.delete(args.id)
-    say(args, f"Deleted {args.id}.")
-    if args.json:
-        print_json({"deleted": args.id})
-    return EXIT_OK
+    return say(args, f"Deleted {args.id}.", {"deleted": args.id})
 
 
 def cmd_restore(args: argparse.Namespace) -> int:
@@ -869,7 +857,7 @@ def cmd_rewrite(args: argparse.Namespace) -> int:
                   f"can differ. To keep these words, give them to 'ebook-processor question edit {args.book} {args.id}'.")
             return EXIT_OK
         evidence = shown.get("accounts_for") or made.get("accounts_for")
-        text = layout(draft, kind, ["Lines that start with # are help and are left out. This is the model's rewrite. Change it if you like.",
+        text = layout(draft, kind, [f"{HELP_SENTENCE} This is the model's rewrite. Change it if you like.",
                                     "Save and close to keep it. Empty the file to keep the question as it was.",
                                     f"The question {args.id}, {KIND_WORDS[kind]} of the section {shown['section']['id']} ({shown['section']['label']})."],
                       made["supporting_paragraphs"], list(made.get("accounts_for") or []) if evidence else None, shown["paragraphs"])
@@ -924,23 +912,21 @@ def cmd_keep(args: argparse.Namespace) -> int:
         else:
             inside = [p["ref"] for p in shown["paragraphs"]]
             passage = [r for r in draft["supporting_paragraphs"] if r in inside] or inside
-            text = layout(draft, kind, ["Lines that start with # are help and are left out. Change the question if you like.",
+            text = layout(draft, kind, [f"{HELP_SENTENCE} Change the question if you like.",
                                         "Save and close to keep it for Practice. Empty the file to keep nothing.",
                                         f"The quick check {args.id} of the section {shown['section']['id']} ({shown['section']['label']}), "
                                         f"as {KIND_WORDS[kind]}."], passage, None, shown["paragraphs"])
 
             def apply(after: str) -> Any:
                 read = read_layout(after, kind, inside)
-                return book.promote(args.id, {"form": {"form": "open"}, **read})  # the kind is named, also for an open question
+                # an open text gives no form, and a promotion without one keeps the quick check's own kind: a quick
+                # check that the model rewrote as an open question would be kept in its old kind with open words
+                return book.promote(args.id, {"form": {"form": "open"}, **read})
             kept = through_editor(book, text, apply, nothing, unchanged_applies=True)
         if kept is None:
-            say(args, f"{nothing} {args.id} is a quick check as before.")
-            if args.json:
-                print_json(None)
-            return EXIT_OK
+            return say(args, f"{nothing} {args.id} is a quick check as before.", None)
         where = "It is a card in Practice now." if book.in_practice else "It is kept as a practice question."
         return _done(args, kept, f"Kept {args.id} as the question {kept['id']}. {where}")
-
 
 
 def _common(p: argparse.ArgumentParser) -> None:

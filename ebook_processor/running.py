@@ -11,9 +11,7 @@ in a library by itself, and the one rule for when such a file may be removed.
 
 - **The computer that has the library open** (``Presence``): ``open-on.json`` in the library's folder names the
   computer whose app or command works in it, with a counter that goes up every few seconds. Another computer that
-  sees the folder (a synced folder, a network drive) refuses to start while the counter moves.
-
-``client.py`` and ``update.py`` use these. This module imports nothing of the tool but its base class of errors."""
+  sees the folder (a synced folder, a network drive) refuses to start while the counter moves."""
 
 from __future__ import annotations
 
@@ -31,6 +29,7 @@ from pathlib import Path
 from typing import Any, Callable
 
 from .errors import UserError
+from .store import write_text
 
 
 # --------------------------------------------------------------------------
@@ -45,26 +44,10 @@ def record_path(port: int) -> Path:
     return home() / "servers" / f"{port}.json"
 
 
-def write_private(path: Path, text: str) -> None:
-    """Write ``path`` whole, readable by this account only from the first moment: through a temporary file made
-    with that mode in the same folder, then moved into place. A reader sees the old file or the new one."""
-    tmp = path.parent / f".{path.name}.{secrets.token_hex(4)}.tmp"
-    handle = os.open(tmp, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
-    try:
-        with os.fdopen(handle, "w", encoding="utf-8") as out:
-            out.write(text)
-        os.replace(tmp, path)
-    except BaseException:
-        tmp.unlink(missing_ok=True)
-        raise
-
-
 def write_record(host: str, port: int, data: Path) -> dict[str, Any]:
     record = {"pid": os.getpid(), "host": host, "port": port, "data": str(data), "token": secrets.token_hex(16),
               "started": time.strftime("%Y-%m-%dT%H:%M:%S")}
-    path = record_path(port)
-    path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)  # the token lets its holder stop the app
-    write_private(path, json.dumps(record, indent=2) + "\n")
+    write_text(record_path(port), json.dumps(record, indent=2) + "\n")  # private: the token lets its holder stop the app
     return record
 
 
@@ -174,7 +157,7 @@ def servers() -> list[dict[str, Any]]:
     """The apps that are running now, by their records. A record is removed only when its app is shown to be gone
     (``gone``), or when it cannot be read and is not being written."""
     out = []
-    for path in sorted((home() / "servers").glob("*.json")):
+    for path in sorted((home() / "servers").glob("[!.]*.json")):  # not a temporary file of a write (store.py)
         try:
             record = json.loads(path.read_text(encoding="utf-8"))
             if not isinstance(record, dict):
@@ -276,8 +259,7 @@ def computer() -> dict[str, str]:
     if not cid:
         cid = secrets.token_hex(8)
         try:
-            path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
-            write_private(path, cid + "\n")
+            write_text(path, cid + "\n")
         except OSError:
             pass  # not kept: this run still tells itself apart
     return {"id": cid, "name": platform.node() or "this computer"}
@@ -337,9 +319,8 @@ class Presence:
 
     def write(self) -> None:
         self.beat += 1
-        self.data.mkdir(parents=True, exist_ok=True, mode=0o700)
-        write_private(self.data / OPEN_ON, json.dumps({**self.me, "what": self.what, "beat": self.beat,
-                                                       "written": time.strftime("%Y-%m-%dT%H:%M:%S")}) + "\n")
+        write_text(self.data / OPEN_ON, json.dumps({**self.me, "what": self.what, "beat": self.beat,
+                                                    "written": time.strftime("%Y-%m-%dT%H:%M:%S")}) + "\n")
 
     def start(self) -> None:
         def loop() -> None:

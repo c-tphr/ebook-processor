@@ -139,6 +139,14 @@ def test_a_record_being_written_is_kept(tmp_path, monkeypatch):
     assert running.servers() == [] and half.exists()
 
 
+def test_the_temporary_file_of_a_record_is_no_second_app(tmp_path, make_web_app):
+    """A record is first written whole to a temporary file beside it, then put in its place (store.write_text)."""
+    app = make_web_app(tmp_path / "data").recorded()
+    record = running.record_path(app.port)
+    shutil.copy(record, record.parent / ".tmp-k2j4h1.json")        # a moment before it is put in place
+    assert [r["port"] for r in running.servers()] == [app.port]
+
+
 def test_update_stops_the_app_updates_and_starts_it_again_as_it_was(app, checkout, monkeypatch):
     record, server = app
     clone, _ = checkout

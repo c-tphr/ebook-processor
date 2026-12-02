@@ -14,7 +14,7 @@ from pathlib import Path
 
 import pytest
 
-from ebook_processor import cli, cli_library, client, runner, running
+from ebook_processor import cli, cli_library, client, preferences, runner, running
 from ebook_processor.llm import UsageLimitError
 from tests.helpers import Limited, Terminal, called, command
 from tests.paths import FIXTURE, PREPARED
@@ -188,6 +188,20 @@ def test_a_command_starts_from_the_saved_settings_and_its_options_win(form, caps
     third = next(b for b in books(form) if b["id"] not in (first["id"], second["id"]))
     plain = state(form, third["id"])["settings"]
     assert plain["forms"] == ["open"] and plain["max_questions"] != 2 and plain["max_words"] == 2000
+
+
+def test_the_saved_settings_are_named_only_where_one_of_them_is_used(tmp_path, capsys):
+    """The app keeps marks of its own in the settings file; a command names the file only for what it takes from it."""
+    data = tmp_path / "data"
+    data.mkdir()
+    (data / preferences.FILE).write_text(json.dumps({"private": 2}), encoding="utf-8")
+    said = "Starting from the settings saved"
+    assert run(FIXTURE, *SHORT, data=data) == 0 and said not in capsys.readouterr().err
+    assert run("defaults", "density=short", "about-me=I keep a lighthouse.", data=data) == 0
+    capsys.readouterr()
+    assert run(FIXTURE, *SHORT, "--no-interests", data=data) == 0 and said not in capsys.readouterr().err   # nothing saved is taken
+    assert run(FIXTURE, *SHORT, "--no-reading", data=data) == 0 and said in capsys.readouterr().err         # the saved text is
+    assert run(FIXTURE, "--no-interests", data=data) == 0 and said in capsys.readouterr().err                # the saved density is
 
 
 def test_the_defaults_command_shows_its_values_in_one_column(tmp_path, capsys):

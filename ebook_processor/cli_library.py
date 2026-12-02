@@ -366,6 +366,14 @@ def print_trial(data: dict[str, Any]) -> None:
     print(f"\n{count} question{'s' if count != 1 else ''} in {len(data['sections'])} section{'s' if len(data['sections']) != 1 else ''}.")
 
 
+def takes_saved(args: argparse.Namespace, saved: dict[str, Any], options: dict[str, Any], plan: dict[str, Any]) -> bool:
+    """Whether a saved setting changes what the run gets: an option, a text about the reader, or whether their
+    reading is shown first. The file also holds settings of the pages and marks of the app, which a run does not take."""
+    interests = plan.get("interests") is not False
+    return (options != run_options(args, {}) or reader_texts(saved, interests, plan) != reader_texts({}, interests, plan)
+            or ("confirm" not in plan and saved.get("steer_confirm") is False and steered(plan, saved)))
+
+
 def unasked_reading(args: argparse.Namespace) -> None:
     """Refuse a run whose --purpose the model would read with nobody there to confirm the reading, unless the
     command says what to do with it: the reading decides which sections get questions."""
@@ -399,7 +407,7 @@ def process(args: argparse.Namespace) -> int:
     for name in ("title", "author", "type"):
         if getattr(args, name):
             plan[name] = getattr(args, name)
-    if saved and (options or steered(plan, saved)):
+    if takes_saved(args, saved, options, plan):
         note(f"Starting from the settings saved in {data_of(args)} (--no-settings leaves them out).")
     with client.open_library(data_of(args), own=not args.detach) as library:
         if args.detach and library.how != "app":

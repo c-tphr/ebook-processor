@@ -246,14 +246,13 @@ body.noting .shell { margin: 0 var(--np-w) 0 0; max-width: none; }
 "use strict";
 const $ = (id) => document.getElementById(id);
 const { h, api, put } = App;           // base.js
-const fmt = (n) => Number(n).toLocaleString("en");
 const stamp = () => { const d = new Date(); return new Date(d - d.getTimezoneOffset() * 60000).toISOString().slice(0, 19); };   // local time: Practice counts in local days
 const zoned = () => {                 // local time with its zone: the tab that moved last is found across zones
   const off = -new Date().getTimezoneOffset(), a = Math.abs(off);
   return `${stamp()}${off < 0 ? "-" : "+"}${String(Math.floor(a / 60)).padStart(2, "0")}:${String(a % 60).padStart(2, "0")}`;
 };
 const MODES = [["page", "Page"], ["scroll", "Scroll"], ["rsvp", "RSVP"]];
-const PARA_END = 2, NONPROSE = 8;
+const PARA_END = 2;
 const ID = decodeURIComponent(location.pathname.split("/").pop());
 const stage = $("stage");
 // Beside the notebook the page is a place to look a passage up: nothing about your reading is changed or saved,

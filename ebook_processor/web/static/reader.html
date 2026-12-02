@@ -248,6 +248,7 @@ const zoned = () => {                 // local time with its zone: the tab that 
   return `${stamp()}${off < 0 ? "-" : "+"}${String(Math.floor(a / 60)).padStart(2, "0")}:${String(a % 60).padStart(2, "0")}`;
 };
 const MODES = [["page", "Page"], ["scroll", "Scroll"], ["rsvp", "RSVP"]];
+const MEASURE = { narrow: 28, medium: 34, wide: 42 };   // the length of a line, in ems
 const PARA_END = 2;
 const ID = decodeURIComponent(location.pathname.split("/").pop());
 const stage = $("stage");
@@ -636,7 +637,7 @@ function pageView() {
   function layout() {
     const W = pv.clientWidth, H = pv.clientHeight;
     size = `${W} ${H}`;
-    const em = parseFloat(getComputedStyle(cols).fontSize), measure = { narrow: 28, medium: 34, wide: 42 }[settings.measure] * em;
+    const em = parseFloat(getComputedStyle(cols).fontSize), measure = MEASURE[settings.measure] * em;
     n = W >= 2 * measure * 0.86 + gap ? 2 : 1;
     const colW = Math.min(n === 1 ? measure : Infinity, (W - gap * (n - 1)) / n);
     const pad = n === 1 ? Math.max(0, (W - colW) / 2) : 0;
@@ -1538,7 +1539,7 @@ function applySettings() {
   const r = document.documentElement;
   r.style.setProperty("--face", settings.face === "sans" ? "var(--grot)" : "var(--serif)");
   r.style.setProperty("--size", settings.size + "px"); r.style.setProperty("--lead", settings.leading);
-  r.style.setProperty("--measure", { narrow: "28em", medium: "34em", wide: "42em" }[settings.measure]);
+  r.style.setProperty("--measure", MEASURE[settings.measure] + "em");
 }
 AppSettings.onChange((key) => {
   if (!book) return;

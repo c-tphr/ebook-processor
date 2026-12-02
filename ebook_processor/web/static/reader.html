@@ -489,7 +489,7 @@ const promoteLink = (c) => (c.promoted ? h("span", { class: "m", id: "qc-kept" }
       c.promoted = made.id;
       await questionChanged({ id: made.id, added: true });
       if (qc) drawCheck();
-      say("Kept for Practice. It is a new card."); setTimeout(refreshPractice, 300);
+      say("Kept for Practice. It is a new card."); refreshPractice();
     } }) }, "Keep for Practice") : null);
 function drawCheck() {
   stage.querySelector(".cp")?.remove();
@@ -1065,7 +1065,7 @@ async function closeCp() {
     S.position = { ...pos, mode };
   } else await render();
   refreshPreviews();                  // what was answered is no longer previewed
-  save(true); drawFoot(); setTimeout(refreshPractice, 600);
+  save(true).then(refreshPractice); drawFoot();   // Practice counts the answers the app has
   if (was && !reread) offerNote(was.section);
 }
 async function startReread(section, m) {

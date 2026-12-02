@@ -321,3 +321,21 @@ def test_the_rsvp_focus_letter_stays_on_its_marks_when_the_window_changes(reader
     assert page.evaluate(OFF_MARKS) < 0.05
     page.set_viewport_size({"width": 900, "height": 900})
     page.wait_for_function(f"() => ({OFF_MARKS})() < 0.05", timeout=3000)
+
+
+def test_the_count_of_practice_takes_in_a_checkpoint_whose_save_is_slow(reader: Reader, page: Page):
+    reader.open("2:0", "page")
+    reader.read_to_checkpoint()
+    reader.answer("Correct")
+    held: list = []
+    page.route("**/api/jobs/*/reading", lambda route: held.append(route) if route.request.method == "PUT" else route.continue_())
+    reader.answer("Incorrect")                                   # the checkpoint closes, and its save is held
+    page.wait_for_timeout(1000)                                  # longer than the save of a busy app may take
+    assert held, "the checkpoint's save was not sent"
+    for route in held:
+        route.continue_()
+    page.unroute("**/api/jobs/*/reading")
+    page.wait_for_function("() => !document.querySelector('#unsaved')")
+    left = reader.app.call("GET", f"/practice?job={reader.app.id}")["left"]
+    assert left > 0
+    expect(page.locator("#b-rev")).to_have_text(f"Practice {left}")

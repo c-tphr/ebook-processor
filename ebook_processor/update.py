@@ -32,7 +32,6 @@ from .running import _reach, listening, local_request, lock_holder, remove_recor
 
 BRANCH = "main"
 BETA_BRANCH = "beta"  # where work goes before it reaches main; ``beta --branch`` names another
-DEFAULT_PORT = 8765
 
 
 class UpdateError(UserError):

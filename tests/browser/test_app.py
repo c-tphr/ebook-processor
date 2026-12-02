@@ -448,3 +448,28 @@ def test_a_refused_rebuild_gives_its_button_back(page: Page, book: App):
     on.click()
     expect(page.locator(".notice")).to_contain_text("The run is busy.")
     expect(on).to_be_enabled()
+
+
+def test_a_run_s_buttons_pressed_twice_send_once_and_say_no_error(page: Page, tmp_path):
+    """A double click on "Confirm and process the book", and on "Continue" of a stopped run, sends one request: the
+    second would be refused, in a notice."""
+    web = start_web_app(tmp_path / "data", claude={"ok": True, "version": "0.0.0 (test)"})
+    try:
+        sent: list[str] = []
+        page.on("request", lambda r: sent.append(r.url.split("/")[-1]) if r.method == "POST" and "/api/jobs/" in r.url else None)
+        job = web.add_fixture(plan={"purpose": "To learn how a keeper works."}, density="short")
+        web.wait(job)
+        page.goto(f"{web.url}/#/run/{job}")
+        page.locator("#confirm-whole").dblclick()
+        page.locator(".stats").wait_for(timeout=60000)
+        stopped = web.add_fixture(density="short")
+        web.call("POST", f"/api/jobs/{stopped}/cancel")
+        web.wait(stopped)
+        page.goto(f"{web.url}/#/run/{stopped}")
+        page.get_by_role("button", name="Continue", exact=True).dblclick()
+        page.wait_for_timeout(800)
+        assert sent == ["reading", "continue"]
+        expect(page.locator(".notice")).to_have_count(0)
+        web.wait(stopped)
+    finally:
+        web.close()

@@ -27,7 +27,7 @@ import threading
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Callable, Collection
+from typing import Any, Callable, Collection, Iterable
 
 from . import __version__, prompts
 from . import forms as qforms
@@ -636,6 +636,22 @@ class Run:
             self.state["usage"]["again"].append(
                 {"role": role, **where, "why": " ".join(why.split())[:300], "chars": len(message)})
 
+    def ask_twice(self, role: str, system: str, schema: dict[str, Any], ids: Iterable[str],
+                  message: Callable[[str | None], str], read: Callable[[Any], tuple[Any, ...]]) -> tuple[Any, ...]:
+        """Ask for a batch, and once more, with the problems, when ``read`` finds some in the reply (the last member
+        of what it gives). ``message`` makes the task from the problems of the reply before, None at first. Gives
+        what ``read`` made of the last reply."""
+        feedback, why = None, ""
+        for attempt in range(2):
+            sent = message(feedback)
+            if attempt:
+                self.asked_again(role, {"batch": ", ".join(ids)}, why, sent)
+            got = read(self.call(role, system, sent, schema).data)
+            if not got[-1]:
+                break
+            why, feedback = got[-1][0], "\n".join(f"- {p}" for p in got[-1])
+        return got
+
     def every(self) -> list[dict[str, Any]]:
         """Every question of the run: the practice questions, then the quick checks."""
         return self.state["questions"] + self.state["quick_checks"]
@@ -992,23 +1008,12 @@ class Run:
         return out
 
     def check_batch(self, items: list[dict[str, Any]], total: int) -> None:
-        system = prompts.checker_system(self.settings, self.steer)
         wanted = {q["id"]: (q, self.inside(item, q)) for item in items for q in item["questions"]}
         judge = {item["section"]["id"]: item["section"] for item in items if item["judge_break"]}
-        feedback = None
-        usable: dict[str, dict[str, Any]] = {}
-        sections: dict[str, dict[str, Any]] = {}
-        why = ""
-        for attempt in range(2):
-            message = prompts.check_message(self.book, items, self.settings, self.images, feedback, self.practice())
-            if attempt:
-                self.asked_again("check", {"batch": ", ".join(wanted)}, why, message)
-            reply = self.call("check", system, message, prompts.check_schema(self.settings)).data
-            usable, sections, problems = read_check(reply, wanted, judge, prompts.criteria(self.settings))
-            if not problems:
-                break
-            why = problems[0]
-            feedback = "\n".join(f"- {p}" for p in problems)
+        usable, sections, _ = self.ask_twice(
+            "check", prompts.checker_system(self.settings, self.steer), prompts.check_schema(self.settings), wanted,
+            lambda feedback: prompts.check_message(self.book, items, self.settings, self.images, feedback, self.practice()),
+            lambda reply: read_check(reply, wanted, judge, prompts.criteria(self.settings)))
         with self.lock:
             for qid, (q, _) in wanted.items():
                 entry = usable.get(qid)
@@ -1033,21 +1038,11 @@ class Run:
         self.emit("check", f"checked {done} of {total} questions", done, total)
 
     def revise_batch(self, items: list[dict[str, Any]]) -> None:
-        system = prompts.drafter_system(self.settings, self.steer)
         wanted = {q["id"]: (q, self.inside(item, q, citing=False)) for item in items for q in item["failed"]}
-        feedback = None
-        good: dict[str, dict[str, Any]] = {}
-        why = ""
-        for attempt in range(2):
-            message = prompts.revise_message(self.book, items, self.settings, self.images, feedback, self.practice())
-            if attempt:
-                self.asked_again("revise", {"batch": ", ".join(wanted)}, why, message)
-            reply = self.call("revise", system, message, prompts.revise_schema(self.settings)).data
-            good, problems = read_revisions(reply, wanted, self.settings.forms, self.settings.pathway, self.settings.quick_check_forms)
-            if not problems:
-                break
-            why = problems[0]
-            feedback = "\n".join(f"- {p}" for p in problems)
+        good, problems = self.ask_twice(
+            "revise", prompts.drafter_system(self.settings, self.steer), prompts.revise_schema(self.settings), wanted,
+            lambda feedback: prompts.revise_message(self.book, items, self.settings, self.images, feedback, self.practice()),
+            lambda reply: read_revisions(reply, wanted, self.settings.forms, self.settings.pathway, self.settings.quick_check_forms))
         with self.lock:
             for qid, (q, _) in wanted.items():
                 entry = good.get(qid)
@@ -1153,20 +1148,16 @@ class Run:
             self.state["without_cue"] = pathway.without_help(self.state, kept)
 
     def cue_batch(self, items: list[dict[str, Any]]) -> None:
-        system = prompts.cue_system()
         wanted = {q["id"]: q for item in items for q in item["questions"]}
-        feedback, why, got = None, "", {}
-        for attempt in range(2):
-            message = prompts.cue_message(self.book, items, self.settings, self.images, feedback)
-            if attempt:
-                self.asked_again("cue", {"batch": ", ".join(wanted)}, why, message)
-            reply = self.call("cue", system, message, prompts.CUE_SCHEMA).data
+        got: dict[str, dict[str, str]] = {}
+
+        def read(reply: Any) -> tuple[Any, ...]:  # a cue of the first reply is kept: the second is asked for the others
             more, problems = pathway.read_cues(reply, {k: v for k, v in wanted.items() if k not in got}, clean_text)
             got.update(more)
-            if not problems:
-                break
-            why = problems[0]
-            feedback = "\n".join(f"- {p}" for p in problems)
+            return got, problems
+
+        self.ask_twice("cue", prompts.cue_system(), prompts.CUE_SCHEMA, wanted,
+                       lambda feedback: prompts.cue_message(self.book, items, self.settings, self.images, feedback), read)
         with self.lock:
             for qid, cue in got.items():
                 wanted[qid]["cue"] = cue

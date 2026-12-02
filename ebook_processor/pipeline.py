@@ -545,9 +545,8 @@ def carried_ranges(trial: dict[str, Any], book: Book) -> dict[str, list[dict[str
             "carried": {k: s[k] for k in ("judged", "natural_boundary", "boundary_note")},
             # a question's id in the trial is its key here: the quick checks that support it name it so
             "prompts": [{**wording(q), **pathway.extras_of(q), **({"key": q["id"]} if "reasoning" in q else {})}
-                        for q in by_section.get(s["id"], [])]}
-        if "quick_checks" in trial:
-            entry["checks"] = [{**wording(c), "after": c["after"], "supports": list(c["supports"])} for c in checks.get(s["id"], [])]
+                        for q in by_section.get(s["id"], [])],
+            "checks": [{**wording(c), "after": c["after"], "supports": list(c["supports"])} for c in checks.get(s["id"], [])]}
         out.setdefault(prefix[s["chapter_href"]], []).append(entry)
     for e in trial["excluded"]:
         base = {k: e[k] for k in ("chapter_href", "first_paragraph", "last_paragraph")}
@@ -928,10 +927,9 @@ class Run:
         state["sections"].sort(key=self.index.order)
         state["excluded"].sort(key=self.index.order)
         sort_questions(state)
-        if checks or "quick_checks" in state:
-            position = {s["id"]: n for n, s in enumerate(state["sections"])}
-            state["quick_checks"] = sorted(state["quick_checks"] + checks, key=lambda c: (
-                position[c["section"]], self.index.where[c["after"]][1], int(c["id"].rsplit("-e", 1)[1])))
+        position = {s["id"]: n for n, s in enumerate(state["sections"])}
+        state["quick_checks"] = sorted(state["quick_checks"] + checks, key=lambda c: (
+            position[c["section"]], self.index.where[c["after"]][1], int(c["id"].rsplit("-e", 1)[1])))
 
     def assemble(self) -> None:
         with self.lock:

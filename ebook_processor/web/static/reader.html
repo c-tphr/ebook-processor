@@ -1183,11 +1183,12 @@ async function fromTip(then) { const r = tipFor; hideTip(); getSelection().remov
 function showTip(rect, range) {
   hideTip(); tipFor = range;
   const act = (then) => () => fromTip(then);
-  document.body.append(h("div", { class: "tip", style: `left:${rect.left + rect.width / 2}px;top:${Math.max(48, rect.top - 6)}px` },
-    h("button", { onmousedown: (e) => e.preventDefault(), onclick: act(null) }, "Highlight", h("kbd", {}, "h")),
-    h("button", { onmousedown: (e) => e.preventDefault(), onclick: act(editItem) }, "Note", h("kbd", {}, "n")),
-    PANE ? null : h("button", { onmousedown: (e) => e.preventDefault(), onclick: act(askQuestion) }, "Question", h("kbd", {}, "q")),
-    PANE ? null : h("button", { onmousedown: (e) => e.preventDefault(), onclick: act(ideaFrom) }, "Idea note", h("kbd", {}, "i"))));
+  document.body.append(h("div", { class: "tip", style: `left:${rect.left + rect.width / 2}px;top:${Math.max(48, rect.top - 6)}px`,
+    onmousedown: (e) => e.preventDefault() },   // a press here keeps the selection
+    h("button", { onclick: act(null) }, "Highlight", h("kbd", {}, "h")),
+    h("button", { onclick: act(editItem) }, "Note", h("kbd", {}, "n")),
+    PANE ? null : h("button", { onclick: act(askQuestion) }, "Question", h("kbd", {}, "q")),
+    PANE ? null : h("button", { onclick: act(ideaFrom) }, "Idea note", h("kbd", {}, "i"))));
 }
 document.addEventListener("mouseup", (e) => {
   if (e.target.closest(".tip, .drawer, .cp, .rv, .np, .nt-capture")) return;

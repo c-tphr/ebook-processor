@@ -23,7 +23,7 @@ body { margin: 0; color: var(--ink); background: var(--paper); font: 15px/1.45 v
 a { color: inherit; }
 :focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
 .m { font: 12px/1.5 var(--mono); letter-spacing: 0.04em; text-transform: uppercase; }
-.mute { color: var(--mute); } .raw { text-transform: none; }
+.mute { color: var(--mute); }
 button { font: 12px/1 var(--mono); letter-spacing: 0.06em; text-transform: uppercase; border: 1px solid var(--ink); border-radius: 0; background: transparent; color: var(--ink); padding: 9px 11px; cursor: pointer; }
 button:hover { background: var(--ink); color: var(--paper); }
 button.primary { background: var(--ink); color: var(--paper); padding: 13px 20px; font-size: 13px; }
@@ -84,7 +84,6 @@ button:disabled { opacity: 0.4; cursor: not-allowed; }
 .text a[data-go] { cursor: pointer; text-decoration-color: var(--ghost); }
 .text .note-body { font-size: 0.85em; color: var(--mute); border-top: 1px solid var(--ghost); margin-top: 2em; padding-top: 0.8em; }
 .text .note-body p { text-indent: 0; }
-.text .hit { background: color-mix(in srgb, var(--blue) 22%, transparent); }
 ::highlight(hl) { background-color: color-mix(in srgb, var(--blue) 24%, transparent); }
 ::highlight(hln) { background-color: color-mix(in srgb, var(--blue) 24%, transparent); text-decoration: underline; text-decoration-color: var(--blue); text-decoration-thickness: 2px; text-underline-offset: 3px; }
 .text .pin { display: inline-block; box-sizing: content-box; width: 0.5em; height: 0.5em; padding: 0; border: 6px solid transparent; background: var(--blue) content-box; margin: -6px calc(0.4em - 6px) -6px -6px; vertical-align: 0.12em; cursor: pointer; text-indent: 0; }

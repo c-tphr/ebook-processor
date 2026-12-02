@@ -114,7 +114,7 @@ def _passage(given: Any, inside: list[str], default: list[str]) -> list[str]:
         return default
     if not isinstance(given, list) or not all(isinstance(r, str) for r in given):
         raise EditError("the passage is a list of paragraphs of the section")
-    chosen = [r for r in inside if r in set(given)]  # in reading order, and only paragraphs of the section
+    chosen = [r for r in inside if r in given]  # in reading order, and only paragraphs of the section
     if not chosen:
         raise EditError("Choose at least one paragraph of the section that the answer rests on.")
     return chosen

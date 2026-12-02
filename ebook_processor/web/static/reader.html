@@ -1062,10 +1062,11 @@ async function closeCp() {
   const was = cp; cp = null; cpClosed = Date.now();
   stage.querySelector(".cp")?.remove();
   if (was) {
-    handled.add(was.section.id); delete S.active_checkpoint;
-    if (was.resume.mode !== mode || was.resume.chapter !== pos.chapter) { mode = was.resume.mode; pos = { chapter: was.resume.chapter, word: was.resume.word }; await render(); handled.add(was.section.id); }
-    else if (mode === "rsvp") { pos.word = was.resume.word; await render(); handled.add(was.section.id); }
-    else if (view.refresh) view.refresh();
+    delete S.active_checkpoint;
+    if (was.resume.mode !== mode || was.resume.chapter !== pos.chapter) { mode = was.resume.mode; pos = { chapter: was.resume.chapter, word: was.resume.word }; await render(); }
+    else if (mode === "rsvp") { pos.word = was.resume.word; await render(); }
+    handled.add(was.section.id);      // after a new view, which sets anew what is behind the reader
+    if (view.refresh) view.refresh();
     S.position = { ...pos, mode };
   } else await render();
   refreshPreviews();                  // what was answered is no longer previewed

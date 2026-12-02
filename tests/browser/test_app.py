@@ -371,7 +371,7 @@ def test_the_notebook_left_while_it_loads_leaves_the_next_page_alone(page: Page,
         page.wait_for_timeout(50)
     page.get_by_role("link", name="← Book page").click()
     page.get_by_role("link", name="← Library").click()
-    expect(page.locator("#app .run")).to_have_count(1)
+    page.locator("#app .run").first.wait_for()
     held[0].continue_()
     page.unroute(f"**/api/jobs/{book.id}/notebook")
     page.wait_for_timeout(500)

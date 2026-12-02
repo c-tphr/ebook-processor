@@ -292,6 +292,24 @@ def test_a_failure_ends_the_run_before_a_part_waiting_for_its_turn_is_drafted(tm
     assert len(backend.calls) == 1
 
 
+def test_the_drafts_of_the_parts_are_kept_until_the_questions_are_made_from_them(tmp_path):
+    script, drafts = Script(blocks_per_section=10), []
+
+    def reply(role, system, prompt, schema):
+        if role == "draft":
+            drafts.append(1)
+        if (role == "draft" and len(drafts) == 2) or role == "check":
+            raise UsageLimitError("Claude's usage limit is reached (resets 3pm).")
+        return script.reply(role, system, prompt, schema)
+    epub, settings = long_book(tmp_path), from_options(section_words="100-400", part_words=2000, jobs=1)
+    for stage, parts in (("draft", 1), ("check", 0)):           # stopped in the second part, then at the first check
+        with pytest.raises(UsageLimitError):
+            run_book(epub, tmp_path / "out", settings, backend=ScriptedBackend(reply))
+        state = state_of(tmp_path)
+        assert state["stage"] == stage and len(state["parts"]) == parts
+    assert len(state["sections"]) > 1
+
+
 def test_cancelling_stops_before_the_next_call(tmp_path):
     cancel = threading.Event()
     cancel.set()

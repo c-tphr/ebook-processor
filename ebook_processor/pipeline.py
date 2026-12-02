@@ -907,6 +907,7 @@ class Run:
         if issues:
             raise PipelineError("the assembled draft does not fit the book (a fault of this tool, not of the book):\n"
                                 + "\n".join(f"  {i}" for i in issues[:20]))
+        self.state["parts"] = {}  # in the sections and questions now: no later step reads them
         self.save()
         inside = len(self.state["quick_checks"])
         self.emit("draft", f"drafted {len(self.state['sections'])} sections and {len(self.state['questions'])} "

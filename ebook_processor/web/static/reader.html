@@ -35,7 +35,6 @@ button:disabled { opacity: 0.4; cursor: not-allowed; }
 .row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .seg { display: inline-flex; } .seg button { margin-right: -1px; }
 
-/* top and bottom strips */
 .top { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 12px 0; border-bottom: 1px solid var(--ink); flex-wrap: wrap; }
 .top .where { min-width: 0; flex: 1; display: flex; align-items: baseline; gap: 14px; }
 .top .where b { font: 500 17px/1.2 var(--grot); letter-spacing: -0.02em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -63,7 +62,6 @@ button:disabled { opacity: 0.4; cursor: not-allowed; }
 .banner { background: var(--ink); color: var(--paper); padding: 8px 12px; display: flex; justify-content: space-between; align-items: center; gap: 12px; grid-column: 1 / -1; }
 .banner button { border-color: var(--paper); color: var(--paper); } .banner button:hover { background: var(--paper); color: var(--ink); }
 
-/* the stage */
 #stage { position: relative; min-height: 0; overflow: hidden; }
 .text { font-family: var(--face); font-size: var(--size); line-height: var(--lead); }
 .text p { margin: 0; text-indent: 1.3em; text-wrap: pretty; hyphens: auto; }
@@ -103,10 +101,8 @@ button:disabled { opacity: 0.4; cursor: not-allowed; }
 .rv .ctx .lit.noted { text-decoration: underline; text-decoration-color: var(--blue); text-decoration-thickness: 2px; text-underline-offset: 3px; }
 .rv .ctx .lit span:hover { color: inherit; } .rv .ctx .lit span.cur:hover { color: var(--on-blue); }
 
-/* paged */
 .pv { position: absolute; inset: 22px 0 16px; overflow: hidden; }
 .pv .cols { height: 100%; column-fill: auto; will-change: transform; }
-/* scroll */
 .sv { position: absolute; inset: 0; overflow-y: auto; padding: 28px 0 60px; }
 .sv .text { max-width: var(--measure); margin: 0 auto; overflow: hidden; }
 .gate { font-family: var(--grot); border-top: 1px solid var(--ink); border-bottom: 1px solid var(--ink); margin: 1.6em 0; padding: 16px 0; display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
@@ -115,14 +111,13 @@ button:disabled { opacity: 0.4; cursor: not-allowed; }
 .gate[hidden] { display: none; }
 .gate.quick { border-top-style: dashed; border-bottom-style: dashed; margin: 1.2em 0; padding: 12px 0; } .gate.quick b { font-size: 17px; }
 .chapnav { max-width: var(--measure); margin: 2em auto 0; display: flex; justify-content: space-between; gap: 10px; }
-/* rsvp */
 .rv { position: absolute; inset: 0; display: grid; grid-template-rows: minmax(120px, 1fr) auto minmax(0, 1.1fr); gap: 10px; padding: 16px 0; }
 /* The focus point is one fixed place, 38.5% from the left of the word's box and on a whole pixel, and nothing
    about the word moves it. The two marks stand on it. The focus letter is centred on it, whatever its width: it
    stands at the left edge of its holder (.at), which is moved left by half the letter's width, and the letters
    before and after it are hung on the holder, so that neither can push it. The width is the letter's own,
    measured as drawn (--fw): a box around a letter is as wide as the browser rounds it, and WebKit rounds it up
-   to a whole pixel, which put the letter up to half a pixel off. */
+   to a whole pixel, which would put the letter up to half a pixel off. */
 .rv .word { align-self: end; box-sizing: border-box; height: calc(1.1em + 36px); padding: 18px 0; position: relative; font: 500 clamp(40px, 6.4vw, 84px)/1.1 var(--grot); letter-spacing: -0.02em; white-space: nowrap; }
 .rv .word::before, .rv .word::after { content: ""; position: absolute; left: 38.5%; left: round(down, 38.5%, 1px); width: 1px; height: 12px; background: var(--ink); }
 .rv .word::before { top: 0; } .rv .word::after { bottom: 0; }
@@ -143,7 +138,6 @@ button:disabled { opacity: 0.4; cursor: not-allowed; }
 .rv .ctx .text { max-width: 34em; margin: 0 auto; color: var(--ink); }
 .rv .num { font-variant-numeric: tabular-nums; min-width: 4ch; text-align: center; display: inline-block; }
 
-/* checkpoint */
 .cp { position: absolute; inset: 0; background: var(--paper); z-index: 5; overflow: auto; display: grid; padding: 24px 0; }
 /* in the middle while it fits; from the top, and scrolled, when it is taller than the window (an answer with its evidence) */
 .cp .in { max-width: 900px; width: 100%; margin: auto; position: relative; }
@@ -169,7 +163,6 @@ button:disabled { opacity: 0.4; cursor: not-allowed; }
 .lab.inv { background: var(--ink); color: var(--paper); }
 kbd { font: 11px/1 var(--mono); border: 1px solid currentColor; padding: 2px 4px; margin-left: 6px; opacity: 0.7; }
 
-/* drawer */
 .drawer { position: fixed; top: 0; right: 0; bottom: 0; width: min(420px, 100vw); background: var(--paper); border-left: 1px solid var(--ink); z-index: 20; display: none; grid-template-rows: auto minmax(0, 1fr); }
 .drawer.on { display: grid; }
 .drawer > header { display: flex; justify-content: space-between; align-items: center; padding: 12px 18px; border-bottom: 1px solid var(--ink); }
@@ -189,13 +182,12 @@ kbd { font: 11px/1 var(--mono); border: 1px solid currentColor; padding: 2px 4px
 .notebox .text { max-width: 44em; margin: 0 auto; font-size: 16px; } .notebox .text p { text-indent: 0; }
 .empty { color: var(--mute); padding: 30px 0; text-align: center; }
 @media (max-width: 720px) { .cp .two { grid-template-columns: 1fr; } .cp .two > div + div { border-left: 0; border-top: 1px solid var(--ink); } .top .where span { display: none; } }
-/* beside the notebook: the same text, for looking a passage up. No book title, no map, no checkpoints. */
+/* beside the notebook, which has the book's title, notes and settings: the reader does not repeat them */
 body.pane .shell { max-width: none; border: 0; padding: 0 16px; }
 body.pane #back, body.pane #t-book, body.pane #b-rev, body.pane #b-notes, body.pane #b-set { display: none; }
 body.pane .top { padding: 10px 0; } body.pane .top .where span { display: block; }
 body.pane .sv { padding-top: 20px; }
 .text .aim { animation: aim 2.4s ease-out; }
-/* questions from highlights: the panel in the drawer, and the quiet notice */
 .hq .one { border-top: 1px solid var(--ghost); padding: 12px 0; }
 .hq .one b { display: block; font-weight: 600; text-wrap: pretty; } .hq .one p { margin: 6px 0 0; text-wrap: pretty; }
 .hq .one .acts, .hq .more { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; align-items: center; justify-content: flex-start; }
@@ -204,7 +196,7 @@ body.pane .sv { padding-top: 20px; }
 .hq .more { border-top: 1px solid var(--ink); padding-top: 12px; }
 .hq input[type=text] { width: 100%; font: 15px/1.45 var(--grot); color: var(--ink); background: var(--sheet); border: 1px solid var(--ink); border-radius: 0; padding: 8px 10px; }
 .unsaved { position: fixed; left: 0; right: 0; top: 0; z-index: 30; background: var(--ink); color: var(--paper); padding: 8px 14px; font-size: 14px; text-align: center; }
-/* a section's questions, shown before it when previews are on */
+/* the box of a section's questions shown before it when previews are on (a class, not the element pre) */
 .text .pre { font-family: var(--grot); font-size: 0.82em; line-height: 1.4; text-indent: 0; border-top: 1px solid var(--ink); border-bottom: 1px solid var(--ink); margin: 1.2em 0 1.4em; padding: 0.8em 0 0.9em; break-inside: avoid; }
 .text .pre .m { display: block; font-size: 11px; margin-bottom: 0.7em; }
 .text .pre ul { list-style: none; margin: 0; padding: 0; } .text .pre li { margin: 0.45em 0; font-weight: 600; text-wrap: pretty; }
@@ -241,7 +233,7 @@ body.noting .shell { margin: 0 var(--np-w) 0 0; max-width: none; }
 <script>
 "use strict";
 const $ = (id) => document.getElementById(id);
-const { h, api, put } = App;           // base.js
+const { h, api, put } = App;
 const stamp = () => { const d = new Date(); return new Date(d - d.getTimezoneOffset() * 60000).toISOString().slice(0, 19); };   // local time: Practice counts in local days
 const zoned = () => {                 // local time with its zone: the tab that moved last is found across zones
   const off = -new Date().getTimezoneOffset(), a = Math.abs(off);
@@ -252,28 +244,28 @@ const MEASURE = { narrow: 28, medium: 34, wide: 42 };   // the length of a line,
 const PARA_END = 2;
 const ID = decodeURIComponent(location.pathname.split("/").pop());
 const stage = $("stage");
-// Beside the notebook the page is a place to look a passage up: nothing about your reading is changed or saved,
-// no checkpoint stops you, and the two views on offer are scroll and pages. It talks to the notebook around it.
+// Beside the notebook the page is a place to look a passage up: nothing about your reading is saved but a place
+// set with "Continue here", no checkpoint stops you, and the two views on offer are scroll and pages. It talks to the
+// notebook around it.
 const PANE = new URLSearchParams(location.search).has("pane") && parent !== window;
 if (PANE) { document.body.classList.add("pane"); $("b-close").hidden = false; $("b-capture").hidden = true; }
 const tell = (message) => { if (PANE) parent.postMessage(message, location.origin); };
 
-/* ---------- what is loaded ---------- */
 let book, S;
-const settings = AppSettings.values;   // typeface, size and the rest: see settings.js
+const settings = AppSettings.values;
 let placed = null;                    // side reader: the place "Continue here" last set, as "chapter:word"
 const chapters = new Map();           // chapter index -> { html, words, flags, markers, skip, stops }
 let mode = "page", pos = { chapter: 0, word: 0 };
 let handled = new Set();              // sections whose checkpoint is behind the reader on this pass
-let cp = null;                        // the open checkpoint: { section, index, revealed, missed, text }
+let cp = null;                        // the open checkpoint: { section, index, all, revealed, missed, text, given, order, help, resume }
 let cpClosed = 0;                     // when the last checkpoint closed: a quick second press of 1, 2 or 3 does not change the view
-let reread = null;                    // { section, back: mode to return to }
+let reread = null;                    // a reread after a missed answer: { section, held: the checkpoint to go back to }
 let behind = new Set();               // quick checks behind the reader on this pass, as `handled` is for checkpoints
-let qc = null;                        // the quick check that is open: { check, section, revealed, given, order, resume, revisits, onward }
+let qc = null;                        // the quick check that is open: { check, section, revealed, given, order, place, resume, revisits, onward }
 let revisit = null;                   // the reader went back to its passage: { check, section, resume, revisits }
 let view = null;                      // the current mode's controller
 let lastActive = Date.now();
-let practiceDue = 0;                  // cards of this book waiting in the practice queue
+let practiceDue = 0;                  // cards of this book due in Practice
 function refreshPractice() {
   api(`/practice?job=${encodeURIComponent(ID)}`).then((d) => { practiceDue = d.left; drawTop(); }).catch(() => {});
 }
@@ -302,7 +294,6 @@ function fill(container, html) {
   for (const img of container.querySelectorAll("img[data-src]")) img.src = `/api/jobs/${ID}/book/asset?path=${encodeURIComponent(img.dataset.src)}`;
 }
 
-/* ---------- saving ---------- */
 let saveTimer = null, saveFails = 0, saveRetry = null;
 const sentAttempts = new Set();          // the answers the app has confirmed: only the others are sent with a save
 const attemptKey = (a) => [a.id, a.at, a.grade, a.overruled ? 1 : 0].join("|");
@@ -352,7 +343,6 @@ for (const type of ["keydown", "pointerdown", "wheel", "scroll"]) addEventListen
 addEventListener("pagehide", () => { if (S) save(true, true); });
 addEventListener("resize", () => { if (view) view.relayout(); });   // for whichever view is on show: one of a view's own would outlive it
 
-/* ---------- top, foot ---------- */
 function drawTop() {
   $("t-book").textContent = book.title;
   const sec = sectionAt(pos.chapter, pos.word);
@@ -415,7 +405,6 @@ function drawFoot() {
   drawTop();
 }
 
-/* ---------- moving ---------- */
 async function setMode(m) {
   if (view && view.stop) view.stop();
   mode = m; if (!reread && !revisit) S.position = { ...pos, mode };
@@ -456,7 +445,6 @@ const completed = (s) => s.prompts.length > 0 && s.prompts.every((p) => S.grades
 const unanswered = (s) => s.prompts.filter((p) => !S.grades[p.id]).length;
 const toPreview = (s) => s.prompts.filter((p) => !p.hq && !S.grades[p.id]);   // not the reader's own, made while reading
 const due = (s) => !PANE && s.prompts.length && !completed(s) && !handled.has(s.id) && !(reread && reread.section.id === s.id);
-/* ---------- quick checks (the graduated pathway) ---------- */
 // A book prepared with them has brief questions that are asked inside a section, close to the passage they are
 // about: `s.checks`, each with the word it follows (`at`) and the word its passage begins at (`from`). What the
 // reader did with one is kept in S.x_checks as done or skipped, never as a grade: it is asked once, and it becomes a
@@ -501,7 +489,7 @@ function drawCheck() {
   qcAsk = null;
   const skip = h("button", { class: "link", id: "qc-skip", onclick: () => closeCheck("skipped") }, "Skip");
   let body;
-  if (!answered && graded) {            // a form the app grades: the verdict is shown, and nothing is kept of it
+  if (!answered && graded) {            // a form the app grades: the verdict is shown, and only whether it was right is kept
     qcAsk = QForms.ask(c, (given) => { qc.given = given; drawCheck(); }, qc.order);
     qc.order = qcAsk.order;
     body = [qcAsk.el, h("div", { class: "acts" }, h("span", {}), skip)];
@@ -590,7 +578,7 @@ function addPreviews(root) {          // put the boxes into a chapter's text; a 
     el.before(box); previewWatch.observe(box);
   }
 }
-function refreshPreviews() {          // after an answer or a change of the setting
+function refreshPreviews() {
   if (!view_root) return;
   // In the scroll view a box that comes or goes above the reader must not move the text under their eyes.
   const sv = stage.querySelector(".sv"), edge = sv ? sv.getBoundingClientRect().top : 0;
@@ -616,7 +604,6 @@ async function nextChapter(dir) {
   return true;
 }
 
-/* ---------- paged view ---------- */
 function pageView() {
   const data = chapters.get(pos.chapter);
   const cols = h("div", { class: "cols text" });
@@ -705,7 +692,6 @@ function pageView() {
     toEnd() { screen = screens - 1; show(); settle(false); behindPage(); } };
 }
 
-/* ---------- scroll view ---------- */
 function scrollView() {
   const data = chapters.get(pos.chapter);
   const text = h("article", { class: "text" });
@@ -789,7 +775,6 @@ function scrollView() {
     where: () => pos.word, toEnd() { sv.scrollTop = sv.scrollHeight; } };
 }
 
-/* ---------- RSVP ---------- */
 function rsvpView() {
   const data = chapters.get(pos.chapter);
   const N = data.words.length;
@@ -933,7 +918,6 @@ function rsvpView() {
     get playing() { return playing; }, stop() { pause(); }, label: () => `${S.overrides.wpm} wpm` };
 }
 
-/* ---------- checkpoints ---------- */
 // The checkpoint that is open, as it is saved: a start in the middle of it opens it again at the same question.
 const kept = (c) => ({ id: c.section.checkpoint, prompt_index: c.index, resume: c.resume, ...(c.all ? { x_all: true } : {}) });
 function persistCp() { S.active_checkpoint = kept(cp); save(true); }
@@ -1092,7 +1076,6 @@ async function endReread() {
   persistCp(); drawCp(); drawFoot();
 }
 
-/* ---------- highlights and notes ---------- */
 // A highlight is a run of words of a chapter, [start, end) in the shared word positions. In the page and scroll
 // views the words are found in the text by splitting it as the engine does, block by block, and marked with the
 // CSS Custom Highlight API, which draws without changing the document.
@@ -1239,7 +1222,6 @@ function editItem(x) {                // a highlight and its note
     h("div", { class: "more", style: "margin-top:12px" }, h("button", { onclick: () => ideaFrom(x) }, "Idea note"))));
 }
 
-/* ---------- an idea note, written beside the text ---------- */
 // An idea note says one thing in your own words and cites where it came from. Started here, it opens in a column
 // beside the book with its source filled in: a highlight, or a note you wrote in the book. Nothing is kept until
 // something is written. The note is a file in the notes folder (see notes.js and the Notes area of the main page).
@@ -1275,7 +1257,6 @@ function removeHighlight(x) {         // its accepted questions may stay without
   return questions ? notesCall(`/item/${x.id}?questions=${questions}`, { method: "DELETE" }) : null;
 }
 
-/* ---------- questions from highlights ---------- */
 // A question is asked for on a highlight. The model writes it in the background; what happens when it arrives
 // is a setting (hq_review): it waits in the notebook, shows in a panel that was left open, is announced by a
 // quiet notice, or is accepted without asking. An accepted question of a section not yet finished is asked at
@@ -1325,10 +1306,10 @@ const editLink = (p) => (p.hq ? h("button", { class: "link", id: "cp-edit", oncl
       await save(true);               // the editor asks the app what has been answered: it must know the grade just given
       QForms.openEditor({ job: ID, id: p.id, onChange: questionChanged });
     } }, "Edit question") : null);
-function say(text, label, action) {   // a quiet notice at the edge; with an action, it can be pressed
+function say(text, label, action) {
   App.notice(text, { at: "reader", label, action });
 }
-const failed = (text) => App.notice(text, { at: "reader", bad: true });   // in place of an alert
+const failed = (text) => App.notice(text, { at: "reader", bad: true });
 async function questionCall(path, options) {   // change a question; the reply is the state of them all
   const refused = await questionTry(path, options);
   if (refused) failed(refused);
@@ -1446,7 +1427,6 @@ function marks() {                    // this chapter's highlights and notes, an
   ($("d-body").querySelector(".marks a") || $("d-body").querySelector("button"))?.focus();   // the keyboard goes into the panel
 }
 
-/* ---------- links, footnotes ---------- */
 function closeNote() { stage.querySelector(".notebox")?.remove(); }
 function wire(root) {
   root.addEventListener("click", async (e) => {
@@ -1478,7 +1458,6 @@ function wire(root) {
   });
 }
 
-/* ---------- drawer: contents, search, settings ---------- */
 function openDrawer(title, body) { panelFor = null; $("d-title").textContent = title; put($("d-body"), body); $("drawer").classList.add("on"); }
 function closeDrawer() {             // the keys of the reader work again once the panel is gone
   if ($("drawer").contains(document.activeElement)) document.activeElement.blur();
@@ -1579,7 +1558,6 @@ addEventListener("click", (e) => { if (!e.target.closest("#b-more")) closeMore()
 $("b-toc").onclick = contents; $("b-find").onclick = search; $("b-set").onclick = () => AppSettings.open("reader");
 $("b-rev").onclick = () => { save(true); setTimeout(() => { location.href = "/#/practice/" + ID; }, 150); };
 
-/* ---------- keys ---------- */
 // A button pressed with the mouse does not keep the keyboard. Left on it, Space would press it again in place of
 // playing, and the settings window would hand the keyboard back to the Settings button when it closes.
 addEventListener("click", (e) => {
@@ -1640,7 +1618,6 @@ addEventListener("keydown", (e) => {
   else if (mode === "rsvp" && (e.key === "ArrowUp" || e.key === "ArrowDown")) { e.preventDefault(); stage.querySelector(e.key === "ArrowUp" ? ".ctl [aria-label=Faster]" : ".ctl [aria-label=Slower]")?.click(); }
 });
 
-/* ---------- start ---------- */
 (async function init() {
   try {
     [book, S, NB] = await Promise.all([api(`/jobs/${ID}/book`), api(`/jobs/${ID}/reading`), api(`/jobs/${ID}/notes`), AppSettings.ready]);

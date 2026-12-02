@@ -36,7 +36,7 @@ from typing import Any, Callable, Iterator
 from urllib.parse import quote
 
 from . import client, editing, runner
-from .cli_library import EXIT_INPUT, EXIT_OK, ask, failed_words, note
+from .cli_library import EXIT_INPUT, EXIT_OK, ask, data_of, failed_words, note
 from . import forms as qforms
 from .llm import BackendError, find_program
 from .pipeline import STATE_FILE, PipelineError
@@ -78,12 +78,6 @@ class LibraryBook:
         library, self.library = self.library, None
         if library is not None:
             library.close()
-
-    def saved(self) -> dict[str, Any]:
-        """The settings the app keeps for this library: how an added question gets its passage, and so on."""
-        if self.library is not None:
-            return self.library.settings()
-        return client.saved_settings((self.data or client.DEFAULT_DATA).expanduser().resolve())
 
     def review(self) -> dict[str, Any]:
         return self._call("GET", "/review")
@@ -130,16 +124,12 @@ class FolderBook(RunEditor):
 
     in_practice = False  # a folder has no Practice cards
 
-    def __init__(self, folder: Path, data: Path | None):
-        self.folder, self.data = folder, data
+    def __init__(self, folder: Path):
+        self.folder = folder
         super().__init__(self._look, self._change, self._models)
 
     def release(self) -> None:
         return None
-
-    def saved(self) -> dict[str, Any]:
-        """A folder has no settings of its own: those of the library the command names apply, read from their file."""
-        return client.saved_settings((self.data or client.DEFAULT_DATA).expanduser().resolve())
 
     def _look(self, read: Callable[[Any, dict[str, Any]], Any]) -> Any:
         book, state = runner.open_run(self.folder)
@@ -190,7 +180,7 @@ def opened(args: argparse.Namespace) -> Iterator[Any]:
     """The book a command names: a folder that holds a run, or else a book of the library."""
     folder = Path(args.book).expanduser()
     if (runner.work_dir(folder) / STATE_FILE).is_file():
-        yield FolderBook(folder.resolve(), args.data)
+        yield FolderBook(folder.resolve())
         return
     book = LibraryBook(args.data, args.book)
     try:
@@ -769,7 +759,7 @@ def cmd_add(args: argparse.Namespace) -> int:
     with opened(args) as book:
         listed = book.paragraphs(args.section)
         inside = [p["ref"] for p in listed["paragraphs"]]
-        mode, picked = passage_choice(args.passage, book.saved())
+        mode, picked = passage_choice(args.passage, client.saved_settings(data_of(args)))  # a folder of its own takes the library's
         if picked is not None:
             known_refs(picked, listed)
         members = members_from(args)

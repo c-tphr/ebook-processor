@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import ctypes
 import os
+import subprocess
 import sys
 import time
 from pathlib import Path
@@ -48,7 +49,9 @@ def alive(pid: int) -> bool:
     try:  # Linux: ended, waiting to be collected
         return "Z" not in Path(f"/proc/{pid}/stat").read_text().split(")")[-1].split()[0]
     except OSError:
-        return True
+        pass
+    said = subprocess.run(["ps", "-o", "stat=", "-p", str(pid)], capture_output=True, text=True)  # macOS has no /proc
+    return said.returncode == 0 and "Z" not in said.stdout
 
 
 def gone(pid: int, within: float = 5.0) -> bool:

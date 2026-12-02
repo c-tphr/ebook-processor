@@ -295,7 +295,5 @@ def into_manifest(manifest: dict[str, Any], doc: dict[str, Any] | None, blocks: 
                      **({"earlier": [{"ref": r, "chapter": blocks[r][0], "word": blocks[r][1]} for r in e["earlier"] if r in blocks]}
                         if e.get("earlier") else {})}
             prompts.append(p)
-        checks = sorted((c for c in by_section.get(s["id"], []) if c["chapter"] == s["chapter"] and s["start"] < c["at"] < s["end"]),
-                        key=lambda c: c["at"])
-        out["sections"].append({**s, "prompts": prompts, "checks": checks})
+        out["sections"].append({**s, "prompts": prompts, "checks": by_section.get(s["id"], [])})
     return out

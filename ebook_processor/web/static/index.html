@@ -823,10 +823,6 @@ function showLibrary() {
   put(app, hero, band("Library",
     tools, heldBox, narrow,
     runs, info.data ? h("div", { style: "margin-top:14px" }, kv("Kept in", info.data)) : null));
-  // Before any book is read, the hero's picture is the product: stretches of text, and a stop after each.
-  const widths = [9, 15, 7, 12, 18, 8, 13];
-  const strip = h("div", { class: "map big", role: "img", "aria-label": "A book as a row of sections, with a checkpoint at the end of each" },
-    widths.map((w) => h("div", { class: "col", style: `--w:${w}` }, h("span", { class: "sec" }), h("i"))));
   async function refresh() {
     let jobs, ofNotes, offered;
     try { ({ jobs, notes_practice: ofNotes, practice_offered: offered } = await api("/jobs")); } catch (e) {
@@ -853,7 +849,10 @@ function showLibrary() {
       putNew(hero, h("h1", {}, "Read.", h("br"), "Stop.", h("br"), "Recall."),
         h("div", {},
           h("p", {}, "Books come back with checkpoints: at the end of each section you stop and recall what you just read, before going on. The questions are also yours as an Anki deck."),
-          strip, h("div", { class: "legend m" }, h("span", {}, "Section"), h("span", { class: "cp" }, "Checkpoint")),
+          // before any book is read, the hero's picture is the product: stretches of text, and a stop after each
+          h("div", { class: "map big", role: "img", "aria-label": "A book as a row of sections, with a checkpoint at the end of each" },
+            [9, 15, 7, 12, 18, 8, 13].map((w) => h("div", { class: "col", style: `--w:${w}` }, h("span", { class: "sec" }), h("i")))),
+          h("div", { class: "legend m" }, h("span", {}, "Section"), h("span", { class: "cp" }, "Checkpoint")),
           jobs.length ? null : h("div", { class: "actions" }, h("a", { class: "btn primary", href: "#/add" }, "Add your first book"))));
     }
     // the cards made from notes are practised with those of the books

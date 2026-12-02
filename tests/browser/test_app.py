@@ -518,3 +518,15 @@ def test_the_steps_of_a_run_that_reads_wishes_are_one_row(page: Page, tmp_path):
     finally:
         model.go.set()
         app.close()
+
+
+def test_the_keyboard_stays_on_add_your_first_book_over_a_look(page: Page, tmp_path):
+    """An empty library looked at again (as when its tab comes back) keeps its hero, and the keyboard in it."""
+    app = start_web_app(tmp_path / "data", model=None, claude={"ok": True, "version": "0.0.0 (test)"})
+    try:
+        page.goto(app.url + "/#/")
+        page.get_by_role("link", name="Add your first book").focus()
+        page.evaluate("() => viewRefresh()")
+        assert page.evaluate("() => document.activeElement.textContent") == "Add your first book"
+    finally:
+        app.close()

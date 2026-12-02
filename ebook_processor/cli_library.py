@@ -85,6 +85,28 @@ def print_reading(reading: dict[str, Any]) -> None:
     print(file=out, flush=True)
 
 
+def answer_reading(questions: list[str], stop: str) -> tuple[str, list[str], str]:
+    """Ask the reader about a reading of their wishes: the model's questions, then what to do with the reading.
+    Gives "confirm", "again", "without", or "later" ("q", or the end of the input), with the answers to the
+    questions and what should change. ``stop`` says what "q" does."""
+    answers: list[str] = []
+    for question in questions:
+        answer = ask(f"  The model asks: {question}\n  (Enter to pass) > ")
+        if answer is None:
+            return "later", answers, ""
+        answers.append(answer)
+    while True:
+        choice = ask(f"Enter: use this reading   f: say what to change   n: go on without it   q: {stop} > ")
+        feedback = ask("What should change? > ") if (choice or "").lower() == "f" else ""
+        if choice is None or feedback is None or choice.lower() == "q":
+            return "later", answers, ""
+        choice = choice.lower()
+        if choice == "f" and not feedback and not any(a.strip() for a in answers):
+            print("Nothing was said to change.")
+        elif choice in ("", "f", "n"):
+            return {"": "confirm", "f": "again", "n": "without"}[choice], answers, feedback
+
+
 def data_of(args: argparse.Namespace) -> Path:
     return (getattr(args, "data", None) or client.DEFAULT_DATA).expanduser().resolve()
 
@@ -259,30 +281,11 @@ class Follower:
         if not self.asked:
             send({"action": "confirm"})
             return True
-        answers: list[str] = []
-        for question in shown.get("questions") or []:
-            answer = ask(f"  The model asks: {question}\n  (Enter to pass) > ")
-            if answer is None:
-                return self.later(job)
-            answers.append(answer)
-        while True:
-            choice = ask("Enter: use this reading   f: say what to change   n: go on without it   q: leave it for later > ")
-            feedback = ask("What should change? > ") if (choice or "").lower() == "f" else ""
-            if choice is None or feedback is None or choice.lower() == "q":
-                return self.later(job)
-            choice = choice.lower()
-            if choice == "n":
-                send({"action": "without"})
-            elif choice == "f":
-                if not feedback and not any(a.strip() for a in answers):
-                    print("Nothing was said to change.")
-                    continue
-                send({"action": "again", "answers": answers, "feedback": feedback})  # read again: the new reading is shown next
-            elif choice == "":
-                send({"action": "confirm", "answers": answers})
-            else:
-                continue
-            return True
+        action, answers, feedback = answer_reading(shown.get("questions") or [], "leave it for later")
+        if action == "later":
+            return self.later(job)
+        send({"action": action, "answers": answers, "feedback": feedback})  # after "again" the new reading is shown next
+        return True
 
     def later(self, job: dict[str, Any]) -> bool:
         """The reader leaves the book for later ("q", or the end of the input): it waits in the library."""

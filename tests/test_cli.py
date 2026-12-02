@@ -15,7 +15,7 @@ from ebook_processor.runner import try_chapter
 from ebook_processor.steer import Steer
 from tests.helpers import Terminal, run
 from tests.paths import FIXTURE
-from tests.scripted import Script
+from tests.scripted import Script, ScriptedBackend
 from tests.sources.makers import CLUTTER, MARKDOWN, PAGES, TEXT_BOOK, body
 
 
@@ -75,6 +75,27 @@ def test_the_end_of_the_input_at_a_reading_starts_nothing(tmp_path, monkeypatch,
         said = capsys.readouterr().err
         assert "The model asks" in said and "nothing was started" in said and roles == ["reading"]
     assert not (tmp_path / "out" / "work" / "state.json").exists()
+
+
+def test_at_a_terminal_a_reading_for_a_folder_is_answered_as_in_the_library(tmp_path, monkeypatch, capsys):
+    """An unknown letter is asked again, "f" with nothing to change is asked again with no new reading, and an
+    answer to the model's question followed by Enter confirms the reading with that answer in it."""
+    roles: list[str] = []
+
+    def factory(settings):
+        script = Script()
+        return ScriptedBackend(lambda role, *rest: roles.append(role) or script.reply(role, *rest))
+    monkeypatch.setattr(runner, "BACKEND_FACTORY", factory)
+    args = [str(FIXTURE), "-o", str(tmp_path / "out"), "--density", "short", "--purpose", "How the lamp is kept.", "--try-chapter", "2"]
+    Terminal(monkeypatch, "", "x", "f", "", "f", Terminal.END)
+    assert cli.main(args) == 3 and roles == ["reading"]
+    said = capsys.readouterr()
+    assert "Nothing was said to change." in said.out and said.err.count("Enter: use this reading") == 3
+    roles.clear()
+    Terminal(monkeypatch, "the lamp", "")
+    assert cli.main(args) == 0 and roles.count("reading") == 1
+    steer = json.loads((tmp_path / "out" / "trial" / "work" / "state.json").read_text(encoding="utf-8"))["steer"]
+    assert "the reader said: the lamp" in steer["reading"]["focus"]
 
 
 def test_a_stop_before_anything_was_saved_does_not_say_that_the_run_is_saved(tmp_path, monkeypatch, capsys):

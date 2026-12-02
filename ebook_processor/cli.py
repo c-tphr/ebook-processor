@@ -375,23 +375,15 @@ def confirmed_steer(args: argparse.Namespace, epub: Path, out_dir: Path, setting
         print_reading(reading)
         if args.yes or not sys.stdin.isatty():
             return steering.confirm(raw, reading), spent
-        answers = []
-        for question in reading["questions"]:
-            answer = cli_library.ask(f"  The model asks: {question}\n  (Enter to pass) > ")
-            if answer is None:
-                raise Cancelled("nothing was started")
-            answers.append((question, answer))
-        choice = cli_library.ask("Enter: use this reading   f: say what to change   n: go on without it   q: stop > ")
-        feedback = cli_library.ask("What should change? > ") if choice is not None and choice.lower() == "f" else ""
-        if choice is None or feedback is None or choice.lower() == "q":
+        action, said, feedback = cli_library.answer_reading(reading["questions"], "stop")
+        answers = list(zip(reading["questions"], said))
+        if action == "later":
             raise Cancelled("nothing was started")
-        choice = choice.lower()
-        if choice == "n":
+        if action == "without":
             return None, spent
-        if choice == "f" or any(a for _, a in answers):
-            previous = reading
-            continue
-        return steering.confirm(raw, reading), spent
+        if action == "confirm":
+            return steering.confirm(raw, reading, answers), spent
+        previous = reading
 
 
 def print_trial(data: dict[str, Any]) -> None:

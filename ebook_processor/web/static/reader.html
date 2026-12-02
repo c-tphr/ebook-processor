@@ -376,7 +376,7 @@ function pace() {
 }
 async function continueHere() {
   const at = { chapter: pos.chapter, word: pos.word };
-  try { await api(`/jobs/${ID}/reading/place`, { method: "PUT", json: at }); } catch (e) { return failed(e); }
+  try { await api(`/jobs/${ID}/reading/place`, { method: "PUT", json: at }); } catch (e) { return failed(e.message); }
   placed = `${at.chapter}:${at.word}`; drawFoot();
 }
 function drawFoot() {
@@ -1193,7 +1193,7 @@ function takeNotes(got) {
 }
 async function notesCall(path, options) {
   let got;
-  try { got = await api(`/jobs/${ID}/notes${path}`, options); } catch (e) { failed(e); return null; }
+  try { got = await api(`/jobs/${ID}/notes${path}`, options); } catch (e) { failed(e.message); return null; }
   takeNotes(got);
   tell({ ep: "notes" });
   return NB;
@@ -1257,7 +1257,7 @@ function showIdea(what) {
 // `from` is a highlight, or a note written in the book; a note's own words are where the idea note starts.
 async function ideaFrom(from, words) {
   let cited;
-  try { cited = await Notes.cite(ID, from.id); } catch (e) { return failed(e); }
+  try { cited = await Notes.cite(ID, from.id); } catch (e) { return failed(e.message); }
   showIdea({ draft: { kind: "idea", body: `${words ? words.trim() : ""}\n\nSource: ${cited.link}\n`, sources: [cited.link], cited: [cited] } });
 }
 addEventListener("pagehide", () => { if (notePane) notePane.destroy(true); });
@@ -1319,10 +1319,10 @@ const editLink = (p) => (p.hq && !PANE ? h("button", { class: "link", id: "cp-ed
 function say(text, label, action) {   // a quiet notice at the edge; with an action, it can be pressed
   App.notice(text, { at: "reader", label, action });
 }
-const failed = (e) => App.notice(e.message, { at: "reader", bad: true });   // in place of an alert
+const failed = (text) => App.notice(text, { at: "reader", bad: true });   // in place of an alert
 async function questionCall(path, options) {   // change a question; the reply is the state of them all
   const refused = await questionTry(path, options);
-  if (refused) failedNotice(refused);
+  if (refused) failed(refused);
   return refused ? null : asking;
 }
 // The same, for a form: the app's sentence when it refused, null when the change was taken in.
@@ -1332,7 +1332,6 @@ async function questionTry(path, options) {
   takeQuestions(state);
   return null;
 }
-const failedNotice = (sentence) => App.notice(sentence, { at: "reader", bad: true });
 function takeQuestions(state) {
   NB.questions = state.questions; asking = state;
   syncPrompts(); drawFoot(); if (view && view.refresh) view.refresh();
@@ -1385,7 +1384,7 @@ function questionPanel(hid) {         // a highlight's questions: to accept, rew
     h("div", { class: "more" },
       h("button", { disabled: writing, onclick: () => {
         const send = (instruction) => { awaited.set(hid, { mode: "wait", had: mine.map((q) => q.id) }); return questionTry("/propose", { method: "POST", json: { highlight: hid, instruction } }); };
-        if (!mine.length) return send("").then((failed) => { if (failed) failedNotice(failed); });
+        if (!mine.length) return send("").then((refused) => { if (refused) failed(refused); });
         // another one: with a word on what should be different, if you like (QForms.wish)
         const wish = QForms.wish({ fieldId: "hq-wish", placeholder: "What should be different? (optional)", stopKeys: true,
           css: { box: "one", row: "acts", save: "primary", cancel: "link", error: "why" }, onCancel: () => questionPanel(hid), onSend: send });

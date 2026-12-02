@@ -92,7 +92,7 @@ function tellPractice(settings) {
   for (const fn of listeners) fn("practice", settings);
 }
 if (channel) channel.onmessage = (e) => {
-  if (e.data.practice) tellPractice(e.data.practice); else take(e.data.key, e.data.value);
+  if (e.data.practice) tellPractice(e.data.practice); else { take(e.data.key, e.data.value); delete unsent[e.data.key]; }   // words saved elsewhere since are the newer ones
   // an open window shows another tab's change, but is not drawn again over a field being typed in
   const at = document.activeElement;
   if (dialog && dialog.open && !(tab.contains(at) && at.matches("textarea, input:not([type=checkbox]):not([type=radio])"))) show(current);

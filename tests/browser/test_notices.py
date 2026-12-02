@@ -225,3 +225,34 @@ def test_words_in_your_questions_that_were_not_saved_outlive_a_tab_and_are_sent_
     with page.expect_response(lambda r: r.request.method == "PUT" and r.url.endswith("/api/settings")):
         page.locator(".stg header").get_by_role("button", name="Close").click()
     assert book.call("GET", "/settings")["steer_style"] == "Short answers, please."
+
+
+def test_older_words_that_were_not_saved_give_way_to_words_another_tab_saved_since(page: Page, book: App):
+    """Closing the window would send the older words over the newer ones, and the app would keep the older."""
+    page.goto(f"{book.url}/#/")
+    page.locator("#b-settings").click()
+    page.locator("#stg-tab-questions").click()
+    about = page.locator("#st-steer_about")
+    page.route("**/api/settings", lambda route: route.abort() if route.request.method == "PUT" else route.continue_())
+    about.click()
+    page.keyboard.type("Older words.")
+    page.locator("#stg-tab-reader").click()                             # the field left: its words are not saved
+    page.wait_for_function("() => AppSettings.values.steer_about === ''")
+    page.unroute("**/api/settings")
+    other = page.context.new_page()
+    other.goto(f"{book.url}/#/")
+    other.locator("#b-settings").click()
+    other.locator("#stg-tab-questions").click()
+    other.locator("#st-steer_about").click()
+    other.keyboard.type("Newer words.")
+    with other.expect_response(lambda r: r.request.method == "PUT" and r.url.endswith("/api/settings")):
+        other.locator(".stg h3", has_text="Your questions").click()
+    page.wait_for_function("() => AppSettings.values.steer_about === 'Newer words.'")
+    page.locator("#stg-tab-questions").click()
+    expect(about).to_have_value("Newer words.")
+    sent: list[str] = []
+    page.on("request", lambda r: sent.append(r.method) if r.method == "PUT" and r.url.endswith("/api/settings") else None)
+    page.locator(".stg header").get_by_role("button", name="Close").click()
+    assert page.evaluate("() => fetch('/api/info').then((r) => r.status)") == 200   # a request of the close would be seen before this one
+    assert sent == [] and book.call("GET", "/settings")["steer_about"] == "Newer words."
+    other.close()

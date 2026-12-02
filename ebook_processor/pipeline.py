@@ -1189,7 +1189,7 @@ def _differences(old: Settings, new: Settings) -> str:
 
 
 def read_check(reply: Any, wanted: dict[str, tuple[dict[str, Any], set[str]]], judge: dict[str, dict[str, Any]],
-               criteria: tuple[str, ...] = prompts.CRITERIA) -> tuple[dict[str, dict[str, Any]], dict[str, dict[str, Any]], list[str]]:
+               criteria: tuple[str, ...]) -> tuple[dict[str, dict[str, Any]], dict[str, dict[str, Any]], list[str]]:
     """(usable question verdicts, section verdicts, problems to send back)."""
     problems: list[str] = []
     usable: dict[str, dict[str, Any]] = {}
@@ -1246,13 +1246,11 @@ def read_check(reply: Any, wanted: dict[str, tuple[dict[str, Any], set[str]]], j
     return usable, sections, problems
 
 
-def read_revisions(reply: Any, wanted: dict[str, tuple[dict[str, Any], set[str]]],
-                   allowed: tuple[str, ...] | None = None, with_pathway: bool = False,
-                   quick_checks_allowed: tuple[str, ...] | None = None) -> tuple[dict[str, dict[str, Any]], list[str]]:
+def read_revisions(reply: Any, wanted: dict[str, tuple[dict[str, Any], set[str]]], allowed: tuple[str, ...],
+                   with_pathway: bool, quick_checks_allowed: tuple[str, ...]) -> tuple[dict[str, dict[str, Any]], list[str]]:
     """(usable revisions, problems to send back). ``with_pathway``: the book is prepared for the graduated pathway,
     so a practice question's revision carries the pathway's members, and a quick check's stays brief.
-    ``allowed`` are the forms a practice question may take, ``quick_checks_allowed`` those of a quick check
-    (the same as ``allowed`` when not given)."""
+    ``allowed`` are the forms a practice question may take, ``quick_checks_allowed`` those of a quick check."""
     problems: list[str] = []
     good: dict[str, dict[str, Any]] = {}
     entries = reply.get("revisions") if isinstance(reply, dict) else None
@@ -1266,7 +1264,7 @@ def read_revisions(reply: Any, wanted: dict[str, tuple[dict[str, Any], set[str]]
         q = normal_question(entry)
         old = wanted[qid][0]
         quick_checks = with_pathway and pathway.is_quick_check(old)
-        flaws = question_problems(q, wanted[qid][1], (quick_checks_allowed or allowed) if quick_checks else allowed)
+        flaws = question_problems(q, wanted[qid][1], quick_checks_allowed if quick_checks else allowed)
         if quick_checks:
             flaws += pathway.brief_problems(q)
         elif with_pathway:  # of the earlier paragraphs, a revision can keep those the question had: it was shown no others

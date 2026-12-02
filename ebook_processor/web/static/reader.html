@@ -1178,9 +1178,11 @@ function selectionWords() {           // the words a text selection covers, as {
   return end > start ? { chapter: pos.chapter, start, end } : null;
 }
 function hideTip() { document.querySelector(".tip")?.remove(); tipFor = null; }
+// The words selected become a highlight, and then, if given, a note, a question or an idea note is made from it.
+async function fromTip(then) { const r = tipFor; hideTip(); getSelection().removeAllRanges(); const made = await addHighlight(r); if (then && made) then(made); }
 function showTip(rect, range) {
   hideTip(); tipFor = range;
-  const act = (then) => async () => { const r = tipFor; hideTip(); getSelection().removeAllRanges(); const made = await addHighlight(r); if (then && made) then(made); };
+  const act = (then) => () => fromTip(then);
   document.body.append(h("div", { class: "tip", style: `left:${rect.left + rect.width / 2}px;top:${Math.max(48, rect.top - 6)}px` },
     h("button", { onmousedown: (e) => e.preventDefault(), onclick: act(null) }, "Highlight", h("kbd", {}, "h")),
     h("button", { onmousedown: (e) => e.preventDefault(), onclick: act(editItem) }, "Note", h("kbd", {}, "n")),
@@ -1623,7 +1625,7 @@ addEventListener("keydown", (e) => {
   if (e.key === "i" && !PANE && !tipFor) return;         // an idea note starts from words that are selected
   if (e.key === "h" || e.key === "n" || ((e.key === "q" || e.key === "i") && !PANE)) {
     e.preventDefault();
-    if (tipFor) { const r = tipFor; hideTip(); getSelection().removeAllRanges(); addHighlight(r).then((made) => { if (made && e.key === "n") editItem(made); if (made && e.key === "q") askQuestion(made); if (made && e.key === "i") ideaFrom(made); }); }
+    if (tipFor) fromTip({ h: null, n: editItem, q: askQuestion, i: ideaFrom }[e.key]);
     else if (view.mark) view.mark(e.key === "n", e.key === "q");
     else if (e.key === "n") editPlace();
     return;

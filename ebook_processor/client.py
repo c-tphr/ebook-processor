@@ -116,13 +116,6 @@ def saved_settings(data: Path) -> dict[str, Any]:
     return said if isinstance(said, dict) else {}
 
 
-def _same(a: Any, b: Path) -> bool:
-    try:
-        return Path(str(a)).expanduser().resolve() == b
-    except OSError:
-        return False
-
-
 def _note(text: str) -> None:
     print(text, file=sys.stderr, flush=True)
 
@@ -141,7 +134,7 @@ def open_library(data: Path | None = None, own: bool = False, say: Callable[[str
         holder = running.lock_holder(data)
         if holder is None or not own:
             for record in running.servers():
-                if _same(record.get("data"), data):
+                if running.same_folder(record.get("data"), data):
                     return Library(f"http://{running._reach(str(record.get('host', '')))}:{record['port']}", data, "app")
         if holder is not None and holder.get("pid") is not None and not own:
             return Library(f"http://127.0.0.1:{holder['port']}", data, "terminal")

@@ -63,9 +63,9 @@ def pytest_runtest_makereport(item: pytest.Item, call: pytest.CallInfo[None]):
         report.sections.append(("what the page said", told()))
 
 
-def _listen(page: Page, request: pytest.FixtureRequest) -> None:
+def _listen(page: Page, request: pytest.FixtureRequest) -> dict[Any, str]:
     """Keep what the page says for the report of a failed test (``TOLD``): its console, the requests that failed,
-    the last answers and the requests not yet answered."""
+    the last answers and the requests not yet answered, which it gives."""
     started = time.monotonic()
     console: list[str] = []
     failed: list[str] = []
@@ -96,6 +96,7 @@ def _listen(page: Page, request: pytest.FixtureRequest) -> None:
                           "Requests not answered yet, since:", *(list(waiting.values()) or ["  (none)"]),
                           *the_apps(started)])
     request.node.stash[TOLD] = told
+    return waiting
 
 
 ELSEWHERE = re.compile(r"^https?://(?!(?:127\.0\.0\.1|localhost)[:/])")   # an address that is not this computer
@@ -110,7 +111,7 @@ def page(page: Page, request: pytest.FixtureRequest) -> Page:
     page.on("pageerror", lambda exc: errors.append(f"script error: {exc}"))
     page.on("response", lambda r: r.status == 500 and errors.append(f"the app failed: {r.request.method} {r.url}"))
     page.context.route(ELSEWHERE, lambda route: (errors.append(f"asked for {route.request.url}"), route.abort()))
-    _listen(page, request)
+    waiting = _listen(page, request)
     # No page says anything with an alert: a notice in place does it (App.notice). A listener on the dialog event
     # is not used, since it would hold every confirm() of the pages too.
     alerts: list[str] = []
@@ -118,10 +119,12 @@ def page(page: Page, request: pytest.FixtureRequest) -> Page:
     page.add_init_script("window.alert = (text) => { window.__alerted(String(text)); };")
     yield page
     # The reader saves once more as its page is left. That save must not arrive after the next test has put the book
-    # back to "never opened", so the page is cut off from the app here, and what is on its way is given time to land.
+    # back to "never opened", so the page is cut off from the app here, and what is on its way lands first.
     try:
         page.evaluate("() => { window.fetch = () => new Promise(() => {}); }")
-        page.wait_for_timeout(100)
+        until = time.monotonic() + 5
+        while waiting and time.monotonic() < until:
+            page.wait_for_timeout(10)
     except PlaywrightError:
         pass                                   # the page is gone already, or between two addresses
     assert not errors, f"the page: {errors}"

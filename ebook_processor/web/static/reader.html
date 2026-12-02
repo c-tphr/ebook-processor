@@ -703,7 +703,7 @@ function scrollView() {
   const text = h("article", { class: "text" });
   const i = chapterOrder(pos.chapter);
   const sv = h("div", { class: "sv" }, text, h("div", { class: "chapnav" },
-    i > 0 ? h("button", { onclick: async () => { await nextChapter(-1); } }, "Previous chapter") : h("span"),
+    i > 0 ? h("button", { onclick: () => nextChapter(-1) }, "Previous chapter") : h("span"),
     i < book.chapters.length - 1 ? h("button", { class: "primary", onclick: () => nextChapter(1) }, "Next chapter") : h("span", { class: "m mute" }, "End of the book")));
   put(stage, sv);
   fill(text, data.html);

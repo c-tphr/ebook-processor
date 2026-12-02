@@ -267,7 +267,7 @@ def _end_tree(proc: subprocess.Popen[str]) -> None:
 
 def run_short(cmd: list[str], timeout: float, input: str = "") -> subprocess.CompletedProcess[str]:
     """A short call of a tool (its version, its login, its models), like ``subprocess.run`` with a time limit, in an
-    empty folder as every call of a model, so that no project file of the caller reaches the tool. At the limit
+    empty folder as a call of a model does, so that no project file of the caller reaches the tool. At the limit
     the whole of it is ended, also what a script (npm's ``.cmd`` on Windows) started, and
     ``subprocess.TimeoutExpired`` is raised: ``subprocess.run`` would wait for such a grandchild."""
     with tempfile.TemporaryDirectory(prefix="ebook-processor-", ignore_cleanup_errors=True) as empty:

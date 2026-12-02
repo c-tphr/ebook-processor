@@ -7,10 +7,11 @@ import os
 import socket
 import subprocess
 import sys
+import threading
 
 import pytest
 
-from tests.helpers import child_environment, command, fakes_started, guarded, install_guard
+from tests.helpers import child_environment, command, fired, guarded, install_guard
 from tests.paths import FIXTURE, REPO
 from tests.programs import make_program
 
@@ -51,6 +52,7 @@ def test_the_guard_refuses_a_real_tool_by_its_path_a_link_and_a_shell_string(fak
     assert started == []
     Guarded([sys.executable, "--version"])                                  # any other program starts
     assert started == [[sys.executable, "--version"]]
+    assert len(fired()) == (3 if (tmp_path / "other-name").exists() else 2)   # each refusal fails the test, here taken
 
 
 def test_a_test_that_undoes_its_own_changes_keeps_the_guards(monkeypatch, tmp_path_factory):
@@ -88,6 +90,17 @@ def test_nothing_reaches_the_web_by_any_part_of_the_tool_a_started_process_or_gi
     assert "the tests do not reach the web" in child.stderr
     git = subprocess.run(["git", "ls-remote", "https://192.0.2.1/x.git"], capture_output=True, text=True, timeout=60)
     assert git.returncode != 0 and "not allowed" in git.stderr
+    assert len(fired()) == 3                     # the connection, the name and the probe of this process, here taken
+
+
+@pytest.mark.filterwarnings("ignore::pytest.PytestUnhandledThreadExceptionWarning")
+def test_a_refusal_in_a_thread_that_no_one_catches_fails_the_test():
+    """The guard's refusal ends the thread, which pytest only warns of; the end of the test sees it."""
+    thread = threading.Thread(target=lambda: subprocess.run(["claude", "--version"]))
+    thread.start()
+    thread.join(30)
+    met = fired()
+    assert len(met) == 1 and "no test asks a real model" in met[0]
 
 
 def test_a_process_without_the_guards_finds_programs_of_the_models_names_that_fail():
@@ -96,7 +109,7 @@ def test_a_process_without_the_guards_finds_programs_of_the_models_names_that_fa
     child = subprocess.run([sys.executable, "-c", "import subprocess; print(subprocess.run(['claude', '--version']).returncode)"],
                            capture_output=True, text=True, timeout=60)
     assert child.stdout.strip() == "1" and "no test asks a real model" in child.stderr
-    started = fakes_started()
+    started = fired()
     assert len(started) == 1 and "claude" in started[0]
 
 

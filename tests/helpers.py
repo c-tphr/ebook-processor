@@ -27,6 +27,7 @@ SHORT = from_options(density="short")
 
 MAY_DOWNLOAD = "EBOOK_PROCESSOR_TESTS_MAY_DOWNLOAD"  # set on GitHub: the tests may fetch EPUBCheck there, once
 FAKES = "EBOOK_PROCESSOR_TESTS_FAKES"   # the folder of the failing claude and codex first on PATH
+REFUSED: list[str] = []                 # what a guard of this process refused, until the end of the test asks
 
 
 def fakes_first_on_path(folder: Path) -> None:
@@ -41,12 +42,20 @@ def fakes_first_on_path(folder: Path) -> None:
     os.environ[FAKES] = str(folder)
 
 
-def fakes_started() -> list[str]:
-    """The failing programs started since this was last asked, by name and process; forgets them."""
+def fired() -> list[str]:
+    """What the guards of this process refused, and the failing programs started, since this was last asked;
+    forgets them. A refusal that the code which met it caught, or that ended a thread, is here too."""
     marks = sorted(Path(os.environ[FAKES], "started").iterdir()) if os.environ.get(FAKES) else []
     for mark in marks:
         mark.unlink(missing_ok=True)
-    return [f"a process started the failing {mark.name}" for mark in marks]
+    found = REFUSED[:] + [f"a process started the failing {mark.name}" for mark in marks]
+    REFUSED.clear()
+    return found
+
+
+def _refused(message: str) -> str:
+    REFUSED.append(message)
+    return message
 
 
 def real_tools() -> set[str]:
@@ -88,8 +97,8 @@ def guarded(real: type, tools: set[str]) -> type:
             # exists is taken as it is, whatever its name
             found = (shutil.which(first) or (first if os.path.isfile(first) else None)) if first else None
             if found is not None and os.path.realpath(found) in tools:
-                raise AssertionError(f"a test tried to start {found}: no test asks a real model. Give the run a stand-in "
-                                     "(tests/scripted.py), or set runner.BACKEND_FACTORY.")
+                raise AssertionError(_refused(f"a test tried to start {found}: no test asks a real model. Give the run a "
+                                              "stand-in (tests/scripted.py), or set runner.BACKEND_FACTORY."))
             super().__init__(args, *more, **how)
 
     return Guarded
@@ -118,8 +127,9 @@ def install_guard(setattr: Callable[[Any, str, Any], None] = setattr, data: Path
 
     Starting Claude Code or Codex fails at once. A name other than ``localhost`` is not looked up, and a
     connection is made only to this computer: the rest fails as on a computer with no network, whatever part of
-    the tool asks. EPUBCheck is downloaded only where ``MAY_DOWNLOAD`` says so. ``data`` is the library a command
-    uses when none is named."""
+    the tool asks. Each refusal is kept in ``REFUSED`` too, so that one the code which met it caught still fails
+    the test (``fired``). EPUBCheck is downloaded only where ``MAY_DOWNLOAD`` says so. ``data`` is the library a
+    command uses when none is named."""
     from ebook_processor import client
     from ebook_processor.prep import epubcheck
 
@@ -129,12 +139,12 @@ def install_guard(setattr: Callable[[Any, str, Any], None] = setattr, data: Path
     def looked_up(host: Any, *more: Any, **how: Any) -> Any:
         name = os.fsdecode(host) if isinstance(host, (str, bytes)) else "localhost"   # None: a server's own address
         if address_of(name) is None and not here(name):   # an address is not looked up: it stays on this computer
-            raise socket.gaierror(socket.EAI_NONAME, f"{WEB}: {name}")
+            raise socket.gaierror(socket.EAI_NONAME, _refused(f"{WEB}: {name}"))
         return look_up(host, *more, **how)
 
     def connected(sock: socket.socket, address: Any) -> None:
         if isinstance(address, tuple) and not here(str(address[0])):  # not a tuple: the path of a local socket
-            raise OSError(errno.ENETUNREACH, f"{WEB}: {address[0]}")
+            raise OSError(errno.ENETUNREACH, _refused(f"{WEB}: {address[0]}"))
         connect(sock, address)
 
     setattr(socket, "getaddrinfo", looked_up)

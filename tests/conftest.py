@@ -20,7 +20,7 @@ from typing import Any
 
 import pytest
 
-from tests.helpers import fakes_first_on_path, fakes_started, install_guard
+from tests.helpers import fakes_first_on_path, fired, install_guard
 from tests.paths import PREPARED
 from tests.scripted import fresh
 from tests.webapp import WebApp, start_web_app
@@ -59,7 +59,7 @@ def guards(tmp_path_factory):
     from ebook_processor import awake, client, runner
     from ebook_processor.prep import epubcheck
 
-    started = fakes_started()
+    started = fired()
     assert not started, f"code run as the tests were collected started a program of the model: {started}"
     with pytest.MonkeyPatch.context() as patch:
         install_guard(patch.setattr)
@@ -86,9 +86,9 @@ def _new_home(patch: pytest.MonkeyPatch, factory: pytest.TempPathFactory) -> Non
 @pytest.fixture(autouse=True)
 def guards_held(guards):
     """After each test, once its ``monkeypatch`` has undone its changes (this fixture comes before ``own_home``,
-    which takes ``monkeypatch``), the guards must be the session's, and no process may have started a failing
-    claude or codex. A test that set a guard back by plain assignment fails by name, and the guard is put back for
-    the tests after it."""
+    which takes ``monkeypatch``), the guards must be the session's and none of them may have fired: no refusal,
+    also one the code that met it caught, and no failing claude or codex started. A test that set a guard back by
+    plain assignment fails by name, and the guard is put back for the tests after it."""
     yield
     left = []
     for (owner, name), value in guards.items():
@@ -99,8 +99,8 @@ def guards_held(guards):
                 os.environ[name] = value
             else:
                 setattr(owner, name, value)
-    started = fakes_started()
-    assert not left and not started, f"the test left guards off, now put back: {left}; {started}"
+    met = fired()
+    assert not left and not met, f"the test left guards off, now put back: {left}; the guards fired: {met}"
 
 
 @pytest.fixture(autouse=True)

@@ -328,8 +328,7 @@ def print_question(shown: dict[str, Any], passage: bool = True) -> None:
     """A practice question in full, as ``editing.view`` gives it."""
     kind = qforms.form_of(shown)
     print(f"{shown['id']}  {qforms.NAMES[kind]}, in the section {shown['section']['id']} ({shown['section']['label']})")
-    print(_block("Statement" if kind in ("truefalse", "cloze") else "Question", shown["question"], "  "))
-    print("\n".join(answer_lines(shown, "  ", choices=True)))
+    print_wording(shown)
     if shown.get("left_out_because"):
         first = f"Left out by the check: {shown['left_out_because']}"
     elif not shown.get("kept"):
@@ -353,8 +352,7 @@ def print_quick_check(shown: dict[str, Any]) -> None:
     """A quick check in full, as ``editing.quick_check_view`` gives it."""
     kind = qforms.form_of(shown)
     print(f"{shown['id']}  quick check ({qforms.NAMES[kind]}), in the section {shown['section']['id']} ({shown['section']['label']})")
-    print(_block("Statement" if kind in ("truefalse", "cloze") else "Question", shown["question"], "  "))
-    print("\n".join(answer_lines(shown, "  ", choices=True)))
+    print_wording(shown)
     if shown.get("promoted"):
         print(f"  Kept for Practice as {shown['promoted']}.")
     else:
@@ -871,12 +869,12 @@ def cmd_check(args: argparse.Namespace) -> int:
     return EXIT_OK
 
 
-def _print_wording(q: dict[str, Any], pad: str = "  ") -> None:
-    kind = qforms.form_of(q)
-    print(_block("Statement" if kind in ("truefalse", "cloze") else "Question", q["question"], pad))
-    print("\n".join(answer_lines(q, pad, choices=True)))
-    if q.get("supporting_paragraphs"):
-        print(f"{pad}Passage: {', '.join(q['supporting_paragraphs'])}")
+def print_wording(q: dict[str, Any], passage: bool = False) -> None:
+    """A question's wording and its answer; with ``passage``, the references of the paragraphs it rests on."""
+    print(_block("Statement" if qforms.form_of(q) in ("truefalse", "cloze") else "Question", q["question"], "  "))
+    print("\n".join(answer_lines(q, "  ", choices=True)))
+    if passage and q.get("supporting_paragraphs"):
+        print(f"  Passage: {', '.join(q['supporting_paragraphs'])}")
 
 
 def cmd_rewrite(args: argparse.Namespace) -> int:
@@ -894,7 +892,7 @@ def cmd_rewrite(args: argparse.Namespace) -> int:
             print_json(made)
             return EXIT_OK
         print(f"The model's rewrite of {args.id}. It is not kept yet.")
-        _print_wording(draft)
+        print_wording(draft, passage=True)
         if not at_terminal():
             print("Nothing was changed. With --keep the command keeps what the model writes; the model is asked again then, so the words "
                   f"can differ. To keep these words, give them to 'ebook-processor question edit {args.book} {args.id}'.")
@@ -948,7 +946,7 @@ def cmd_keep(args: argparse.Namespace) -> int:
         kind = qforms.form_of(draft)
         if made is not None and not args.json:
             print(f"The model's rewrite of {args.id}, as {KIND_WORDS[kind]}:")
-            _print_wording(draft)
+            print_wording(draft, passage=True)
         nothing = "Nothing was kept."
         if args.as_written or not at_terminal():
             kept = book.promote(args.id, {} if made is None else as_change(made))

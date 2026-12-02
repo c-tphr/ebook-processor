@@ -152,6 +152,24 @@ def test_the_command_line_takes_an_address(tmp_path: Path, the_web, capsys, monk
     assert (tmp_path / "whole" / "On Keeping Lamps.epub").stat().st_size != len(made)
 
 
+def test_another_source_given_the_folder_of_a_run_changes_nothing_in_it(tmp_path: Path, the_web, capsys) -> None:
+    def files(folder: Path) -> dict[str, bytes]:
+        return {str(p.relative_to(folder)): p.read_bytes() for p in sorted(folder.rglob("*")) if p.is_file()}
+
+    page, essay = tmp_path / "page", tmp_path / "essay"
+    assert cli.main([the_web + "/essay", "-o", str(page)]) == 0
+    first = tmp_path / "first.md"
+    first.write_text(MARKDOWN + "\n\n" + body(600), encoding="utf-8")
+    assert cli.main([str(first), "-o", str(essay)]) == 0
+    other = tmp_path / "other.md"                                           # the same title, other words
+    other.write_text(MARKDOWN + "\n\n" + body(700), encoding="utf-8")
+    for given, folder in ((the_web + "/latin", page), (str(other), essay)):
+        before = files(folder)
+        capsys.readouterr()
+        assert cli.main([given, "-o", str(folder)]) == 1
+        assert "holds a run of another book" in capsys.readouterr().err and files(folder) == before
+
+
 # --------------------------------------------------------------------------
 # A console that cannot write every character
 

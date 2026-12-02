@@ -29,6 +29,7 @@ with the same command for a folder.
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import sys
 import threading
@@ -432,22 +433,41 @@ def converted(path: Path, args: argparse.Namespace) -> sources.Made:
         raise PipelineError(str(exc)) from exc
 
 
-def fetched(url: str, args: argparse.Namespace, out_dir: Path) -> sources.Made:
-    """The page at a web address as an EPUB. The page is kept in the run's folder, and a later run with the same
-    address reads it from there: the same page gives the same EPUB, so a run that was stopped goes on, whatever
-    the site shows by then."""
-    kept = out_dir / "source" / "page.json"
+def fetched(url: str, args: argparse.Namespace, out_dir: Path) -> tuple[sources.Made, sources.Page | None]:
+    """The page at a web address as an EPUB, and the page when it was fetched now, for the run's folder to keep. A
+    later run with the same address reads the kept page: the same page gives the same EPUB, so a run that was
+    stopped goes on, whatever the site shows by then."""
     try:
-        page = _kept_page(kept, url)
-        if page is None:
+        page = _kept_page(out_dir / "source" / "page.json", url)
+        fresh = page is None
+        if fresh:
             print(f"Fetching {url} ...", file=sys.stderr, flush=True)
             page = sources.fetch_page(url)
-            write_bytes(out_dir / "source" / page.name, page.data)
-            write_text(kept, json.dumps({"asked": url, "url": page.url, "name": page.name, "charset": page.charset,
-                                         "fetched": page.fetched}, indent=1))
-        return _say(sources.convert_page(page, **_how(args)))
+        return _say(sources.convert_page(page, **_how(args))), page if fresh else None
     except (sources.SourceError, OSError) as exc:
         raise PipelineError(str(exc)) from exc
+
+
+def keep_source(out_dir: Path, made: sources.Made, url: str, page: sources.Page | None) -> Path:
+    """Write the EPUB made from a file or a page into the run's folder, with the page when it was fetched now, and
+    give the EPUB's path. A folder that holds a run of another book is refused first: its EPUB and its page stay
+    as they are."""
+    for work in (work_dir(out_dir), work_dir(trial_dir(out_dir))):
+        existing = load_state(work)
+        if existing is not None and existing["source"]["sha256"] != hashlib.sha256(made.epub).hexdigest():
+            raise PipelineError(f"{work} holds a run of another book ({existing['source']['file']}); choose a new output folder")
+    out_dir.mkdir(parents=True, exist_ok=True, mode=0o700)
+    if page is not None:
+        try:
+            write_bytes(out_dir / "source" / page.name, page.data)
+            write_text(out_dir / "source" / "page.json", json.dumps({"asked": url, "url": page.url, "name": page.name,
+                                                                     "charset": page.charset, "fetched": page.fetched}, indent=1))
+        except OSError as exc:
+            raise PipelineError(str(exc)) from exc
+    epub = out_dir / made.name
+    if not epub.is_file() or epub.read_bytes() != made.epub:
+        write_bytes(epub, made.epub)
+    return epub
 
 
 def _kept_page(kept: Path, url: str) -> sources.Page | None:
@@ -489,10 +509,10 @@ def process_into_folder(args: argparse.Namespace) -> int:
     if trial:
         args.try_chapter = _chapter_number(args.try_chapter)  # None for the word 'suggested'
     cancel = threading.Event()
-    made = None
+    made, page = None, None
     out_dir = args.output.resolve()
     if is_address(args.epub):
-        made = fetched(args.epub, args, out_dir)
+        made, page = fetched(args.epub, args, out_dir)
         given = args.epub
     else:
         path = Path(args.epub)
@@ -503,10 +523,7 @@ def process_into_folder(args: argparse.Namespace) -> int:
         if sources.is_source(epub.name):
             made = converted(epub, args)  # the same file gives the same EPUB, so a run that was stopped goes on
     if made is not None:
-        out_dir.mkdir(parents=True, exist_ok=True, mode=0o700)
-        epub = out_dir / made.name
-        if not epub.is_file() or epub.read_bytes() != made.epub:
-            write_bytes(epub, made.epub)
+        epub = keep_source(out_dir, made, args.epub, page)
         print(f"{given} is read as {made.title} ({made.words:,} words"
               + (f", {made.found['count']} chapters" if made.found else "") + f"). The EPUB made from it is {epub}", file=sys.stderr)
     try:

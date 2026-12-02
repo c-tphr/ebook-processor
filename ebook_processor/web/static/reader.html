@@ -380,15 +380,15 @@ async function continueHere() {
   placed = `${at.chapter}:${at.word}`; drawFoot();
 }
 function drawFoot() {
-  const foot = $("foot");
+  const foot = $("foot"), pager = mode === "page" && view
+    ? h("span", { class: "seg" }, h("button", { "aria-label": "Previous page", onclick: () => view.prev() }, "←"), h("button", { "aria-label": "Next page", onclick: () => view.next() }, "→")) : null;
   if (PANE) {
     const other = settings.nb_side === "right" ? "left" : "right", here = placed === `${pos.chapter}:${pos.word}`;
     put(foot, h("span", { class: "row" },
         h("button", { onclick: continueHere, disabled: here, title: "Make this your place in the book" }, here ? "Your place is here" : "Continue here"),
         h("button", { onclick: () => tell({ ep: "full", chapter: pos.chapter, word: pos.word }), title: "Open the full reader at this place" }, "Full reader"),
         h("button", { onclick: () => AppSettings.set("nb_side", other), title: `Show the reader on the ${other}` }, other === "right" ? "Move right" : "Move left")),
-      mode === "page" && view ? h("span", { class: "row" }, h("span", { class: "m" }, view.label()),
-        h("span", { class: "seg" }, h("button", { "aria-label": "Previous page", onclick: () => view.prev() }, "←"), h("button", { "aria-label": "Next page", onclick: () => view.next() }, "→"))) : h("span"));
+      pager ? h("span", { class: "row" }, h("span", { class: "m" }, view.label()), pager) : h("span"));
     return drawTop();
   }
   const map = h("div", { class: "map" });
@@ -410,7 +410,7 @@ function drawFoot() {
       h("button", { id: "qc-on", onclick: () => closeCheck("done") }, "Continue reading"))) : null,
     map, h("span", { class: "row" },
       h("span", { class: "m" }, `${Math.round(100 * S.x_progress)}% / ${time} left` + (view && view.label ? " / " + view.label() : "")),
-      mode === "page" && view ? h("span", { class: "seg" }, h("button", { "aria-label": "Previous page", onclick: () => view.prev() }, "←"), h("button", { "aria-label": "Next page", onclick: () => view.next() }, "→")) : null));
+      pager));
   drawTop();
 }
 

@@ -819,7 +819,7 @@ def serve(data: Path, host: str, port: int, open_browser: bool, notes_folder: Pa
             raise PipelineError(f"The app is already running for this library, at http://localhost:{record['port']}/. "
                                 "Open that address, or stop that app first.")
     print(f"ebook-processor {__version__} is starting ...", flush=True)  # the tools are asked next: that can take a while
-    presence = running.Presence(data, "app", lambda text: print(text, flush=True))
+    presence = running.Presence(data, lambda text: print(text, flush=True))
     presence.claim()  # the library may be open on another computer: then this app does not start
     try:
         server = make_server(data, host, port, allow_hosts=allow_hosts)

@@ -497,7 +497,7 @@ def test_a_mark_of_the_other_computer_that_cannot_be_read_at_one_look_is_not_tak
         mark.write_text(json.dumps({"id": "c-there", "name": "Kitchen", "beat": 8}), encoding="utf-8")
     threading.Thread(target=other_computer, daemon=True).start()
     with pytest.raises(UserError, match="This library is open on the computer 'Kitchen'"):
-        running.Presence(data, "app", lambda text: None).watch()
+        running.Presence(data, lambda text: None).watch()
 
 
 def test_a_library_closed_on_the_other_computer_during_the_watch_is_free_at_once(quick, tmp_path, monkeypatch):
@@ -508,7 +508,7 @@ def test_a_library_closed_on_the_other_computer_during_the_watch_is_free_at_once
     said: list[str] = []
     threading.Timer(0.3, left.unlink).start()
     started = time.monotonic()
-    running.Presence(data, "app", said.append).watch()
+    running.Presence(data, said.append).watch()
     assert time.monotonic() - started < 3
     assert said == ["Looking whether the library is still open on the computer 'Kitchen' ..."]
 
@@ -518,7 +518,7 @@ def test_a_mark_in_a_conflicted_copy_is_read_as_a_mark(quick, tmp_path):
     stop = beating(foreign(data, "open-on (conflicted copy).json"))
     try:
         with pytest.raises(UserError, match="This library is open on the computer 'Kitchen'"):
-            running.Presence(data, "app", lambda text: None).claim()
+            running.Presence(data, lambda text: None).claim()
     finally:
         stop.set()
 

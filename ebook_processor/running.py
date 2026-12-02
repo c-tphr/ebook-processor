@@ -229,8 +229,8 @@ class Presence:
     the clocks of two computers never are. Two computers started within the delay of the sync program do not see
     each other's mark in time, and both start: the check is made once, at the start."""
 
-    def __init__(self, data: Path, what: str, say: Callable[[str], None] = print):
-        self.data, self.what, self.say = data, what, say
+    def __init__(self, data: Path, say: Callable[[str], None] = print):
+        self.data, self.say = data, say
         self.me = computer()
         self.beat = 0
         self._stop = threading.Event()
@@ -275,8 +275,7 @@ class Presence:
 
     def write(self) -> None:
         self.beat += 1
-        write_text(self.data / OPEN_ON, json.dumps({**self.me, "what": self.what, "beat": self.beat,
-                                                    "written": time.strftime("%Y-%m-%dT%H:%M:%S")}) + "\n")
+        write_text(self.data / OPEN_ON, json.dumps({**self.me, "beat": self.beat}) + "\n")
 
     def start(self) -> None:
         def loop() -> None:

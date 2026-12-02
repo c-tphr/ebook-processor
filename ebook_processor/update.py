@@ -180,7 +180,7 @@ def commands_at_work(running: list[dict[str, Any]]) -> list[str]:
     libraries = {Path(str(r.get("data"))) for r in running if r.get("data")} | {client.DEFAULT_DATA.expanduser()}
     found = []
     for data in sorted(libraries):
-        if Presence(data, "command").marks():
+        if Presence(data).marks():
             continue
         holder = lock_holder(data)
         if holder is not None:

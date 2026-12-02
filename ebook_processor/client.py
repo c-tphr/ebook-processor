@@ -102,7 +102,7 @@ def open_library(data: Path | None = None, own: bool = False, say: Callable[[str
     one started meanwhile runs books, and the command must not take the library beside it. ``say`` is told when it
     waits."""
     data = (data or DEFAULT_DATA).expanduser().resolve()
-    presence = running.Presence(data, "command", say)
+    presence = running.Presence(data, say)
     presence.watch()  # the library may be open on another computer, whose marks this one cannot judge
     told = False
     while True:

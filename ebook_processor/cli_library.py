@@ -635,7 +635,7 @@ def cmd_defaults(args: argparse.Namespace) -> int:
             shown = f"(not set; the tool's own: {_shown(own)})" if own not in (None, "") else "(not set)"
         else:
             shown = _shown(value)
-        print(f"  {name:<16} {shown}")
+        print(f"  {name:<{max(map(len, names))}} {shown}")
     print("\n'ebook-processor defaults NAME=VALUE' sets one; 'NAME=' takes it away. An option on a command wins over these.")
     return EXIT_OK
 

@@ -177,6 +177,12 @@ def test_a_command_starts_from_the_saved_settings_and_its_options_win(form, caps
     assert plain["forms"] == ["open"] and plain["max_questions"] != 2 and plain["max_words"] == 2000
 
 
+def test_the_defaults_command_shows_its_values_in_one_column(tmp_path, capsys):
+    assert run("defaults", data=tmp_path / "data") == 0
+    rows = [line for line in capsys.readouterr().out.splitlines() if line.startswith("  ")]
+    assert len(rows) > 10 and len({line.index("(not set") for line in rows}) == 1
+
+
 def test_the_defaults_command_shows_sets_and_takes_away(form, capsys):
     assert run("defaults", data=form) == 0
     shown = capsys.readouterr().out

@@ -16,7 +16,7 @@ from .bookinfo import chapter_titles
 from .exports import CARD_CHOICES
 from .llm import PROVIDERS, Backend, Backends, ClaudeCodeBackend, CodexBackend, Completion, Connection, service_urls
 from .outputs import build_outputs
-from .pipeline import KEPT, SOURCE_COPY, STATE_FILE, PipelineError, Progress, draft_bytes, kept, load_state, process, steer_key
+from .pipeline import KEPT, SOURCE_COPY, STATE_FILE, PipelineError, Progress, draft_bytes, drafted_alike, kept, load_state, process
 from .prep.build import BuildError, BuildResult, build_bytes
 from .prep.epub import EpubError, load_book_bytes
 from .prep.limits import MAX_PROMPTS, MAX_PROMPTS_PER_CHECKPOINT
@@ -126,11 +126,8 @@ def try_chapter(epub: Path, out_dir: Path, settings: Settings, chapter: int, bac
         old = load_state(work)
     except PipelineError:
         old = None
-    if old is not None:
-        same = old.get("only") == [chapter] and steer_key(old) == (steer.key() if steer and not steer.empty else "") \
-            and Settings.from_json(old["settings"]).drafting_key() == settings.drafting_key()
-        if not same:
-            shutil.rmtree(folder, ignore_errors=True)
+    if old is not None and not (old["only"] == [chapter] and drafted_alike(old, settings, steer)):
+        shutil.rmtree(folder, ignore_errors=True)
     process(epub, work, settings, backend, progress, cancel, steer, only={chapter}, spent=spent,
             without_ereader=without_ereader)
     return review_data(folder)

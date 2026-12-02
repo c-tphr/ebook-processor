@@ -503,6 +503,12 @@ def steer_key(state: dict[str, Any]) -> str:
     return Steer.from_json(state["steer"]).key()
 
 
+def drafted_alike(state: dict[str, Any], settings: Settings, steer: Steer | None) -> bool:
+    """Whether a saved run was drafted with these options and this steer, so that what it wrote can be kept."""
+    return (Settings.from_json(state["settings"]).drafting_key() == settings.drafting_key()
+            and steer_key(state) == (steer.key() if steer is not None else ""))
+
+
 def carried_ranges(trial: dict[str, Any], book: Book) -> dict[str, list[dict[str, Any]]]:
     """What a finished trial holds, as ranges a new run can take over: document prefix -> its ranges in reading
     order, each question and section with everything the trial found out about it."""
@@ -760,8 +766,7 @@ class Run:
         """Start from the chapter a trial has already written and checked, when it was made the same way."""
         trial = self.carry
         if not trial or trial["stage"] != "done" or trial["source"]["sha256"] != self.book.sha256 \
-                or Settings.from_json(trial["settings"]).drafting_key() != self.settings.drafting_key() \
-                or steer_key(trial) != (self.steer.key() if self.steer else ""):
+                or not drafted_alike(trial, self.settings, self.steer):
             return
         for prefix, ranges in carried_ranges(trial, self.book).items():
             self.state["parts"][prefix] = sorted(ranges, key=self.index.order)

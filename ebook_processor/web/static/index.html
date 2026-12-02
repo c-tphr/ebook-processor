@@ -1038,10 +1038,14 @@ async function showNotes(params) {
   function projectsPart() {
     const active = home.projects.filter((p) => p.status === "active"), finished = home.projects.filter((p) => p.status !== "active");
     const name = h("input", { type: "text", "aria-label": "Name of a new project", placeholder: "Name of a new project", maxlength: "120", style: "flex:1 1 220px;min-width:0" });
+    let making = false;                 // a second Enter or click while the project is made makes no second one
     const make = async () => {
+      if (making) return;
       if (!name.value.trim()) return name.focus();
+      making = true;
       try { const made = await api("/vault/notes", { method: "POST", json: { kind: "project", title: name.value.trim() } }); location.hash = "#/notes/" + encodeURIComponent(made.id); }
       catch (e) { failed(e); }
+      making = false;
     };
     name.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); make(); } });
     const row = (p) => h("a", { class: "nz-row", href: "#/notes/" + encodeURIComponent(p.id) }, h("b", {}, p.title),

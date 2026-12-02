@@ -801,3 +801,22 @@ def test_enter_pressed_again_while_a_question_is_answered_asks_the_model_once(pa
     page.unroute("**/api/assist/answer")
     expect(page.locator("#az-answer")).to_be_visible()
     assert len(asked) == 1
+
+
+def test_a_project_is_made_once_for_two_presses(page: Page, book: App, vault: Path):
+    """Enter in the name of a new project, pressed again before the app has answered, makes one project."""
+    made: list = []
+    page.route("**/api/vault/notes", lambda route: made.append(route) if route.request.method == "POST" else route.continue_())
+    page.goto(book.url + "/#/notes")
+    name = page.get_by_label("Name of a new project")
+    name.fill("A talk on lamps")
+    name.press("Enter")
+    name.press("Enter")
+    page.get_by_role("button", name="New project").click()
+    page.wait_for_timeout(300)
+    for route in made:
+        route.continue_()
+    page.unroute("**/api/vault/notes")
+    page.wait_for_function("() => /^#\\/notes\\/n[0-9a-f]+$/.test(location.hash)")
+    assert len(made) == 1
+    assert [p.name for p in vault.rglob("*.md") if "A talk on lamps" in p.name] == ["A talk on lamps.md"]

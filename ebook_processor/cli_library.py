@@ -116,7 +116,7 @@ def answer_reading(questions: list[str], stop: str) -> tuple[str, list[str], str
             return "later", answers, ""
         choice = choice.lower()
         if choice == "f" and not feedback and not any(a.strip() for a in answers):
-            print("Nothing was said to change.")
+            note("Nothing was said to change.")
         elif choice in ("", "f", "n"):
             return {"": "confirm", "f": "again", "n": "without"}[choice], answers, feedback
 
@@ -331,7 +331,7 @@ class Follower:
             if head.lower() == "t" and number.strip().isdecimal() and int(number) in chapters:
                 go({"next": "trial", "doc": int(number)})
                 return True
-            print("The chapters: " + ", ".join(f"{i} {c['title']}" for i, c in chapters.items()))
+            note("The chapters: " + ", ".join(f"{i} {c['title']}" for i, c in chapters.items()))
 
 
 def counts_line(title: str, c: dict[str, Any], quick_checks: bool = False) -> str:

@@ -288,7 +288,7 @@ def test_at_a_terminal_the_reader_confirms_changes_or_passes_the_reading(form, m
     # say what to change (not with nothing), then use the new reading
     terminal = Terminal(monkeypatch, "", "x", "f", "", "f", "More about the lamp oil.", "I mean the wick.", "")
     assert run(FIXTURE, *SHORT, *purpose, data=form) == 0
-    assert not terminal.typed and "Nothing was said to change" in capsys.readouterr().out
+    assert not terminal.typed and "Nothing was said to change" in capsys.readouterr().err
     terminal = Terminal(monkeypatch, "", "q")                               # leave it for later
     assert run(FIXTURE, *SHORT, *purpose, data=form) == 3
     waiting = [b for b in books(form) if b["status"] == "asking"]
@@ -369,7 +369,7 @@ def test_at_a_terminal_the_reader_says_what_follows_a_tried_chapter(form, monkey
     assert run(FIXTURE, *SHORT, "--try-chapter", "2", data=form) == 0
     said = capsys.readouterr()
     out = said.out
-    assert not terminal.typed and "The chapters: " in out                   # chapter 99 does not exist: they were listed
+    assert not terminal.typed and "The chapters: " in said.err              # chapter 99 does not exist: they were listed
     assert "try chapter N" in said.err and "What do you want from this book" in said.err
     book = books(form)[0]
     assert book["status"] == "tried" and "Section at d03" in out            # chapter 3 is the one that was tried last

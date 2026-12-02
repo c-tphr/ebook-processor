@@ -99,7 +99,7 @@ def test_at_a_terminal_a_reading_for_a_folder_is_answered_as_in_the_library(tmp_
     Terminal(monkeypatch, "", "x", "f", "", "f", Terminal.END)
     assert cli.main(args) == 3 and roles == ["reading"]
     said = capsys.readouterr()
-    assert "Nothing was said to change." in said.out and said.err.count("Enter: use this reading") == 3
+    assert "Nothing was said to change." in said.err and said.err.count("Enter: use this reading") == 3
     roles.clear()
     Terminal(monkeypatch, "the lamp", "")
     assert cli.main(args) == 0 and roles.count("reading") == 1
@@ -193,7 +193,7 @@ def test_a_digit_that_is_no_number_is_refused_without_a_traceback(tmp_path: Path
     assert cli.main([str(FIXTURE), "--density", "short", "--try-chapter", "2", "--data", str(tmp_path / "data")]) == 0
     Terminal(monkeypatch, "t ²", "q")
     assert cli.main(["continue", "Almanac", "--data", str(tmp_path / "data")]) == 0
-    assert "The chapters: " in capsys.readouterr().out
+    assert "The chapters: " in capsys.readouterr().err
 
 
 def test_the_help_of_try_chapter_says_that_only_a_book_of_the_library_asks_what_next(tmp_path, monkeypatch, capsys):

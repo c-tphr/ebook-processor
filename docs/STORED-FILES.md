@@ -28,7 +28,7 @@ The library is the folder `--data` names (by default `~/ebook-processor-runs`).
 | `notes-practice/srs.json` | The Practice cards of those questions | The app (`srs.py`) | 1 |
 | `<book id>/` | One folder per book of the library: see below | | |
 
-Outside the library, in `~/.ebook-processor/servers/<port>.json` (or `$EBOOK_PROCESSOR_HOME`), is the record of a running app: its address, its library and a token that lets `update` stop it. It is removed when the app ends.
+Outside the library, in `~/.ebook-processor/servers/<port>.json` (or `$EBOOK_PROCESSOR_HOME`), is the record of a running app: its address, its library, the names given with `--allow-host`, and a token that lets `update` stop it. It is removed when the app ends.
 
 ## Per book
 

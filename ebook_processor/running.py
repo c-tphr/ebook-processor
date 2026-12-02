@@ -44,9 +44,10 @@ def record_path(port: int) -> Path:
     return home() / "servers" / f"{port}.json"
 
 
-def write_record(host: str, port: int, data: Path) -> dict[str, Any]:
-    record = {"pid": os.getpid(), "host": host, "port": port, "data": str(data), "token": secrets.token_hex(16),
-              "started": time.strftime("%Y-%m-%dT%H:%M:%S")}
+def write_record(host: str, port: int, data: Path, *allow_hosts: str) -> dict[str, Any]:
+    """``allow_hosts``: the names given with ``--allow-host``, so that ``update`` starts the app again with them."""
+    record = {"pid": os.getpid(), "host": host, "port": port, "data": str(data), "allow_hosts": list(allow_hosts),
+              "token": secrets.token_hex(16), "started": time.strftime("%Y-%m-%dT%H:%M:%S")}
     write_text(record_path(port), json.dumps(record, indent=2) + "\n")  # private: the token lets its holder stop the app
     return record
 

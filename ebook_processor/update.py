@@ -180,6 +180,8 @@ def serve_command(record: dict[str, Any] | None) -> list[str]:
     cmd = [sys.executable, "-m", "ebook_processor", "serve"]
     if record:  # the browser tab is already open: do not open another
         cmd += ["--host", str(record["host"]), "--port", str(record["port"]), "--data", str(record["data"]), "--no-open"]
+        # none in the record of an app started before the checkout moved under it (install.sh again, git pull)
+        cmd += [part for name in record.get("allow_hosts") or [] for part in ("--allow-host", str(name))]
     return cmd
 
 

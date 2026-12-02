@@ -840,7 +840,7 @@ def serve(data: Path, host: str, port: int, open_browser: bool, notes_folder: Pa
             server.server_close()
             raise PipelineError(str(exc)) from exc
     # A record of this app while it runs, so that 'ebook-processor update' can find it and ask it to stop.
-    record = running.write_record(host, port, data)
+    record = running.write_record(host, port, data, *(allow_hosts or []))
     server.RequestHandlerClass.shutdown_token = record["token"]
     url = f"http://{'localhost' if host in ('127.0.0.1', '0.0.0.0') else host}:{port}/"
     print(f"ebook-processor {__version__} is running at {url}\nRuns are kept in {data}\n"

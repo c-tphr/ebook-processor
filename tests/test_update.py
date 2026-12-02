@@ -163,6 +163,29 @@ def test_update_stops_the_app_updates_and_starts_it_again_as_it_was(app, checkou
     assert f"\n{short} second\n" in text                                    # the log line of the new commit
 
 
+def test_the_app_is_started_again_with_the_names_it_was_allowed_to_answer_to(tmp_path, monkeypatch):
+    """An app on an address of the network answers only the names given with --allow-host: started again without
+    them, it would refuse the device that reached it by such a name."""
+    from ebook_processor.web import server
+
+    monkeypatch.setattr(server, "claude_status", lambda: {"ok": True, "version": "test"})
+    monkeypatch.setattr(server, "codex_status", lambda: {"ok": False, "installed": False, "error": "not looked for"})
+    monkeypatch.setattr(server, "available_models", lambda *a: [])
+    serving = threading.Thread(target=server.serve, args=(tmp_path / "data", "127.0.0.1", 0, False),
+                               kwargs={"allow_hosts": ["reader.local", "tablet.local"]}, daemon=True)
+    serving.start()
+    until = time.monotonic() + 20
+    while not running.servers():
+        assert time.monotonic() < until
+        time.sleep(0.05)
+    record = running.servers()[0]
+    try:
+        assert update.serve_command(record)[-4:] == ["--allow-host", "reader.local", "--allow-host", "tablet.local"]
+    finally:
+        assert update.stop(record)
+        serving.join(20)
+
+
 def test_update_without_a_running_app_and_without_starting_one(tmp_path, checkout, monkeypatch):
     monkeypatch.setenv("EBOOK_PROCESSOR_HOME", str(tmp_path / "home"))
     clone, _ = checkout

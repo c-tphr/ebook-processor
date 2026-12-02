@@ -1,20 +1,8 @@
-"""The library, as a command in a terminal reaches it.
-
-The app's work on the library is the class ``Jobs`` behind the routes of ``web/server.py``. A command does not get
-a second copy of that logic: it sends its requests to those same routes, in one of two ways.
-
-- **Through the running app.** ``ebook-processor serve`` leaves a record while it runs (``running.servers``). When
-  an app serves the library the command wants, the command talks to it. The app has one queue and is the one
-  writer, as always.
-- **By itself.** With no app running, the command starts the app's server inside its own process, on a port of
-  its own and without a browser, and talks to that. While it does, a small file in the library's folder
-  (``terminal.json``: its process id and its port) says so. A second command that only looks something up or
-  changes a question uses the first one's server; a second command that wants to run books waits for the first
-  to finish, also beside an app that is started meanwhile. Such an app leaves the books of that command alone
-  (``web/library.py``).
-
-Because both ways end in the same routes, what a command does to a book is what the app does to it.
-"""
+"""The library, as a command in a terminal reaches it: through the routes of the app's server (``Jobs`` behind
+``web/server.py``), never through a second copy of that logic. The running app answers, found by its record
+(``running.servers``); with no app running, the command starts the app's server inside its own process, on a port
+of its own, and leaves its mark in the library (``terminal.json``). ``open_library`` and ``find_book`` say how a
+second command, and an app started meanwhile, meet such a command."""
 
 from __future__ import annotations
 
@@ -35,15 +23,12 @@ DEFAULT_DATA = Path.home() / "ebook-processor-runs"
 
 
 class LibraryError(UserError):
-    """A request the library refused, or could not be asked; the message says why."""
+    """A request the library refused, or could not be asked; the message says why. ``status`` is the HTTP status of
+    a refusal of the app's routes, 0 otherwise."""
 
     def __init__(self, message: str, status: int = 0, code: str | None = None):
         super().__init__(message, code=code)
         self.status = status
-
-
-# --------------------------------------------------------------------------
-# The library
 
 
 class Library:
@@ -135,9 +120,9 @@ def open_library(data: Path | None = None, own: bool = False, say: Callable[[str
         if holder is not None and holder.get("pid") is not None and not own:
             return Library(f"http://127.0.0.1:{holder['port']}", data, "terminal")
         if holder is None:
-            # The app's own server, without a browser and on a port of its own. First the port, then the library's
-            # mark with that port, then the library: a command that does not get the mark has read nothing and run
-            # none of the passes of a start (Jobs.__init__), which would meet the other command's files.
+            # First the port, then the library's mark with that port, then the library: a command that does not get
+            # the mark has read nothing and run none of the passes of a start (Jobs.__init__), which would meet the
+            # other command's files.
             from .web.server import listen, make_server
             server = listen("127.0.0.1", 0)
             if not running.take_lock(data, server.server_address[1]):

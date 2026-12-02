@@ -31,7 +31,6 @@ fi
 
 if [ ! -x "$venv/bin/python" ]; then
   echo "Making the environment $venv with $python ..."
-  mkdir -p "$home/.ebook-processor"
   if ! "$python" -m venv "$venv"; then
     echo "The environment could not be made. On Ubuntu and WSL install python3-venv (sudo apt install python3-venv)"
     echo "and run this script again."

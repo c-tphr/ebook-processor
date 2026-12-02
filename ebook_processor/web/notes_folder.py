@@ -30,10 +30,7 @@ class NotesFolder:
     def _folder_setting(value: Any) -> str:
         if not isinstance(value, str) or not value.strip() or len(value) > 400:
             raise ApiError(HTTPStatus.BAD_REQUEST, "The notes folder is a path on this computer.")
-        path = home_path(value.strip())
-        if not path.is_absolute():
-            raise ApiError(HTTPStatus.BAD_REQUEST, "Give the notes folder as a full path, such as "
-                           + str(Path.home() / NOTES_FOLDER))
+        path = home_path(value.strip(), "Give the notes folder as a full path, such as " + str(Path.home() / NOTES_FOLDER))
         if path.exists() and not path.is_dir():
             raise ApiError(HTTPStatus.BAD_REQUEST, f"{path} is a file, not a folder.")
         return str(path)

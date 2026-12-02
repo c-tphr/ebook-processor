@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import re
+import sys
 import threading
 import urllib.error
 import urllib.request
@@ -402,11 +403,16 @@ def test_a_home_folder_that_does_not_exist_is_refused_with_a_sentence(app):
 
 
 def test_a_path_this_computer_cannot_have_is_refused_with_a_sentence(app):
-    """A name longer than the file system takes: Python raised an error of its own, an answer of 500."""
+    """A name longer than the file system takes: Python raised an error of its own, an answer of 500. On Windows
+    Python takes such a name for one that is not there, and the app says so."""
     long = "/" + "x" * 300
     for method, path, body in (("POST", "/api/jobs/local", {"path": long + "/book.epub"}),
                                ("POST", "/api/look/local", {"path": long + "/book.epub"}),
                                ("POST", "/api/books/adopt", {"path": long}),
                                ("PUT", "/api/settings", {"notes_folder": long})):
         status, said = app(method, path, json_body=body)
-        assert status == 400 and said["error"].startswith(f"There can be no file or folder at {long}"), (path, status, said)
+        assert status == 400 and said["error"], (path, status, said)
+        if sys.platform != "win32":
+            assert said["error"].startswith(f"There can be no file or folder at {long}"), (path, said)
+    status, said = app("PUT", "/api/settings", json_body={"notes_folder": long[1:]})   # a long name that is no full path
+    assert status == 400 and said["error"].startswith("Give the notes folder as a full path"), said

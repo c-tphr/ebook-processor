@@ -184,14 +184,17 @@ def estimate(words: Any, settings: Settings, steered: bool, names: Any = None) -
     return out
 
 
-def home_path(value: str) -> Path:
+def home_path(value: str, relative: str | None = None) -> Path:
     """A path a reader typed, with ``~`` as their home folder. A path this computer cannot have is refused with a
     sentence: ``~name`` for a user it does not have, or a name longer than its file system takes. Python raises an
-    error of its own for each, which would show as a fault of the app."""
+    error of its own for each, which would show as a fault of the app. ``relative``: the sentence a path that is not
+    a full one is refused with, before its name is looked at."""
     try:
         path = Path(value).expanduser()
     except RuntimeError:
         raise ApiError(HTTPStatus.BAD_REQUEST, f"There is no such home folder: {value}") from None
+    if relative is not None and not path.is_absolute():
+        raise ApiError(HTTPStatus.BAD_REQUEST, relative)
     try:
         path.exists()
     except OSError as exc:

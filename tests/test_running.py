@@ -164,7 +164,7 @@ def two_commands_take_turns(tmp_path: Path) -> None:
         (tmp_path / "two" / "gate" / "open").touch()
         results = [p.communicate(timeout=90) for p in (first, second)]
         assert first.returncode == 0 and second.returncode == 0, results
-        assert any("Another command is working in this library" in err for _, err in results)
+        assert any("Another command is working in this library" in err for _, err in results), results
     finally:
         for p in (first, second):
             p.kill()

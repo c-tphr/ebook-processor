@@ -127,19 +127,14 @@ def gone(pid: Any, port: Any, data: Path, host: str = "127.0.0.1") -> bool:
     if not isinstance(pid, int) or not isinstance(port, int) or not alive(pid):
         return True
     try:
-        with socket.create_connection((_reach(host), port), timeout=3):
-            pass
-    except ConnectionRefusedError:
-        return True
-    except OSError:
-        return False
-    try:
         with local_request(f"http://{_reach(host)}:{port}/api/info", headers={"X-Ebook-Processor": "1"},
                            timeout=3) as response:
             said = json.loads(response.read())
     except urllib.error.HTTPError as exc:
         return exc.code == 404 or not str(exc.headers.get("Server") or "").startswith("ebook-processor/")
-    except (urllib.error.URLError, OSError):
+    except urllib.error.URLError as exc:
+        return isinstance(exc.reason, ConnectionRefusedError)
+    except OSError:
         return False
     except (ValueError, http.client.HTTPException):  # an answer that is not JSON, or not HTTP at all
         return True

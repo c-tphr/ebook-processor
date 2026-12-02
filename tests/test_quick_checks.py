@@ -1,5 +1,5 @@
-"""The rename to "Quick check": one name everywhere, the old options say their new names, and a library or a
-run made before the rename is converted once, with its data intact."""
+"""The rename to "Quick check": one name everywhere, and a library or a run made before the rename is converted
+once, with its data intact."""
 
 from __future__ import annotations
 
@@ -11,17 +11,17 @@ from pathlib import Path
 
 import pytest
 
-from ebook_processor import cli, conversions, runner
+from ebook_processor import conversions, runner
 from ebook_processor.pipeline import load_state
 from ebook_processor.web import server as web
 from tests.paths import LIBRARY, REPO
 from tests.scripted import Script
 
 OLD = re.compile("ephemeral", re.I)
-# where the old word may stand: the conversion of the stored names (the whole file), the options that say their new
-# names, and Codex's own option "--ephemeral" (a word of another program, which the rename must not touch)
+# where the old word may stand: the conversion of the stored names (the whole file), and Codex's own option
+# "--ephemeral" (a word of another program, which the rename must not touch)
 ALLOWED = {"ebook_processor/conversions.py"}
-ALLOWED_LINES = {"ebook_processor/cli.py": "RENAMED_OPTIONS = ", "ebook_processor/llm.py": '"--ephemeral",  #'}
+ALLOWED_LINES = {"ebook_processor/llm.py": '"--ephemeral",  #'}
 
 
 def test_no_page_message_or_name_of_the_tool_holds_the_old_word():
@@ -36,13 +36,6 @@ def test_no_page_message_or_name_of_the_tool_holds_the_old_word():
             if OLD.search(line) and not (rel in ALLOWED_LINES and line.strip().startswith(ALLOWED_LINES[rel])):
                 found.append(f"{rel}:{n}: {line.strip()[:100]}")
     assert found == []
-
-
-@pytest.mark.parametrize("old, new", [("--ephemeral", "--quick-checks"), ("--ephemeral-forms", "--quick-check-forms")])
-def test_an_old_option_is_refused_with_its_new_name(old, new, capsys):
-    with pytest.raises(SystemExit) as ended:
-        cli.main(["process", "book.epub", old + "=attention"])
-    assert ended.value.code == 2 and f"{old} is now {new}." in capsys.readouterr().err
 
 
 @pytest.fixture

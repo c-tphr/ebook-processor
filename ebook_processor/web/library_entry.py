@@ -1,8 +1,8 @@
 """An entry of the library: ``job.json`` on disk, ``Jobs.jobs[id]`` in memory, and most of ``GET /api/jobs/<id>``.
 
 Its statuses and their groups, the three makers of an entry, and the list of its members are here, in one place.
-``tests/test_library_entry.py`` reads the names of the list below and holds them equal to the members the makers
-and the runs write.
+``tests/test_library_entry.py`` reads the names of the list below: it checks that every member its test entries hold
+is listed, and that every listed name is still used by the code of the app's parts.
 
 The members, with what each holds:
 

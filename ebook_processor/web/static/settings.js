@@ -10,21 +10,24 @@
      AppSettings.set(key, value)   change one; null puts the default back
      AppSettings.onChange(fn)      fn(key, value) after every change; key "practice" carries the schedule
      AppSettings.open(tab)         show the window on a tab: general, add, questions, reader, notebook, practice, notes
+     AppSettings.isOpen            whether the window is open: it then has the keys
      AppSettings.processing(...)   the options of a run, as used by the Add a book form and by the Add a book tab
+     AppSettings.runDefaults()     the defaults Settings holds for a run, by option, for processing()
+     AppSettings.info()            the app's /info, asked once
 */
 (function () {
 "use strict";
 
+// preferences.TABLE's defaults, which a page needs before the app answers, if it does not, and when one is put back
 const DEFAULTS = {
-  theme: "system",                                    // general
-  face: "serif", size: 19, leading: 1.6, measure: "medium", read_mode: "page", read_preview: false, hq_review: "later",   // reader
-  read_checks: "all",                                 // the quick checks asked inside a section: all, fewer or off
-  nb_beside: true, nb_side: "left", nb_view: "scroll", nb_split: 0.5,            // notebook and its side reader
-  steer_about: "", steer_style: "", steer_confirm: true,                         // what the question writers are told about you
-  own_passage: "section",                                                        // the passage of a question you add yourself
-  keep_awake: true,                         // the computer stays awake while books are processed
+  theme: "system",
+  face: "serif", size: 19, leading: 1.6, measure: "medium", read_mode: "page", read_preview: false, hq_review: "later",
+  read_checks: "all",
+  nb_beside: true, nb_side: "left", nb_view: "scroll", nb_split: 0.5,
+  steer_about: "", steer_style: "", steer_confirm: true,
+  own_passage: "section",
+  keep_awake: true,
 };
-// What should guide the questions asked inside a section (the graduated pathway). The words of the two choices are the reader's own.
 const QUICK_CHECKS = [["none", "None", "Questions at the end of each section only, as before."],
   ["attention", "To sustain my attention", "I want quick checks to help me sustain my attention generally."],
   ["linked", "To build toward practice", "I want quick checks to build toward practice questions explicitly."]];
@@ -36,9 +39,8 @@ const values = { ...DEFAULTS };
 const listeners = new Set();
 const channel = "BroadcastChannel" in window ? new BroadcastChannel("ebook-processor-settings") : null;
 
-const { h: el, api } = App;            // base.js
+const { h: el, api } = App;
 
-/* ---------- the values ---------- */
 function applyTheme() {
   const root = document.documentElement;
   if (values.theme === "light" || values.theme === "dark") root.dataset.theme = values.theme; else root.removeAttribute("data-theme");
@@ -51,8 +53,7 @@ function take(key, value) {
   if (key === "theme") applyTheme();
   for (const fn of listeners) fn(key, values[key]);
 }
-// By key, the saves the app has not answered yet: how many, the value it last kept, and whether one failed.
-const waiting = {};
+const waiting = {};                    // by key: the saves not answered yet, the value the app last kept, whether one failed
 function set(key, value) {
   if (value === undefined) value = null;
   const w = waiting[key] = waiting[key] || { n: 0, kept: key in values ? values[key] : null, failed: false };
@@ -68,8 +69,9 @@ function set(key, value) {
     if (w.n) return;
     delete waiting[key];
     if (!w.failed) return;
-    // a change the app refuses, or does not receive, is taken back to what the app kept: it is not shown as saved.
-    // Taken back at once, a failure would show the value before its own change, which a later change may not have kept.
+    // a change the app refuses, or does not receive, is taken back and said: it is not shown as saved. It goes back
+    // once no save of the key is on its way, to what the app kept: the value before the failed change may be one
+    // that an earlier change, failed too, never kept.
     take(key, w.kept);
     if (channel) channel.postMessage({ key, value: w.kept });
     if (dialog && dialog.open) show(current);
@@ -91,7 +93,6 @@ let infoPromise = null;
 const info = () => (infoPromise = infoPromise || api("/info").catch((e) => { infoPromise = null; throw e; }));
 const runDefaults = () => Object.fromEntries(Object.entries(values).filter(([k]) => k.startsWith("add_")).map(([k, v]) => [k.slice(4), v]));
 
-/* ---------- the options of a run ---------- */
 const EFFORT = { low: "Low", medium: "Medium", high: "High", xhigh: "Extra high", max: "Maximum" };
 let serial = 0;
 // `initial` holds the starting values by key; what it leaves out comes from the tool's own defaults in `inf`.
@@ -149,20 +150,17 @@ function processing(inf, initial, onchange) {
     last = s.value;
     return s;
   };
-  // The kinds of question a run may write: one row of ticks for the practice questions, one for the quick checks.
-  // In each row at least one stays ticked.
+  // A run needs at least one kind of question: the last box ticked in a row stays ticked.
   const ticks = (key, label) => {
     const boxes = FORMS.map(([k, t, what]) => [k, el("input", { type: "checkbox", value: k, ...(formList(v[key]).includes(k) ? { checked: true } : {}),
       onchange: (e) => { if (!boxes.some(([, b]) => b.checked)) e.target.checked = true; fire(key); } }), t, what]);
     const row = el("div", { class: "st-ticks", role: "group", "aria-label": label },
-      boxes.map(([, box, t, what]) => el("label", { title: what }, box, el("span", {}, t))));   // what each is, on hover
+      boxes.map(([, box, t, what]) => el("label", { title: what }, box, el("span", {}, t))));
     return { boxes, row, read: () => boxes.filter(([, b]) => b.checked).map(([k]) => k),
       set(value) { const on = formList(value); for (const [k, box] of boxes) box.checked = on.includes(k); } };
   };
   const formTicks = ticks("forms", "Practice questions"), quickCheckTicks = ticks("quick_check_forms", "Kinds of quick checks");
   const forms = formTicks.row;
-  // Quick checks: none, or one of the two things that can guide where they go and what they ask.
-  // Their kinds are a row of ticks of their own, shown only while there are quick checks.
   const quickCheckSaid = el("small", {});
   const quickCheckKinds = el("div", { class: "st-kinds", id: "st-quick-check-forms" }, el("span", { class: "m" }, "Kinds of quick checks"), quickCheckTicks.row,
     el("small", {}, "The kinds of the brief questions asked inside a section. They can differ from the kinds of the practice questions. A kind the app grades is answered on the spot, and the answer is still not kept."));
@@ -248,7 +246,6 @@ function processing(inf, initial, onchange) {
   return { main, advanced, read, set: setOne };
 }
 
-/* ---------- the window ---------- */
 const CSS = `
 .st-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px var(--gut, 24px); margin-top: 26px; }
 .st-grid > .wide { grid-column: 1 / -1; }
@@ -326,7 +323,7 @@ document.head.append(el("style", {}, CSS));
 
 let dialog = null, nav = null, tab = null, current = "general";
 const row = (label, control, hint) => el("div", { class: "st-row" }, el("span", { class: "m" }, label), control, hint ? el("small", {}, hint) : null);
-function choice(key, options) {         // one of a few values, as buttons side by side
+function choice(key, options) {         // a setting of a few values, as buttons side by side
   const box = el("span", { class: "st-choice", role: "group" });
   const draw = () => box.replaceChildren(...options.map(([v, t]) => el("button", { type: "button", "aria-pressed": String(values[key] === v), onclick: () => { set(key, v); draw(); } }, t)));
   draw();
@@ -418,7 +415,7 @@ const DRAW = {
     const state = await api("/vault/folder");
     const field = el("input", { type: "text", id: "st-notes-folder", "aria-label": "Notes folder", value: state.folder, spellcheck: "false", autocomplete: "off" });
     const error = el("p", { class: "err", hidden: true, role: "alert" });
-    const use = async (value) => {     // a folder the app cannot use is refused, and said why
+    const use = async (value) => {     // saved before it is shown: a folder the app cannot use is refused, and why is said here
       error.hidden = true;
       try { await api("/settings", { method: "PUT", json: { notes_folder: value } }); }
       catch (e) { error.textContent = e.message; error.hidden = false; return; }

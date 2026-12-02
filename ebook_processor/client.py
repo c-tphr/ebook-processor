@@ -174,7 +174,10 @@ def find_book(library: Library, name: str) -> dict[str, Any]:
     """The book a command names. The rules are tried in this order, and the first that fits any book decides: the
     book's whole id; its whole title; the name of the file it was made from, with or without its ending; last, a
     part of its title or the end of its id from a hyphen on ("of-war", not "ar"), together. When a rule fits more
-    than one book, none is taken: the books are listed."""
+    than one book, none is taken: the books are listed.
+
+    A book that a command in a terminal is processing is written by that command, and the app refuses to change
+    it: ``library`` is then pointed at that command's server."""
     jobs = library.call("GET", "/jobs")["jobs"]
     wanted = _folded(name)
     rules = (
@@ -186,6 +189,9 @@ def find_book(library: Library, name: str) -> dict[str, Any]:
     for fits in rules:
         found = [j for j in jobs if wanted and fits(j)]
         if len(found) == 1:
+            holder = running.lock_holder(library.data) if found[0].get("elsewhere") else None
+            if holder is not None and holder.get("port"):
+                library.url, library.how = f"http://127.0.0.1:{holder['port']}", "terminal"
             return found[0]
         if found:
             raise LibraryError(f"{name!r} fits {len(found)} books. Name one by its id:\n"

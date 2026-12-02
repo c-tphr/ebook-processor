@@ -177,6 +177,26 @@ def test_a_command_takes_the_mark_before_it_builds_the_library(tmp_path, monkeyp
     assert seen == ["lost", "took", "passes"]
 
 
+def test_a_request_about_a_book_of_a_command_goes_to_that_command_beside_the_app(tmp_path, make_web_app, capsys):
+    """The app refuses to change a book that a command in a terminal is processing: a command that names such a
+    book asks the command that writes it."""
+    data = tmp_path / "data"
+    first, gate = command(tmp_path, FIXTURE, *SHORT, "--data", data)
+    try:
+        called(gate, first)
+        job_id = make_web_app(data).recorded().call("GET", "/api/jobs").data["jobs"][0]["id"]
+        assert run("type", job_id, "article", data=data) == 0 and "is an article in the library now" in capsys.readouterr().out
+        assert run("stop", job_id, data=data) == 0 and "is being stopped" in capsys.readouterr().out
+        gate.touch()
+        out, err = first.communicate(timeout=90)
+        assert first.returncode == 3, err
+    finally:
+        first.kill()
+        first.wait(10)
+    entry = json.loads((data / job_id / "job.json").read_text(encoding="utf-8"))
+    assert entry["status"] == "stopped" and entry["type"] == "article"
+
+
 def test_a_record_is_removed_only_when_its_app_is_shown_to_be_gone(tmp_path, monkeypatch, make_web_app):
     monkeypatch.setenv("EBOOK_PROCESSOR_HOME", str(tmp_path / "home"))
     app = make_web_app(tmp_path / "data").recorded()

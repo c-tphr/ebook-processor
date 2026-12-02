@@ -1695,7 +1695,7 @@ async function showRun(id) {
   function drawDone() {
     const r = job.report, c = r.counts;
     const all = review.sections.flatMap((s) => s.questions);
-    const notes = [...(r.notes || []), ...(r.warnings || [])];
+    const notes = [...r.notes, ...r.warnings];
     const list = h("div");
     const filters = [["all", `All ${all.length}`], ["out", `Left out ${all.filter((q) => !q.can_keep).length}`],
       ["remarks", `With remarks ${all.filter((q) => q.minor_note).length}`]].map(([k, t]) =>
@@ -1713,7 +1713,7 @@ async function showRun(id) {
         notes.length ? h("div", { class: "msg", style: "margin:0 0 16px" }, notes.map((n) => h("div", {}, n))) : null,
         job.reading ? h("div", { class: "row", style: "margin-bottom:16px" }, h("span", { class: "m" }, "Cards in the deck and the text file"),
           h("div", { class: "filters", role: "group", style: "margin:0" }, [["all", "All"], ["missed", "Missed on the first try"], ["reached", "Met while reading"]].map(([k, t]) =>
-            h("button", { type: "button", "aria-pressed": String((r.cards || "all") === k), onclick: async (e) => {
+            h("button", { type: "button", "aria-pressed": String(r.cards === k), onclick: async (e) => {
               e.target.disabled = true;
               try { job = await api(`/jobs/${id}/rebuild`, { method: "POST", json: { cards: k } }); drawHead(); await loadReview(); } catch (err) { failed(err); }
             } }, t)))) : null,

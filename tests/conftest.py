@@ -10,19 +10,17 @@ the app an address. Paths to the test data are in ``tests/paths.py``; small help
 import http.server
 import importlib.util
 import threading
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+from tests.helpers import install_guard
+from tests.paths import PREPARED
+from tests.scripted import fresh
+from tests.webapp import WebApp, start_web_app
 
 collect_ignore = [] if importlib.util.find_spec("playwright") and importlib.util.find_spec("pytest_playwright") else ["browser"]
-
-
-from pathlib import Path  # noqa: E402
-from typing import Any  # noqa: E402
-
-import pytest  # noqa: E402
-
-from tests.helpers import install_guard  # noqa: E402
-from tests.paths import PREPARED  # noqa: E402
-from tests.scripted import fresh  # noqa: E402
-from tests.webapp import WebApp, start_web_app  # noqa: E402
 
 
 def pytest_collection_modifyitems(config, items):

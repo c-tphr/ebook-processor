@@ -212,20 +212,13 @@ def restore(state: dict[str, Any], qid: str) -> dict[str, Any]:
     return q
 
 
-def number_of(qid: str) -> int:
-    """The number of a question in its section: 3 for ``c0002-p3``."""
-    tail = qid.rsplit("-p", 1)[-1]
-    return int(tail) if tail.isdigit() else 0
-
-
 def next_question_id(state: dict[str, Any], section: dict[str, Any]) -> str:
     """The id for a new question of a section. A number once given is never given again, also after its question
-    was deleted: answers kept under an id would otherwise show under another question. The highest number of each
-    section is kept in ``state["next"]["questions"]``; a run made before it was kept counts from the ids it holds
-    (``runner.change_run`` also counts the reader's answers once)."""
-    highest = state.setdefault("next", {}).setdefault("questions", {})
-    seen = [number_of(q["id"]) for q in state["questions"] if q["section"] == section["id"]]
-    n = max([int(highest.get(section["id"], 0)), *seen], default=0) + 1
+    was deleted: answers kept under an id would otherwise show under another question. The highest number given
+    in each section is kept in ``state["next"]["questions"]``, and the numbers of the questions it holds count too."""
+    highest = state["next"].setdefault("questions", {})
+    seen = [int(q["id"].rsplit("-p", 1)[1]) for q in state["questions"] if q["section"] == section["id"]]
+    n = max([highest.get(section["id"], 0), *seen]) + 1
     highest[section["id"]] = n
     return f"{section['checkpoint']}-p{n}"
 

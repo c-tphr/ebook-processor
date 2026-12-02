@@ -172,11 +172,10 @@ def _open_run(out_dir: Path) -> tuple[Any, bytes, dict[str, Any]]:
         book = load_book_bytes(original, state["source"]["file"])
     except EpubError as exc:
         raise PipelineError(str(exc)) from exc
-    if RUNS_KEPT > 0:
-        with _kept_lock:
-            _kept_runs[key] = (book, original)
-            while len(_kept_runs) > RUNS_KEPT:
-                _kept_runs.popitem(last=False)
+    with _kept_lock:
+        _kept_runs[key] = (book, original)
+        while len(_kept_runs) > RUNS_KEPT:
+            _kept_runs.popitem(last=False)
     return book, original, state
 
 

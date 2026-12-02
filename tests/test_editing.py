@@ -536,6 +536,19 @@ def test_a_question_started_over_twice_gets_no_grade_back_from_an_old_tab(app):
     assert "c0001-p1" not in kept["grades"] and "c0001-p1" not in kept.get("x_previewed", {})
 
 
+def test_a_question_started_over_gets_no_grade_back_from_a_page_whose_clock_runs_ahead(app):
+    """A page writes the time of an answer by its own clock; the start-over is timed no earlier than the answer."""
+    ahead = time.strftime("%Y-%m-%dT%H:%M:%S", time.localtime(time.time() + 2 * 3600))
+    state = app("GET", f"/jobs/{app.id}/reading")[1]
+    tab = {**state, "position": {"chapter": 3, "word": 0, "mode": "page"}, "x_furthest": {"chapter": 3, "word": 0},
+           "grades": {"c0001-p1": {"first": "incorrect", "at": ahead}},
+           "x_attempts": [{"id": "c0001-p1", "at": ahead, "grade": "incorrect", "text": "", "where": "read"}]}
+    assert app("PUT", f"/jobs/{app.id}/reading", json_body=tab)[0] == 200
+    app("POST", f"/jobs/{app.id}/book-questions/c0001-p1/restart", json_body={})
+    assert app("PUT", f"/jobs/{app.id}/reading", json_body=tab)[0] == 200          # the same page saves again
+    assert "c0001-p1" not in app("GET", f"/jobs/{app.id}/reading")[1]["grades"]
+
+
 def test_the_tab_that_read_last_has_the_place_and_continue_here_wins_over_both(app):
     """The tab that read last has the place, and "continue here" wins over both."""
     state = app("GET", f"/jobs/{app.id}/reading")[1]

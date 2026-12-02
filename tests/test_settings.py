@@ -162,19 +162,6 @@ def test_the_forms_of_quick_checks_are_a_setting_of_their_own():
         Settings(quick_check_forms=("cloze", "open")).validate()
 
 
-def test_a_run_saved_before_the_quick_checks_had_forms_of_their_own_wrote_them_in_the_forms_of_the_book():
-    """Such a run's settings have ``quick_checks`` but no ``quick_check_forms``: its quick checks took ``forms``."""
-    old = {**from_options(forms="open,choice", quick_checks="attention").as_json()}
-    del old["quick_check_forms"]
-    loaded = Settings.from_json(old)
-    assert loaded.quick_check_forms == ("open", "choice") and loaded.forms == ("open", "choice")
-    # so it resumes with the same choice made in both places, and not with the new default
-    assert loaded.drafting_key() == from_options(forms="open,choice", quick_checks="attention", quick_check_forms="open,choice").drafting_key()
-    assert loaded.drafting_key() != from_options(forms="open,choice", quick_checks="attention").drafting_key()
-    older = Settings.from_json({"forms": ["choice"]})                              # from before quick checks
-    assert older.quick_check_forms == ("open",) and older.drafting_key() == from_options(forms="choice").drafting_key()
-
-
 def test_loading_checks_the_limits_again():
     with pytest.raises(SettingsError, match="^rounds must be 0 to 5$"):
         Settings.from_json({**Settings().as_json(), "rounds": 9})

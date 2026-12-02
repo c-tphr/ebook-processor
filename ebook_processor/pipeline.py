@@ -1,13 +1,14 @@
 """The run: draft the book in parts, check every question in a fresh session, revise, and keep what passes.
 
-Everything a run decides is kept in one file, ``state.json`` in the work folder, and written after every call to
-Claude. A run that stops (the usage limit, a closed laptop, Ctrl-C) therefore continues where it was when the same
-command is given again, and the outputs can be rebuilt from the state at any time without calling Claude.
+Everything a run decides is kept in one file, ``state.json`` in the work folder, written after every step (a part,
+a batch) and when a call ends the run. A run that stops (the usage limit, a closed laptop, Ctrl-C) therefore
+continues where it was when the same command is given again: only the calls of the step under way are made again.
+The outputs can be rebuilt from the state at any time without a model.
 
 Steps:
 
 1. **Draft.** The book is cut into parts of about ``part_words`` words: several short documents together, or a
-   stretch of a long one. For each part Claude returns sections, excluded ranges and questions. The reply is
+   stretch of a long one. For each part the model returns sections, excluded ranges and questions. The reply is
    checked mechanically (every paragraph in exactly one range, limits, citations inside the section) and sent back
    with the list of problems when it fails. Parts of different documents run side by side.
 2. **Check.** A separate call, which sees only the section text and the questions, judges each question on five or six
@@ -15,6 +16,7 @@ Steps:
 3. **Revise.** Failed questions go back to the drafter with the checker's finding, then to the checker again, up
    to ``rounds`` checks per question. A question that still fails is left out of the outputs and listed in the
    report.
+4. **Cues.** In a book with quick checks, a kept higher-order question that has no help gets a recall prompt.
 """
 
 from __future__ import annotations
@@ -27,9 +29,9 @@ import threading
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Callable
+from typing import Any, Callable, Collection, Iterable
 
-from . import __version__, conversions, prompts
+from . import __version__, prompts
 from . import forms as qforms
 from . import pathway
 from .content import export_images
@@ -46,7 +48,7 @@ from .prep.validate import exclusion_category
 from .settings import INSTRUCTIONS_VERSION, Settings
 from .steer import Steer
 from .store import copy_file, now, write_json
-from .usage import count_failed, failed_totals
+from .usage import count_answer, count_failed, failed_totals, totals
 from .errors import UserError
 
 STATE_FORMAT = "ebook-processor-state"
@@ -62,7 +64,7 @@ Progress = Callable[[dict[str, Any]], None]
 
 
 class PipelineError(UserError):
-    """The run cannot go on; the message says why."""
+    pass
 
 
 def too_large(limits: list[dict[str, Any]]) -> PipelineError:
@@ -85,18 +87,11 @@ def clean_text(value: Any) -> str:
 
 
 def one_line(value: Any) -> str:
-    """``clean_text`` on one line: a label, a reason, a choice."""
     return clean_text(value).replace("\n", " ")
-
-
-# --------------------------------------------------------------------------
-# The book, indexed
 
 
 class BookIndex:
     def __init__(self, book: Book):
-        self.book = book
-        self.by_href = {sd.href: sd for sd in book.spine}
         self.where: dict[str, tuple[SpineDoc, int]] = {}
         for sd in book.spine:
             for i, b in enumerate(sd.blocks):
@@ -106,10 +101,6 @@ class BookIndex:
         sd, first = self.where[entry["first_paragraph"]]
         _, last = self.where[entry["last_paragraph"]]
         return sd, first, last
-
-    def blocks(self, entry: dict[str, Any]) -> list[Block]:
-        sd, first, last = self.span(entry)
-        return sd.blocks[first : last + 1]
 
     def order(self, entry: dict[str, Any]) -> tuple[int, int]:
         sd, first, _ = self.span(entry)
@@ -132,50 +123,38 @@ class Unit:
         return self.docs[0].prefix if len(self.docs) == 1 else f"{self.docs[0].prefix}-{self.docs[-1].prefix}"
 
 
-def plan_units(book: Book, settings: Settings, only: set[int] | None = None,
-               skip: set[str] | None = None) -> list[Unit]:
+def plan_units(book: Book, settings: Settings, only: set[int] | None = None, skip: Collection[str] = ()) -> list[Unit]:
     """The drafting work. ``only`` keeps it to the documents with these spine indexes (a trial of one chapter);
     ``skip`` leaves out documents, by prefix, whose ranges are already there (carried over from a trial)."""
     units: list[Unit] = []
     batch: list[SpineDoc] = []
     total = 0
     for sd in book.spine:
-        if not sd.is_xhtml or not sd.blocks or (only is not None and sd.index not in only):
+        words = words_of(sd.blocks) if sd.is_xhtml and (only is None or sd.index in only) else 0
+        if not words:  # pictures only: nothing to ask about, and no section can hold it alone
             continue
-        if not words_of(sd.blocks):  # pictures only: nothing to ask about, and no section can hold it alone
-            continue
-        if skip and sd.prefix in skip:
-            if batch:  # the documents on either side are not drafted as neighbours
-                units.append(Unit(batch, False))
-                batch, total = [], 0
-            continue
-        words = words_of(sd.blocks)
-        if words > settings.part_words * 1.4:
-            if batch:
-                units.append(Unit(batch, False))
-                batch, total = [], 0
-            units.append(Unit([sd], True))
-            continue
-        if batch and total + words > settings.part_words:
+        carried = sd.prefix in skip  # the documents on either side of it are not drafted as neighbours
+        long = words > settings.part_words * 1.4
+        if batch and (carried or long or total + words > settings.part_words):
             units.append(Unit(batch, False))
             batch, total = [], 0
-        batch.append(sd)
-        total += words
+        if carried:
+            continue
+        if long:
+            units.append(Unit([sd], True))
+        else:
+            batch.append(sd)
+            total += words
     if batch:
         units.append(Unit(batch, False))
     return units
-
-
-# --------------------------------------------------------------------------
-# Mechanical checks of what Claude returns
 
 
 def question_problems(q: dict[str, Any], inside: set[str], allowed: tuple[str, ...] | None = None) -> list[str]:
     """What is wrong with one question, in words the drafter can act on (empty when nothing is). ``allowed`` are
     the forms a question may take."""
     out = qforms.problems(q, allowed, cp.plain_text_problem)
-    for name, limit in (("prompt", cp.PROMPT_MAX_CHARS), ("answer", cp.ANSWER_MAX_CHARS)):
-        label = "question" if name == "prompt" else "answer"
+    for name, label, limit in (("prompt", "question", cp.PROMPT_MAX_CHARS), ("answer", "answer", cp.ANSWER_MAX_CHARS)):
         text = q[name]
         if not text or cp.is_blank(text):
             out.append(f"the {label} is empty")
@@ -213,14 +192,9 @@ def _misspelt(refs: list[str]) -> str:
 def normal_question(raw: Any) -> dict[str, Any]:
     """A question as a model gave it, as it is kept: its texts tidied, and the members of its form."""
     raw = raw if isinstance(raw, dict) else {}
-    refs = raw.get("supporting_paragraphs")
-    seen: list[str] = []
-    for r in refs if isinstance(refs, list) else []:
-        if isinstance(r, str) and r.strip() not in seen:
-            seen.append(r.strip())
     prompt = clean_text(raw.get("prompt"))
-    return {"prompt": prompt, "answer": clean_text(raw.get("answer")), "supporting_paragraphs": seen,
-            **qforms.from_model(raw, prompt, one_line)}
+    return {"prompt": prompt, "answer": clean_text(raw.get("answer")),
+            "supporting_paragraphs": pathway._refs(raw.get("supporting_paragraphs")), **qforms.from_model(raw, prompt, one_line)}
 
 
 def auto_label(blocks: list[Block]) -> str:
@@ -235,10 +209,10 @@ def check_part(data: Any, groups: list[tuple[SpineDoc, list[Block]]], may_stop_e
 
     The ranges are complete only when there is no structural problem.
 
-    In a book prepared for the graduated pathway (``pathway``) a section also has ``checks``, its quick_checks
-    questions. A problem with the n-th of them (counted from 0) has ``-1 - n`` where a question's number stands,
-    and a problem that is no reason to leave a question out has ``None`` there. ``context`` are the paragraphs the
-    drafter was shown from before the part.
+    In a book prepared for the graduated pathway (``pathway``) a section also has ``checks``, its quick checks. A
+    problem with the n-th of them (counted from 0) has ``-1 - n`` where a question's number stands, and a problem
+    that is no reason to leave a question out has ``None`` there. ``context`` are the paragraphs the drafter was
+    shown from before the part.
     """
     raw = data.get("ranges") if isinstance(data, dict) else None
     if not isinstance(raw, list) or not raw:
@@ -389,7 +363,7 @@ def _links(ranges: list[dict[str, Any]], local_keys: dict[str, tuple[int, str]],
 
 
 def fallback_ranges(groups: list[tuple[SpineDoc, list[Block]]], settings: Settings) -> list[dict[str, Any]]:
-    """Sections without questions, cut by length alone: what is used when Claude returns no usable division."""
+    """Sections without questions, cut by length alone: what is used when the model gives no usable division."""
     out = []
     for sd, blocks in groups:
         start = 0
@@ -409,15 +383,6 @@ def fallback_ranges(groups: list[tuple[SpineDoc, list[Block]]], settings: Settin
                             "kind": "section", "label": auto_label(span)[:MAX_LABEL_CHARS], "prompts": []})
             start = end
     return out
-
-
-# --------------------------------------------------------------------------
-# State
-
-
-def _totals() -> dict[str, Any]:
-    """The totals of the calls to the models, before the first call: of a run, or of one role in it."""
-    return {"calls": 0, "cost_usd": 0.0, "input_tokens": 0, "output_tokens": 0, "seconds": 0.0}
 
 
 def new_state(book: Book, settings: Settings, steer: Steer | None = None,
@@ -446,7 +411,7 @@ def new_state(book: Book, settings: Settings, steer: Steer | None = None,
         "next": {"section": 1, "checkpoint": 1},
         "exclusions_reviewed": False,
         "warnings": [],
-        "usage": {**_totals(), "by_role": {}, "models": {}, "again": [], "longest_seconds": 0.0, "failed": failed_totals()},
+        "usage": {**totals(), "by_role": {}, "models": {}, "again": [], "longest_seconds": 0.0, "failed": failed_totals()},
     }
 
 
@@ -459,13 +424,11 @@ def load_state(work: Path) -> dict[str, Any] | None:
     except ValueError as exc:
         raise PipelineError(f"The run's file {path} cannot be read ({exc}). The run cannot be continued or changed: "
                             "process the book again, into a new folder or as a new book of the library.") from exc
-    if not isinstance(state, dict) or state.get("format") != STATE_FORMAT or state.get("version") != STATE_VERSION:
+    if not isinstance(state, dict) or state.get("format") != STATE_FORMAT or state.get("version") != STATE_VERSION \
+            or "quick_check_forms" not in (state.get("settings") or {}):  # every state of this version has it
         raise PipelineError(f"The run's file {path} was not written by this version of the tool. The run cannot be "
                             "continued or changed: process the book again, into a new folder or as a new book of the "
                             "library.")
-    if conversions.is_old(state):  # written before the quick checks had their name: converted once
-        state = conversions.renamed(state)[0]
-        write_json(path, state, sync=True)
     return state
 
 
@@ -476,16 +439,10 @@ def problem_of(qid: str, problems: list[str]) -> str:
 
 
 def count_call(usage: dict[str, Any], role: str, completion: Completion) -> None:
-    """Add one call to a run's totals, its failed tries to ``failed``, and keep the longest call's time."""
     count_failed(usage, completion.failed)
     usage["longest_seconds"] = round(max(usage.get("longest_seconds", 0.0), completion.seconds), 1)
-    per = usage["by_role"].setdefault(role, _totals())
-    for target in (usage, per):
-        target["calls"] += 1
-        target["cost_usd"] = round(target["cost_usd"] + completion.cost_usd, 6)
-        target["input_tokens"] += completion.input_tokens
-        target["output_tokens"] += completion.output_tokens
-        target["seconds"] = round(target["seconds"] + completion.seconds, 1)
+    for target in (usage, usage["by_role"].setdefault(role, totals())):
+        count_answer(target, completion)
     if not completion.priced:  # Codex: the tool reports no price, so the total covers the other calls only
         usage["unpriced_calls"] = usage.get("unpriced_calls", 0) + 1
     if completion.model:
@@ -496,32 +453,44 @@ def add_usage(usage: dict[str, Any], other: dict[str, Any]) -> None:
     """Add the totals of another run (a trial whose chapter is taken over) to a run's totals."""
     def add(target: dict[str, Any], source: dict[str, Any]) -> None:
         for key in ("calls", "input_tokens", "output_tokens"):
-            target[key] = target.get(key, 0) + source.get(key, 0)
-        target["cost_usd"] = round(target.get("cost_usd", 0.0) + source.get("cost_usd", 0.0), 6)
-        target["seconds"] = round(target.get("seconds", 0.0) + source.get("seconds", 0.0), 1)
+            target[key] += source[key]
+        target["cost_usd"] = round(target["cost_usd"] + source["cost_usd"], 6)
+        target["seconds"] = round(target["seconds"] + source["seconds"], 1)
 
     add(usage, other)
-    usage["longest_seconds"] = max(usage.get("longest_seconds", 0.0), other.get("longest_seconds", 0.0))  # not a sum
+    usage["longest_seconds"] = max(usage["longest_seconds"], other.get("longest_seconds", 0.0))
     for version, n in other.get("instructions", {}).items():
         seen = usage.setdefault("instructions", {})
         seen[version] = seen.get(version, 0) + n
-    usage.setdefault("again", []).extend(other.get("again", []))
-    failed = usage.setdefault("failed", failed_totals())
+    usage["again"].extend(other.get("again", []))
+    failed, more = usage["failed"], other.get("failed", failed_totals())
     for key in ("calls", "input_tokens", "output_tokens"):
-        failed[key] += other.get("failed", {}).get(key, 0)
-    if other.get("failed", {}).get("unpriced"):
-        failed["unpriced"] = failed.get("unpriced", 0) + other["failed"]["unpriced"]
-    failed["cost_usd"] = round(failed["cost_usd"] + other.get("failed", {}).get("cost_usd", 0.0), 6)
-    for role, per in other.get("by_role", {}).items():
-        add(usage["by_role"].setdefault(role, _totals()), per)
+        failed[key] += more[key]
+    if more.get("unpriced"):
+        failed["unpriced"] = failed.get("unpriced", 0) + more["unpriced"]
+    failed["cost_usd"] = round(failed["cost_usd"] + more["cost_usd"], 6)
+    for role, per in other["by_role"].items():
+        add(usage["by_role"].setdefault(role, totals()), per)
     if other.get("unpriced_calls"):
         usage["unpriced_calls"] = usage.get("unpriced_calls", 0) + other["unpriced_calls"]
-    for role, model in other.get("models", {}).items():
+    for role, model in other["models"].items():
         usage["models"].setdefault(role, model)
 
 
+def refuse_another_book(work: Path, state: dict[str, Any] | None, sha256: str) -> None:
+    """Refuse the folder ``work`` when the run it holds (``state``) is of another book than the one of ``sha256``."""
+    if state is not None and state["source"]["sha256"] != sha256:
+        raise PipelineError(f"{work} holds a run of another book ({state['source']['file']}); choose a new output folder")
+
+
 def steer_key(state: dict[str, Any]) -> str:
-    return Steer.from_json(state.get("steer")).key()
+    return Steer.from_json(state["steer"]).key()
+
+
+def drafted_alike(state: dict[str, Any], settings: Settings, steer: Steer | None) -> bool:
+    """Whether a saved run was drafted with these options and this steer, so that what it wrote can be kept."""
+    return (Settings.from_json(state["settings"]).drafting_key() == settings.drafting_key()
+            and steer_key(state) == (steer.key() if steer is not None else ""))
 
 
 def carried_ranges(trial: dict[str, Any], book: Book) -> dict[str, list[dict[str, Any]]]:
@@ -548,9 +517,8 @@ def carried_ranges(trial: dict[str, Any], book: Book) -> dict[str, list[dict[str
             "carried": {k: s[k] for k in ("judged", "natural_boundary", "boundary_note")},
             # a question's id in the trial is its key here: the quick checks that support it name it so
             "prompts": [{**wording(q), **pathway.extras_of(q), **({"key": q["id"]} if "reasoning" in q else {})}
-                        for q in by_section.get(s["id"], [])]}
-        if "quick_checks" in trial:
-            entry["checks"] = [{**wording(c), "after": c["after"], "supports": list(c["supports"])} for c in checks.get(s["id"], [])]
+                        for q in by_section.get(s["id"], [])],
+            "checks": [{**wording(c), "after": c["after"], "supports": list(c["supports"])} for c in checks.get(s["id"], [])]}
         out.setdefault(prefix[s["chapter_href"]], []).append(entry)
     for e in trial["excluded"]:
         base = {k: e[k] for k in ("chapter_href", "first_paragraph", "last_paragraph")}
@@ -561,11 +529,10 @@ def carried_ranges(trial: dict[str, Any], book: Book) -> dict[str, list[dict[str
 
 
 def kept(q: dict[str, Any]) -> bool:
-    return q["status"] in KEPT and not q.get("removed")
+    return q["status"] in KEPT and not q["removed"]
 
 
 def next_checkpoint(state: dict[str, Any]) -> str:
-    """A new checkpoint id, for a section that gets its first question."""
     made = f"c{state['next']['checkpoint']:04d}"
     state["next"]["checkpoint"] += 1
     return made
@@ -580,13 +547,8 @@ def new_question(qid: str, section_id: str, wording: dict[str, Any], **more: Any
 
 
 def sort_questions(state: dict[str, Any]) -> None:
-    """Put the questions in reading order: by their section, then by their number at its checkpoint."""
     position = {s["id"]: n for n, s in enumerate(state["sections"])}
     state["questions"].sort(key=lambda q: (position[q["section"]], int(q["id"].rsplit("-p", 1)[1])))
-
-
-# --------------------------------------------------------------------------
-# The run
 
 
 class Run:
@@ -611,8 +573,6 @@ class Run:
         self.read_dir: Path | None = None
         self.state: dict[str, Any] = {}
 
-    # ---- plumbing
-
     def save(self) -> None:
         with self.lock:
             self.state["updated"] = now()
@@ -628,17 +588,20 @@ class Run:
         self.progress({"time": now(), "stage": stage, "message": message, "done": done, "total": total})
 
     def call(self, role: str, system: str, message: str, schema: dict[str, Any]) -> Completion:
-        if self.cancel.is_set():
-            raise Cancelled()
         model = self.settings.checker_model if role in ("check", "exclusions") else None
         try:
+            if self.cancel.is_set():
+                raise BackendCancelled("the run was stopped")
             completion = self.backend.complete(role=role, system=system, prompt=message, schema=schema,
                                                model=model or self.settings.model, read_dir=self.read_dir)
-        except BackendCancelled:  # stopped while the call was running or waiting for the network
-            raise Cancelled() from None
-        except BackendError as exc:  # given up: what its tries cost is still the run's
+        except BackendError as exc:
+            # the run stops here, and keeps what it has paid for: the failed tries of this call, and the calls of
+            # the step under way, which a continue makes again
             with self.lock:
                 count_failed(self.state["usage"], exc.failed)
+            self.save()
+            if isinstance(exc, BackendCancelled):
+                raise Cancelled() from None
             raise
         with self.lock:
             count_call(self.state["usage"], role, completion)
@@ -648,14 +611,31 @@ class Run:
         return completion
 
     def asked_again(self, role: str, where: dict[str, Any], why: str, message: str) -> None:
-        """Record that a part or a batch is sent again because its reply could not be used: ``where`` is
-        ``{"part": key}`` or ``{"batch": ids}``, ``why`` the first problem, ``chars`` the size of what is sent."""
+        """Record, before the call, that a part or a batch is sent again because its reply could not be used:
+        ``where`` is ``{"part": key}`` or ``{"batch": ids}``, ``why`` the first problem, ``chars`` the size of what is
+        sent. Made before the call, the record holds a retry that ends the run; a stop seen just before the call
+        leaves the record of a send that did not happen."""
         with self.lock:
             self.state["usage"].setdefault("again", []).append(
                 {"role": role, **where, "why": " ".join(why.split())[:300], "chars": len(message)})
 
+    def ask_twice(self, role: str, system: str, schema: dict[str, Any], ids: Iterable[str],
+                  message: Callable[[str | None], str], read: Callable[[Any], tuple[Any, ...]]) -> tuple[Any, ...]:
+        """Ask for a batch, and once more, with the problems, when ``read`` finds some in the reply (the last member
+        of what it gives). ``message`` makes the task from the problems of the reply before, None at first. Gives
+        what ``read`` made of the last reply."""
+        feedback, why = None, ""
+        for attempt in range(2):
+            sent = message(feedback)
+            if attempt:
+                self.asked_again(role, {"batch": ", ".join(ids)}, why, sent)
+            got = read(self.call(role, system, sent, schema).data)
+            if not got[-1]:
+                break
+            why, feedback = got[-1][0], "\n".join(f"- {p}" for p in got[-1])
+        return got
+
     def every(self) -> list[dict[str, Any]]:
-        """Every question of the run: the practice questions, then the quick checks."""
         return self.state["questions"] + self.state["quick_checks"]
 
     def practice(self) -> dict[str, dict[str, Any]] | None:
@@ -691,7 +671,8 @@ class Run:
         return out[::-1] or None
 
     def parallel(self, jobs: list[Callable[[], None]]) -> None:
-        """Run the jobs side by side; the first failure stops the rest and is raised."""
+        """Run the jobs side by side. After the first failure no job that is waiting starts; the jobs running end
+        their step, and then the first failure is raised."""
         if not jobs:
             return
         stop = threading.Event()
@@ -700,7 +681,11 @@ class Run:
         def guarded(job: Callable[[], None]) -> None:
             if stop.is_set() or self.cancel.is_set():
                 return
-            job()
+            try:
+                job()
+            except BaseException:
+                stop.set()  # here, not when the pool reports it: by then the worker may have started the next job
+                raise
 
         with ThreadPoolExecutor(max_workers=self.settings.jobs) as pool:
             futures = [pool.submit(guarded, job) for job in jobs]
@@ -709,7 +694,6 @@ class Run:
                     exc = future.exception()
                     if exc is not None and first is None:
                         first = exc
-                        stop.set()
             except BaseException:  # Ctrl-C: give up the calls that are running, or leaving the pool waits for them
                 self.cancel.set()
                 raise
@@ -717,8 +701,6 @@ class Run:
             raise first
         if self.cancel.is_set():
             raise Cancelled()
-
-    # ---- start
 
     def prepare(self) -> None:
         issues = _preflight(self.book)
@@ -733,9 +715,7 @@ class Run:
         if stops(limits) and not going_on:  # before any call: no run is paid for a book that cannot be read
             raise too_large(limits)
         if existing is not None:
-            if existing["source"]["sha256"] != self.book.sha256:
-                raise PipelineError(f"{self.work} holds a run of another book ({existing['source']['file']}); "
-                                    "choose a new output folder")
+            refuse_another_book(self.work, existing, self.book.sha256)
             old = Settings.from_json(existing["settings"])
             if old.drafting_key() != self.settings.drafting_key():
                 raise PipelineError(
@@ -743,14 +723,14 @@ class Run:
                     "the same options to continue it, or choose a new output folder to start again.")
             if steer_key(existing) != (self.steer.key() if self.steer else ""):
                 raise PipelineError(
-                    f"{self.work} holds a run made with {'another' if existing.get('steer') else 'no'} statement of "
+                    f"{self.work} holds a run made with {'another' if existing['steer'] else 'no'} statement of "
                     "what you want from the book. Give the same one to continue it, or choose a new output folder "
                     "to start again.")
-            if existing.get("only") != (sorted(self.only) if self.only is not None else None):
-                raise PipelineError(f"{self.work} holds a run of {'a part of' if existing.get('only') else 'the whole'} "
+            if existing["only"] != (sorted(self.only) if self.only is not None else None):
+                raise PipelineError(f"{self.work} holds a run of {'a part of' if existing['only'] else 'the whole'} "
                                     "book; choose a new output folder")
             if self.settings.rounds > old.rounds:  # more rounds: a question whose revision could not be used is revised again
-                for q in existing["questions"]:
+                for q in existing["questions"] + existing["quick_checks"]:
                     q.pop("revision_refused", None)
             self.state = existing
             self.state["settings"] = self.settings.as_json()
@@ -775,9 +755,8 @@ class Run:
     def take_over(self) -> None:
         """Start from the chapter a trial has already written and checked, when it was made the same way."""
         trial = self.carry
-        if not trial or trial.get("stage") != "done" or trial["source"]["sha256"] != self.book.sha256 \
-                or Settings.from_json(trial["settings"]).drafting_key() != self.settings.drafting_key() \
-                or steer_key(trial) != (self.steer.key() if self.steer else ""):
+        if not trial or trial["stage"] != "done" or trial["source"]["sha256"] != self.book.sha256 \
+                or not drafted_alike(trial, self.settings, self.steer):
             return
         for prefix, ranges in carried_ranges(trial, self.book).items():
             self.state["parts"][prefix] = sorted(ranges, key=self.index.order)
@@ -785,10 +764,8 @@ class Run:
         add_usage(self.state["usage"], trial["usage"])
         self.emit("start", "taking over the chapter you tried: " + ", ".join(self.state["carried"]))
 
-    # ---- draft
-
     def draft(self) -> None:
-        units = plan_units(self.book, self.settings, self.only, set(self.state.get("carried") or []))
+        units = plan_units(self.book, self.settings, self.only, set(self.state["carried"]))
         total = sum(words_of(sd.blocks) for u in units for sd in u.docs)
         self.drafted_words = 0
         self.emit("draft", f"drafting {total:,} words in {len(units)} part{'s' if len(units) != 1 else ''}"
@@ -862,16 +839,13 @@ class Run:
             self.warn(f"Part {key}: the model returned no usable division after {DRAFT_ATTEMPTS} attempts "
                       f"({structural[0]}). It was cut into sections by length, without questions.")
             return fallback_ranges(groups, self.settings)
-        drop = {(r, k) for r, k, _ in flaws if k is not None}
-        if not drop:  # what is left is no reason to leave a question out
-            return ranges
-        flaws = [f for f in flaws if f[1] is not None]
-        fault = {(r, k): m for r, k, m in flaws}
+        flaws = [f for f in flaws if f[1] is not None]  # the others are no reason to leave a question out
+        drop = {(r, k): m for r, k, m in flaws}
         gone: set[str] = set()
         for r, entry in enumerate(ranges):
             if entry["kind"] == "section":
                 # kept apart, with the fault, for the report; they are no questions of the run
-                entry["dropped"] = [{"prompt": q.get("prompt", ""), "answer": q.get("answer", ""), "fault": fault[(r, k)]}
+                entry["dropped"] = [{"prompt": q["prompt"], "answer": q["answer"], "fault": drop[(r, k)]}
                                     for k, q in enumerate(entry["prompts"]) if (r, k) in drop]
                 gone.update(q["key"] for k, q in enumerate(entry["prompts"]) if (r, k) in drop and q.get("key"))
                 entry["prompts"] = [q for k, q in enumerate(entry["prompts"]) if (r, k) not in drop]
@@ -925,10 +899,9 @@ class Run:
         state["sections"].sort(key=self.index.order)
         state["excluded"].sort(key=self.index.order)
         sort_questions(state)
-        if checks or "quick_checks" in state:
-            position = {s["id"]: n for n, s in enumerate(state["sections"])}
-            state["quick_checks"] = sorted(state["quick_checks"] + checks, key=lambda c: (
-                position[c["section"]], self.index.where[c["after"]][1], int(c["id"].rsplit("-e", 1)[1])))
+        position = {s["id"]: n for n, s in enumerate(state["sections"])}
+        state["quick_checks"] = sorted(state["quick_checks"] + checks, key=lambda c: (
+            position[c["section"]], self.index.where[c["after"]][1], int(c["id"].rsplit("-e", 1)[1])))
 
     def assemble(self) -> None:
         with self.lock:
@@ -938,13 +911,12 @@ class Run:
         if issues:
             raise PipelineError("the assembled draft does not fit the book (a fault of this tool, not of the book):\n"
                                 + "\n".join(f"  {i}" for i in issues[:20]))
+        self.state["parts"] = {}  # in the sections and questions now: no later step reads them
         self.save()
         inside = len(self.state["quick_checks"])
         self.emit("draft", f"drafted {len(self.state['sections'])} sections and {len(self.state['questions'])} "
                            "questions" + (f", with {inside} quick check{'s' if inside != 1 else ''} inside the sections"
                                           if self.settings.pathway else ""))
-
-    # ---- check and revise
 
     def section_item(self, section: dict[str, Any]) -> dict[str, Any]:
         sd, first, last = self.index.span(section)
@@ -1012,23 +984,12 @@ class Run:
         return out
 
     def check_batch(self, items: list[dict[str, Any]], total: int) -> None:
-        system = prompts.checker_system(self.settings, self.steer)
         wanted = {q["id"]: (q, self.inside(item, q)) for item in items for q in item["questions"]}
         judge = {item["section"]["id"]: item["section"] for item in items if item["judge_break"]}
-        feedback = None
-        usable: dict[str, dict[str, Any]] = {}
-        sections: dict[str, dict[str, Any]] = {}
-        why = ""
-        for attempt in range(2):
-            message = prompts.check_message(self.book, items, self.settings, self.images, feedback, self.practice())
-            if attempt:
-                self.asked_again("check", {"batch": ", ".join(wanted)}, why, message)
-            reply = self.call("check", system, message, prompts.check_schema(self.settings)).data
-            usable, sections, problems = read_check(reply, wanted, judge, prompts.criteria(self.settings))
-            if not problems:
-                break
-            why = problems[0]
-            feedback = "\n".join(f"- {p}" for p in problems)
+        usable, sections, _ = self.ask_twice(
+            "check", prompts.checker_system(self.settings, self.steer), prompts.check_schema(self.settings), wanted,
+            lambda feedback: prompts.check_message(self.book, items, self.settings, self.images, feedback, self.practice()),
+            lambda reply: read_check(reply, wanted, judge, prompts.criteria(self.settings)))
         with self.lock:
             for qid, (q, _) in wanted.items():
                 entry = usable.get(qid)
@@ -1053,25 +1014,15 @@ class Run:
         self.emit("check", f"checked {done} of {total} questions", done, total)
 
     def revise_batch(self, items: list[dict[str, Any]]) -> None:
-        system = prompts.drafter_system(self.settings, self.steer)
         wanted = {q["id"]: (q, self.inside(item, q, citing=False)) for item in items for q in item["failed"]}
-        feedback = None
-        good: dict[str, dict[str, Any]] = {}
-        why = ""
-        for attempt in range(2):
-            message = prompts.revise_message(self.book, items, self.settings, self.images, feedback, self.practice())
-            if attempt:
-                self.asked_again("revise", {"batch": ", ".join(wanted)}, why, message)
-            reply = self.call("revise", system, message, prompts.revise_schema(self.settings)).data
-            good, problems = read_revisions(reply, wanted, self.settings.forms, self.settings.pathway, self.settings.quick_check_forms)
-            if not problems:
-                break
-            why = problems[0]
-            feedback = "\n".join(f"- {p}" for p in problems)
+        good, problems = self.ask_twice(
+            "revise", prompts.drafter_system(self.settings, self.steer), prompts.revise_schema(self.settings), wanted,
+            lambda feedback: prompts.revise_message(self.book, items, self.settings, self.images, feedback, self.practice()),
+            lambda reply: read_revisions(reply, wanted, self.settings.forms, self.settings.pathway, self.settings.quick_check_forms))
         with self.lock:
             for qid, (q, _) in wanted.items():
                 entry = good.get(qid)
-                if entry is None:  # no usable revision: the question stays failed, for good, with why
+                if entry is None:  # no usable revision: the question stays failed, with why, unless a continue adds rounds
                     q["revision_refused"] = problem_of(qid, problems)
                     continue
                 q["history"].append({"check": q["checks"], "prompt": q["prompt"], "answer": q["answer"],
@@ -1096,24 +1047,19 @@ class Run:
             sd, first, last = self.index.span(e)
             ranges.append((sd, sd.blocks[first : last + 1], e["reason"]))
         message = prompts.exclusion_message(self.book, ranges)
-        judged = 0
-        for attempt in range(2):  # a reply that judges none of them is asked for once more
-            if attempt:
-                self.asked_again("exclusions", {"batch": ", ".join(e["first_paragraph"] for e in pending)},
-                                 "the reply judged none of the excluded ranges", message)
-            reply = self.call("exclusions", prompts.EXCLUSION_SYSTEM, message, prompts.EXCLUSION_SCHEMA).data
+
+        def read(reply: Any) -> tuple[Any, ...]:
             entries = reply.get("exclusions") if isinstance(reply, dict) else None
-            with self.lock:
-                for entry in entries if isinstance(entries, list) else []:
-                    if not isinstance(entry, dict) or not isinstance(entry.get("index"), int):
-                        continue
-                    if 0 <= entry["index"] < len(pending) and isinstance(entry.get("acceptable"), bool):
-                        pending[entry["index"]].update(acceptable=entry["acceptable"],
-                                                       note=clean_text(entry.get("evidence")))
-                        judged += 1
-            if judged:
-                break
+            judged = {e["index"]: e for e in (entries if isinstance(entries, list) else [])
+                      if isinstance(e, dict) and isinstance(e.get("index"), int) and 0 <= e["index"] < len(pending)
+                      and isinstance(e.get("acceptable"), bool)}
+            return judged, [] if judged else ["the reply judged none of the excluded ranges"]
+
+        judged, _ = self.ask_twice("exclusions", prompts.EXCLUSION_SYSTEM, prompts.EXCLUSION_SCHEMA,
+                                   [e["first_paragraph"] for e in pending], lambda feedback: message, read)
         with self.lock:
+            for i, entry in judged.items():
+                pending[i].update(acceptable=entry["acceptable"], note=clean_text(entry.get("evidence")))
             for e in pending:
                 e["reviewed"] = True
         if not judged:
@@ -1141,8 +1087,6 @@ class Run:
                     self.state["excluded"].remove(e)
                     self.add_ranges(ranges, reviewed=True)
             self.save()
-
-    # ---- whole run
 
     def run(self) -> dict[str, Any]:
         self.prepare()
@@ -1173,20 +1117,16 @@ class Run:
             self.state["without_cue"] = pathway.without_help(self.state, kept)
 
     def cue_batch(self, items: list[dict[str, Any]]) -> None:
-        system = prompts.cue_system()
         wanted = {q["id"]: q for item in items for q in item["questions"]}
-        feedback, why, got = None, "", {}
-        for attempt in range(2):
-            message = prompts.cue_message(self.book, items, self.settings, self.images, feedback)
-            if attempt:
-                self.asked_again("cue", {"batch": ", ".join(wanted)}, why, message)
-            reply = self.call("cue", system, message, prompts.CUE_SCHEMA).data
+        got: dict[str, dict[str, str]] = {}
+
+        def read(reply: Any) -> tuple[Any, ...]:  # a cue of the first reply is kept: the second is asked for the others
             more, problems = pathway.read_cues(reply, {k: v for k, v in wanted.items() if k not in got}, clean_text)
             got.update(more)
-            if not problems:
-                break
-            why = problems[0]
-            feedback = "\n".join(f"- {p}" for p in problems)
+            return got, problems
+
+        self.ask_twice("cue", prompts.cue_system(), prompts.CUE_SCHEMA, wanted,
+                       lambda feedback: prompts.cue_message(self.book, items, self.settings, self.images, feedback), read)
         with self.lock:
             for qid, cue in got.items():
                 wanted[qid]["cue"] = cue
@@ -1199,7 +1139,7 @@ def _differences(old: Settings, new: Settings) -> str:
 
 
 def read_check(reply: Any, wanted: dict[str, tuple[dict[str, Any], set[str]]], judge: dict[str, dict[str, Any]],
-               criteria: tuple[str, ...] = prompts.CRITERIA) -> tuple[dict[str, dict[str, Any]], dict[str, dict[str, Any]], list[str]]:
+               criteria: tuple[str, ...]) -> tuple[dict[str, dict[str, Any]], dict[str, dict[str, Any]], list[str]]:
     """(usable question verdicts, section verdicts, problems to send back)."""
     problems: list[str] = []
     usable: dict[str, dict[str, Any]] = {}
@@ -1256,13 +1196,11 @@ def read_check(reply: Any, wanted: dict[str, tuple[dict[str, Any], set[str]]], j
     return usable, sections, problems
 
 
-def read_revisions(reply: Any, wanted: dict[str, tuple[dict[str, Any], set[str]]],
-                   allowed: tuple[str, ...] | None = None, with_pathway: bool = False,
-                   quick_checks_allowed: tuple[str, ...] | None = None) -> tuple[dict[str, dict[str, Any]], list[str]]:
+def read_revisions(reply: Any, wanted: dict[str, tuple[dict[str, Any], set[str]]], allowed: tuple[str, ...],
+                   with_pathway: bool, quick_checks_allowed: tuple[str, ...]) -> tuple[dict[str, dict[str, Any]], list[str]]:
     """(usable revisions, problems to send back). ``with_pathway``: the book is prepared for the graduated pathway,
     so a practice question's revision carries the pathway's members, and a quick check's stays brief.
-    ``allowed`` are the forms a practice question may take, ``quick_checks_allowed`` those of a quick check
-    (the same as ``allowed`` when not given)."""
+    ``allowed`` are the forms a practice question may take, ``quick_checks_allowed`` those of a quick check."""
     problems: list[str] = []
     good: dict[str, dict[str, Any]] = {}
     entries = reply.get("revisions") if isinstance(reply, dict) else None
@@ -1276,7 +1214,7 @@ def read_revisions(reply: Any, wanted: dict[str, tuple[dict[str, Any], set[str]]
         q = normal_question(entry)
         old = wanted[qid][0]
         quick_checks = with_pathway and pathway.is_quick_check(old)
-        flaws = question_problems(q, wanted[qid][1], (quick_checks_allowed or allowed) if quick_checks else allowed)
+        flaws = question_problems(q, wanted[qid][1], quick_checks_allowed if quick_checks else allowed)
         if quick_checks:
             flaws += pathway.brief_problems(q)
         elif with_pathway:  # of the earlier paragraphs, a revision can keep those the question had: it was shown no others
@@ -1295,10 +1233,6 @@ def read_revisions(reply: Any, wanted: dict[str, tuple[dict[str, Any], set[str]]
         if qid not in good and not any(p.startswith(qid) for p in problems):
             problems.append(f"{qid} has no entry; revise or withdraw every question listed")
     return good, problems
-
-
-# --------------------------------------------------------------------------
-# From the state to a draft the engine can build
 
 
 def draft_prompt(q: dict[str, Any]) -> dict[str, Any]:

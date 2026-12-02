@@ -16,7 +16,7 @@ from .bookinfo import chapter_titles
 from .exports import CARD_CHOICES
 from .llm import PROVIDERS, Backend, Backends, ClaudeCodeBackend, CodexBackend, Completion, Connection, service_urls
 from .outputs import build_outputs
-from .pipeline import KEPT, SOURCE_COPY, STATE_FILE, PipelineError, Progress, draft_bytes, kept, load_state, process, steer_key
+from .pipeline import KEPT, SOURCE_COPY, STATE_FILE, PipelineError, Progress, draft_bytes, drafted_alike, kept, load_state, process
 from .prep.build import BuildError, BuildResult, build_bytes
 from .prep.epub import EpubError, load_book_bytes
 from .prep.limits import MAX_PROMPTS, MAX_PROMPTS_PER_CHECKPOINT
@@ -117,27 +117,25 @@ def try_chapter(epub: Path, out_dir: Path, settings: Settings, chapter: int, bac
                 progress: Progress | None = None, cancel: threading.Event | None = None, steer: Steer | None = None,
                 spent: list[Completion] | None = None, without_ereader: bool = False) -> dict[str, Any]:
     """Write and check the questions of one document of the book (``chapter`` is its spine index), and nothing
-    else: no books are built. Returns what ``review_data`` gives for it. A trial that was made of another chapter,
-    or in another way, is replaced."""
+    else: no books are built. Returns what ``review_data`` gives for it. A trial of another chapter, made in another
+    way or that cannot be read is replaced."""
     epub, backend = _ready(epub, settings, backend, progress, cancel)
     folder = trial_dir(out_dir)
     work = work_dir(folder)
     try:
         old = load_state(work)
+        same = old is None or (old["only"] == [chapter] and drafted_alike(old, settings, steer))
     except PipelineError:
-        old = None
-    if old is not None:
-        same = old.get("only") == [chapter] and steer_key(old) == (steer.key() if steer and not steer.empty else "") \
-            and Settings.from_json(old["settings"]).drafting_key() == settings.drafting_key()
-        if not same:
-            shutil.rmtree(folder, ignore_errors=True)
+        same = False
+    if not same:
+        shutil.rmtree(folder, ignore_errors=True)
     process(epub, work, settings, backend, progress, cancel, steer, only={chapter}, spent=spent,
             without_ereader=without_ereader)
     return review_data(folder)
 
 
-# The parsed originals of the runs opened last. An edit, a look at a question and a section's paragraphs open the run:
-# parsing it again each time was most of an edit's time. A run's source.epub is written once in its life, so an entry
+# The parsed originals of the runs opened last. An edit, a look at a question and a section's paragraphs open the run,
+# and parsing the book is most of an edit's time. A run's source.epub is written once in its life, so an entry
 # is known by the file's path, time and size, and is dropped only by the limit or by forget_run. The rule that makes
 # this safe: nobody changes a parsed book (tests/test_kept_runs.py holds it).
 RUNS_KEPT = 2  # about 13 MB for a book of 50,000 words, 100 MB for 500,000
@@ -172,11 +170,10 @@ def _open_run(out_dir: Path) -> tuple[Any, bytes, dict[str, Any]]:
         book = load_book_bytes(original, state["source"]["file"])
     except EpubError as exc:
         raise PipelineError(str(exc)) from exc
-    if RUNS_KEPT > 0:
-        with _kept_lock:
-            _kept_runs[key] = (book, original)
-            while len(_kept_runs) > RUNS_KEPT:
-                _kept_runs.popitem(last=False)
+    with _kept_lock:
+        _kept_runs[key] = (book, original)
+        while len(_kept_runs) > RUNS_KEPT:
+            _kept_runs.popitem(last=False)
     return book, original, state
 
 
@@ -200,17 +197,16 @@ def rebuild(out_dir: Path, remove: Iterable[str] = (), restore: Iterable[str] = 
     check failed stays out.
     """
     book, original, state = _open_run(out_dir)
-    by_id = {q["id"]: q for q in state["questions"]}
-    wanted = set(removed) if removed is not None else None
-    unknown = [i for i in [*remove, *restore, *(wanted or ())] if i not in by_id]
+    remove, restore, wanted = set(remove), set(restore), set(removed) if removed is not None else None
+    unknown = (remove | restore | (wanted or set())) - {q["id"] for q in state["questions"]}
     if unknown:
-        raise PipelineError(f"There is no question with the id {', '.join(sorted(set(unknown)))} in the book.")
+        raise PipelineError(f"There is no question with the id {', '.join(sorted(unknown))} in the book.")
     for q in state["questions"]:
         if wanted is not None:
             q["removed"] = q["id"] in wanted
-        if q["id"] in set(remove):
+        if q["id"] in remove:
             q["removed"] = True
-        if q["id"] in set(restore):
+        if q["id"] in restore:
             q["removed"] = False
     if cards is not None:
         if cards not in CARD_CHOICES:
@@ -220,7 +216,7 @@ def rebuild(out_dir: Path, remove: Iterable[str] = (), restore: Iterable[str] = 
         state["settings"]["preview"] = bool(preview)
     write_json(work_dir(out_dir) / STATE_FILE, state)
     return build_outputs(book, original, state, out_dir,
-                         state["settings"].get("epubcheck", False) if epubcheck is None else epubcheck)
+                         state["settings"]["epubcheck"] if epubcheck is None else epubcheck)
 
 
 def open_run(out_dir: Path) -> tuple[Any, dict[str, Any]]:
@@ -261,14 +257,14 @@ def change_run(out_dir: Path, change: Any, build: bool = True) -> Any:
         raise PipelineError(f"the run in {out_dir} is not finished")
     before = json.dumps(state, sort_keys=True)
     result = change(book, state)
-    if state["settings"].get("quick_checks", "none") != "none":  # no call here: the report and the page say it
+    if state["settings"]["quick_checks"] != "none":  # the questions now without help, for the report and the page
         state["without_cue"] = pathway.without_help(state, kept)
     # before anything is written: a change the e-reader's format cannot hold is refused, not half kept
-    prepared = _fits(book, state) if build and not state.get("without_ereader") else None  # no edition to keep whole
+    prepared = _fits(book, state) if build and not state.get("without_ereader") else None
     if json.dumps(state, sort_keys=True) != before:  # a look at the run writes nothing: it could undo a change made meanwhile
         write_json(work_dir(out_dir) / STATE_FILE, state)
     if build:
-        build_outputs(book, original, state, out_dir, state["settings"].get("epubcheck", False), prepared)
+        build_outputs(book, original, state, out_dir, state["settings"]["epubcheck"], prepared)
     return result
 
 
@@ -281,30 +277,27 @@ def review_data(out_dir: Path) -> dict[str, Any]:
     for q in state["questions"]:
         by_section.setdefault(q["section"], []).append({
             "id": q["id"], **qforms.as_question(q), "status": q["status"],
-            "kept": kept(q), "removed": bool(q.get("removed")), "can_keep": q["status"] in KEPT,
+            "kept": kept(q), "removed": q["removed"], "can_keep": q["status"] in KEPT,
             "edited": q["status"] == "edited" and not q.get("added"), "added": bool(q.get("added")), "verdict": q.get("verdict"),
             "failed_criteria": [c for c, ok in q["criteria"].items() if not ok], "problem": q["problem"],
             "minor_note": q["minor_note"], "evidence": q["evidence"], "revisions": len(q["history"]),
-            "supporting_paragraphs": q["supporting_paragraphs"]})
+            "supporting_paragraphs": q["supporting_paragraphs"],
+            **{k: q[k] for k in ("reasoning", "accounts_for", "cue", "earlier_paragraphs", "promoted_from") if q.get(k)}})
     known = {q["id"]: q for q in state["questions"]}
     inside: dict[str, list[dict[str, Any]]] = {}
-    for c in state["quick_checks"]:  # the graduated pathway: the questions asked inside a section
-        promoted = c.get("promoted") if c.get("promoted") in known and kept(known[c["promoted"]]) else None
+    for c in state["quick_checks"]:
+        promoted = c["promoted"] if c["promoted"] in known and kept(known[c["promoted"]]) else None
         inside.setdefault(c["section"], []).append({
             "id": c["id"], **qforms.as_question(c), "status": c["status"], "kept": kept(c), "after": c["after"],
-            "purpose": c.get("purpose", "attention"), "supports": [i for i in c["supports"] if i in known],
+            "purpose": c["purpose"], "supports": [i for i in c["supports"] if i in known],
             "promoted": promoted, "failed_criteria": [k for k, ok in c["criteria"].items() if not ok],
             "problem": c["problem"], "revisions": len(c["history"])})
-    for rows in by_section.values():
-        for row in rows:
-            q = known[row["id"]]
-            row.update({k: q[k] for k in ("reasoning", "accounts_for", "cue", "earlier_paragraphs", "promoted_from") if q.get(k)})
     lost = [ref for s in state["sections"] for ref in (s["first_paragraph"], s["last_paragraph"]) if ref not in where]
     if lost:  # cannot happen after a completed run; a hand-edited state can do it
         raise PipelineError("The saved run no longer fits its book: its files were changed by hand. These paragraphs "
                             "are not in the book: " + ", ".join(lost[:20]))
     return {
-        "book": state["source"], "stage": state["stage"], "quick_checks": state["settings"].get("quick_checks", "none"),
+        "book": state["source"], "stage": state["stage"], "quick_checks": state["settings"]["quick_checks"],
         "sections": [{"id": s["id"], "label": s["label"], "chapter": titles.get(s["chapter_href"], s["chapter_href"]),
                       "first_paragraph": s["first_paragraph"], "last_paragraph": s["last_paragraph"],
                       "words": where[s["last_paragraph"]].end - where[s["first_paragraph"]].start,

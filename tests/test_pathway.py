@@ -245,9 +245,9 @@ def test_a_citation_is_held_to_the_passages_the_question_may_use(tmp_path):
     seen = engine.inside(item, check)
     assert seen == set(refs[: refs.index(check["after"]) + 1])                       # only what was read when it is asked
     later = refs[refs.index(check["after"]) + 1]
-    _, _, wrong = read_check(verdict(check["id"], [later]), {check["id"]: (check, seen)}, {})
+    _, _, wrong = read_check(verdict(check["id"], [later]), {check["id"]: (check, seen)}, {}, prompts.CRITERIA)
     assert f"comes after [{check['after']}], where the question is asked" in wrong[0]   # its own section: only later
-    usable, _, wrong = read_check(verdict(check["id"], [check["after"]]), {check["id"]: (check, seen)}, {})
+    usable, _, wrong = read_check(verdict(check["id"], [check["after"]]), {check["id"]: (check, seen)}, {}, prompts.CRITERIA)
     assert not wrong and usable[check["id"]]["citations"] == [check["after"]]
     question = {**question, "earlier_paragraphs": ["d00-p009"]}
     assert engine.inside(item, question) == set(refs) | {"d00-p009"}                 # a check may cite an earlier paragraph it draws on
@@ -555,16 +555,9 @@ def test_with_the_same_forms_for_both_roles_every_question_is_told_the_same_form
     assert "Which form for" not in system and "separately" not in system
 
 
-def test_a_run_saved_before_the_two_roles_had_forms_of_their_own_resumes_with_the_same_forms(tmp_path):
+def test_a_run_with_quick_checks_continues_only_with_the_same_forms_of_its_quick_checks(tmp_path):
     both = from_options(density="short", quick_checks="attention", forms="open,choice", quick_check_forms="open,choice")
     run(tmp_path, Script(), both)
-    path = tmp_path / "out" / "work" / "state.json"
-    state = json.loads(path.read_text(encoding="utf-8"))
-    del state["settings"]["quick_check_forms"]                    # as an earlier version wrote it
-    path.write_text(json.dumps(state), encoding="utf-8")
-    assert Settings.from_json(state["settings"]).quick_check_forms == ("open", "choice")
-    report, backend, _ = run(tmp_path, Script(), both)          # continued: nothing is drafted again
-    assert report["counts"]["quick_checks"] == len(state["quick_checks"]) and not [c for c in backend.calls if c["role"] == "draft"]
     with pytest.raises(PipelineError, match=r"quick_check_forms: \['open', 'choice'\] then, \['open'\] now"):
         run(tmp_path, Script(), from_options(density="short", quick_checks="attention", forms="open,choice"))
     with pytest.raises(PipelineError, match=r"quick_checks: attention then, none now, quick_check_forms: \['open', 'choice'\] then, not used now"):

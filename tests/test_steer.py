@@ -190,8 +190,9 @@ def test_one_chapter_is_tried_and_then_taken_over_by_the_run_of_the_book(tmp_pat
 
 
 def test_a_long_confirmed_reading_still_continues_and_its_tried_chapter_is_taken_over(tmp_path):
-    """A reading grown by the reader's answers was cut when it was read back, so the stored run seemed made for
-    other wishes: a stopped run was refused, and a tried chapter was drafted and paid for again."""
+    """A reading grown by the reader's answers is longer than a reading the model gives. Read back from a stored run,
+    it must stay whole: cut, the run would seem made for other wishes, a stopped run would be refused, and a tried
+    chapter would be drafted and paid for again."""
     answers = [(f"Question {n}?", f"Answer {n}: " + "the lamp, the fog and the keeper. " * 18) for n in range(3)]
     long = steer.confirm(WANT, READ, answers)
     assert len(long.reading["focus"]) > steer.FOCUS_MAX
@@ -221,6 +222,15 @@ def test_a_trial_made_another_way_is_not_taken_over_and_another_chapter_replaces
     backend = Script().backend()
     run_book(FIXTURE, out, SHORT, backend=backend, steer=Steer(purpose="Other wishes."))
     assert state_of(out)["carried"] == [] and any("=== d02 " in c["prompt"] for c in backend.calls if c["role"] == "draft")
+
+
+@pytest.mark.parametrize("damaged", ["{", '{"format": "ebook-processor-state", "version": 2}'])
+def test_a_trial_that_cannot_be_read_is_replaced_by_the_next(tmp_path, damaged):
+    out = tmp_path / "out"
+    try_chapter(FIXTURE, out, SHORT, 3, backend=Script().backend())
+    (trial_dir(out) / "work" / "state.json").write_text(damaged, encoding="utf-8")
+    tried = try_chapter(FIXTURE, out, SHORT, 3, backend=Script().backend())
+    assert [s["first_paragraph"][:3] for s in tried["sections"]] == ["d03"] * 3 and state_of(trial_dir(out))["only"] == [3]
 
 
 def test_more_questions_than_the_limit_are_sent_back(tmp_path):

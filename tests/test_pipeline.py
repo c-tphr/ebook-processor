@@ -169,6 +169,18 @@ def test_bad_questions_are_dropped_when_the_drafter_does_not_correct_them(tmp_pa
     assert report["counts"]["questions"] == 7 and "the limit is 600" in report["warnings"][0]
 
 
+def test_a_blank_reference_beside_others_is_dropped_and_the_part_is_not_drafted_again(tmp_path):
+    def hook(reply, prompt):
+        for r in reply["ranges"]:
+            for q in r["prompts"]:
+                q["supporting_paragraphs"] += ["", "  "]
+        return reply
+
+    report, backend, _ = run(tmp_path, Script(draft_hook=hook))
+    assert [c["role"] for c in backend.calls].count("draft") == 1 and report["counts"]["questions"] == 8
+    assert all(len(q["supporting_paragraphs"]) == 1 for q in state_of(tmp_path)["questions"])
+
+
 def test_an_unusable_division_falls_back_to_sections_by_length(tmp_path):
     report, _, _ = run(tmp_path, Script(draft_hook=lambda reply, prompt: {"ranges": []}))
     assert report["counts"]["questions"] == 0 and report["counts"]["sections"] >= 4
@@ -210,7 +222,8 @@ def test_a_long_document_is_drafted_in_parts_that_continue_each_other(tmp_path):
     assert "Every paragraph listed must be in exactly one range." in drafts[-1]
     book = load_book(epub)
     state = state_of(tmp_path)
-    covered = [b.ref for s in state["sections"] for b in pipeline.BookIndex(book).blocks(s)]
+    index = pipeline.BookIndex(book)
+    covered = [b.ref for s in state["sections"] for sd, first, last in [index.span(s)] for b in sd.blocks[first : last + 1]]
     assert covered == [b.ref for b in book.spine[0].blocks]  # every block once, in order
     assert report["firmware_format_ok"]
 
@@ -263,12 +276,74 @@ def test_a_run_stopped_by_the_usage_limit_continues_without_repeating_work(tmp_p
     assert report["complete"] and report["counts"]["passed"] == 8
 
 
+def test_a_failure_ends_the_run_before_a_part_waiting_for_its_turn_is_drafted(tmp_path):
+    """One part at a time, and the first fails: the parts after it are not started, as they would be paid for (or
+    wait for the network) after the run has failed."""
+    epub = make_epub(tmp_path / "four.epub", [(f"c{n}.xhtml", xhtml(f"<h1>Chapter {n}</h1>" + "<p>The keeper trims the wick. </p>" * 300))
+                                             for n in range(4)])
+    settings = from_options(section_words="100-400", part_words=2000, jobs=1)
+    assert len(pipeline.plan_units(load_book(epub), settings)) == 4
+
+    def limited(role, system, prompt, schema):
+        raise UsageLimitError("Claude's usage limit is reached (resets 3pm).")
+    backend = ScriptedBackend(limited)
+    with pytest.raises(UsageLimitError):
+        run_book(epub, tmp_path / "out", settings, backend=backend)
+    assert len(backend.calls) == 1
+
+
+def test_the_drafts_of_the_parts_are_kept_until_the_questions_are_made_from_them(tmp_path):
+    script, drafts = Script(blocks_per_section=10), []
+
+    def reply(role, system, prompt, schema):
+        if role == "draft":
+            drafts.append(1)
+        if (role == "draft" and len(drafts) == 2) or role == "check":
+            raise UsageLimitError("Claude's usage limit is reached (resets 3pm).")
+        return script.reply(role, system, prompt, schema)
+    epub, settings = long_book(tmp_path), from_options(section_words="100-400", part_words=2000, jobs=1)
+    for stage, parts in (("draft", 1), ("check", 0)):           # stopped in the second part, then at the first check
+        with pytest.raises(UsageLimitError):
+            run_book(epub, tmp_path / "out", settings, backend=ScriptedBackend(reply))
+        state = state_of(tmp_path)
+        assert state["stage"] == stage and len(state["parts"]) == parts
+    assert len(state["sections"]) > 1
+
+
 def test_cancelling_stops_before_the_next_call(tmp_path):
     cancel = threading.Event()
     cancel.set()
     with pytest.raises(pipeline.Cancelled):
         run(tmp_path, cancel=cancel)
     assert state_of(tmp_path)["usage"]["calls"] == 0
+
+
+def test_continued_with_more_rounds_a_run_revises_again_every_question_whose_revision_was_refused(tmp_path):
+    """A practice question and a quick check fail every check, and neither revision can be used. The run stops,
+    and is continued with more rounds: both are revised again."""
+    script = Script(fail={"c0002-p1": 99, "s0003-e1": 99, "c0004-p1": 1})
+    checks = {"n": 0, "stop": True}
+
+    def reply(role, system, prompt, schema):
+        if role == "check":
+            checks["n"] += 1
+            if checks["n"] == 2 and checks["stop"]:
+                raise UsageLimitError("Claude's usage limit is reached (resets 3pm).")
+        made = script.reply(role, system, prompt, schema)
+        for r in made.get("revisions", []):
+            if r["id"] in ("c0002-p1", "s0003-e1"):
+                r["prompt"] = ""
+        return made
+    settings = from_options(density="short", quick_checks="attention", rounds=2, jobs=1)
+    with pytest.raises(UsageLimitError):
+        run_book(FIXTURE, tmp_path / "out", settings, backend=ScriptedBackend(reply))
+    state = state_of(tmp_path)
+    assert {q["id"] for q in state["questions"] + state["quick_checks"] if q.get("revision_refused")} == {"c0002-p1", "s0003-e1"}
+    checks["stop"] = False
+    backend = ScriptedBackend(reply)
+    run_book(FIXTURE, tmp_path / "out", from_options(density="short", quick_checks="attention", rounds=4, jobs=1), backend=backend)
+    revised = next(c["prompt"] for c in backend.calls if c["role"] == "revise")
+    assert "[c0002-p1]" in revised and "[s0003-e1]" in revised
 
 
 def test_a_run_cannot_continue_with_other_drafting_options_or_another_book(tmp_path):
@@ -406,6 +481,7 @@ def test_the_schema_describes_every_member_the_questions_file_writes(tmp_path):
 
     from jsonschema import Draft202012Validator
 
+    from ebook_processor import conversions
     from tests.paths import LIBRARY
 
     schema = json.loads((Path(pipeline.__file__).parent / "schema" / "questions.schema.json").read_text(encoding="utf-8"))
@@ -419,6 +495,7 @@ def test_the_schema_describes_every_member_the_questions_file_writes(tmp_path):
     # questions from highlights, and the reader's answers
     almanac = tmp_path / "almanac"
     shutil.copytree(next(p for p in (LIBRARY / "books").iterdir() if (p / "notes.json").is_file() and (p / "work").is_dir()), almanac)
+    conversions.book(almanac)            # as the library's start does: the kept runs have the names of an older version
     rebuild(almanac)
     docs = [json.loads(path.read_text(encoding="utf-8")) for path in (*(tmp_path / "a" / "out").glob("*.questions.json"),
                                                                       *almanac.glob("*.questions.json"))]

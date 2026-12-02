@@ -32,14 +32,13 @@ WHY_MAX = 200  # why a chapter bears on the reader's purpose
 NOTE_MAX = 600  # what cannot be followed; what the book does not serve
 CHAPTERS_MAX = 40
 QUESTIONS_BACK = 3  # questions the model may ask the reader
-INSTRUCTION_MAX = 300  # a one-off wish for one question on a highlight
+INSTRUCTION_MAX = 300  # a one-off wish for one question: of a highlight, of a note, or for a rewrite
 SKIM_WORDS = 110  # of each document's opening, for the reading
 SKIM_BUDGET = 7000  # words of openings in all
 
 
-
 class SteerError(UserError, ValueError):
-    """A steer that cannot be used."""
+    pass
 
 
 def clean(text: Any, limit: int = TEXT_MAX) -> str:
@@ -128,10 +127,6 @@ def clean_reading(raw: dict[str, Any], focus_max: int = FOCUS_MAX) -> dict[str, 
             seen.add(doc)
             chapters.append({"doc": doc, "why": _clip(c.get("why"), WHY_MAX)})
     return {"focus": _clip(raw.get("focus"), focus_max), "style": _clip(raw.get("style"), MANNER_MAX), "chapters": chapters}
-
-
-# --------------------------------------------------------------------------
-# What the question writers are told
 
 
 def fenced(text: str) -> str:
@@ -227,9 +222,6 @@ def chapter_note(steer: Steer | None, prefixes: list[str]) -> str:
     return ("The reader's purpose bears strongly on these documents (section 11 of your instructions says what "
             "follows from that):\n" + "\n".join(lines))
 
-
-# --------------------------------------------------------------------------
-# The reading: how a model understands the steer, for the reader to confirm
 
 _STR = {"type": "string"}
 READING_SCHEMA = {
@@ -349,22 +341,18 @@ def confirm(steer: Steer, reading: dict[str, Any], answers: list[tuple[str, str]
     return Steer(steer.purpose, steer.about, steer.style, kept)
 
 
-# --------------------------------------------------------------------------
-# How many questions a run will write
-
-
 def estimate(doc_words: list[int], settings: Settings, steered: bool = False) -> dict[str, Any]:
     """About how many sections and questions a run gives, from the lengths of the book's documents.
 
-    The model decides both within the reader's limits, so this is a range. Its numbers come from real runs:
-    sections fall around the middle of the target length, and a section gets one or two questions plus one for
-    every 350 to 900 of its words (more where the reader's purpose bears on it), never more than the limit.
+    The model decides both within the reader's limits, so this is a range: sections fall around the middle of the
+    target length, and a section gets one or two questions plus one for every 350 to 900 of its words (more where
+    the reader's purpose bears on it), never more than the limit. ``tests/test_steer.py`` holds the counts of
+    sections and questions the range must take in.
 
-    The limit is a cap and nothing else: every value of it goes through the same lines below. What the model
-    writes for a section follows the section's length, so a limit above that changes the estimate no further. In
-    real runs of one chapter without a steer, limits of 4, 5, 6 and 8 gave 10, 10, 8 and 10 questions. ``usual``
-    says where that point lies (the most questions a checkpoint usually gets at this section length), and
-    ``ceiling`` is what the limit allows when every checkpoint is full, which does move with every value.
+    The limit is a cap. What the model writes for a section follows the section's length, so a limit above that
+    changes the estimate no further. ``usual`` says where that point lies (the most questions a checkpoint usually
+    gets at this section length), and ``ceiling`` is what the limit allows when every checkpoint is full, which
+    does move with every value.
     """
     low_s = high_s = 0
     middle = (settings.min_words + settings.max_words) / 2
@@ -383,9 +371,9 @@ def estimate(doc_words: list[int], settings: Settings, steered: bool = False) ->
 
     def wanted(sections: int, base: float, words_per_question: float) -> float:
         """How many questions a section of the average length calls for, whatever the limit."""
-        return max(1.0, base + (words / sections) / words_per_question)
+        return base + (words / sections) / words_per_question
 
-    limit = float(settings.max_questions)
+    limit = settings.max_questions
     most = wanted(high_s, 2.5, 250) if steered else wanted(high_s, 1.6, 350)
     low_q = math.floor(low_s * min(limit, wanted(low_s, 1.0, 900)) * 0.9)  # some sections get no question at all
     high_q = math.ceil(high_s * min(limit, most))

@@ -18,7 +18,7 @@ from .cli_library import EXIT_INPUT, EXIT_OK, EXIT_STOPPED, is_address, print_re
 from .content import one_paragraph_warnings
 from .errors import UserError
 from . import steer as steering
-from .pipeline import STATE_FILE, Cancelled, PipelineError, load_state
+from .pipeline import STATE_FILE, Cancelled, PipelineError, load_state, refuse_another_book
 from .prep.epub import EpubError, load_book
 from .prep.limits import MAX_PROMPTS, book_limits
 from .sources.language import book_warnings
@@ -416,9 +416,7 @@ def keep_source(out_dir: Path, made: sources.Made, url: str, page: sources.Page 
     give the EPUB's path. A folder that holds a run of another book is refused first: its EPUB and its page stay
     as they are."""
     for work in (work_dir(out_dir), work_dir(trial_dir(out_dir))):
-        existing = load_state(work)
-        if existing is not None and existing["source"]["sha256"] != hashlib.sha256(made.epub).hexdigest():
-            raise PipelineError(f"{work} holds a run of another book ({existing['source']['file']}); choose a new output folder")
+        refuse_another_book(work, load_state(work), hashlib.sha256(made.epub).hexdigest())
     out_dir.mkdir(parents=True, exist_ok=True, mode=0o700)
     if page is not None:
         try:

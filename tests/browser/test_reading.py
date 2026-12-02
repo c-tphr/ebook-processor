@@ -323,6 +323,18 @@ def test_the_rsvp_focus_letter_stays_on_its_marks_when_the_window_changes(reader
     page.wait_for_function(f"() => ({OFF_MARKS})() < 0.05", timeout=3000)
 
 
+def test_a_move_through_the_map_while_a_checkpoint_is_open_leaves_the_checkpoint(reader: Reader, page: Page):
+    reader.open("2:0", "page")
+    reader.read_to_checkpoint()
+    third = reader.sections(3)[2]
+    page.locator(".foot .map .sec").nth(5).click()             # the third section of chapter 3
+    page.wait_for_function("(w) => pos.chapter === 3 && pos.word === w", arg=third["start"])
+    assert reader.state()["checkpoint"] is None
+    reader.key("2")                                             # the keys are the reader's again
+    assert reader.state()["mode"] == "scroll"
+    assert "active_checkpoint" not in reader.saved()            # and the checkpoint does not come back with the page
+
+
 def test_the_count_of_practice_takes_in_a_checkpoint_whose_save_is_slow(reader: Reader, page: Page):
     reader.open("2:0", "page")
     reader.read_to_checkpoint()

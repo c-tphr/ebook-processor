@@ -429,7 +429,13 @@ function endRevisit() {
   S.x_checks[revisit.check.id] = { at: stamp(), outcome: "done", revisits: revisit.revisits };
   revisit = null;
 }
-async function jump(c, w) { closeDrawer(); if (view && view.stop) view.stop(); qc = null; endRevisit(); pos = { chapter: c, word: w }; await render(); setPos(c, w, false); }
+// Going somewhere else leaves a question or a checkpoint that is open, as a place given in the address does.
+async function jump(c, w) {
+  closeDrawer(); if (view && view.stop) view.stop();
+  qc = null; endRevisit();
+  if (cp) { cp = null; delete S.active_checkpoint; }   // a reread keeps its way back to the question
+  pos = { chapter: c, word: w }; await render(); setPos(c, w, false);
+}
 function rearm(w) {
   handled = new Set(sectionsIn(pos.chapter).filter((s) => s.end <= w).map((s) => s.id));
   behind = new Set(sectionsIn(pos.chapter).flatMap((s) => (s.checks || []).filter((c) => c.at < w).map((c) => c.id)));

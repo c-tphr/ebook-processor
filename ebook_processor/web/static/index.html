@@ -1370,8 +1370,6 @@ async function showPractice(only) {
           ? (n.next_due ? `Next: ${n.next_count} card${n.next_count === 1 ? "" : "s"} ${when(n.next_due)}.` : "Every card is waiting to be met again in a book.")
           : "A question becomes a card when you meet it at its checkpoint in the reader. Read a section, answer its questions, and they come back here on a schedule.")));
     }
-    const area = h("textarea", { placeholder: "Type what you recall, if you like.", "aria-label": "Your recall", oninput: () => { text = area.value; } });
-    area.value = text;
     const head = h("div", { class: "head" }, h("span", { class: "m" }, [c.book, c.chapter, c.section !== c.chapter ? c.section : null].filter(Boolean).join(" / ")),
       h("span", { class: "m" }, tally, data.undo ? h("button", { class: "text", id: "pr-undo", type: "button", style: "margin-left:12px", onclick: undo }, "Undo last answer", h("kbd", {}, "u")) : null));
     if (rewording === c.id) {           // the form of the notebook; the card's grade, interval and due day stay
@@ -1410,20 +1408,20 @@ async function showPractice(only) {
       box.querySelector("#pr-next").focus();
       return;
     }
+    const area = h("textarea", { placeholder: "Type what you recall, if you like.", "aria-label": "Your recall", value: text, oninput: () => { text = area.value; } });
     put(box,
       head,
       h("h1", {}, c.question),
-      !revealed ? [area, h("div", { class: "acts" }, h("button", { class: "primary", onclick: () => { revealed = true; draw(); } }, "Reveal answer", h("kbd", {}, "ctrl ↵")),
-          h("span", { class: "m mute" }, c.state === "new" ? "New card" : c.again ? "Forgotten earlier today" : c.first ? "Learned today" : `Interval ${c.interval} days`))]
+      !revealed ? [area, h("div", { class: "acts" }, h("button", { class: "primary", onclick: () => { revealed = true; draw(); } }, "Reveal answer", h("kbd", {}, "ctrl ↵")), standing)]
       : [h("div", { class: "two" }, h("div", {}, h("span", { class: "m" }, "Your recall"), h("p", {}, text || "Nothing typed.")), h("div", {}, QForms.reference(c))),
         QForms.several(c),
-        c.passage.length ? h("details", {}, h("summary", { class: "m", style: "margin-top:16px;cursor:pointer" }, c.note ? "From your note" : "From the book"), h("div", { class: "passage" }, c.passage.map((runs) => h("p", {}, runs.flatMap((r, n) => [n ? " " : null, r.h ? h("mark", {}, r.t) : r.t]))))) : null,
+        passage,
         h("div", { class: "acts" },
           h("div", { class: "ans" },
             h("button", { onclick: () => answer(false) }, "Forgot", h("kbd", {}, "1 or x"), h("small", {}, c.preview.forgot)),
             h("button", { class: "primary", onclick: () => answer(true) }, "Remembered", h("kbd", {}, "2 or c"), h("small", {}, c.preview.remembered))),
           h("span", { class: "row" }, editCard(c), source(c)))]);
-    (box.querySelector("textarea") || box.querySelector("button.primary"))?.focus();
+    (revealed ? box.querySelector("button.primary") : area).focus();
   }
   practiceKeys = (e) => {
     if (!data || !data.card) return;

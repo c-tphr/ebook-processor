@@ -635,13 +635,12 @@ function pageView() {
     cols.style.cssText = `column-width:${colW}px;column-gap:${n === 1 ? gap + 2 * pad : gap}px;width:${n === 1 ? colW : W}px;margin-left:${pad}px;--img-h:${H - 2 * em * settings.leading}px`;
     step = (n === 1 ? colW + gap + 2 * pad : W + gap);
     colStep = n === 1 ? step : colW + gap;
-    const left = cols.getBoundingClientRect().left;
-    const at = (el) => { const r = el.getClientRects()[0] || el.parentElement.getBoundingClientRect(); return Math.floor(Math.floor((r.left - left + 2) / colStep) / n); };
-    blocks = [...cols.querySelectorAll("[data-w]")].map((el) => ({ w: +el.dataset.w, s: at(el) }));
+    const left = cols.getBoundingClientRect().left, els = [...cols.querySelectorAll("[data-w]")];
+    const at = (el) => pageOf(el.getClientRects()[0] || el.parentElement.getBoundingClientRect(), left);
+    blocks = els.map((el) => ({ w: +el.dataset.w, s: at(el) }));
     ends = new Map([...cols.querySelectorAll("[data-anchor$='-end']")].map((el) => [el.dataset.anchor.slice(0, -4), at(el)]));
     // the page each quick check's paragraph ends on: the question is asked before that page is turned
-    const endAt = (el) => { const rs = el.getClientRects(), r = rs[rs.length - 1] || el.getBoundingClientRect(); return Math.floor(Math.floor((r.left - left + 2) / colStep) / n); };
-    const els = [...cols.querySelectorAll("[data-w]")];
+    const endAt = (el) => { const rs = el.getClientRects(); return pageOf(rs[rs.length - 1] || el.getBoundingClientRect(), left); };
     quick = new Map();
     for (const s of sectionsIn(pos.chapter)) for (const c of s.checks || []) {
       const el = els.find((x) => +x.dataset.w + +x.dataset.n === c.at) || els.filter((x) => +x.dataset.w < c.at).pop();
@@ -651,6 +650,8 @@ function pageView() {
     screen = 0; for (const b of blocks) if (b.w <= pos.word) screen = b.s;   // the page of the place
     show();
   }
+  // the page a box of the text is on; 2 pixels of slack, as a column's width is a fraction of a pixel that a browser may round
+  const pageOf = (r, left = cols.getBoundingClientRect().left) => Math.floor(Math.floor((r.left - left + 2) / colStep) / n);
   function show() {
     screen = Math.max(0, Math.min(screens - 1, screen));
     cols.style.transform = `translateX(${-screen * step}px)`;
@@ -686,7 +687,7 @@ function pageView() {
   function reveal(w) {                // the page that holds a word, which may be past its paragraph's first page
     const rect = rangesFor(w, w + 1)[0]?.getClientRects()[0];
     if (!rect) return;
-    screen = Math.floor(Math.floor((rect.left - cols.getBoundingClientRect().left + 2) / colStep) / n); show(); drawFoot();
+    screen = pageOf(rect); show(); drawFoot();
   }
   return { next, prev, where, reveal, relayout, label: () => `page ${screen + 1} of ${screens}`,
     refit() { if (size !== `${pv.clientWidth} ${pv.clientHeight}`) relayout(); },

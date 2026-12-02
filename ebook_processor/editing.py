@@ -36,7 +36,8 @@ from .steer import INSTRUCTION_MAX, Steer
 from .errors import UserError
 
 PASSAGES = ("section", "pick", "model_review", "model")  # how an added question gets its passage
-CHECKED = ("status", "checks", "criteria", "citations", "evidence", "problem", "suggested_fix", "minor_note")
+ORIGINAL = ("prompt", "answer", "supporting_paragraphs", "status", "checks", "criteria", "citations", "evidence", "problem",
+            "suggested_fix", "minor_note", "revision_refused", *qforms.MEMBERS, *pathway.EXTRAS)  # what restore puts back
 SHOWN = 160  # characters of a paragraph in the list to pick from
 
 
@@ -180,8 +181,7 @@ def edit(state: dict[str, Any], book: Book, qid: str, raw: dict[str, Any]) -> di
     if all(q.get(k) == v for k, v in made.items()):
         return q
     if "original" not in q and not q.get("added"):
-        q["original"] = copy.deepcopy({k: q[k] for k in ("prompt", "answer", "supporting_paragraphs", *CHECKED)}
-                                      | qforms.members(q) | pathway.extras_of(q))
+        q["original"] = copy.deepcopy({k: q[k] for k in ORIGINAL if k in q})
     for member in qforms.MEMBERS:
         q.pop(member, None)
     q.update(made, status="edited", edited=now(), criteria={}, citations=[], evidence="", problem="", suggested_fix="",

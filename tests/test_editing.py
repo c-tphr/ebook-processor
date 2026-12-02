@@ -95,6 +95,24 @@ def test_put_back_takes_away_the_evidence_an_edit_gave(out):
     assert "A well-supported answer accounts for:" not in (out / "fixture.cards.tsv").read_text(encoding="utf-8")
 
 
+def test_put_back_gives_back_why_the_check_left_a_question_out(tmp_path):
+    """A question whose revision could not be used is left out for that reason, and so it is again when put back."""
+    script = Script(fail={"c0002-p1": 9})
+    backend = ScriptedBackend(lambda role, system, prompt, schema: {"revisions": []} if role == "revise"
+                              else script.reply(role, system, prompt, schema))
+    folder = tmp_path / "out"
+    run_book(FIXTURE, folder, from_options(density="short"), backend=backend)
+
+    def reason() -> str:
+        doc = json.loads((folder / "fixture.questions.json").read_text(encoding="utf-8"))
+        return next(q["reason"] for q in doc["left_out"] if q["id"] == "c0002-p1")
+    wrote, why = question(folder, "c0002-p1"), reason()
+    assert "its revision could not be used" in why
+    change_run(folder, lambda book, state: editing.edit(state, book, "c0002-p1", {"answer": "What the passage says."}))
+    change_run(folder, lambda book, state: editing.restore(state, "c0002-p1"))
+    assert question(folder, "c0002-p1") == wrote and reason() == why
+
+
 def test_the_answer_key_can_be_corrected_but_a_question_keeps_its_kind(out):
     choice = question(out, "c0002-p1")
     assert choice["form"] == "choice"

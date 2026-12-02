@@ -1458,11 +1458,11 @@ function wire(root) {
     if (!a) return;
     e.preventDefault(); e.stopPropagation();
     const [c, id] = [+a.dataset.go.split(":")[0], a.dataset.go.slice(a.dataset.go.indexOf(":") + 1)];
-    const data = await chapter(c), dom = h("div"); fill(dom, data.html);
+    const data = await chapter(c), dom = h("div"); dom.innerHTML = data.html;
     const target = id ? dom.querySelector(`[data-id="${CSS.escape(id)}"]`) : null;
     if (a.classList.contains("noteref") && target) {
       closeNote();
-      const body = h("div", { class: "text" }); body.innerHTML = (target.closest(".note-body") || target).innerHTML;
+      const body = h("div", { class: "text" }); fill(body, (target.closest(".note-body") || target).innerHTML);
       for (const back of body.querySelectorAll("a[data-go]")) if (/^[↩⏎↑←]/.test(back.textContent.trim())) back.remove();
       stage.append(h("div", { class: "notebox", role: "note" }, h("div", { class: "row", style: "justify-content:space-between;margin-bottom:8px" }, h("span", { class: "m" }, "Note " + a.textContent.trim()), h("button", { class: "link", onclick: closeNote }, "Close")), body));
     } else { const b = target && (target.closest("[data-w]") || target.querySelector("[data-w]")); jump(c, b ? +b.dataset.w : 0); }

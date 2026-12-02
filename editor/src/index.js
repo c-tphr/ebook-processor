@@ -338,8 +338,6 @@ function wikiAt(state, pos) {
   return null;
 }
 
-const KINDS = { idea: "Idea note", index: "Index note", quick: "Quick note", "project-note": "Project note", project: "Project", book: "Book", article: "Article" };
-
 function footnoteAt(state, pos) {
   for (let node = syntaxTree(state).resolveInner(pos, 1); node; node = node.parent) {
     if (node.name === "Footnote") {
@@ -351,7 +349,7 @@ function footnoteAt(state, pos) {
   return null;
 }
 
-const hover = (links) => hoverTooltip(async (view, pos) => {
+const hover = (links, kinds) => hoverTooltip(async (view, pos) => {
   const note = footnoteAt(view.state, pos);
   if (note) {
     return { pos: note.from, end: note.to, above: true, create() {
@@ -371,7 +369,7 @@ const hover = (links) => hoverTooltip(async (view, pos) => {
       const dom = document.createElement("div");
       dom.className = "cm-peek";
       const head = document.createElement("b");
-      head.textContent = got.found ? (got.title || "This note") + (got.kind ? " · " + (KINDS[got.kind] || got.kind) : "")
+      head.textContent = got.found ? (got.title || "This note") + (got.kind ? " · " + (kinds[got.kind] || got.kind) : "")
         : got.title ? `Nothing called ${link.anchor.replace(/^\^/, "")} in ${got.title}` : "No note of this name yet";
       dom.append(head);
       if (got.found && got.text) { const p = document.createElement("p"); p.textContent = got.text.length > 600 ? got.text.slice(0, 600) + " …" : got.text; dom.append(p); }
@@ -398,7 +396,7 @@ const completeLinks = (opts) => async (context) => {
     return {
       from: start, filter: false,
       options: (rows || []).map((r, i) => ({ label: r.link, displayLabel: r.untitled ? (r.excerpt || r.title) : r.title,
-        detail: KINDS[r.kind] || "", apply: put(r.link), boost: -i })),
+        detail: opts.kinds[r.kind] || "", apply: put(r.link), boost: -i })),
     };
   }
   const rest = typed.slice(hash + 1).toLowerCase();
@@ -510,6 +508,7 @@ const looks = EditorView.theme({
 //   anchors({target}) -> {link, headings: [..], blocks: [{id, text}]}   parts of a note to offer after [[Note#
 //   peek({target, anchor}) -> {found, title, kind, text}            what a link leads to
 //   embed({target, anchor}) -> {found, title, body}                 the text that ![[...]] shows under its line
+//   kinds          the name of each kind of note, by its key
 function create(parent, options = {}) {
   const opts = { complete: async () => [], anchors: async () => ({ link: "", headings: [], blocks: [] }), peek: async () => null, ...options };
   if (!opts.embed) opts.embed = opts.peek;
@@ -532,7 +531,7 @@ function create(parent, options = {}) {
         autocompletion({ override: [completeLinks(opts)], activateOnTyping: true, icons: false }),
         formatting(links),
         focusField, focusWatch, blocks(embeds, opts),
-        hover(links),
+        hover(links, opts.kinds),
         looks,
         opts.placeholder ? placeholder(opts.placeholder) : [],
         opts.readOnly ? [EditorState.readOnly.of(true), EditorView.editable.of(false)] : [],

@@ -627,6 +627,7 @@ function mount(root, options) {
       anchors: ({ target }) => call("/vault/anchors?" + query({ target })),
       peek: ({ target, anchor }) => call("/vault/peek?" + query({ target, anchor, from: note ? note.id : "" })),
       embed: ({ target, anchor }) => call("/vault/peek?" + query({ target, anchor, from: note ? note.id : "", full: "1" })),
+      kinds: KINDS,
     });
     if (note && note.kind === "project") drawAside();
     say(note ? "Saved" : "");

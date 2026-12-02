@@ -1243,11 +1243,10 @@ function editItem(x) {                // a highlight and its note
 // beside the book with its source filled in: a highlight, or a note you wrote in the book. Nothing is kept until
 // something is written. The note is a file in the notes folder (see notes.js and the Notes area of the main page).
 let notePane = null;
-function relayout() { dispatchEvent(new Event("resize")); }   // the page view lays its columns out again
 function closeIdea() {
   if (!notePane) return;
   notePane.destroy(); notePane = null;
-  put($("np-in")); document.body.classList.remove("noting"); relayout();
+  put($("np-in")); document.body.classList.remove("noting"); if (view) view.relayout();
 }
 function showIdea(what) {
   if (notePane) { notePane.destroy(); notePane = null; }
@@ -1261,7 +1260,7 @@ function showIdea(what) {
       if (event) event.preventDefault();
       jump(source.go.chapter, source.go.word).then(() => aim(source.go.word));
     } });
-  relayout();
+  if (view) view.relayout();   // the text is narrower beside the note
 }
 // `from` is a highlight, or a note written in the book; a note's own words are where the idea note starts.
 async function ideaFrom(from, words) {

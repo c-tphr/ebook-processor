@@ -1,5 +1,5 @@
 ---
-id: b-20261129-174530-fixture-2
+id: b-20261202-072629-fixture-2
 kind: book
 title: The Lighthouse Keeper's Almanac
 authors: [Mara Ellery Quill]

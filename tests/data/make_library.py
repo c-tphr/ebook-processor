@@ -1,10 +1,11 @@
 """Make ``tests/data/library``: a library of today, kept as test data.
 
-Every later change of a stored shape is proven against it (``tests/test_library_of_today.py``). It is made once,
-with the stand-in for the model and through the app's own routes, and committed. Make it again only on purpose,
-when the stored files of a new version of the tool are to be kept as the library of that day:
+``tests/test_library_of_today.py`` opens it with the tool as it is now. It is made with the stand-in for the model
+and through the app's own routes, and committed. A change of a stored shape makes it again, in the same commit:
 
     python3 tests/data/make_library.py
+
+Two runs of it on one version make the same library but for its ids and its times.
 
 It holds no text of a real book: only the tests' own made-up books. What it holds:
 
@@ -49,7 +50,7 @@ SETTINGS = {  # every name of the Add form, and the other saved settings
     "add_model": "", "add_checker_model": "", "add_effort": "", "add_jobs": 2, "add_epubcheck": False,
     "add_preview": True, "add_forms": "open,choice", "add_quick_checks": "linked", "add_quick_check_forms": "open",
     "steer_about": "I keep a lighthouse on a small island.", "steer_style": "Short answers, please.",
-    "steer_confirm": True, "own_passage": "model_review", "promote_kind": "ask", "theme": "light",
+    "steer_confirm": True, "own_passage": "model_review", "theme": "light",
     "process_order": "book",
 }
 

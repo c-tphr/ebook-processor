@@ -1,0 +1,142 @@
+{
+  "id": "20261202-072629-fixture",
+  "file": "fixture.epub",
+  "title": "The Lighthouse Keeper's Almanac",
+  "created": "2026-12-02T07:26:29Z",
+  "type": "book",
+  "origin": null,
+  "status": "done",
+  "message": "Finished",
+  "stage": "done",
+  "done": null,
+  "total": null,
+  "words": 1434,
+  "settings": {
+    "min_words": 300,
+    "max_words": 1000,
+    "max_questions": 3,
+    "content": "text",
+    "kind": "auto",
+    "rounds": 3,
+    "model": null,
+    "checker_model": null,
+    "effort": null,
+    "jobs": 3,
+    "part_words": 10000,
+    "epubcheck": false,
+    "title_suffix": " (checkpoints)",
+    "preview": false,
+    "forms": [
+      "open"
+    ],
+    "quick_checks": "none",
+    "quick_check_forms": [
+      "open"
+    ]
+  },
+  "events": [
+    {
+      "time": "2026-12-02T07:26:29Z",
+      "stage": "draft",
+      "message": "drafting 1,376 words in 1 part",
+      "done": 0,
+      "total": 1376
+    },
+    {
+      "time": "2026-12-02T07:26:29Z",
+      "stage": "draft",
+      "message": "drafted d01-d04",
+      "done": 1376,
+      "total": 1376
+    },
+    {
+      "time": "2026-12-02T07:26:29Z",
+      "stage": "draft",
+      "message": "drafted 8 sections and 8 questions",
+      "done": null,
+      "total": null
+    },
+    {
+      "time": "2026-12-02T07:26:29Z",
+      "stage": "check",
+      "message": "check 1: 8 questions in 8 sections",
+      "done": 0,
+      "total": 8
+    },
+    {
+      "time": "2026-12-02T07:26:29Z",
+      "stage": "check",
+      "message": "checked 8 of 8 questions",
+      "done": 8,
+      "total": 8
+    },
+    {
+      "stage": "build",
+      "message": "building the books, the deck and the report",
+      "done": null,
+      "total": null,
+      "time": "2026-12-02T07:26:29Z"
+    }
+  ],
+  "counts": {
+    "sections": 8,
+    "checkpoints": 8,
+    "questions": 8,
+    "passed": 8,
+    "unchecked": 0,
+    "revised": 0,
+    "edited": 0,
+    "added": 0,
+    "left_out": 0,
+    "failed": 0,
+    "withdrawn": 0,
+    "removed": 0,
+    "from_highlights": 0,
+    "words_in_sections": 1356,
+    "words": 1434,
+    "quick_checks": 0,
+    "quick_checks_left_out": 0,
+    "quick_checks_promoted": 0,
+    "higher_order": 0
+  },
+  "steer": {
+    "purpose": "",
+    "interests": true,
+    "about": "I keep a lighthouse on a small island.",
+    "style": "Short answers, please."
+  },
+  "chapters": [
+    {
+      "index": 1,
+      "doc": "d01",
+      "title": "Title page",
+      "words": 20
+    },
+    {
+      "index": 2,
+      "doc": "d02",
+      "title": "The Lamp Room",
+      "words": 451
+    },
+    {
+      "index": 3,
+      "doc": "d03",
+      "title": "The Fog Season",
+      "words": 608
+    },
+    {
+      "index": 4,
+      "doc": "d04",
+      "title": "The Keeper's Log",
+      "words": 321
+    }
+  ],
+  "read_as": null,
+  "confirmed": null,
+  "spent": [],
+  "reading_state": "none",
+  "trial": null,
+  "sha256": "9b35113fe38d8374524edd01a5ef06e20f3035e1fdb4232eb0ed58e0a16ca92c",
+  "updated": "2026-12-02T07:26:29Z",
+  "exports_stale": 2
+}

@@ -674,7 +674,8 @@ def test_the_number_on_the_button_is_the_number_practice_counts_before_and_after
     jobs = [j for j in call("GET", "/api/jobs")[1]["jobs"] if j.get("practice")]
     assert len(jobs) >= 2
     marked = next(j["id"] for j in jobs if (app.data / j["id"] / "notes.json").is_file())
-    met_at_its_checkpoint(call, marked, "hqbf06810f", clock["today"])     # a highlight's question, met in the reader
+    asked = json.loads((app.data / marked / "notes.json").read_text(encoding="utf-8"))["questions"][0]["id"]
+    met_at_its_checkpoint(call, marked, asked, clock["today"])            # a highlight's question, met in the reader
 
     def both() -> tuple[int, int]:
         return call("GET", "/api/jobs")[1]["practice_offered"], call("GET", "/api/practice")[1]["left"]
@@ -683,7 +684,7 @@ def test_the_number_on_the_button_is_the_number_practice_counts_before_and_after
     shown = call("GET", "/api/practice")[1]["card"]
     every = {job for job, _ in practise_all(call)}
     assert {marked, assist.DECK} <= every and len(every) >= 3           # two books or more, and the notes' cards
-    assert "hqbf06810f" in srs.load(app.data / marked)["cards"]         # ... and a highlight's card
+    assert asked in srs.load(app.data / marked)["cards"]                # ... and a highlight's card
     clock["today"] += dt.timedelta(days=400)
     assert call("POST", "/api/practice/answer", json_body={"job": shown["job"], "id": shown["id"], "remembered": False})[0] == 200
     button, page = both()

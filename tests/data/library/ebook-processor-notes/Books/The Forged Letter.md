@@ -1,5 +1,5 @@
 ---
-id: b-20261129-174529-the-forged-letter
+id: b-20261202-072628-the-forged-letter
 kind: book
 title: The Forged Letter
 ---

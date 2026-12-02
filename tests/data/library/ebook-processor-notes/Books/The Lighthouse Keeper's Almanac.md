@@ -1,5 +1,5 @@
 ---
-id: b-20261129-174530-fixture
+id: b-20261202-072629-fixture
 kind: book
 title: The Lighthouse Keeper's Almanac
 authors: [Mara Ellery Quill]
@@ -10,12 +10,12 @@ authors: [Mara Ellery Quill]
 
 ### Section at d02-p001
 
-> The supply boat reached Gannet Rock ^h91b77e6d
+> The supply boat reached Gannet Rock ^h32d48055
 
-Why the boat matters. ^h91b77e6d-note
+Why the boat matters. ^h32d48055-note
 
 ## The Fog Season
 
 ### Section at d03-p001
 
-> in from the sea ^h1462494a
+> in from the sea ^hd1048660

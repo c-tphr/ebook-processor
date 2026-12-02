@@ -2,8 +2,8 @@
   "version": 1,
   "questions": [
     {
-      "id": "nq370faa6a",
-      "note": "n83360e12",
+      "id": "nq2ddbd1e7",
+      "note": "n4cd40a0d",
       "question": "Why does a fixed rule make a daily duty easier to keep?",
       "answer": "It removes the decision that would otherwise be made each day.",
       "status": "accepted",
@@ -21,7 +21,7 @@
         "problem": ""
       },
       "made_from": "d93957c957e308e4",
-      "created": "2026-11-29T17:45:30Z"
+      "created": "2026-12-02T07:26:29Z"
     }
   ]
 }

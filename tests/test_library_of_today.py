@@ -1,5 +1,5 @@
-"""A library of today, opened by the tool as it is now. Every change of a stored shape must keep this test
-passing, with a one-time conversion where the shape changes (``docs/STORED-FILES.md``).
+"""A library of today, opened by the tool as it is now. A change of a stored shape makes the library again with its
+maker and keeps this test passing (``docs/STORED-FILES.md``).
 
 The library is ``tests/data/library`` (made by ``tests/data/make_library.py``). Each test works on a copy."""
 

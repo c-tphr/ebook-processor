@@ -1,0 +1,229 @@
+{
+  "format": "ebook-processor-report",
+  "version": 1,
+  "generated": "2026-12-02T07:26:29Z",
+  "tool_version": "0.1.0",
+  "complete": true,
+  "book": {
+    "title": "On Keeping Lamps",
+    "authors": [
+      "Ione Hartwell"
+    ],
+    "language": "en",
+    "source_file": "On Keeping Lamps.epub",
+    "source_sha256": "f87163d1fc26a4ccec166572776fdd450411c4ad01f96be0600d9a69904ceb18",
+    "words": 801
+  },
+  "run_id": "540de92e6f2e6d07",
+  "settings": {
+    "min_words": 300,
+    "max_words": 1000,
+    "max_questions": 3,
+    "content": "text",
+    "kind": "auto",
+    "rounds": 3,
+    "model": null,
+    "checker_model": null,
+    "effort": null,
+    "jobs": 3,
+    "part_words": 10000,
+    "epubcheck": false,
+    "title_suffix": " (checkpoints)",
+    "preview": false,
+    "forms": [
+      "open"
+    ],
+    "quick_checks": "none",
+    "quick_check_forms": [
+      "open"
+    ]
+  },
+  "steer": {
+    "confirmed": true,
+    "focus": "The reader wants: I keep a lighthouse on a small island.",
+    "style": "Short answers.",
+    "chapters": []
+  },
+  "instructions_version": "2.5",
+  "counts": {
+    "sections": 5,
+    "checkpoints": 5,
+    "questions": 5,
+    "passed": 5,
+    "unchecked": 0,
+    "revised": 0,
+    "edited": 0,
+    "added": 0,
+    "left_out": 0,
+    "failed": 0,
+    "withdrawn": 0,
+    "removed": 0,
+    "from_highlights": 0,
+    "words_in_sections": 797,
+    "words": 801,
+    "quick_checks": 0,
+    "quick_checks_left_out": 0,
+    "quick_checks_promoted": 0,
+    "higher_order": 0
+  },
+  "files": {
+    "prepared": "On Keeping Lamps.prepared.epub",
+    "visible": "On Keeping Lamps.checkpoints.epub",
+    "questions": "On Keeping Lamps.questions.json",
+    "tsv": "On Keeping Lamps.cards.tsv",
+    "anki": "On Keeping Lamps.anki.apkg",
+    "report": "On Keeping Lamps.report.md",
+    "report_json": "On Keeping Lamps.report.json"
+  },
+  "firmware_format_ok": true,
+  "cards": "all",
+  "structure_checks": [
+    {
+      "name": "open",
+      "title": "Both files open as EPUBs and every spine document parses",
+      "status": "pass",
+      "failures": []
+    },
+    {
+      "name": "source-hash",
+      "title": "The checkpoint file names the original's SHA-256, and the original was not changed",
+      "status": "pass",
+      "failures": []
+    },
+    {
+      "name": "checkpoint-item",
+      "title": "The package declares rsvp/checkpoints.json exactly once, as application/json",
+      "status": "pass",
+      "failures": []
+    },
+    {
+      "name": "checkpoint-file",
+      "title": "The checkpoint file passes its schema and cross-reference rules (unique ids, plain text)",
+      "status": "pass",
+      "failures": []
+    },
+    {
+      "name": "firmware-limits",
+      "title": "The checkpoint file is within the firmware's limits",
+      "status": "pass",
+      "failures": []
+    },
+    {
+      "name": "anchors",
+      "title": "Every section's two anchors exist once, in its chapter, as empty spans, in order, without overlap",
+      "status": "pass",
+      "failures": []
+    },
+    {
+      "name": "word-boundaries",
+      "title": "Every anchor sits between two words, outside tables and code blocks",
+      "status": "pass",
+      "failures": []
+    },
+    {
+      "name": "coverage",
+      "title": "Sections cover the body text; everything else is footnotes or listed excluded matter",
+      "status": "pass",
+      "failures": []
+    },
+    {
+      "name": "exclusions",
+      "title": "Excluded text is front, back or editorial matter, not the body of the book",
+      "status": "pass",
+      "failures": []
+    },
+    {
+      "name": "word-counts",
+      "title": "Every section's word_count equals the words between its anchors",
+      "status": "pass",
+      "failures": []
+    },
+    {
+      "name": "text-unchanged",
+      "title": "Every spine document has the original's words, flags, markers and footnote marks",
+      "status": "pass",
+      "failures": []
+    },
+    {
+      "name": "archive-unchanged",
+      "title": "Only the anchors, one manifest line and the checkpoint file differ from the original",
+      "status": "pass",
+      "failures": []
+    },
+    {
+      "name": "epubcheck",
+      "title": "EPUBCheck reports no errors",
+      "status": "not-run",
+      "failures": [
+        {
+          "code": "epubcheck-unavailable",
+          "location": "On Keeping Lamps.prepared.epub",
+          "message": "EPUBCheck could not be run (not asked for; run with the EPUBCheck option to include it); an unchecked file is not a pass"
+        }
+      ]
+    }
+  ],
+  "left_out": [],
+  "without_cue": [],
+  "dropped": [],
+  "minor_notes": [],
+  "unchecked": [],
+  "doubted_breaks": [],
+  "sections_without_questions": [],
+  "excluded": [],
+  "notes": [],
+  "warnings": [],
+  "usage": {
+    "calls": 3,
+    "cost_usd": 0.0,
+    "input_tokens": 0,
+    "output_tokens": 0,
+    "seconds": 0.0,
+    "by_role": {
+      "reading": {
+        "calls": 1,
+        "cost_usd": 0.0,
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "seconds": 0.0
+      },
+      "draft": {
+        "calls": 1,
+        "cost_usd": 0.0,
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "seconds": 0.0
+      },
+      "check": {
+        "calls": 1,
+        "cost_usd": 0.0,
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "seconds": 0.0
+      }
+    },
+    "models": {
+      "reading": "scripted",
+      "draft": "scripted",
+      "check": "scripted"
+    },
+    "again": [],
+    "longest_seconds": 0.0,
+    "failed": {
+      "calls": 0,
+      "cost_usd": 0.0,
+      "input_tokens": 0,
+      "output_tokens": 0
+    },
+    "instructions": {
+      "2.5": 2
+    }
+  },
+  "section_labels": {
+    "s0001": "Section at d01-p001",
+    "s0002": "Section at d01-p005",
+    "s0003": "Section at d01-p009",
+    "s0004": "Section at d01-p013",
+    "s0005": "Section at d01-p017"
+  }
+}

@@ -206,7 +206,7 @@ An error meant for the user is a `UserError`: a command prints its message and e
 
 ## Stored shapes
 
-Every file the tool keeps and its shape are in [STORED-FILES.md](STORED-FILES.md). A change of a stored shape writes a one-time conversion and keeps `tests/test_library_of_today.py` passing, which opens the library kept as test data (`tests/data/library`).
+Every file the tool keeps and its shape are in [STORED-FILES.md](STORED-FILES.md). A change of a stored shape makes the library kept as test data (`tests/data/library`) again with `tests/data/make_library.py`, and keeps `tests/test_library_of_today.py` passing, which opens it.
 
 The forms a question can take, and how a firmware may show them, are in [question-forms.md](question-forms.md). The words of the product are in [GLOSSARY.md](../GLOSSARY.md).
 

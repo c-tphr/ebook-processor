@@ -1,5 +1,5 @@
 ---
-id: b-20261129-174530-on-keeping-lamps
+id: b-20261202-072629-on-keeping-lamps
 kind: article
 title: On Keeping Lamps
 authors: [Ione Hartwell]

@@ -6,8 +6,8 @@ For an implementer. This is the list of every file the tool writes and reads aga
 
 The owner decided these:
 
-1. A newer version of the tool reads every library of today, or converts it.
-2. A change of a stored shape comes with a one-time conversion of the existing files, and a test that converts the kept library in `tests/data/library/`.
+1. A library written by today's version opens with nothing lost. A file of an older shape is refused with a plain sentence, or passed over; it is never misread, and an old member still in a file is ignored without an error.
+2. A change of a stored shape makes the kept library in `tests/data/library/` again with `tests/data/make_library.py`, in the same commit. No conversion of older files is written.
 3. An older version of the tool that meets files written by a newer one is not guarded. Nothing is done for it.
 4. A file of the reader's work that cannot be used is copied aside before anything is written over it, and the book's page says so.
 

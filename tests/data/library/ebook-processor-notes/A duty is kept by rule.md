@@ -1,6 +1,6 @@
 ---
-id: n83360e12
+id: n4cd40a0d
 kind: idea
-created: 2026-11-29T17:45:30Z
+created: 2026-12-02T07:26:29Z
 ---
 The keeper lights the lamp whatever the weather. A rule removes the daily decision.

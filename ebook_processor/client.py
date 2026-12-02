@@ -116,14 +116,14 @@ def _note(text: str) -> None:
     print(text, file=sys.stderr, flush=True)
 
 
-def open_library(data: Path | None = None, own: bool = False, say: Callable[[str], None] | None = None) -> Library:
+def open_library(data: Path | None = None, own: bool = False, say: Callable[[str], None] = _note) -> Library:
     """Reach the library in the folder ``data``. ``own``: the command will run books itself, not only hand them to
     the app. It waits while another command works in the library by itself, also when an app was started meanwhile,
     so that the books of two commands are not processed at once. When the mark is gone it looks for an app again:
     one started meanwhile runs books, and the command must not take the library beside it. ``say`` is told when it
     waits."""
     data = (data or DEFAULT_DATA).expanduser().resolve()
-    presence = running.Presence(data, "command", say or _note)
+    presence = running.Presence(data, "command", say)
     presence.watch()  # the library may be open on another computer, whose marks this one cannot judge
     told = False
     while True:
@@ -155,7 +155,7 @@ def open_library(data: Path | None = None, own: bool = False, say: Callable[[str
             # a short poll: the command ends as soon as its work does, not half a second later
             threading.Thread(target=server.serve_forever, kwargs={"poll_interval": 0.05}, name="library", daemon=True).start()
             return Library(f"http://127.0.0.1:{server.server_address[1]}", data, "own", server, presence)
-        if not told and say is not None and holder.get("pid") is not None:
+        if not told and holder.get("pid") is not None:
             say("Another command is working in this library. This one starts when it has finished.")
             told = True
         time.sleep(0.5)

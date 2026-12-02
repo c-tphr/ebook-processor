@@ -7,7 +7,6 @@ from __future__ import annotations
 import json
 import shutil
 import threading
-from pathlib import Path
 
 import pytest
 
@@ -73,14 +72,14 @@ def test_a_listing_is_answered_while_a_folder_is_being_copied(jobs, tmp_path, mo
 
 def test_a_listing_is_answered_while_an_import_reads_its_book(jobs, monkeypatch):
     reading_it, listed = threading.Event(), threading.Event()
-    real = library_module.reading.open_reading_book
+    real = library_module.reading.reading_book_of
 
-    def slow(path: Path):
+    def slow(book, name: str):
         reading_it.set()
         assert listed.wait(10), "the listing waited for the reading of the book"
-        return real(path)
+        return real(book, name)
 
-    monkeypatch.setattr(library_module.reading, "open_reading_book", slow)
+    monkeypatch.setattr(library_module.reading, "reading_book_of", slow)
     added: list = []
     worker = threading.Thread(target=lambda: added.append(jobs.import_prepared("fixture.prepared.epub", PREPARED.read_bytes())))
     worker.start()
@@ -103,6 +102,14 @@ def test_a_refused_import_or_add_leaves_no_folder(jobs, monkeypatch):
     with pytest.raises(OSError):
         jobs.import_prepared("fixture.prepared.epub", PREPARED.read_bytes())
     assert [p.name for p in jobs.data.iterdir() if p.is_dir() and p.name[:1].isdigit()] == [] and jobs.listing() == []
+
+
+def test_a_refused_import_names_the_file_it_was_given(jobs):
+    """The error named the file the import would have kept ("why.txt.prepared.epub"), a name never given."""
+    with pytest.raises(web.ApiError, match=r"^This file cannot be read as an EPUB: why\.txt: "):
+        jobs.import_prepared("why.txt", b"not a book")
+    with pytest.raises(web.ApiError, match=r"^fixture\.epub has no checkpoints: it is not a prepared book\."):
+        jobs.import_prepared("fixture.epub", FIXTURE.read_bytes())
 
 
 def test_a_note_on_a_chapter_reads_no_book_and_one_without_words_is_refused(jobs, monkeypatch):

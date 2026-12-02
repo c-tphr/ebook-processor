@@ -284,16 +284,18 @@ class Library:
 
     def import_prepared(self, name: str, data: bytes) -> dict[str, Any]:
         """Add a prepared EPUB made elsewhere. It can be read; it has no run to rebuild from."""
+        given = Path(name.replace("\\", "/")).name
+        try:
+            book = reading.reading_book_of(load_book_bytes(data, given), given)
+        except EpubError as exc:
+            raise ApiError(HTTPStatus.BAD_REQUEST, f"This file cannot be read as an EPUB: {exc}") from exc
+        except reading.ReadingError as exc:
+            raise ApiError(HTTPStatus.BAD_REQUEST, str(exc)) from exc
         name = safe_name(name)
         stem = name[:-len(".prepared.epub")] if name.lower().endswith(".prepared.epub") else stem_of(name)
         folder = self._reserve(stem)
-        with self._or_remove(folder):          # written and read without the library's lock
-            path = folder / f"{stem}.prepared.epub"
-            write_bytes(path, data)
-            try:
-                book = reading.open_reading_book(path)
-            except reading.ReadingError as exc:
-                raise ApiError(HTTPStatus.BAD_REQUEST, str(exc)) from exc
+        with self._or_remove(folder):          # written without the library's lock
+            write_bytes(folder / f"{stem}.prepared.epub", data)
         job_id = folder.name
         manifest = book.manifest()
         questions = sum(len(s["prompts"]) for s in manifest["sections"])

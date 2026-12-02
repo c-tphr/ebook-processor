@@ -132,7 +132,7 @@ def test_the_library_asks_again_when_the_app_did_not_answer(page: Page, book: Ap
 
 
 def test_the_library_replaces_only_the_rows_that_changed(page: Page, book: App):
-    """A look at the library while a run goes on drew every row anew, and the row with the keyboard's place lost it."""
+    """A look of the list during a run replaces only the rows that changed: a row with the keyboard's place keeps it."""
     page.goto(book.url + "/")
     expect(page.locator(".run .t").first).to_have_text("The Lighthouse Keeper's Almanac")
     mine = f"#app [data-key='{book.id}']"
@@ -284,7 +284,8 @@ def test_the_form_says_when_a_book_is_not_in_english(page: Page, book: App, tmp_
 
 
 def test_a_new_order_while_the_list_is_asked_for_leaves_one_look_going(page: Page, tmp_path):
-    """The order changed while a look of the list was on its way: two looks went on, every 2.5 seconds, for good."""
+    """An order chosen while a look of the list is on its way leaves one look every 2.5 seconds, not two; a look on its
+    way as the library is left is its last."""
     app, model, job = running(tmp_path)
     try:
         app.add_fixture(density="short")                               # a second book waits in line: the order is offered
@@ -333,8 +334,7 @@ def test_a_new_order_while_the_list_is_asked_for_leaves_one_look_going(page: Pag
 
 
 def test_the_books_page_left_while_it_looks_at_the_run_names_and_asks_nothing_more(page: Page, tmp_path):
-    """The look of a run on its way as the page is left came back to the library: it named the library's tab after the
-    book, and the book went on being asked for every 1.5 seconds beside the library's own looks."""
+    """A look of the run that comes back after the book's page is left names no tab and asks for nothing more."""
     app, model, job = running(tmp_path)
     try:
         page.goto(f"{app.url}/#/run/{job}")
@@ -356,8 +356,7 @@ def test_the_books_page_left_while_it_looks_at_the_run_names_and_asks_nothing_mo
 
 
 def test_the_notebook_left_while_it_loads_leaves_the_next_page_alone(page: Page, book: App):
-    """A load of the notebook that came back to the library scrolled it to the notebook's place and named its tab
-    after the book."""
+    """A load of the notebook that comes back after the notebook is left neither scrolls nor names the next page."""
     book.call("POST", f"/jobs/{book.id}/notes/highlight", json_body={"chapter": 2, "start": 3, "end": 14, "note": "A note. " * 40})
     page.goto(f"{book.url}/#/notebook/{book.id}")
     page.locator(".nb .quote").first.wait_for()
@@ -380,8 +379,7 @@ def test_the_notebook_left_while_it_loads_leaves_the_next_page_alone(page: Page,
 
 
 def test_the_keyboard_stays_on_the_librarys_buttons_while_a_run_goes_on(page: Page, tmp_path):
-    """At every look of the list during a run, the buttons above it were drawn anew: the keyboard on "Add book or
-    article" was put back on the page itself every 2.5 seconds."""
+    """The buttons above the list keep the keyboard through the looks of the list during a run."""
     app, model, job = running(tmp_path)
     try:
         page.goto(app.url + "/#/")
@@ -397,8 +395,7 @@ def test_the_keyboard_stays_on_the_librarys_buttons_while_a_run_goes_on(page: Pa
 
 
 def test_the_keyboard_stays_on_stop_and_the_kind_list_stays_open_while_a_run_goes_on(page: Page, tmp_path):
-    """The head of a book's page was drawn anew at every look of the run, every 1.5 seconds: the keyboard on Stop went
-    back to the page itself, and the list of kinds closed under the pointer."""
+    """The head of a book's page keeps the keyboard on Stop, and its list of kinds, through the looks of the run."""
     app, model, job = running(tmp_path)
     try:
         page.goto(f"{app.url}/#/run/{job}")
@@ -417,8 +414,8 @@ def test_the_keyboard_stays_on_stop_and_the_kind_list_stays_open_while_a_run_goe
 
 
 def test_what_is_typed_on_a_books_page_outlives_a_filter_undo_and_a_rebuild(page: Page, book: App):
-    """The book's page was drawn anew whole for a filter of its questions, for Undo changes and after a rebuild: the
-    text typed under What you want, not yet saved, was lost, and a filter chosen with the keyboard lost it."""
+    """Text typed under What you want and not yet saved stays through a filter, Undo changes and a rebuild; a filter
+    chosen with the keyboard keeps the keyboard."""
     page.goto(f"{book.url}/#/run/{book.id}")
     page.locator(".files .file").first.wait_for()
     typed = page.locator("#purpose")
@@ -442,8 +439,7 @@ def test_what_is_typed_on_a_books_page_outlives_a_filter_undo_and_a_rebuild(page
 
 
 def test_a_refused_rebuild_gives_its_button_back(page: Page, book: App):
-    """A choice of the files (the cards, the page of questions) that the app refused stayed pressed and dead: it could
-    not be pressed again before the page was opened anew."""
+    """A choice of the files (the cards, the page of questions) that the app refuses can be pressed again."""
     page.goto(f"{book.url}/#/run/{book.id}")
     page.locator(".files .file").first.wait_for()
     page.route("**/api/jobs/*/rebuild", lambda route: route.fulfill(status=409, content_type="application/json",

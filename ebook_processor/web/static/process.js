@@ -4,7 +4,6 @@
    names: h, api, put, $, fmt, kv and the rest are defined in index.html, and the page calls showProcess(params). */
 /* global $, h, api, put, fmt, kv, notesAt, openPlace, notesReload:writable, noteView:writable */
 "use strict";
-/* ---------- notes: processing what was marked ---------- */
 // Everything marked in a book, and every quick note, ends in one of three ways: an idea note is written from it,
 // it is added to a note that exists, or it is set aside. The list is on the left; the item chosen, and then the
 // note being written, on the right. What is shown is kept in the address, so that Back returns to it.
@@ -43,8 +42,8 @@ async function showProcess(params) {
     if (!writing) chosen = next;
     await load();
   }
-  // Choosing an item changes two rows of the list. The list itself is not drawn again: with thousands of items
-  // that took seconds for each click.
+  // Choosing an item changes two rows of the list. The list itself is not drawn again: with thousands of items that
+  // would take seconds for each click.
   const mark = (item, on) => { const at = item && $("pz-" + item.id); if (at) at.setAttribute("aria-current", String(on)); };
   function choose(item) { stop(); mark(chosen, false); chosen = item; mark(chosen, true); state.item = item ? item.id : ""; keep(); drawPane(); }
   function row(i, where) {

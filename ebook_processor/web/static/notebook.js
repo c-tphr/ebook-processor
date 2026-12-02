@@ -106,7 +106,7 @@ async function showNotebook(id) {
   }
   nbReload = load; nbShow = show; nbTidy = () => { if (data) tidy(); };
   // "Open" shows the place beside the notebook when there is room and the setting asks for it; otherwise, and
-  // with a modifier key, the link goes to the full reader as before.
+  // with a modifier key, the link opens the full reader.
   const openAt = (chapter, word) => ({ href: `/read/${id}?go=${chapter}:${word}`, onclick: (e) => {
     if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || !sideFits()) return;
     e.preventDefault(); sideOpen(id, chapter, word, e.currentTarget);

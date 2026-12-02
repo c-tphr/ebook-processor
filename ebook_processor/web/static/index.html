@@ -5,7 +5,6 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>ebook-processor</title>
 <style>
-/* Grey paper, black ink, one blue. A blue square always means the same thing: a question that is in the book. */
 #app:focus { outline: 0; }   /* the view's top takes the keyboard after a change of view; it is not a control */
 :root {
   --paper: #ebebeb; --sheet: #f6f6f6; --ink: #121212; --ghost: #d6d6d6; --mute: #686868; --blue: #2b36f5; --on-blue: #ffffff;
@@ -24,7 +23,6 @@ body { margin: 0; color: var(--ink); background: var(--paper); font: 16px/1.5 va
 a { color: inherit; }
 :focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
 
-/* mono metadata */
 .m { font: 12px/1.5 var(--mono); letter-spacing: 0.04em; text-transform: uppercase; }
 .mute { color: var(--mute); }
 .raw { text-transform: none; }
@@ -44,14 +42,12 @@ a { color: inherit; }
   background: linear-gradient(var(--ink), var(--ink)) center / 1px 100% no-repeat, linear-gradient(var(--ink), var(--ink)) center / 100% 1px no-repeat; }
 .reg::before { top: -11px; left: -11px; } .reg::after { bottom: -11px; right: -11px; }
 
-/* top strip */
-/* It stays in view while the page scrolls, so that Settings is always at hand. */
+/* The top strip stays in view while the page scrolls, so that Settings is always at hand. */
 .top { display: flex; justify-content: space-between; align-items: center; gap: 16px; flex-wrap: wrap; padding: 18px 0; border-bottom: 1px solid var(--ink); position: sticky; top: 0; z-index: 4; background: var(--paper); }
 .brand { display: inline-flex; align-items: center; gap: 12px; text-decoration: none; font: 500 17px/1 var(--grot); letter-spacing: -0.02em; }
 .mark { display: inline-flex; gap: 3px; align-items: stretch; height: 16px; }
 .mark i { background: var(--ink); width: 14px; } .mark i:nth-child(2) { width: 8px; } .mark i:last-child { width: 16px; background: var(--blue); }
 
-/* hero */
 .hero { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 32px var(--gut); align-items: end; padding: clamp(32px, 6vw, 72px) 0 clamp(28px, 4vw, 48px); border-bottom: 1px solid var(--ghost); }
 .hero h1 { font: 500 clamp(52px, 10.5vw, 128px)/0.9 var(--grot); letter-spacing: -0.055em; margin: 0 0 0 -0.05em; }
 .hero p { max-width: 46ch; margin: 0 0 20px; font-size: 17px; line-height: 1.45; }
@@ -60,13 +56,11 @@ a { color: inherit; }
 .legend span.cp::before { background: var(--blue); }
 .legend span.out::before { background: transparent; box-shadow: inset 0 0 0 1.5px var(--ink); }
 
-/* a titled band: black square, title on the left, content on the right */
 .band { display: grid; grid-template-columns: 210px minmax(0, 1fr); gap: 20px var(--gut); padding: 36px 0; border-bottom: 1px solid var(--ghost); }
 .band > h2 { font: 500 26px/1.1 var(--grot); letter-spacing: -0.035em; margin: 0; display: flex; gap: 10px; align-items: baseline; align-self: start; }
 .band > h2::before { content: ""; width: 11px; height: 11px; background: var(--ink); flex: none; transform: translateY(-1px); }
 .lede { max-width: 60ch; margin: 0 0 18px; }
 
-/* controls */
 button, .btn { font: 12px/1 var(--mono); letter-spacing: 0.06em; text-transform: uppercase; border: 1px solid var(--ink); border-radius: 0;
   background: transparent; color: var(--ink); padding: 11px 14px; cursor: pointer; text-decoration: none; display: inline-block; }
 button:hover, .btn:hover { background: var(--ink); color: var(--paper); }
@@ -120,7 +114,6 @@ details.adv > summary { cursor: pointer; font: 12px/1.5 var(--mono); letter-spac
 .est b { font-weight: 600; font-variant-numeric: tabular-nums; } .est small { display: block; color: var(--mute); margin-top: 4px; font-size: 13px; line-height: 1.35; }
 .q.plain { grid-template-columns: minmax(0, 1fr); }
 
-/* list of books */
 .runs { border-top: 1px solid var(--ink); }
 .run { display: grid; grid-template-columns: 92px minmax(0, 1fr) auto; gap: 4px 18px; align-items: baseline; padding: 14px 0; border-bottom: 1px solid var(--ghost); }
 .run .t { font: 500 21px/1.2 var(--grot); letter-spacing: -0.025em; text-decoration: none; }
@@ -166,7 +159,6 @@ mark { background: color-mix(in srgb, var(--blue) 24%, transparent); color: inhe
 .nb .flash { animation: flash 2.4s ease-out; }
 @keyframes flash { from { background: color-mix(in srgb, var(--blue) 22%, transparent); } to { background: transparent; } }
 .nb .ans .row { margin: 10px 0 4px; }
-/* The reader beside the notebook: a fixed column on one side, the notebook in the rest of the window. */
 .side { position: fixed; top: 0; bottom: 0; left: 0; width: var(--side); background: var(--paper); border-right: 1px solid var(--ink); z-index: 5; }
 .side iframe { display: block; width: 100%; height: 100%; border: 0; }
 .side .grip { position: absolute; top: 0; bottom: 0; right: -5px; width: 9px; cursor: col-resize; z-index: 1; touch-action: none; }
@@ -186,7 +178,6 @@ body.dragging { cursor: col-resize; user-select: none; } body.dragging .side ifr
 .legend span.no::before { background: var(--ink); } .legend span.todo::before { background: transparent; box-shadow: inset 0 0 0 1.5px var(--blue); }
 .empty { color: var(--mute); padding: 18px 0; margin: 0; }
 
-/* one run */
 .back { display: inline-block; margin: 22px 0 0; }
 .title { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(260px, 1fr); gap: 24px var(--gut); align-items: end; padding: 26px 0 30px; border-bottom: 1px solid var(--ink); }
 .title h1 { font: 500 clamp(36px, 6.2vw, 76px)/0.95 var(--grot); letter-spacing: -0.05em; margin: 0 0 0 -0.04em; text-wrap: balance; overflow-wrap: anywhere; }
@@ -245,7 +236,6 @@ body.dragging { cursor: col-resize; user-select: none; } body.dragging .side ifr
 .sticky button:hover { background: var(--paper); color: var(--ink); }
 .sticky button.go { background: var(--blue); border-color: var(--blue); color: var(--on-blue); }
 
-/* notes: the front page of the notes folder, search, the trash (a note's own page is drawn by notes.js) */
 .nz-find { display: flex; gap: 10px; flex-wrap: wrap; align-items: stretch; }
 .nz-find input { flex: 1 1 260px; font: 17px/1.2 var(--grot); color: var(--ink); background: var(--sheet); border: 1px solid var(--ink); border-radius: 0; padding: 12px 13px; min-width: 0; }
 .nz-filters { display: flex; gap: 10px 14px; flex-wrap: wrap; align-items: center; padding: 14px 0; border-bottom: 1px solid var(--ghost); }
@@ -347,8 +337,8 @@ body.dragging { cursor: col-resize; user-select: none; } body.dragging .side ifr
 /* global showGraph, showProcess, showNotebook */
 "use strict";
 const $ = (id) => document.getElementById(id);
-const { h, api, put } = App;           // base.js
-const failed = (e) => App.notice(e.message, { bad: true });   // a refusal or a failure, in place of an alert
+const { h, api, put } = App;
+const failed = (e) => App.notice(e.message, { bad: true });
 // A request the app did not answer at all (it is being started again, or the computer woke up): a line says so above
 // `el`, what is drawn stays, and the caller asks again. An answer that is an error is the caller's to show.
 function lost(e, el) {
@@ -393,14 +383,14 @@ const FILES = [
 ];
 let info = null, timer = null;
 
-// Each view names itself in the tab's title; a book or a note puts its own title there once it has it.
 const TITLE = "ebook-processor";
 const titled = (name) => { document.title = name ? `${name} / ${TITLE}` : TITLE; };
 // The views of the notes folder by the part of the address after #/notes/, each with its name; any other part is a note.
 const NOTE_VIEWS = new Map([["graph", ["Graph", showGraph]], ["ask", ["Ask", showAsk]], ["revisit", ["Revisit", showRevisit]], ["timeline", ["Timeline", showTimeline]],
   ["trash", ["Trash", showTrash]], ["process", ["Process", showProcess]], ["new", ["New note", (params) => showNote(null, params)]]]);
 // A view that shows a state which can change elsewhere (a command, another tab) looks again when its tab comes
-// back into view: at most once in two seconds, and never while something is being typed in it.
+// back into view: at most once in two seconds, and never while it holds a text area or an open form, or a text field
+// has the keyboard.
 let viewRefresh = null, refreshedAt = 0;
 function refreshView() {
   if (!viewRefresh || document.visibilityState === "hidden" || Date.now() - refreshedAt < 2000) return;
@@ -415,7 +405,7 @@ function route(e) {
   clearTimeout(timer); viewRefresh = null; $("sticky").classList.remove("on"); sideClose(); addForm = nbReload = practiceReload = notesReload = null; window.scrollTo(0, 0);
   if (noteView) { noteView.destroy(); noteView = null; }
   if (viewStop) { viewStop(); viewStop = null; }
-  document.querySelector('.notice[data-at="practice"]')?.remove();   // what an answer did, with Undo: of Practice only
+  document.querySelector('.notice[data-at="practice"]')?.remove();   // its Undo takes back an answer of Practice
   const notes = location.hash.match(/^#\/notes(?:\/([^?]*))?(?:\?(.*))?$/);
   if (notes) {
     const part = decodeURIComponent(notes[1] || ""), params = new URLSearchParams(notes[2] || "");
@@ -431,7 +421,6 @@ function route(e) {
 }
 window.addEventListener("hashchange", route);
 
-// The settings window opens on the tab of the page it was called from.
 $("b-settings").onclick = () => AppSettings.open(location.hash.startsWith("#/notebook") ? "notebook" : location.hash.startsWith("#/notes") ? "notes"
   : location.hash.startsWith("#/practice") ? "practice" : location.hash === "#/add" ? "add" : "general");
 let addForm = null, nbReload = null, practiceReload = null;   // what the open page offers a changed setting
@@ -450,7 +439,6 @@ async function init() {
   await AppSettings.ready;
   try { info = await AppSettings.info(); }
   catch (e) { info = { claude: { ok: false, error: String(e) }, codex: { ok: false, installed: false }, densities: {}, defaults: {}, version: "", data: "" }; }
-  // Codex is optional: it is named here only when it is installed.
   const pill = $("claude"), codex = info.codex || {};
   const tool = (name, s, version) => (s.ok ? `${name} ${version} / ready` : `${name} / not ready`);
   pill.textContent = [tool("Claude Code", info.claude, (info.claude.version || "").replace(/\s*\(.*/, "")),
@@ -459,7 +447,6 @@ async function init() {
   route();
 }
 
-/* ---------- what a run will give, and a book's chapters ---------- */
 function estimateText(e) {              // e: what /api/estimate gives
   if (!e) return null;
   const span = ([a, b]) => (a === b ? fmt(a) : `${fmt(a)} to ${fmt(b)}`);
@@ -486,7 +473,6 @@ const isAddress = (text) => /^https?:\/\//i.test(text) || (/^[\w-]+(\.[\w-]+)*\.
 const BATCH_MAX = 50;                   // the most files of one batch (web/common.py has the same number)
 const PURPOSE_HINT = "For example: I am reading this to decide how to price our product. I want to come away able to explain the main models and when each one fails.";
 
-/* ---------- home ---------- */
 function showAdd() {
   const app = $("app");
   let file = null, looked = null, lookedOf = null;   // looked: what the app knows of the chosen book (words, chapters)
@@ -618,7 +604,7 @@ function showAdd() {
   }
 
   const field = (label, control, hint) => h("label", { class: "field" }, h("span", { class: "m" }, label), control, hint ? h("small", {}, hint) : null);
-  const options = addForm = AppSettings.processing(info, AppSettings.runDefaults(), () => estimate());   // starts from the defaults in Settings
+  const options = addForm = AppSettings.processing(info, AppSettings.runDefaults(), () => estimate());
 
   // What you want from this book. Settings holds what is true of every book: who you are, and how you like questions.
   const purpose = h("textarea", { id: "purpose", maxlength: (info.limits || {}).text || 2000, placeholder: PURPOSE_HINT, oninput: () => { estimate(); next(); } });
@@ -645,7 +631,6 @@ function showAdd() {
       : "First the model shows how it reads what you want, with a look at the book's chapters. Nothing else runs until you confirm.";
   }
 
-  // The chosen book's length and chapters: for the estimate, and for trying one chapter.
   const est = h("div", { class: "est", hidden: true, id: "estimate", "aria-live": "polite" }), chapterBox = h("span");
   let chapter = null, estTimer = null, estCall = 0;
   // What a look draws comes above the buttons: Process waits while a look is under way, so that it does not move
@@ -666,7 +651,7 @@ function showAdd() {
     try {
       let got;
       try { got = held ? await api("/look/held", { method: "POST", json: { held, split: splitHow, whole: wholeHow } }) : await fresh(); }
-      catch (err) { if (!held || err.status !== 410) throw err; got = await fresh(); }   // the app was started again since
+      catch (err) { if (!held || err.status !== 410) throw err; got = await fresh(); }   // the app no longer holds it: started again, or too long ago
       if (lookedOf !== key || !form.isConnected) return;
       if (!again) { titleIn.value = got.title || ""; authorIn.value = got.author || ""; kindSel.value = got.type || "book"; }
       looked = got;
@@ -754,7 +739,7 @@ function showAdd() {
     const added = todo.length - failed;
     error.textContent = `${failed} of ${todo.length} could not be added; the list says why. ` + (added ? `${added} ${added === 1 ? "is" : "are"} in your library and will run.` : "");
     error.hidden = false;
-    batch = batch.filter((b) => b.state !== "added");   // what is left is what was not added
+    batch = batch.filter((b) => b.state !== "added");
     drawBatch();
   }
   async function submit(e) {
@@ -811,7 +796,6 @@ function showAdd() {
       importInput, h("button", { type: "button", onclick: () => importInput.click() }, "Choose a prepared EPUB"), importError));
 }
 
-/* ---------- library ---------- */
 const dur = (seconds) => { const m = Math.round(seconds / 60); return m >= 60 ? `${Math.floor(m / 60)} h ${m % 60} min` : `${m} min`; };
 function showLibrary() {
   const app = $("app");
@@ -819,7 +803,7 @@ function showLibrary() {
   const tools = h("div", { class: "row", style: "justify-content:flex-end;margin-bottom:16px" }, h("a", { class: "btn", href: "#/add" }, "Add book or article"));
   let only = "";                        // the library narrowed to books or to articles
   try { only = localStorage.getItem("library-kind") || ""; } catch (e) { /* no storage: every entry is shown */ }
-  // A filter by title or author (shown for more than eight entries) and an order, kept in this browser.
+  // A filter by title or author, and an order kept in this browser.
   let order = "added";
   try { order = localStorage.getItem("ep-library-order") || "added"; } catch (e) { /* no storage: newest first */ }
   if (!["added", "read", "title"].includes(order)) order = "added";
@@ -837,7 +821,7 @@ function showLibrary() {
   put(app, hero, band("Library",
     tools, heldBox, narrow,
     runs, info.data ? h("div", { style: "margin-top:14px" }, kv("Kept in", info.data)) : null));
-  // Without a book in progress, the hero's picture is the product: stretches of text, and a stop after each.
+  // Before any book is read, the hero's picture is the product: stretches of text, and a stop after each.
   const widths = [9, 15, 7, 12, 18, 8, 13];
   const strip = h("div", { class: "map big", role: "img", "aria-label": "A book as a row of sections, with a checkpoint at the end of each" },
     widths.map((w) => h("div", { class: "col", style: `--w:${w}` }, h("span", { class: "sec" }), h("i"))));
@@ -929,8 +913,7 @@ function runRow(j, labelled, repeated) {
     h("span", { class: "sub" }, sub), r ? h("div", { class: "prog", style: `--p:${r.progress}` }) : null);
 }
 
-/* ---------- the reader beside the notebook ---------- */
-// One frame holding the reader page in its lookup form (see PANE in reader.html), fixed to one side of the window.
+// The reader beside the notebook: one frame holding the reader page in its lookup form (see PANE in reader.html), fixed to one side of the window.
 // The two pages talk by messages: this one sends the place to show and "notes changed"; the reader sends "notes
 // changed", the entry to show, and the wishes to close or to go to the full reader.
 let nbShow = null, nbTidy = null;
@@ -996,10 +979,6 @@ addEventListener("message", (e) => {
 });
 addEventListener("resize", () => { if (side.el) { if (window.innerWidth < SIDE_MIN_WINDOW) sideClose(); else sideLayout(); } });
 
-/* ---------- notes: the notes folder ---------- */
-// The front page shows the inbox, the notes worked on last, the tags and the books. With something in the search
-// box or a filter chosen, it shows what was found instead: notes first, then passages of books. What is asked
-// for is kept in the address (#/notes?q=...), so that Back returns to it.
 Notes.install({ button: $("b-capture") });
 Notes.open = (id) => { location.hash = "#/notes/" + encodeURIComponent(id); };
 Notes.onChange(() => { if (notesReload) notesReload(); });
@@ -1026,6 +1005,8 @@ function noteRow(n, words = []) {
     sub ? h("span", { class: "sub" }, lit(sub, words)) : null,
     n.tags.length ? h("span", { class: "tags" }, n.tags.map((t) => "#" + t).join("  ")) : null);
 }
+// The front page of the notes folder, or what a search or a filter found. What is asked for is kept in the address
+// (#/notes?q=...), so that Back returns to it.
 async function showNotes(params) {
   const app = $("app");
   const state = { q: params.get("q") || "", kind: params.get("kind") || "", tag: params.get("tag") || "", book: params.get("book") || "" };
@@ -1058,7 +1039,7 @@ async function showNotes(params) {
   }
   let finishedToo = false;
   const part = (title, count, ...kids) => h("section", { class: "nz-part" }, h("h2", {}, title, count != null ? h("small", {}, String(count)) : null), kids);
-  function projectsPart() {             // the active projects, a way to start one, and the finished ones on request
+  function projectsPart() {
     const active = home.projects.filter((p) => p.status === "active"), finished = home.projects.filter((p) => p.status !== "active");
     const name = h("input", { type: "text", "aria-label": "Name of a new project", placeholder: "Name of a new project", maxlength: "120", style: "flex:1 1 220px;min-width:0" });
     const make = async () => {
@@ -1139,8 +1120,7 @@ async function showNotes(params) {
   notesReload = () => { home = null; load(); };
   load();
 }
-/* ---------- notes: a question answered from your own notes ---------- */
-// The question, and the notes and highlighted passages that share most with it, go to a model, which answers from
+// A question answered from your own notes. The question, and the notes and highlighted passages that share most with it, go to a model, which answers from
 // them alone and names its source after each statement. A source that was not sent is not accepted as one. The
 // answer is kept only when asked for, as a quick note that says who wrote it.
 let askNow = false;   // set by the Ask button of the Notes page for the one visit it opens
@@ -1190,9 +1170,6 @@ async function showAsk(params) {
   if (pressed && box.value.trim()) ask(); else box.focus();
 }
 
-/* The graph of the notes is in graph.js, and the Process view in process.js. */
-
-/* ---------- notes: coming back to what was left, and the timeline ---------- */
 async function showRevisit() {
   const app = $("app"), body = h("div");
   put(app, h("a", { class: "back m", href: "#/notes" }, "← Notes"), h("div", { class: "title" }, h("h1", {}, "Revisit"),
@@ -1273,7 +1250,6 @@ async function showTrash() {
   load();
 }
 
-/* ---------- practice: spaced repetition ---------- */
 async function showPractice(only) {
   const app = $("app");
   const box = h("div", { class: "pr" }), tail = h("div");
@@ -1295,14 +1271,13 @@ async function showPractice(only) {
     busy = false; revealed = false; text = ""; given = null; order = null; draw();
     if (data.settings && data.settings.notice && data.did) told(data.did);
   }
-  // Undo: the last answer is taken back, and its card is shown again as it was
   async function undo() {
     if (busy) return; busy = true;
     try { data = await api("/practice/undo", { method: "POST", json: { only } }); }
     catch (e) { busy = false; return failed(e); }
     busy = false; revealed = false; text = ""; given = null; order = null; draw();
   }
-  function told(did) {               // what the answer did, for five seconds, with Undo
+  function told(did) {
     const said = did.remembered ? (did.again ? "Remembered: it comes back today." : `Remembered: next in ${Math.round(did.interval)} day${Math.round(did.interval) === 1 ? "" : "s"}.`)
       : did.again ? "Forgot: it comes back today." : `Forgot: next in ${Math.round(did.interval)} days.`;
     App.notice(said, { at: "practice", label: "Undo", action: undo, ms: 5000 });
@@ -1317,7 +1292,6 @@ async function showPractice(only) {
     if (change.restarted || change.deleted || !data.card || data.card.id !== same) { revealed = false; text = ""; given = null; order = null; }
     draw();
   } }) }, "Edit question") : null);
-  // where a card comes from, to go back to: its section in the book, or the note it was made from
   const source = (c) => (c.note ? h("a", { class: "btn", href: "#/notes/" + encodeURIComponent(c.note) }, "Open the note")
     : h("a", { class: "btn", href: `/read/${c.job}?go=${encodeURIComponent(c.go)}` }, "Reread the section"));
   function draw() {
@@ -1407,7 +1381,6 @@ addEventListener("keydown", (e) => {
   if (practiceKeys && location.hash.startsWith("#/practice") && !AppSettings.isOpen) practiceKeys(e);
 });
 
-/* ---------- one run ---------- */
 async function showRun(id) {
   const app = $("app");
   put(app, h("p", { class: "empty" }, "Loading"));
@@ -1495,7 +1468,6 @@ async function showRun(id) {
       h("ul", { class: "log", "aria-label": "Activity" }, (job.events || []).slice().reverse().map((e) =>
         h("li", { class: e.stage === "warning" ? "w" : "" }, `${new Date(e.time).toLocaleTimeString()}  ${e.stage.toUpperCase()}  ${e.message}`)))));
   }
-  // ---- waiting for you: the reading of your wishes, and the chapter you tried
   const go = async (path, body, method = "POST") => {
     try { await api(`/jobs/${id}${path}`, { method, json: body }); }
     catch (e) { failed(e); return; }

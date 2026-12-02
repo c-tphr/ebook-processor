@@ -35,7 +35,6 @@ if ($null -eq $python) {
 $venvPython = Join-Path $venv "Scripts\python.exe"
 if (-not (Test-Path $venvPython)) {
     Write-Host "Making the environment $venv ..."
-    New-Item -ItemType Directory -Force -Path $root | Out-Null
     & $python[0] @($python | Select-Object -Skip 1) -m venv $venv
     if ($LASTEXITCODE -ne 0) { Write-Host "The environment could not be made."; exit 1 }
 }

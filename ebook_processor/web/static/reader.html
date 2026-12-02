@@ -1543,7 +1543,7 @@ function applySettings() {
 AppSettings.onChange((key) => {
   if (!book) return;
   if (["face", "size", "leading", "measure"].includes(key)) { applySettings(); if (view) view.relayout(); }
-  if (PANE && key === "nb_view" && mode !== settings.nb_view) setMode(settings.nb_view === "page" ? "page" : "scroll");
+  if (PANE && key === "nb_view" && mode !== settings.nb_view) setMode(settings.nb_view);
   if (PANE && key === "nb_side") drawFoot();
   if (key === "read_preview") refreshPreviews();
   if (key === "read_checks" && view) view.relayout();   // more of the questions inside a section, or fewer
@@ -1664,11 +1664,11 @@ addEventListener("keydown", (e) => {
   const want = new URLSearchParams(location.search);
   const first = book.sections[0] || { chapter: book.chapters[0].index, start: 0 };
   const p = S.position || { chapter: first.chapter, word: first.start, mode: settings.read_mode };
-  mode = MODES.some(([k]) => k === p.mode) ? p.mode : "page"; pos = { chapter: chapterAt(p.chapter) ? p.chapter : first.chapter, word: p.word };
+  mode = p.mode; pos = { chapter: chapterAt(p.chapter) ? p.chapter : first.chapter, word: p.word };
   const active = S.active_checkpoint, section = active && book.sections.find((s) => s.checkpoint === active.id);
   const go = (want.get("go") || "").match(/^(\d+):(\d+)$/);
   if (PANE) {
-    mode = settings.nb_view === "page" ? "page" : "scroll";
+    mode = settings.nb_view;
     if (go && chapterAt(+go[1])) pos = { chapter: +go[1], word: +go[2] };
     await render(); aim(pos.word);
     return tell({ ep: "ready" });

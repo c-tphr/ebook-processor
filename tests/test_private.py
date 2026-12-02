@@ -85,6 +85,24 @@ def test_every_folder_the_tool_makes_in_the_library_is_the_owners_only(make_web_
             if p.is_dir() and stat.S_IMODE(p.stat().st_mode) != 0o700} == {}
 
 
+def test_the_folders_above_a_runs_own_folder_keep_the_usual_mode(tmp_path, monkeypatch):
+    """``process FILE -o FOLDER`` with folders above FOLDER that are not there: for an EPUB they were made private,
+    as the tool's own; they are the person's, and a source that is no EPUB left them with the usual mode."""
+    from ebook_processor import cli, runner
+    from tests.scripted import Script
+    from tests.sources.makers import MARKDOWN, body
+
+    monkeypatch.setattr(runner, "BACKEND_FACTORY", lambda settings: Script().backend())
+    essay = tmp_path / "essay.md"
+    essay.write_text(MARKDOWN + "\n\n" + body(600), encoding="utf-8")
+    for given, name in ((FIXTURE, "book"), (essay, "essay")):
+        out = tmp_path / name / "new" / "deep" / "out"
+        assert cli.main([str(given), "-o", str(out), "--density", "short", "--no-reading"]) == 0
+        mode = {str(p.relative_to(tmp_path)): oct(stat.S_IMODE(p.stat().st_mode)) for p in (out.parents[1], out.parent, out, out / "work")}
+        assert mode == {f"{name}/new": "0o755", f"{name}/new/deep": "0o755", f"{name}/new/deep/out": "0o700",
+                        f"{name}/new/deep/out/work": "0o700"}, mode
+
+
 def test_a_file_written_into_folders_not_there_makes_each_of_them_private(tmp_path):
     store.write_bytes(tmp_path / "a" / "b" / "c.txt", b"x")
     assert [oct(stat.S_IMODE((tmp_path / name).stat().st_mode)) for name in ("a", "a/b")] == ["0o700", "0o700"]

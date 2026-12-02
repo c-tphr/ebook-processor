@@ -99,6 +99,7 @@ def run_book(epub: Path, out_dir: Path, settings: Settings, backend: Backend | N
     tried before with the same options and the same steer is taken over as it is. A book too large for the
     e-reader edition is refused before any call (``pipeline.too_large``) unless ``without_ereader``."""
     epub, backend = _ready(epub, settings, backend, progress, cancel)
+    out_dir.mkdir(parents=True, exist_ok=True, mode=0o700)  # the folders above it are the person's: the usual mode
     work = work_dir(out_dir)
     try:
         trial = load_state(work_dir(trial_dir(out_dir)))
@@ -120,6 +121,7 @@ def try_chapter(epub: Path, out_dir: Path, settings: Settings, chapter: int, bac
     else: no books are built. Returns what ``review_data`` gives for it. A trial of another chapter, made in another
     way or that cannot be read is replaced."""
     epub, backend = _ready(epub, settings, backend, progress, cancel)
+    out_dir.mkdir(parents=True, exist_ok=True, mode=0o700)  # the folders above it are the person's: the usual mode
     folder = trial_dir(out_dir)
     work = work_dir(folder)
     try:

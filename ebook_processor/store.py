@@ -83,7 +83,9 @@ def private_tree(folder: Path) -> None:
 
 def make_folder(path: Path) -> None:
     """Make a folder and every missing folder above it, each ``0700``: ``mkdir`` with ``parents`` gives the mode to
-    the last folder only."""
+    the last folder only. It is meant for the folders of the tool: inside the library, inside a run's folder, the
+    tool's own folder. A run's folder and the library are made first by their callers, so that the folders above
+    them, which are the person's, keep the usual mode."""
     if not path.is_dir():
         make_folder(path.parent)
         path.mkdir(mode=0o700, exist_ok=True)

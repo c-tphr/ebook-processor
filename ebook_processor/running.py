@@ -15,7 +15,6 @@ in a library by itself, and the one rule for when such a file may be removed.
 
 from __future__ import annotations
 
-import glob
 import http.client
 import json
 import os
@@ -265,17 +264,17 @@ class Presence:
         self._stop = threading.Event()
         self._thread: threading.Thread | None = None
 
-    def marks(self) -> dict[str, dict[str, Any]]:
+    def marks(self) -> dict[Path, dict[str, Any]]:
         """The marks of other computers in the library's folder, by file: a sync program may leave copies named
         "open-on (conflicted copy).json" and the like."""
         found = {}
-        for name in glob.glob(glob.escape(str(self.data)) + os.sep + "open-on*.json"):
+        for path in self.data.glob("open-on*.json"):
             try:
-                mark = json.loads(Path(name).read_text(encoding="utf-8"))
+                mark = json.loads(path.read_text(encoding="utf-8"))
             except (OSError, ValueError):
                 continue  # being written, or not a mark
             if isinstance(mark, dict) and mark.get("id") and mark.get("id") != self.me["id"]:
-                found[name] = mark
+                found[path] = mark
         return found
 
     def claim(self) -> None:
@@ -294,7 +293,7 @@ class Presence:
                 if any(path in now and now[path].get("beat") != mark.get("beat") for path, mark in others.items()):
                     raise OpenElsewhere(f"This library is open on the computer '{name}'. Close the app there first.")
             for path in others:
-                Path(path).unlink(missing_ok=True)
+                path.unlink(missing_ok=True)
             self.say(f"The library was left open on the computer '{name}', with no sign of work there since: "
                      "it is taken over.")
 

@@ -15,6 +15,7 @@ import sys
 import time
 from pathlib import Path
 from typing import Any
+from urllib.parse import quote
 
 from . import client, preferences, running, sources
 from . import steer as steering
@@ -572,18 +573,12 @@ def cmd_add(args: argparse.Namespace) -> int:
             print(f"{job['title']} is in the library as {job['id']}, with its questions as they are in {path}. "
                   "The folder is no longer needed by the library.")
         elif path.is_file():
-            job = library.call("POST", f"/books/import?name={_quoted(path.name)}", body=path.read_bytes())
+            job = library.call("POST", f"/books/import?name={quote(path.name, safe='')}", body=path.read_bytes())
             print(f"{job['title']} is in the library as {job['id']}. It was added as a prepared book: it can be read and "
                   "practised, and its questions cannot be changed.")
         else:
             raise PipelineError(f"{path} does not exist")
     return EXIT_OK
-
-
-def _quoted(name: str) -> str:
-    from urllib.parse import quote
-
-    return quote(name, safe="")
 
 
 def _value(name: str, key: str, value: str) -> Any:

@@ -17,14 +17,13 @@
    Loaded first by both pages. Each script takes what it needs under its own short names (h or el; api or call). */
 "use strict";
 window.App = (() => {
-  // set as a property of the element, not as an attribute: an attribute would only give the first value
-  const AS_PROPERTY = new Set(["checked", "disabled", "value", "hidden"]);
   function h(tag, attrs, ...kids) {
     const el = document.createElement(tag);
     for (const [k, v] of Object.entries(attrs || {})) {
       if (v == null || v === false) continue;
       if (k === "class") el.className = v; else if (k.startsWith("on")) el.addEventListener(k.slice(2), v);
-      else if (AS_PROPERTY.has(k)) el[k] = v; else el.setAttribute(k, v === true ? "" : v);
+      else if (k === "value") el.value = v;   // a property: a textarea has no value attribute
+      else el.setAttribute(k, v === true ? "" : v);
     }
     for (const kid of kids.flat(Infinity)) if (kid != null && kid !== false) el.append(kid.nodeType ? kid : document.createTextNode(String(kid)));
     return el;

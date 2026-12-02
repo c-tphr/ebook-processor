@@ -181,7 +181,7 @@ body.dragging { cursor: col-resize; user-select: none; } body.dragging .side ifr
 .back { display: inline-block; margin: 22px 0 0; }
 .title { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(260px, 1fr); gap: 24px var(--gut); align-items: end; padding: 26px 0 30px; border-bottom: 1px solid var(--ink); }
 .title h1 { font: 500 clamp(36px, 6.2vw, 76px)/0.95 var(--grot); letter-spacing: -0.05em; margin: 0 0 0 -0.04em; text-wrap: balance; overflow-wrap: anywhere; }
-.steps { display: grid; grid-template-columns: repeat(4, 1fr); gap: 3px; margin-bottom: 14px; }
+.steps { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 3px; margin-bottom: 14px; }
 .steps span { border-top: 10px solid var(--ghost); padding-top: 7px; color: var(--mute); }
 .steps span.past { border-color: var(--ink); color: var(--ink); } .steps span.on { border-color: var(--blue); color: var(--ink); }
 .cells { display: grid; grid-template-columns: repeat(32, 1fr); gap: 2px; height: 22px; margin: 4px 0 14px; }

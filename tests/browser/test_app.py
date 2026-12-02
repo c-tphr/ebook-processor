@@ -502,3 +502,19 @@ def test_the_progress_of_a_run_is_kept_over_a_look_that_changes_nothing(page: Pa
     finally:
         model.go.set()
         app.close()
+
+
+def test_the_steps_of_a_run_that_reads_wishes_are_one_row(page: Page, tmp_path):
+    """A run that reads the reader's wishes first has five steps; they stand in one row, as four do."""
+    model = Limited(UsageLimitError("Claude's usage limit is reached."))
+    model.back = True
+    app = start_web_app(tmp_path / "data", model=model, claude={"ok": True, "version": "0.0.0 (test)"})
+    try:
+        job = app.add_fixture(plan={"purpose": "To learn how a keeper works."}, density="short")
+        page.goto(f"{app.url}/#/run/{job}")
+        steps = page.locator(".steps span")
+        expect(steps).to_have_text(["Read wishes", "Draft", "Check", "Revise", "Build"], ignore_case=True)
+        assert len(set(steps.evaluate_all("(all) => all.map((s) => s.getBoundingClientRect().top)"))) == 1
+    finally:
+        model.go.set()
+        app.close()

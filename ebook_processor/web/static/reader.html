@@ -380,7 +380,7 @@ async function continueHere() {
   placed = `${at.chapter}:${at.word}`; drawFoot();
 }
 function drawFoot() {
-  const foot = $("foot"), f = S.x_furthest;
+  const foot = $("foot");
   if (PANE) {
     const other = settings.nb_side === "right" ? "left" : "right", here = placed === `${pos.chapter}:${pos.word}`;
     put(foot, h("span", { class: "row" },
@@ -396,10 +396,9 @@ function drawFoot() {
   for (const s of book.sections) {
     if (last !== null && s.chapter !== last) map.append(h("i", { class: "gap" }));
     last = s.chapter;
-    const read = f && (chapterOrder(s.chapter) < chapterOrder(f.chapter) || (s.chapter === f.chapter && s.end <= f.word));
     const now = s.chapter === pos.chapter && pos.word >= s.start && pos.word < s.end;
     map.append(h("div", { class: "col", style: `--w:${Math.max(1, s.end - s.start)}` },
-      h("button", { class: "sec" + (now ? " now" : read ? " read" : ""), title: s.label, "aria-label": "Go to " + s.label, onclick: () => jump(s.chapter, s.start) }),
+      h("button", { class: "sec" + (now ? " now" : passed(s) ? " read" : ""), title: s.label, "aria-label": "Go to " + s.label, onclick: () => jump(s.chapter, s.start) }),
       s.prompts.map((p) => h("i", { class: S.grades[p.id] ? (S.grades[p.id].first === "correct" ? "ok" : "no") : "" }))));
   }
   const left = Math.max(0, book.words - wordsBefore(pos.chapter, pos.word)), minutes = Math.round(left / pace());

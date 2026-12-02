@@ -147,6 +147,17 @@ def test_a_question_accepted_while_the_files_are_built_leaves_them_marked_as_old
     assert "exports_stale" not in jobs.get(jid)
 
 
+def test_a_book_is_looked_at_for_a_command_with_the_librarys_lock_held(lib, monkeypatch):
+    """Continue read a book's entry again for a command in a terminal, and wrote what it found into the entries,
+    without the library's lock."""
+    jobs, jid, _, _ = lib
+    held = []
+    monkeypatch.setattr(jobs, "_marked_by_another", lambda: held.append(jobs.lock.held()) or False)
+    with pytest.raises(web.ApiError, match="cannot be continued"):
+        jobs.continue_run(jid)
+    assert held == [True]
+
+
 def test_no_model_is_asked_while_the_librarys_lock_is_held(tmp_path):
     from ebook_processor.settings import from_options
     jobs = web.Jobs(tmp_path / "data", backend_factory=lambda s: Script().backend())

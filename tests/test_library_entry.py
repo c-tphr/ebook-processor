@@ -134,6 +134,27 @@ def test_a_book_a_command_started_after_the_app_read_it_is_left_to_the_command(w
         app.close()
 
 
+def test_continue_all_passes_over_the_book_a_command_has_taken(web_app):
+    """Continue all answered 409 at the command's book, and the held books after it were not continued."""
+    data = web_app.data
+    ids = sorted(web_app.process_fixture(density="short")["id"] for _ in range(3))
+    web_app.close()
+    for job_id in ids:   # the app was closed while the three ran: the next start holds them back
+        entry = json.loads((data / job_id / "job.json").read_text(encoding="utf-8"))
+        (data / job_id / "job.json").write_text(json.dumps({**entry, "status": "running"}), encoding="utf-8")
+    app = start_web_app(data)
+    try:
+        (data / "terminal.json").write_text(json.dumps({"pid": 1, "port": 1}), encoding="utf-8")   # a command's mark
+        entry = json.loads((data / ids[0] / "job.json").read_text(encoding="utf-8"))
+        (data / ids[0] / "job.json").write_text(json.dumps({**entry, "status": "queued"}), encoding="utf-8")   # it took the first
+        answer = app.call("POST", "/api/jobs/continue")
+        assert answer.status == 200 and answer.data["continued"] == ids[1:]
+        assert [app.wait(job_id)["status"] for job_id in ids[1:]] == ["done", "done"]
+        assert json.loads((data / ids[0] / "job.json").read_text(encoding="utf-8"))["status"] == "queued"   # as the command left it
+    finally:
+        app.close()
+
+
 def test_a_refused_import_names_the_file_it_was_given(jobs):
     """The error named the file the import would have kept ("why.txt.prepared.epub"), a name never given."""
     with pytest.raises(web.ApiError, match=r"^This file cannot be read as an EPUB: why\.txt: "):

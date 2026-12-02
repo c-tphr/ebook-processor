@@ -36,6 +36,10 @@ def note(text: str) -> None:
     print(text, file=sys.stderr, flush=True)
 
 
+def count_of(count: int, word: str) -> str:
+    return f"{count} {word}{'' if count == 1 else 's'}"
+
+
 def event_line(event: dict[str, Any]) -> str:
     """A run's progress event as one line, with a percentage where there is one."""
     done, total = event.get("done"), event.get("total")
@@ -332,9 +336,10 @@ class Follower:
 
 def counts_line(title: str, c: dict[str, Any], quick_checks: bool = False) -> str:
     """What a finished book holds, in one sentence without its full stop."""
-    return (f"{title}: {c.get('questions', 0)} questions at {c.get('checkpoints', 0)} checkpoints in {c.get('sections', 0)} sections"
-            + (f"; {c['left_out']} questions left out" if c.get("left_out") else "")
-            + (f"; {c['quick_checks']} quick checks" if quick_checks and c.get("quick_checks") else ""))
+    return (f"{title}: {count_of(c.get('questions', 0), 'question')} at {count_of(c.get('checkpoints', 0), 'checkpoint')} in "
+            f"{count_of(c.get('sections', 0), 'section')}"
+            + (f"; {count_of(c['left_out'], 'question')} left out" if c.get("left_out") else "")
+            + (f"; {count_of(c['quick_checks'], 'quick check')}" if quick_checks and c.get("quick_checks") else ""))
 
 
 def say_firmware_checks(report: dict[str, Any]) -> None:
@@ -363,7 +368,7 @@ def print_trial(data: dict[str, Any]) -> None:
         for c in s.get("quick_checks") or []:
             print(f"  While reading, after {c['after']}:  {c['question']}{'' if c['kept'] else '  [left out]'}\n     {c['answer']}")
     count = sum(q["kept"] for s in data["sections"] for q in s["questions"])
-    print(f"\n{count} question{'s' if count != 1 else ''} in {len(data['sections'])} section{'s' if len(data['sections']) != 1 else ''}.")
+    print(f"\n{count_of(count, 'question')} in {count_of(len(data['sections']), 'section')}.")
 
 
 def takes_saved(args: argparse.Namespace, saved: dict[str, Any], options: dict[str, Any], plan: dict[str, Any]) -> bool:
@@ -493,7 +498,7 @@ def cmd_library(args: argparse.Namespace) -> int:
                   "in the book's folder.")
     held = sum(bool(j.get("held")) for j in jobs)
     if held:
-        print(f"\n{held} book{'s were' if held != 1 else ' was'} held back. 'ebook-processor continue' goes on with "
+        print(f"\n{count_of(held, 'book')} {'was' if held == 1 else 'were'} held back. 'ebook-processor continue' goes on with "
               + ("them." if held != 1 else "it."))
     return EXIT_OK
 
@@ -516,7 +521,7 @@ def cmd_continue(args: argparse.Namespace) -> int:
             if not ids:
                 print("No book was held back. Name a book to continue it: 'ebook-processor library' lists them.")
                 return EXIT_OK
-            note(f"Going on with {len(ids)} book{'s' if len(ids) != 1 else ''}.")
+            note(f"Going on with {count_of(len(ids), 'book')}.")
         if args.detach:
             return EXIT_OK
         return Follower(library, ids, args, onward=True).run()

@@ -190,6 +190,12 @@ def test_a_command_starts_from_the_saved_settings_and_its_options_win(form, caps
     assert plain["forms"] == ["open"] and plain["max_questions"] != 2 and plain["max_words"] == 2000
 
 
+def test_a_count_of_one_is_written_in_the_singular():
+    assert cli_library.counts_line("T", {"questions": 1, "checkpoints": 1, "sections": 1, "left_out": 1, "quick_checks": 1},
+                                   quick_checks=True) == "T: 1 question at 1 checkpoint in 1 section; 1 question left out; 1 quick check"
+    assert cli_library.counts_line("T", {"questions": 8, "checkpoints": 7, "sections": 9}) == "T: 8 questions at 7 checkpoints in 9 sections"
+
+
 def test_the_saved_settings_are_named_only_where_one_of_them_is_used(tmp_path, capsys):
     """The app keeps marks of its own in the settings file; a command names the file only for what it takes from it."""
     data = tmp_path / "data"
@@ -469,7 +475,7 @@ def test_a_finished_folder_becomes_a_full_book_and_a_prepared_book_is_imported(f
     assert adopted["status"] == "done" and adopted["id"] in said and "with its questions" in said
     assert (form / adopted["id"] / "work" / "state.json").is_file()         # a copy: the folder is no longer needed
     assert run("rebuild", adopted["id"], "--remove", "c0001-p1", data=form) == 0       # its questions can be changed
-    assert "1 questions left out" in capsys.readouterr().out
+    assert "1 question left out" in capsys.readouterr().out
     assert run("add", PREPARED, data=form) == 0
     assert "prepared book" in capsys.readouterr().out and len(books(form)) == 2
     assert run("add", tmp_path / "nothing", data=form) == 1
@@ -533,7 +539,7 @@ def test_rebuild_takes_questions_out_of_a_library_book_and_puts_them_back(form, 
     before = book["counts"]["questions"]
     capsys.readouterr()
     assert run("rebuild", "Almanac", "--remove", "c0001-p1", data=form) == 0        # by a part of its title
-    assert "1 questions left out" in capsys.readouterr().out and books(form)[0]["counts"]["questions"] == before - 1
+    assert "1 question left out" in capsys.readouterr().out and books(form)[0]["counts"]["questions"] == before - 1
     assert run("rebuild", book["id"], "--restore", "c0001-p1", "--preview-questions", "on", data=form) == 0
     assert books(form)[0]["counts"]["questions"] == before
     assert run("rebuild", book["id"], "--remove", "nothing-p9", data=form) == 1
@@ -608,7 +614,7 @@ def test_rebuild_names_a_library_book_also_where_a_folder_of_that_name_holds_no_
     (tmp_path / "fixture").mkdir()                                          # a folder of that name, with no run in it
     capsys.readouterr()
     assert run("rebuild", "fixture", "--remove", "c0001-p1", data=form) == 0
-    assert "1 questions left out" in capsys.readouterr().out
+    assert "1 question left out" in capsys.readouterr().out
     assert run("rebuild", tmp_path / "nothing", data=form) == 1 and "holds no run" in capsys.readouterr().err
 
 

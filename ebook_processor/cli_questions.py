@@ -27,7 +27,7 @@ from typing import Any, Callable, Iterator
 from urllib.parse import quote
 
 from . import client, editing, runner
-from .cli_library import EXIT_INPUT, EXIT_OK, ask, data_of, failed_words, note
+from .cli_library import EXIT_INPUT, EXIT_OK, ask, count_of, data_of, failed_words, note
 from . import forms as qforms
 from .llm import BackendError, find_program
 from .pipeline import STATE_FILE, PipelineError
@@ -185,10 +185,6 @@ def print_json(value: Any) -> None:
     print(json.dumps(value, ensure_ascii=False, indent=1))
 
 
-def _n(count: int, word: str) -> str:
-    return f"{count} {word}{'' if count == 1 else 's'}"
-
-
 def _block(label: str, text: Any, pad: str) -> str:
     """A labelled text; the lines after its first stand under it."""
     lines = str(text or "").splitlines() or [""]
@@ -263,7 +259,7 @@ def listed_state(q: dict[str, Any], pad: str) -> list[str]:
     elif q["status"] not in ("passed", "edited"):
         first = "Kept. It was not checked."
     else:
-        first = "Kept." + (f" It passed after {_n(q['revisions'], 'revision')}." if q["status"] == "passed" and q.get("revisions") else "")
+        first = "Kept." + (f" It passed after {count_of(q['revisions'], 'revision')}." if q["status"] == "passed" and q.get("revisions") else "")
     out = [pad + " ".join([first, *_whose(q)])]
     out += _verdict_lines(q.get("verdict"), pad)
     if q.get("minor_note"):
@@ -297,7 +293,7 @@ def print_listed_quick_checks(c: dict[str, Any]) -> None:
 
 def _passage_lines(shown: dict[str, Any], pad: str) -> list[str]:
     cited = set(shown["supporting_paragraphs"])
-    out = [f"{pad}Passage ({len(cited)} of the section's {_n(len(shown['paragraphs']), 'paragraph')}; * marks the ones the answer rests on):"]
+    out = [f"{pad}Passage ({len(cited)} of the section's {count_of(len(shown['paragraphs']), 'paragraph')}; * marks the ones the answer rests on):"]
     out += [f"{pad}  {'*' if p['ref'] in cited else ' '} {p['ref']}  {p['text']}" for p in shown["paragraphs"]]
     return out
 
@@ -435,7 +431,7 @@ def read_layout(text: str, kind: str, inside: list[str] | None = None) -> dict[s
         given = lines("choices")
         marked = [k for k, (_, line) in enumerate(given) if line.startswith("*")]
         if len(given) != qforms.CHOICES:
-            raise _unreadable(at["choices"], f"there are {_n(len(given), 'choice')} under 'Choices:'. A multiple-choice question has "
+            raise _unreadable(at["choices"], f"there are {count_of(len(given), 'choice')} under 'Choices:'. A multiple-choice question has "
                                              f"{qforms.CHOICES}, one a line.")
         if len(marked) != 1:
             raise _unreadable(at["choices"], "mark the one right choice with * at the start of its line. "
@@ -622,7 +618,7 @@ def cmd_questions(args: argparse.Namespace) -> int:
         return EXIT_OK
     print(data["book"].get("title") or data["book"].get("file") or args.book)
     for s in shown:
-        print(f"\n{s['id']}  {s['label']}  ({s['first_paragraph']} to {s['last_paragraph']}, {_n(s['words'], 'word')})")
+        print(f"\n{s['id']}  {s['label']}  ({s['first_paragraph']} to {s['last_paragraph']}, {count_of(s['words'], 'word')})")
         if s.get("natural_boundary") is False:
             print(f"  The checker doubted this section's break: {s.get('boundary_note') or ''}".rstrip())
         for q in s["questions"]:
@@ -635,9 +631,9 @@ def cmd_questions(args: argparse.Namespace) -> int:
                 print_listed_quick_checks(c)
     if not shown:
         print("\nNothing to show here.")
-    line = f"\n{_n(totals['questions'], 'question')} kept and {totals['left_out']} left out in {_n(totals['sections'], 'section')}"
+    line = f"\n{count_of(totals['questions'], 'question')} kept and {totals['left_out']} left out in {count_of(totals['sections'], 'section')}"
     if inside or data["quick_checks"] != "none":
-        line += (f"; {_n(totals['quick_checks'], 'quick check')}" + (f" ({totals['quick_checks_left_out']} left out)" if totals["quick_checks_left_out"] else "")
+        line += (f"; {count_of(totals['quick_checks'], 'quick check')}" + (f" ({totals['quick_checks_left_out']} left out)" if totals["quick_checks_left_out"] else "")
                  + f", {totals['promoted']} kept for Practice")
     print(line + ".")
     return EXIT_OK

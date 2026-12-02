@@ -323,16 +323,13 @@ class Printer:
 
 
 def print_summary(report: dict[str, Any], out_dir: Path) -> None:
-    c = report["counts"]
-    print(f"\n{report['book']['title']}: {c['questions']} questions at {c['checkpoints']} checkpoints in "
-          f"{c['sections']} sections" + (f"; {c['left_out']} questions left out" if c["left_out"] else "") + ".")
+    print("\n" + cli_library.counts_line(report["book"]["title"], report["counts"]) + ".")
     for key, what in (("prepared", "firmware format"), ("visible", "visible checkpoints"),
                       ("questions", "questions as data"), ("anki", "Anki deck"), ("tsv", "cards as text"),
                       ("report", "report")):
         name = report["files"].get(key)
         print(f"  {what + ':':21}{out_dir / name if name else '(not written; see the report)'}")
-    if report["files"].get("prepared") and not report["firmware_format_ok"]:
-        print("  The firmware-format book did not pass all its structure checks; the report says which.")
+    cli_library.say_firmware_checks(report)
 
 
 def estimate_line(book: Any, settings: Settings, steered: bool) -> str:

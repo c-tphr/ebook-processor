@@ -244,14 +244,10 @@ class Follower:
         if job["status"] != "done":
             note(f"\n{job['title']}: {job['status']}. {job.get('message') or ''}".rstrip())
             return
-        c = (job.get("report") or {}).get("counts") or job.get("counts") or {}
-        print(f"\n{job['title']}: {c.get('questions', 0)} questions at {c.get('checkpoints', 0)} checkpoints in "
-              f"{c.get('sections', 0)} sections" + (f"; {c['left_out']} questions left out" if c.get("left_out") else "")
-              + (f"; {c['quick_checks']} quick checks" if c.get("quick_checks") else "") + ".")
-        print(f"  In the library as {job['id']}. Its files are in {self.library.data / job['id']}")
         report = job.get("report") or {}
-        if (report.get("files") or {}).get("prepared") and report.get("firmware_format_ok") is False:
-            print("  The firmware-format book did not pass all its structure checks; the report says which.")
+        print("\n" + counts_line(job["title"], report.get("counts") or job.get("counts") or {}, quick_checks=True) + ".")
+        print(f"  In the library as {job['id']}. Its files are in {self.library.data / job['id']}")
+        say_firmware_checks(report)
 
     # ---- the reading of the reader's wishes
 
@@ -329,6 +325,18 @@ class Follower:
                 go({"next": "trial", "doc": int(number)})
                 return True
             print("The chapters: " + ", ".join(f"{i} {c['title']}" for i, c in chapters.items()))
+
+
+def counts_line(title: str, c: dict[str, Any], quick_checks: bool = False) -> str:
+    """What a finished book holds, in one sentence without its full stop."""
+    return (f"{title}: {c.get('questions', 0)} questions at {c.get('checkpoints', 0)} checkpoints in {c.get('sections', 0)} sections"
+            + (f"; {c['left_out']} questions left out" if c.get("left_out") else "")
+            + (f"; {c['quick_checks']} quick checks" if quick_checks and c.get("quick_checks") else ""))
+
+
+def say_firmware_checks(report: dict[str, Any]) -> None:
+    if (report.get("files") or {}).get("prepared") and report.get("firmware_format_ok") is False:
+        print("  The firmware-format book did not pass all its structure checks; the report says which.")
 
 
 def print_trial(data: dict[str, Any]) -> None:
@@ -643,9 +651,7 @@ def rebuild_in_library(args: argparse.Namespace) -> int:
         done = library.call("POST", f"/jobs/{job['id']}/rebuild", {
             "removed": removed, "cards": args.cards,
             "preview": None if args.preview_questions is None else args.preview_questions == "on"})
-    c = (done.get("report") or {}).get("counts") or done.get("counts") or {}
-    print(f"{done['title']}: {c.get('questions', 0)} questions at {c.get('checkpoints', 0)} checkpoints in {c.get('sections', 0)} "
-          f"sections" + (f"; {c['left_out']} questions left out" if c.get("left_out") else "") + ". Its files were built again.")
+    print(counts_line(done["title"], (done.get("report") or {}).get("counts") or done.get("counts") or {}) + ". Its files were built again.")
     return EXIT_OK
 
 

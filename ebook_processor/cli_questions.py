@@ -335,7 +335,7 @@ def print_quick_check(shown: dict[str, Any]) -> None:
         print(f"  Kept for Practice as {shown['promoted']}.")
     else:
         print("  Not kept for Practice. 'ebook-processor question keep BOOK " + shown["id"] + "' keeps it.")
-    practice = shown.get("practice_forms") or [kind]
+    practice = shown["practice_forms"]
     if kind not in practice:
         print("  This book's practice questions are of these kinds: " + ", ".join(qforms.NAMES[f] for f in practice) + ".")
     print("\n".join(_passage_lines(shown, "  ")))
@@ -874,7 +874,7 @@ def cmd_rewrite(args: argparse.Namespace) -> int:
 def _practice_kind(args: argparse.Namespace, shown: dict[str, Any]) -> bool:
     """Whether the model is asked to rewrite a quick check in one of the book's practice kinds."""
     own = qforms.form_of(shown)
-    if own not in (shown.get("practice_forms") or [own]):
+    if own not in shown["practice_forms"]:
         return args.in_practice_kind
     if args.in_practice_kind:
         note(f"{shown['id']} is {KIND_WORDS[own]}, which is one of the book's practice kinds already. It keeps its kind.")

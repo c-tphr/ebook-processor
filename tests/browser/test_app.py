@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import time
 
 from playwright.sync_api import Page, expect
 
@@ -479,16 +480,26 @@ def test_a_run_s_buttons_pressed_twice_send_once_and_say_no_error(page: Page, tm
 
 
 def test_save_of_what_you_want_pressed_twice_sends_once(page: Page, book: App):
-    """Save under What you want, pressed twice with the keyboard, sends one request and keeps the keyboard."""
+    """Save under What you want, pressed again with the keyboard while its request is on its way, sends one request
+    and keeps the keyboard. The first request is held until the second press is made: answered before it, the second
+    press would be a save of its own."""
     sent: list[str] = []
+    held: list = []
     page.on("request", lambda r: sent.append(r.method) if r.url.endswith("/steer") else None)
+    page.route("**/steer", lambda route: held.append(route) if route.request.method == "PUT" else route.continue_())
     page.goto(f"{book.url}/#/run/{book.id}")
     page.locator(".files .file").first.wait_for()
     page.locator("#save-purpose").focus()
+    with page.expect_request(lambda r: r.method == "PUT" and r.url.endswith("/steer")):
+        page.keyboard.press("Enter")
     page.keyboard.press("Enter")
-    page.keyboard.press("Enter")
+    until = time.monotonic() + 10
+    while not held:
+        assert time.monotonic() < until
+        page.wait_for_timeout(10)
+    for route in held:
+        route.continue_()
     expect(page.locator("#app")).to_contain_text("Saved")
-    page.wait_for_timeout(300)
     assert sent == ["PUT"]
     assert page.evaluate("() => document.activeElement.id") == "save-purpose"   # the keyboard stays on Save
 

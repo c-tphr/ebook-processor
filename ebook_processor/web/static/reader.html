@@ -933,11 +933,9 @@ function rsvpView() {
 }
 
 /* ---------- checkpoints ---------- */
-function persistCp() {
-  if (!cp) return;
-  S.active_checkpoint = { id: cp.section.checkpoint, prompt_index: cp.index, resume: cp.resume, ...(cp.all ? { x_all: true } : {}) };
-  save(true);
-}
+// The checkpoint that is open, as it is saved: a start in the middle of it opens it again at the same question.
+const kept = (c) => ({ id: c.section.checkpoint, prompt_index: c.index, resume: c.resume, ...(c.all ? { x_all: true } : {}) });
+function persistCp() { S.active_checkpoint = kept(cp); save(true); }
 // Opened by reading, a checkpoint asks the questions that have no grade yet. With `all` it asks every question:
 // that is "go through it again", which never changes a first grade. `index` names the question to begin at.
 function openCheckpoint(section, { index, resume = null, all = false } = {}) {
@@ -1076,7 +1074,7 @@ async function closeCp() {
 async function startReread(section, m) {
   const was = cp; cp = null; cpClosed = Date.now(); stage.querySelector(".cp")?.remove();
   reread = { section, held: was };
-  S.active_checkpoint = { id: section.checkpoint, prompt_index: was.index, resume: was.resume, ...(was.all ? { x_all: true } : {}), reread: { mode: m, chapter: section.chapter, word: section.start } };
+  S.active_checkpoint = { ...kept(was), reread: { mode: m, chapter: section.chapter, word: section.start } };
   mode = m; pos = { chapter: section.chapter, word: section.start };
   await render(); save(true);
 }

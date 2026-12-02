@@ -27,7 +27,7 @@ const isSource = (kind) => kind === "book" || kind === "article";
 // follows its address (a new tab).
 const plain = (e) => { if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button > 0) return false; e.preventDefault(); return true; };
 const HIDDEN = ["id", "kind", "created", "tags", "sources"];   // properties that have a place of their own on the page
-const KEPT = "ep-unsaved-note:";   // + a note's id: its text that a save could not write
+const KEPT = "ep-unsaved-note:";   // + a note's id, or "new": { body, title } that a save could not write
 const hiddenFor = (kind) => [...HIDDEN, ...(kind === "project" ? ["status"] : kind === "project-note" ? ["project"] : [])];   // so have a project's state and a project note's project
 
 // A project is a note whose text has a section "Gathered" (links to what was collected for it) and a section
@@ -293,8 +293,8 @@ function mount(root, options) {
   let found = null, finding = "", told = null;                // connections a model found; "ask" while what is sent is shown, "busy" during the call
   let quest = null, writing = false;                          // the note's questions; a call under way
   let wording = null;                                         // the open form: { which: the question's id, or "new" for one's own, form }
-  let keeping = false, offered = null;                        // each change also goes to the browser's storage; kept text not yet put back or discarded
-  let owned = false;                                          // the stored text is this view's: it wrote it, or offered it
+  let keeping = false, offered = null;                        // each change also goes to the browser's storage; kept { body, title } not yet put back or discarded
+  let keptAt = null;                                          // the key of the kept text this view wrote or offered
   let picking = null;                                         // the project picker of "Add to a project", while it is shown
   const buttons = el("span", { class: "row" });
   const shell = el("div", { class: "nt" + (opts.compact ? " compact" : "") },
@@ -316,7 +316,7 @@ function mount(root, options) {
   function drawHead() {
     const book = readOnly(), kind = kindNow();
     shell.classList.toggle("book", book);
-    title.readOnly = book;
+    title.readOnly = book || offered !== null;
     title.placeholder = inbox() ? "Give it a title" : "Title";
     buttons.replaceChildren(...[
       book ? null : el("button", { type: "button", class: "quiet", "aria-expanded": String(!propsBox.hidden), onclick: () => { propsBox.hidden = !propsBox.hidden; drawHead(); } }, "Properties"),
@@ -343,12 +343,13 @@ function mount(root, options) {
     if (offered !== null) {
       // the text cannot be typed in until the offer is answered: Put it back would replace what was typed under it
       const answer = (back) => {
-        if (back) { editor.setText(offered); dirty.body = true; }
-        offered = null; editor.lock(false); drawNotice();
-        if (back) save(); else dropText();
+        const named = back && offered.title;
+        if (back) { editor.setText(offered.body); dirty.body = true; if (named) title.value = named; }
+        offered = null; editor.lock(false); drawHead(); drawNotice();
+        if (back) save(named && note ? { title: named } : undefined); else dropText();
         editor.focus();
       };
-      return notice.replaceChildren(el("div", { class: "nt-note" }, el("span", {}, "Text you typed here was not saved."),
+      return notice.replaceChildren(el("div", { class: "nt-note" }, el("span", {}, note ? "What you typed here was not saved." : "What you typed in a new note was not saved."),
         el("button", { type: "button", class: "primary", onclick: () => answer(true) }, "Put it back"),
         el("button", { type: "button", onclick: () => answer(false) }, "Discard")));
     }
@@ -644,10 +645,11 @@ function mount(root, options) {
       kinds: KINDS,
     });
     if (note && note.kind === "project") drawAside();
-    if (note && !readOnly()) {
-      try { offered = localStorage.getItem(KEPT + note.id); } catch (e) { /* no storage */ }
-      owned = offered !== null;
-      if (offered === note.body) { offered = null; dropText(); } else { if (offered !== null) editor.lock(true); drawNotice(); }
+    if (!readOnly()) {
+      try { offered = JSON.parse(localStorage.getItem(keyOf())); } catch (e) { /* no storage, or not a kept text */ }
+      keptAt = offered ? keyOf() : null;
+      if (!offered || (note && offered.body === note.body && (!offered.title || offered.title === note.title))) { offered = null; dropText(); }
+      else { editor.lock(true); drawHead(); drawNotice(); }
     }
     say(note ? "Saved" : "");
     findRelated(); loadQuestions();
@@ -711,15 +713,21 @@ function mount(root, options) {
   const unsaved = () => dirty.body || dirty.props;
   // Text that cannot reach the file (a save failed, or the page asks which version stays) is kept in this browser
   // until a save works or the person discards it: leaving the note or closing the tab then loses nothing.
+  const keyOf = () => KEPT + (note ? note.id : "new");
   function keepText() {
-    if (!note || !editor || !dirty.body || offered !== null) return;   // a text still offered is not written over
-    keeping = owned = true;
-    try { localStorage.setItem(KEPT + note.id, editor.getText()); } catch (e) { /* no storage: the text lives in the page only */ }
+    const named = title.value.trim(), renamed = named && (!note || named !== note.title) ? named : undefined;
+    if (!editor || readOnly() || (!dirty.body && !renamed) || offered !== null) return;   // a text still offered is not written over
+    keeping = true;
+    try {
+      if (keptAt && keptAt !== keyOf()) localStorage.removeItem(keptAt);   // a new note's text, now that the note has an id
+      keptAt = keyOf();
+      localStorage.setItem(keptAt, JSON.stringify({ body: editor.getText(), title: renamed }));
+    } catch (e) { /* no storage: the text lives in the page only */ }
   }
   function dropText() {
     keeping = false;
     // another view of the note (a tab, the reader's pane) may have kept text of its own under the same key
-    if (note && offered === null && owned) try { localStorage.removeItem(KEPT + note.id); owned = false; } catch (e) { /* no storage */ }
+    if (offered === null && keptAt) try { localStorage.removeItem(keptAt); keptAt = null; } catch (e) { /* no storage */ }
   }
   async function leave() { if (unsaved() && !asked) await save(); }
 

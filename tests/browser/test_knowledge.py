@@ -1016,7 +1016,7 @@ def kept(page: Page, note_id: str, words: str) -> None:
 def put_back(page: Page, app: App, note_id: str) -> None:
     """Open the note again and put back the text it offers. Once that is saved, the note offers nothing more."""
     page.goto(f"{app.url}/#/notes/{note_id}")
-    offer = page.locator(".nt-note", has_text="Text you typed here was not saved.")
+    offer = page.locator(".nt-note", has_text="What you typed here was not saved.")
     offer.get_by_role("button", name="Put it back").click()
     saved(page)
     page.reload()
@@ -1225,7 +1225,7 @@ def test_the_text_of_a_note_waits_until_the_offer_of_its_kept_text_is_answered(p
     page.evaluate("() => { location.hash = '#/notes'; }")
     kept(page, note["id"], "Lost words one.")
     page.goto(f"{book.url}/#/notes/{note['id']}")                    # the app still does not take the saves
-    offer = page.locator(".nt-note", has_text="Text you typed here was not saved.")
+    offer = page.locator(".nt-note", has_text="What you typed here was not saved.")
     expect(offer).to_be_visible()
     page.locator(".cm-content").click()
     page.keyboard.type(" Other words two.")
@@ -1238,3 +1238,41 @@ def test_the_text_of_a_note_waits_until_the_offer_of_its_kept_text_is_answered(p
     page.keyboard.type(" Then more.")
     saved(page)
     assert (vault / "Answer first.md").read_text(encoding="utf-8").endswith("As first written. Lost words one. Then more.")
+
+
+def test_a_new_note_that_could_not_be_saved_is_offered_when_a_new_note_is_next_begun(page: Page, book: App, vault: Path):
+    page.route("**/api/vault/notes", lambda route: route.abort() if route.request.method == "POST" else route.continue_())
+    page.goto(book.url + "/#/notes/new")
+    page.wait_for_selector(".cm-focused")
+    page.get_by_label("Title").fill("Begun while away")
+    page.locator(".cm-content").click()
+    page.keyboard.type("A thought the app never got.")
+    expect(page.locator(".nt-status")).to_have_text("Not saved")
+    page.evaluate("() => { location.hash = '#/notes'; }")
+    kept(page, "new", "A thought the app never got.")
+    page.unroute("**/api/vault/notes")
+    page.goto(book.url + "/#/notes/new")
+    offer = page.locator(".nt-note", has_text="What you typed in a new note was not saved.")
+    offer.get_by_role("button", name="Put it back").click()
+    saved(page)
+    assert "A thought the app never got." in (vault / "Begun while away.md").read_text(encoding="utf-8")
+    page.goto(book.url + "/#/notes")
+    page.goto(book.url + "/#/notes/new")
+    page.wait_for_selector(".cm-focused")
+    expect(offer).to_have_count(0)
+
+
+def test_a_title_given_while_saves_fail_is_offered_back_with_the_text(page: Page, book: App, vault: Path):
+    note = make(book, title="Old title", body="Body.")
+    page.goto(f"{book.url}/#/notes/{note['id']}")
+    page.wait_for_selector(".cm-content")
+    saved(page)
+    page.route("**/api/vault/notes/*", lambda route: route.abort() if route.request.method == "PUT" else route.continue_())
+    page.get_by_label("Title").fill("New title")
+    page.get_by_label("Title").press("Enter")
+    expect(page.locator(".nt-status")).to_have_text("Not saved")
+    page.evaluate("() => { location.hash = '#/notes'; }")
+    kept(page, note["id"], "New title")
+    page.unroute("**/api/vault/notes/*")
+    put_back(page, book, note["id"])
+    assert (vault / "New title.md").read_text(encoding="utf-8").endswith("Body.")

@@ -1,5 +1,5 @@
-"""Asking a model for one question, and for the check of one: what the questions of a book, of a highlight and of
-a note do in the same way.
+"""Asking a model for one question, and for the check of one: what the questions of a book and of a highlight do in
+the same way.
 
 ``ask_with_retry`` sends a task and hands the reply to the caller. A reply that breaks a plain rule goes back to the
 model once, with what was wrong with it. ``check_one`` is the call that checks one question against its section, by

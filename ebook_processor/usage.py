@@ -9,8 +9,8 @@ highlight, the notes folder's help. A run counts its own calls in its state; the
 
 The totals are the calls that gave an answer. ``failed`` holds the tries that failed and were made again, or
 given up, apart, as a run's state holds them (``count_failed``, with ``unpriced`` for tries whose cost
-the tool did not say). What was paid on a day is the sum of both. A file of version 1 counted the failed tries
-in the totals; it is kept aside (``store.keep_aside``) and the counts start again.
+the tool did not say). What was paid on a day is the sum of both. A file of another version is kept aside
+(``store.keep_aside``) and the counts start again.
 """
 
 from __future__ import annotations

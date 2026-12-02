@@ -10,7 +10,7 @@ from typing import Any
 from .forms import FORMS
 from .errors import UserError
 
-INSTRUCTIONS_VERSION = "2.5"  # 2.5: the quick checks have their name in the instructions
+INSTRUCTIONS_VERSION = "2.5"
 INSTRUCTIONS = Path(__file__).resolve().parent / "instructions"
 _read: dict[str, str] = {}
 
@@ -23,7 +23,7 @@ def instruction(name: str) -> str:
         _read.update({path.name: path.read_text(encoding="utf-8") for path in INSTRUCTIONS.glob("*.md")})
     return _read[name]
 
-# Target section length in words, by name. At 240 words per minute "medium" is 3 to 8 minutes of reading.
+# Target section length in words, by name. At 240 words per minute "medium" is 2.5 to 8 minutes of reading.
 DENSITIES = {
     "short": (300, 1000),
     "medium": (600, 2000),
@@ -37,7 +37,7 @@ QUICK_CHECKS = ("none", "attention", "linked")  # see ``pathway``
 
 
 class SettingsError(UserError, ValueError):
-    """An option has a value that cannot be used."""
+    pass
 
 
 def clean_forms(value: Any) -> tuple[str, ...]:
@@ -60,7 +60,7 @@ class Settings:
     min_words: int = 600  # target section length, lower end
     max_words: int = 2000  # ... and upper end
     max_questions: int = 3  # most questions one checkpoint may have; the model chooses how many, up to this
-    content: str = "text"  # what Claude sees of tables, code, formulas and figures: prose, text or figures
+    content: str = "text"  # what the model sees of tables, code, formulas and figures: prose, text or figures
     kind: str = "auto"  # the kind of book: auto, expository, narrative or technical
     rounds: int = 3  # how often a question may be checked (0: no check at all)
     model: str | None = None  # model for drafting and revising (None: Claude Code's default; see llm.split_model)

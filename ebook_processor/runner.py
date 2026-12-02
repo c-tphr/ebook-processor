@@ -133,8 +133,8 @@ def try_chapter(epub: Path, out_dir: Path, settings: Settings, chapter: int, bac
     return review_data(folder)
 
 
-# The parsed originals of the runs opened last. An edit, a look at a question and a section's paragraphs open the run:
-# parsing it again each time was most of an edit's time. A run's source.epub is written once in its life, so an entry
+# The parsed originals of the runs opened last. An edit, a look at a question and a section's paragraphs open the run,
+# and parsing the book is most of an edit's time. A run's source.epub is written once in its life, so an entry
 # is known by the file's path, time and size, and is dropped only by the limit or by forget_run. The rule that makes
 # this safe: nobody changes a parsed book (tests/test_kept_runs.py holds it).
 RUNS_KEPT = 2  # about 13 MB for a book of 50,000 words, 100 MB for 500,000
@@ -256,10 +256,10 @@ def change_run(out_dir: Path, change: Any, build: bool = True) -> Any:
         raise PipelineError(f"the run in {out_dir} is not finished")
     before = json.dumps(state, sort_keys=True)
     result = change(book, state)
-    if state["settings"]["quick_checks"] != "none":  # no call here: the report and the page say it
+    if state["settings"]["quick_checks"] != "none":  # the questions now without help, for the report and the page
         state["without_cue"] = pathway.without_help(state, kept)
     # before anything is written: a change the e-reader's format cannot hold is refused, not half kept
-    prepared = _fits(book, state) if build and not state.get("without_ereader") else None  # no edition to keep whole
+    prepared = _fits(book, state) if build and not state.get("without_ereader") else None
     if json.dumps(state, sort_keys=True) != before:  # a look at the run writes nothing: it could undo a change made meanwhile
         write_json(work_dir(out_dir) / STATE_FILE, state)
     if build:
@@ -284,7 +284,7 @@ def review_data(out_dir: Path) -> dict[str, Any]:
             **{k: q[k] for k in ("reasoning", "accounts_for", "cue", "earlier_paragraphs", "promoted_from") if q.get(k)}})
     known = {q["id"]: q for q in state["questions"]}
     inside: dict[str, list[dict[str, Any]]] = {}
-    for c in state["quick_checks"]:  # the graduated pathway: the questions asked inside a section
+    for c in state["quick_checks"]:
         promoted = c["promoted"] if c["promoted"] in known and kept(known[c["promoted"]]) else None
         inside.setdefault(c["section"], []).append({
             "id": c["id"], **qforms.as_question(c), "status": c["status"], "kept": kept(c), "after": c["after"],

@@ -1,13 +1,14 @@
 """The run: draft the book in parts, check every question in a fresh session, revise, and keep what passes.
 
-Everything a run decides is kept in one file, ``state.json`` in the work folder, and written after every call to
-Claude. A run that stops (the usage limit, a closed laptop, Ctrl-C) therefore continues where it was when the same
-command is given again, and the outputs can be rebuilt from the state at any time without calling Claude.
+Everything a run decides is kept in one file, ``state.json`` in the work folder, written after every step (a part,
+a batch) and when a call ends the run. A run that stops (the usage limit, a closed laptop, Ctrl-C) therefore
+continues where it was when the same command is given again: only the calls of the step under way are made again.
+The outputs can be rebuilt from the state at any time without a model.
 
 Steps:
 
 1. **Draft.** The book is cut into parts of about ``part_words`` words: several short documents together, or a
-   stretch of a long one. For each part Claude returns sections, excluded ranges and questions. The reply is
+   stretch of a long one. For each part the model returns sections, excluded ranges and questions. The reply is
    checked mechanically (every paragraph in exactly one range, limits, citations inside the section) and sent back
    with the list of problems when it fails. Parts of different documents run side by side.
 2. **Check.** A separate call, which sees only the section text and the questions, judges each question on five or six
@@ -15,6 +16,7 @@ Steps:
 3. **Revise.** Failed questions go back to the drafter with the checker's finding, then to the checker again, up
    to ``rounds`` checks per question. A question that still fails is left out of the outputs and listed in the
    report.
+4. **Cues.** In a book with quick checks, a kept higher-order question that has no help gets a recall prompt.
 """
 
 from __future__ import annotations
@@ -62,7 +64,7 @@ Progress = Callable[[dict[str, Any]], None]
 
 
 class PipelineError(UserError):
-    """The run cannot go on; the message says why."""
+    pass
 
 
 def too_large(limits: list[dict[str, Any]]) -> PipelineError:
@@ -85,12 +87,7 @@ def clean_text(value: Any) -> str:
 
 
 def one_line(value: Any) -> str:
-    """``clean_text`` on one line: a label, a reason, a choice."""
     return clean_text(value).replace("\n", " ")
-
-
-# --------------------------------------------------------------------------
-# The book, indexed
 
 
 class BookIndex:
@@ -158,10 +155,6 @@ def plan_units(book: Book, settings: Settings, only: set[int] | None = None, ski
     return units
 
 
-# --------------------------------------------------------------------------
-# Mechanical checks of what Claude returns
-
-
 def question_problems(q: dict[str, Any], inside: set[str], allowed: tuple[str, ...] | None = None) -> list[str]:
     """What is wrong with one question, in words the drafter can act on (empty when nothing is). ``allowed`` are
     the forms a question may take."""
@@ -221,10 +214,10 @@ def check_part(data: Any, groups: list[tuple[SpineDoc, list[Block]]], may_stop_e
 
     The ranges are complete only when there is no structural problem.
 
-    In a book prepared for the graduated pathway (``pathway``) a section also has ``checks``, its quick_checks
-    questions. A problem with the n-th of them (counted from 0) has ``-1 - n`` where a question's number stands,
-    and a problem that is no reason to leave a question out has ``None`` there. ``context`` are the paragraphs the
-    drafter was shown from before the part.
+    In a book prepared for the graduated pathway (``pathway``) a section also has ``checks``, its quick checks. A
+    problem with the n-th of them (counted from 0) has ``-1 - n`` where a question's number stands, and a problem
+    that is no reason to leave a question out has ``None`` there. ``context`` are the paragraphs the drafter was
+    shown from before the part.
     """
     raw = data.get("ranges") if isinstance(data, dict) else None
     if not isinstance(raw, list) or not raw:
@@ -375,7 +368,7 @@ def _links(ranges: list[dict[str, Any]], local_keys: dict[str, tuple[int, str]],
 
 
 def fallback_ranges(groups: list[tuple[SpineDoc, list[Block]]], settings: Settings) -> list[dict[str, Any]]:
-    """Sections without questions, cut by length alone: what is used when Claude returns no usable division."""
+    """Sections without questions, cut by length alone: what is used when the model gives no usable division."""
     out = []
     for sd, blocks in groups:
         start = 0
@@ -395,10 +388,6 @@ def fallback_ranges(groups: list[tuple[SpineDoc, list[Block]]], settings: Settin
                             "kind": "section", "label": auto_label(span)[:MAX_LABEL_CHARS], "prompts": []})
             start = end
     return out
-
-
-# --------------------------------------------------------------------------
-# State
 
 
 def new_state(book: Book, settings: Settings, steer: Steer | None = None,
@@ -454,7 +443,6 @@ def problem_of(qid: str, problems: list[str]) -> str:
 
 
 def count_call(usage: dict[str, Any], role: str, completion: Completion) -> None:
-    """Add one call to a run's totals, its failed tries to ``failed``, and keep the longest call's time."""
     count_failed(usage, completion.failed)
     usage["longest_seconds"] = round(max(usage["longest_seconds"], completion.seconds), 1)
     for target in (usage, usage["by_role"].setdefault(role, totals())):
@@ -474,7 +462,7 @@ def add_usage(usage: dict[str, Any], other: dict[str, Any]) -> None:
         target["seconds"] = round(target["seconds"] + source["seconds"], 1)
 
     add(usage, other)
-    usage["longest_seconds"] = max(usage["longest_seconds"], other["longest_seconds"])  # not a sum
+    usage["longest_seconds"] = max(usage["longest_seconds"], other["longest_seconds"])
     for version, n in other.get("instructions", {}).items():
         seen = usage.setdefault("instructions", {})
         seen[version] = seen.get(version, 0) + n
@@ -543,7 +531,6 @@ def kept(q: dict[str, Any]) -> bool:
 
 
 def next_checkpoint(state: dict[str, Any]) -> str:
-    """A new checkpoint id, for a section that gets its first question."""
     made = f"c{state['next']['checkpoint']:04d}"
     state["next"]["checkpoint"] += 1
     return made
@@ -558,13 +545,8 @@ def new_question(qid: str, section_id: str, wording: dict[str, Any], **more: Any
 
 
 def sort_questions(state: dict[str, Any]) -> None:
-    """Put the questions in reading order: by their section, then by their number at its checkpoint."""
     position = {s["id"]: n for n, s in enumerate(state["sections"])}
     state["questions"].sort(key=lambda q: (position[q["section"]], int(q["id"].rsplit("-p", 1)[1])))
-
-
-# --------------------------------------------------------------------------
-# The run
 
 
 class Run:
@@ -588,8 +570,6 @@ class Run:
         self.images: dict[str, list[str]] | None = None
         self.read_dir: Path | None = None
         self.state: dict[str, Any] = {}
-
-    # ---- plumbing
 
     def save(self) -> None:
         with self.lock:
@@ -652,7 +632,6 @@ class Run:
         return got
 
     def every(self) -> list[dict[str, Any]]:
-        """Every question of the run: the practice questions, then the quick checks."""
         return self.state["questions"] + self.state["quick_checks"]
 
     def practice(self) -> dict[str, dict[str, Any]] | None:
@@ -718,8 +697,6 @@ class Run:
         if self.cancel.is_set():
             raise Cancelled()
 
-    # ---- start
-
     def prepare(self) -> None:
         issues = _preflight(self.book)
         if issues:
@@ -783,8 +760,6 @@ class Run:
             self.state["carried"].append(prefix)
         add_usage(self.state["usage"], trial["usage"])
         self.emit("start", "taking over the chapter you tried: " + ", ".join(self.state["carried"]))
-
-    # ---- draft
 
     def draft(self) -> None:
         units = plan_units(self.book, self.settings, self.only, set(self.state["carried"]))
@@ -939,8 +914,6 @@ class Run:
                            "questions" + (f", with {inside} quick check{'s' if inside != 1 else ''} inside the sections"
                                           if self.settings.pathway else ""))
 
-    # ---- check and revise
-
     def section_item(self, section: dict[str, Any]) -> dict[str, Any]:
         sd, first, last = self.index.span(section)
         return {"doc": sd, "section": section, "blocks": sd.blocks[first : last + 1], "first": first, "last": last}
@@ -1045,7 +1018,7 @@ class Run:
         with self.lock:
             for qid, (q, _) in wanted.items():
                 entry = good.get(qid)
-                if entry is None:  # no usable revision: the question stays failed, for good, with why
+                if entry is None:  # no usable revision: the question stays failed, with why, unless a continue adds rounds
                     q["revision_refused"] = problem_of(qid, problems)
                     continue
                 q["history"].append({"check": q["checks"], "prompt": q["prompt"], "answer": q["answer"],
@@ -1115,8 +1088,6 @@ class Run:
                     self.state["excluded"].remove(e)
                     self.add_ranges(ranges, reviewed=True)
             self.save()
-
-    # ---- whole run
 
     def run(self) -> dict[str, Any]:
         self.prepare()
@@ -1263,10 +1234,6 @@ def read_revisions(reply: Any, wanted: dict[str, tuple[dict[str, Any], set[str]]
         if qid not in good and not any(p.startswith(qid) for p in problems):
             problems.append(f"{qid} has no entry; revise or withdraw every question listed")
     return good, problems
-
-
-# --------------------------------------------------------------------------
-# From the state to a draft the engine can build
 
 
 def draft_prompt(q: dict[str, Any]) -> dict[str, Any]:

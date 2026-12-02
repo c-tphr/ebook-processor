@@ -160,7 +160,7 @@ def quick_check_view(book: Book, state: dict[str, Any], eid: str) -> dict[str, A
     section = section_of(state, c["section"])
     return {"id": c["id"], "section": {"id": section["id"], "label": section["label"]}, **qforms.as_question(c),
             "supporting_paragraphs": c["supporting_paragraphs"], "promoted": _kept_as(state, c),
-            "practice_forms": list(Settings.from_json(state["settings"]).forms),
+            "practice_forms": state["settings"]["forms"],
             "paragraphs": paragraphs(book, state, section["id"], c["supporting_paragraphs"])}
 
 

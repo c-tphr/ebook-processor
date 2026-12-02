@@ -123,7 +123,7 @@ def gone(pid: Any, port: Any, data: Path, host: str = "127.0.0.1") -> bool:
     """Whether the program a mark or a record names is shown to be gone: its process does not exist, a connection
     to its port is refused, or what answers at the port is not this tool's app for the library ``data``. No answer
     in time, or a slow one, is no proof: the program may only be busy, or stopped for a moment. Nor is an error
-    answer of this tool's own app (it names itself in its Server header), but for 404: its app knows /api/info."""
+    answer of this tool's own app, which names itself in its Server header."""
     if not isinstance(pid, int) or not isinstance(port, int) or not alive(pid):
         return True
     try:
@@ -131,7 +131,7 @@ def gone(pid: Any, port: Any, data: Path, host: str = "127.0.0.1") -> bool:
                            timeout=3) as response:
             said = json.loads(response.read())
     except urllib.error.HTTPError as exc:
-        return exc.code == 404 or not str(exc.headers.get("Server") or "").startswith("ebook-processor/")
+        return not str(exc.headers.get("Server") or "").startswith("ebook-processor/")
     except urllib.error.URLError as exc:
         return isinstance(exc.reason, ConnectionRefusedError)
     except OSError:

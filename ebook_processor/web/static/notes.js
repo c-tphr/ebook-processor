@@ -2,10 +2,11 @@
 
    Loaded by the main page and by the reader, after settings.js.
 
-     Notes.capture(where)            the Quick note box; `where` is the place in a book, or a function giving it
-     Notes.install({ where, button }) Ctrl/Cmd + . and a button open the Quick note box on this page
+     Notes.install({ where, button }) Ctrl/Cmd + . and a button open the Quick note box on this page; `where` is
+                                     the place in a book the note remembers, or a function giving it
      Notes.mount(element, options)   one note: its title, properties, text (the editor), sources and back-links
-     Notes.loadEditor()              the editor's script (editor.js), fetched the first time a note is opened
+     Notes.open                      set by the page: how it opens a note, given its id
+     Notes.onChange(fn)              fn is called after a note is made, saved or removed
      Notes.cite(job, block)          the link that cites a highlight or a note of a book: [[Book#^id]]
      Notes.toast(text, label, act)   a quiet notice at the edge of the window
      Notes.KINDS                     the names of the kinds of note
@@ -780,6 +781,6 @@ function mount(root, options) {
   };
 }
 
-const Notes = window.Notes = { KINDS, isSource, capture, install, mount, loadEditor, toast, cite, call, day, neighbourhood, open: null,
+const Notes = window.Notes = { KINDS, isSource, install, mount, toast, cite, open: null,
   onChange(fn) { listeners.add(fn); return () => listeners.delete(fn); } };
 })();

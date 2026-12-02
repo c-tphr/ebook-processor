@@ -400,6 +400,39 @@ def test_in_the_scroll_view_the_next_question_is_still_asked_after_one_was_kept_
     assert reading.state()["met"].keys() == {ROAD}
 
 
+END_IN_VIEW = """() => {   // the last page of the page view shows the chapter's last words
+    view.toEnd();
+    const pv = document.querySelector(".pv").getBoundingClientRect(), rects = [...document.querySelectorAll(".pv [data-w]")].pop().getClientRects();
+    const last = rects[rects.length - 1];
+    return last.left >= pv.left - 1 && last.right <= pv.right + 1; }"""
+
+
+def test_in_a_narrow_window_the_place_is_a_word_of_the_page_shown(page: Page, prepared):
+    """The buttons of the views, drawn into the top bar after the first pages, add a row to it."""
+    page.set_viewport_size({"width": 390, "height": 800})
+    reading = Reading(page, prepared("attention"))
+    reading.key("ArrowRight")
+    assert reading.state()["check"] is None and page.evaluate("() => view.label()").startswith("page 2 ")
+    first = page.evaluate("""() => { const pv = document.querySelector(".pv").getBoundingClientRect();   // the first paragraph that starts on this page
+        return +[...document.querySelectorAll(".pv [data-w]")].find((b) => { const r = b.getClientRects()[0]; return r.left >= pv.left - 1 && r.right <= pv.right + 1; }).dataset.w; }""")
+    assert reading.state()["word"] == first
+
+
+def test_the_pages_are_counted_again_when_the_bar_of_a_look_back_comes_and_goes(page: Page, prepared):
+    """In a narrow window the bar at the foot makes the chapter two pages longer."""
+    page.set_viewport_size({"width": 390, "height": 800})
+    reading = Reading(page, prepared("attention"))
+    reading.on()
+    reading.key("Enter")
+    page.locator("#qc-back").click()
+    page.wait_for_function("() => !!revisit && !qc")
+    assert page.evaluate(END_IN_VIEW)
+    page.locator("#qc-on").click()
+    page.wait_for_function("() => !revisit")
+    expect(page.locator(".foot .banner")).to_have_count(0)
+    assert page.evaluate(END_IN_VIEW)
+
+
 def test_a_look_back_at_the_passage_always_ends(page: Page, prepared):
     reading = Reading(page, prepared("attention"))
     reading.on()
@@ -491,6 +524,19 @@ def test_a_multiple_choice_question_while_reading_shows_its_verdict_and_takes_no
     assert stored["x_checks"][ROAD]["right"] is True and stored["x_checks"][FORGERY] == {**stored["x_checks"][FORGERY], "outcome": "done", "right": False}
     assert stored["grades"] == {} and stored["x_attempts"] == []
     assert app.web.jobs.cards(app.id)["cards"] == {}            # no card comes of it
+
+
+def test_answer_pressed_with_the_keyboard_gives_the_keys_to_the_quick_check(page: Page, road: WebApp):
+    """A multiple-choice check has no button to take the keyboard before it is answered, so its box takes it: Enter must
+    not press the hidden Answer again and draw the choices anew."""
+    Reading(page, graded(road), "scroll")
+    page.locator(f".gate.quick[data-check='{ROAD}']").get_by_role("button", name="Answer").focus()
+    page.keyboard.press("Enter")
+    page.wait_for_function("() => !!qc")
+    assert page.evaluate("() => !!document.activeElement.closest('.cp.qc')")
+    order = page.evaluate("() => { window.asked = qc; return JSON.stringify(qc.order); }")
+    page.keyboard.press("Enter")
+    assert page.evaluate("() => qc === window.asked") and page.evaluate("() => JSON.stringify(qc.order)") == order
 
 
 def test_the_add_form_has_ticks_of_their_own_for_the_quick_checks_and_a_book_keeps_them(page: Page, road: WebApp, tmp_path):

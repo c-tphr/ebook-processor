@@ -187,6 +187,37 @@ def test_a_wish_being_typed_is_not_lost_when_another_question_arrives(reader: Re
     expect(second.locator(".ans[data-status=proposed]")).to_have_count(1, timeout=15000)
 
 
+def test_a_failed_look_at_the_questions_being_written_is_made_again(reader: Reader, page: Page, book: App, monkeypatch):
+    """While a question is written the reader asks the app about it every second and a half. One request that fails
+    must not end the asking, or the question shows as being written for ever."""
+    written = threading.Event()
+    write_question = hq.propose
+
+    def propose(*args, **kwargs) -> dict:
+        written.wait(20)                         # the model answers once the reader's first look has failed
+        return write_question(*args, **kwargs)
+
+    failed: list[str] = []
+
+    def first_look_fails(route: Route) -> None:
+        if route.request.method == "GET" and not failed:
+            failed.append(route.request.url)
+            route.abort()
+            written.set()
+        else:
+            route.continue_()
+
+    monkeypatch.setattr(hq, "propose", propose)
+    reader.open("2:0", "scroll")
+    page.route("**/api/jobs/*/questions", first_look_fails)
+    try:
+        ask_in_reader(reader)
+        page.wait_for_function("() => asking.pending.length === 0 && NB.questions.length > 0", timeout=10000)
+    finally:
+        written.set()
+    assert failed
+
+
 def test_a_question_for_a_section_already_read_is_practised(reader: Reader, page: Page, book: App):
     reader.open("2:0", "scroll")
     highlight(reader, 2, 7)

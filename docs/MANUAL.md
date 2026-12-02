@@ -290,11 +290,11 @@ Without options, `question edit`, `add` and `keep` open the question in your edi
 At the end of each section the reader stops for its **checkpoint**, one question at a time:
 
 1. The question is shown with the answer hidden. You may type what you recall.
-2. **Reveal answer**, then mark yourself **Correct** (key c or 2) or **Incorrect** (key x or 1). For a moment after the checkpoint closes, 1, 2 and 3 do nothing, so that a second press does no harm.
+2. **Reveal answer**, then mark yourself **Correct** (key c or 2) or **Incorrect** (key x or 1). For a moment after the checkpoint closes, 1, 2, 3 and c do nothing, so that a second press does no harm.
 3. After Incorrect you can reread the section and come back to the question, or continue.
 4. **Skip question** and **Skip checkpoint** grade nothing.
 
-Your first grade for a question is the one kept; going through a checkpoint again never changes it. Two things do: **I was right** on a typed answer, and starting the question over. **Again** beside a section in the contents goes through its checkpoint again.
+Your first grade for a question is the one kept; going through a checkpoint again never changes it. Two things do: **I was right** on a typed answer, and starting the question over. **Again** beside a section in the contents goes through its checkpoint again. Going elsewhere while a checkpoint is open, from the strip at the bottom, the contents or a search, leaves the checkpoint; it asks again when you read to the end of its section.
 
 The reader also has contents, search, and footnotes that open in place. The strip at the bottom is the book: one block per section, with a square for each question. The book's page shows the same map, your time and pace, and lets you choose which cards go into the deck and the cards' text: all, those missed on the first try, or those met while reading (`--cards` of `rebuild`).
 

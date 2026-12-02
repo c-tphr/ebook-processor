@@ -23,7 +23,7 @@ body { margin: 0; color: var(--ink); background: var(--paper); font: 15px/1.45 v
 a { color: inherit; }
 :focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
 .m { font: 12px/1.5 var(--mono); letter-spacing: 0.04em; text-transform: uppercase; }
-.mute { color: var(--mute); } .raw { text-transform: none; }
+.mute { color: var(--mute); }
 button { font: 12px/1 var(--mono); letter-spacing: 0.06em; text-transform: uppercase; border: 1px solid var(--ink); border-radius: 0; background: transparent; color: var(--ink); padding: 9px 11px; cursor: pointer; }
 button:hover { background: var(--ink); color: var(--paper); }
 button.primary { background: var(--ink); color: var(--paper); padding: 13px 20px; font-size: 13px; }
@@ -35,7 +35,6 @@ button:disabled { opacity: 0.4; cursor: not-allowed; }
 .row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .seg { display: inline-flex; } .seg button { margin-right: -1px; }
 
-/* top and bottom strips */
 .top { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 12px 0; border-bottom: 1px solid var(--ink); flex-wrap: wrap; }
 .top .where { min-width: 0; flex: 1; display: flex; align-items: baseline; gap: 14px; }
 .top .where b { font: 500 17px/1.2 var(--grot); letter-spacing: -0.02em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -63,11 +62,10 @@ button:disabled { opacity: 0.4; cursor: not-allowed; }
 .banner { background: var(--ink); color: var(--paper); padding: 8px 12px; display: flex; justify-content: space-between; align-items: center; gap: 12px; grid-column: 1 / -1; }
 .banner button { border-color: var(--paper); color: var(--paper); } .banner button:hover { background: var(--paper); color: var(--ink); }
 
-/* the stage */
 #stage { position: relative; min-height: 0; overflow: hidden; }
 .text { font-family: var(--face); font-size: var(--size); line-height: var(--lead); }
 .text p { margin: 0; text-indent: 1.3em; text-wrap: pretty; hyphens: auto; }
-.text h1 + p, .text h2 + p, .text h3 + p, .text h4 + p, .text hr + p, .text blockquote + p, .text figure + p, .text p:first-child, .text table + p, .text pre + p { text-indent: 0; }
+.text h1 + p, .text h2 + p, .text h3 + p, .text h4 + p, .text hr + p, .text blockquote + p, .text figure + p, .text p:first-child, .text table + p, .text pre + p, .text .pre + p { text-indent: 0; }
 .text h1, .text h2, .text h3, .text h4, .text h5, .text h6 { font-family: var(--grot); font-weight: 500; letter-spacing: -0.03em; line-height: 1.1; margin: 1.4em 0 0.6em; break-after: avoid; text-wrap: balance; }
 .text h1 { font-size: 2em; margin-top: 0.4em; } .text h2 { font-size: 1.5em; } .text h3 { font-size: 1.2em; } .text h4, .text h5, .text h6 { font-size: 1em; }
 .text blockquote { margin: 1em 0 1em 1.3em; padding-left: 1em; border-left: 2px solid var(--ghost); }
@@ -84,7 +82,6 @@ button:disabled { opacity: 0.4; cursor: not-allowed; }
 .text a[data-go] { cursor: pointer; text-decoration-color: var(--ghost); }
 .text .note-body { font-size: 0.85em; color: var(--mute); border-top: 1px solid var(--ghost); margin-top: 2em; padding-top: 0.8em; }
 .text .note-body p { text-indent: 0; }
-.text .hit { background: color-mix(in srgb, var(--blue) 22%, transparent); }
 ::highlight(hl) { background-color: color-mix(in srgb, var(--blue) 24%, transparent); }
 ::highlight(hln) { background-color: color-mix(in srgb, var(--blue) 24%, transparent); text-decoration: underline; text-decoration-color: var(--blue); text-decoration-thickness: 2px; text-underline-offset: 3px; }
 .text .pin { display: inline-block; box-sizing: content-box; width: 0.5em; height: 0.5em; padding: 0; border: 6px solid transparent; background: var(--blue) content-box; margin: -6px calc(0.4em - 6px) -6px -6px; vertical-align: 0.12em; cursor: pointer; text-indent: 0; }
@@ -104,10 +101,8 @@ button:disabled { opacity: 0.4; cursor: not-allowed; }
 .rv .ctx .lit.noted { text-decoration: underline; text-decoration-color: var(--blue); text-decoration-thickness: 2px; text-underline-offset: 3px; }
 .rv .ctx .lit span:hover { color: inherit; } .rv .ctx .lit span.cur:hover { color: var(--on-blue); }
 
-/* paged */
 .pv { position: absolute; inset: 22px 0 16px; overflow: hidden; }
 .pv .cols { height: 100%; column-fill: auto; will-change: transform; }
-/* scroll */
 .sv { position: absolute; inset: 0; overflow-y: auto; padding: 28px 0 60px; }
 .sv .text { max-width: var(--measure); margin: 0 auto; overflow: hidden; }
 .gate { font-family: var(--grot); border-top: 1px solid var(--ink); border-bottom: 1px solid var(--ink); margin: 1.6em 0; padding: 16px 0; display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
@@ -116,14 +111,13 @@ button:disabled { opacity: 0.4; cursor: not-allowed; }
 .gate[hidden] { display: none; }
 .gate.quick { border-top-style: dashed; border-bottom-style: dashed; margin: 1.2em 0; padding: 12px 0; } .gate.quick b { font-size: 17px; }
 .chapnav { max-width: var(--measure); margin: 2em auto 0; display: flex; justify-content: space-between; gap: 10px; }
-/* rsvp */
 .rv { position: absolute; inset: 0; display: grid; grid-template-rows: minmax(120px, 1fr) auto minmax(0, 1.1fr); gap: 10px; padding: 16px 0; }
 /* The focus point is one fixed place, 38.5% from the left of the word's box and on a whole pixel, and nothing
    about the word moves it. The two marks stand on it. The focus letter is centred on it, whatever its width: it
    stands at the left edge of its holder (.at), which is moved left by half the letter's width, and the letters
    before and after it are hung on the holder, so that neither can push it. The width is the letter's own,
    measured as drawn (--fw): a box around a letter is as wide as the browser rounds it, and WebKit rounds it up
-   to a whole pixel, which put the letter up to half a pixel off. */
+   to a whole pixel, which would put the letter up to half a pixel off. */
 .rv .word { align-self: end; box-sizing: border-box; height: calc(1.1em + 36px); padding: 18px 0; position: relative; font: 500 clamp(40px, 6.4vw, 84px)/1.1 var(--grot); letter-spacing: -0.02em; white-space: nowrap; }
 .rv .word::before, .rv .word::after { content: ""; position: absolute; left: 38.5%; left: round(down, 38.5%, 1px); width: 1px; height: 12px; background: var(--ink); }
 .rv .word::before { top: 0; } .rv .word::after { bottom: 0; }
@@ -144,8 +138,8 @@ button:disabled { opacity: 0.4; cursor: not-allowed; }
 .rv .ctx .text { max-width: 34em; margin: 0 auto; color: var(--ink); }
 .rv .num { font-variant-numeric: tabular-nums; min-width: 4ch; text-align: center; display: inline-block; }
 
-/* checkpoint */
 .cp { position: absolute; inset: 0; background: var(--paper); z-index: 5; overflow: auto; display: grid; padding: 24px 0; }
+.cp:focus { outline: none; }   /* the box takes the keyboard only while none of its buttons can: no ring round the page */
 /* in the middle while it fits; from the top, and scrolled, when it is taller than the window (an answer with its evidence) */
 .cp .in { max-width: 900px; width: 100%; margin: auto; position: relative; }
 .cp .in::before, .cp .in::after { content: ""; position: absolute; width: 21px; height: 21px; pointer-events: none; background: linear-gradient(var(--ink), var(--ink)) center / 1px 100% no-repeat, linear-gradient(var(--ink), var(--ink)) center / 100% 1px no-repeat; }
@@ -167,10 +161,9 @@ button:disabled { opacity: 0.4; cursor: not-allowed; }
 .cp .ref p { margin: 8px 0 0; font: 18px/1.5 var(--serif); white-space: pre-wrap; }
 .cp .freq { margin-top: 28px; padding-top: 10px; border-top: 1px solid var(--ghost); display: flex; gap: 12px; align-items: center; flex-wrap: wrap; color: var(--mute); }
 .lab { display: inline-block; font: 11px/1 var(--mono); letter-spacing: 0.05em; text-transform: uppercase; padding: 4px 6px; border: 1px solid var(--ink); white-space: nowrap; }
-.lab.inv { background: var(--ink); color: var(--paper); } .lab.blue { background: var(--blue); border-color: var(--blue); color: var(--on-blue); }
+.lab.inv { background: var(--ink); color: var(--paper); }
 kbd { font: 11px/1 var(--mono); border: 1px solid currentColor; padding: 2px 4px; margin-left: 6px; opacity: 0.7; }
 
-/* drawer */
 .drawer { position: fixed; top: 0; right: 0; bottom: 0; width: min(420px, 100vw); background: var(--paper); border-left: 1px solid var(--ink); z-index: 20; display: none; grid-template-rows: auto minmax(0, 1fr); }
 .drawer.on { display: grid; }
 .drawer > header { display: flex; justify-content: space-between; align-items: center; padding: 12px 18px; border-bottom: 1px solid var(--ink); }
@@ -190,15 +183,12 @@ kbd { font: 11px/1 var(--mono); border: 1px solid currentColor; padding: 2px 4px
 .notebox .text { max-width: 44em; margin: 0 auto; font-size: 16px; } .notebox .text p { text-indent: 0; }
 .empty { color: var(--mute); padding: 30px 0; text-align: center; }
 @media (max-width: 720px) { .cp .two { grid-template-columns: 1fr; } .cp .two > div + div { border-left: 0; border-top: 1px solid var(--ink); } .top .where span { display: none; } }
-@media (prefers-reduced-motion: no-preference) { .pv .cols { transition: none; } }
-/* beside the notebook: the same text, for looking a passage up. No book title, no map, no checkpoints. */
+/* beside the notebook, which has the book's title, notes and settings: the reader does not repeat them */
 body.pane .shell { max-width: none; border: 0; padding: 0 16px; }
 body.pane #back, body.pane #t-book, body.pane #b-rev, body.pane #b-notes, body.pane #b-set { display: none; }
 body.pane .top { padding: 10px 0; } body.pane .top .where span { display: block; }
-body.pane .foot { grid-template-columns: minmax(0, 1fr) auto; }
 body.pane .sv { padding-top: 20px; }
 .text .aim { animation: aim 2.4s ease-out; }
-/* questions from highlights: the panel in the drawer, and the quiet notice */
 .hq .one { border-top: 1px solid var(--ghost); padding: 12px 0; }
 .hq .one b { display: block; font-weight: 600; text-wrap: pretty; } .hq .one p { margin: 6px 0 0; text-wrap: pretty; }
 .hq .one .acts, .hq .more { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; align-items: center; justify-content: flex-start; }
@@ -207,12 +197,11 @@ body.pane .sv { padding-top: 20px; }
 .hq .more { border-top: 1px solid var(--ink); padding-top: 12px; }
 .hq input[type=text] { width: 100%; font: 15px/1.45 var(--grot); color: var(--ink); background: var(--sheet); border: 1px solid var(--ink); border-radius: 0; padding: 8px 10px; }
 .unsaved { position: fixed; left: 0; right: 0; top: 0; z-index: 30; background: var(--ink); color: var(--paper); padding: 8px 14px; font-size: 14px; text-align: center; }
-/* a section's questions, shown before it when previews are on */
+/* the box of a section's questions shown before it when previews are on (a class, not the element pre) */
 .text .pre { font-family: var(--grot); font-size: 0.82em; line-height: 1.4; text-indent: 0; border-top: 1px solid var(--ink); border-bottom: 1px solid var(--ink); margin: 1.2em 0 1.4em; padding: 0.8em 0 0.9em; break-inside: avoid; }
 .text .pre .m { display: block; font-size: 11px; margin-bottom: 0.7em; }
 .text .pre ul { list-style: none; margin: 0; padding: 0; } .text .pre li { margin: 0.45em 0; font-weight: 600; text-wrap: pretty; }
 .text .pre small { display: block; margin-top: 0.7em; color: var(--mute); font-size: 0.92em; }
-.text .pre + p { text-indent: 0; }
 @keyframes aim { from { background: color-mix(in srgb, var(--blue) 22%, transparent); } to { background: transparent; } }
 /* an idea note being written beside the text (drawn by notes.js); over the text when the window is narrow */
 .np { position: fixed; top: 0; right: 0; bottom: 0; width: var(--np-w); background: var(--paper); border-left: 1px solid var(--ink); z-index: 18; display: none; overflow: auto; padding: 0 20px 40px; }
@@ -245,39 +234,39 @@ body.noting .shell { margin: 0 var(--np-w) 0 0; max-width: none; }
 <script>
 "use strict";
 const $ = (id) => document.getElementById(id);
-const { h, api, put } = App;           // base.js
-const fmt = (n) => Number(n).toLocaleString("en");
+const { h, api, put } = App;
 const stamp = () => { const d = new Date(); return new Date(d - d.getTimezoneOffset() * 60000).toISOString().slice(0, 19); };   // local time: Practice counts in local days
 const zoned = () => {                 // local time with its zone: the tab that moved last is found across zones
   const off = -new Date().getTimezoneOffset(), a = Math.abs(off);
   return `${stamp()}${off < 0 ? "-" : "+"}${String(Math.floor(a / 60)).padStart(2, "0")}:${String(a % 60).padStart(2, "0")}`;
 };
 const MODES = [["page", "Page"], ["scroll", "Scroll"], ["rsvp", "RSVP"]];
-const PARA_END = 2, NONPROSE = 8;
+const MEASURE = { narrow: 28, medium: 34, wide: 42 };   // the length of a line, in ems
+const PARA_END = 2;
 const ID = decodeURIComponent(location.pathname.split("/").pop());
 const stage = $("stage");
-// Beside the notebook the page is a place to look a passage up: nothing about your reading is changed or saved,
-// no checkpoint stops you, and the two views on offer are scroll and pages. It talks to the notebook around it.
+// Beside the notebook the page is a place to look a passage up: nothing about your reading is saved but a place
+// set with "Continue here", no checkpoint stops you, and the two views on offer are scroll and pages. It talks to the
+// notebook around it.
 const PANE = new URLSearchParams(location.search).has("pane") && parent !== window;
 if (PANE) { document.body.classList.add("pane"); $("b-close").hidden = false; $("b-capture").hidden = true; }
 const tell = (message) => { if (PANE) parent.postMessage(message, location.origin); };
 
-/* ---------- what is loaded ---------- */
 let book, S;
-const settings = AppSettings.values;   // typeface, size and the rest: see settings.js
+const settings = AppSettings.values;
 let placed = null;                    // side reader: the place "Continue here" last set, as "chapter:word"
 const chapters = new Map();           // chapter index -> { html, words, flags, markers, skip, stops }
 let mode = "page", pos = { chapter: 0, word: 0 };
 let handled = new Set();              // sections whose checkpoint is behind the reader on this pass
-let cp = null;                        // the open checkpoint: { section, index, revealed, missed, text }
-let cpClosed = 0;                     // when the last checkpoint closed: a quick second press of 1, 2 or 3 does not change the view
-let reread = null;                    // { section, back: mode to return to }
+let cp = null;                        // the open checkpoint: { section, index, all, revealed, missed, text, given, givenAt, order, help, resume }
+let cpClosed = 0;                     // when the last checkpoint closed: a quick second press of 1, 2, 3 or c is not a key of the reader
+let reread = null;                    // a reread after a missed answer: { section, held: the checkpoint to go back to }
 let behind = new Set();               // quick checks behind the reader on this pass, as `handled` is for checkpoints
-let qc = null;                        // the quick check that is open: { check, section, revealed, given, order, resume, revisits, onward }
+let qc = null;                        // the quick check that is open: { check, section, revealed, given, order, place, resume, revisits, onward }
 let revisit = null;                   // the reader went back to its passage: { check, section, resume, revisits }
 let view = null;                      // the current mode's controller
 let lastActive = Date.now();
-let practiceDue = 0;                  // cards of this book waiting in the practice queue
+let practiceDue = 0;                  // cards of this book due in Practice
 function refreshPractice() {
   api(`/practice?job=${encodeURIComponent(ID)}`).then((d) => { practiceDue = d.left; drawTop(); }).catch(() => {});
 }
@@ -306,7 +295,6 @@ function fill(container, html) {
   for (const img of container.querySelectorAll("img[data-src]")) img.src = `/api/jobs/${ID}/book/asset?path=${encodeURIComponent(img.dataset.src)}`;
 }
 
-/* ---------- saving ---------- */
 let saveTimer = null, saveFails = 0, saveRetry = null;
 const sentAttempts = new Set();          // the answers the app has confirmed: only the others are sent with a save
 const attemptKey = (a) => [a.id, a.at, a.grade, a.overruled ? 1 : 0].join("|");
@@ -324,11 +312,9 @@ function save(now, leaving) {
   clearTimeout(saveTimer);
   const send = () => {
     const fresh = S.x_attempts.filter((a) => !sentAttempts.has(attemptKey(a)));   // the app keeps the answers it already has
-    const body = JSON.stringify({ ...S, x_attempts: fresh });
-    // Only the save made as the page is left has to outlive it, and only a body that fits can (App.outlives).
-    const keepalive = !!leaving && App.outlives(body);
-    return fetch(`/api/jobs/${ID}/reading`, { method: "PUT", keepalive, headers: { "X-Ebook-Processor": "1", "Content-Type": "application/json" }, body })
-      .then((r) => { if (!r.ok) throw new Error(String(r.status)); for (const a of fresh) sentAttempts.add(attemptKey(a)); unsaved(false); })
+    // Only the save made as the page is left has to outlive it (api() sends it so if its body fits).
+    return api(`/jobs/${ID}/reading`, { method: "PUT", keepalive: !!leaving, json: { ...S, x_attempts: fresh } })
+      .then(() => { for (const a of fresh) sentAttempts.add(attemptKey(a)); unsaved(false); })
       .catch(() => unsaved(true));
   };
   if (now) return send();
@@ -354,8 +340,8 @@ setInterval(() => {
 }, 5000);
 for (const type of ["keydown", "pointerdown", "wheel", "scroll"]) addEventListener(type, () => { lastActive = Date.now(); }, { capture: true, passive: true });
 addEventListener("pagehide", () => { if (S) save(true, true); });
+addEventListener("resize", () => { if (view) view.relayout(); });   // for whichever view is on show: one of a view's own would outlive it
 
-/* ---------- top, foot ---------- */
 function drawTop() {
   $("t-book").textContent = book.title;
   const sec = sectionAt(pos.chapter, pos.word);
@@ -371,6 +357,7 @@ function drawTop() {
   }
   for (const b of modes.children) b.setAttribute("aria-pressed", String(mode === b.dataset.mode));
   $("b-rev").textContent = practiceDue ? `Practice ${practiceDue}` : "Practice";
+  if (view && view.refit) view.refit();   // the bars above and below the text set the height of the pages
 }
 function pace() {
   if (mode === "rsvp") return S.overrides.wpm;
@@ -379,19 +366,21 @@ function pace() {
 }
 async function continueHere() {
   const at = { chapter: pos.chapter, word: pos.word };
-  try { await api(`/jobs/${ID}/reading/place`, { method: "PUT", json: at }); } catch (e) { return failed(e); }
+  try { await api(`/jobs/${ID}/reading/place`, { method: "PUT", json: at }); } catch (e) { return failed(e.message); }
   placed = `${at.chapter}:${at.word}`; drawFoot();
 }
 function drawFoot() {
-  const foot = $("foot"), f = S.x_furthest;
+  const foot = $("foot");
+  const turn = (to) => () => { if (!cp && !qc) view[to](); };   // a question that is open holds the page, as it holds the arrow keys
+  const pager = mode === "page" && view
+    ? h("span", { class: "seg" }, h("button", { "aria-label": "Previous page", onclick: turn("prev") }, "←"), h("button", { "aria-label": "Next page", onclick: turn("next") }, "→")) : null;
   if (PANE) {
     const other = settings.nb_side === "right" ? "left" : "right", here = placed === `${pos.chapter}:${pos.word}`;
     put(foot, h("span", { class: "row" },
         h("button", { onclick: continueHere, disabled: here, title: "Make this your place in the book" }, here ? "Your place is here" : "Continue here"),
         h("button", { onclick: () => tell({ ep: "full", chapter: pos.chapter, word: pos.word }), title: "Open the full reader at this place" }, "Full reader"),
         h("button", { onclick: () => AppSettings.set("nb_side", other), title: `Show the reader on the ${other}` }, other === "right" ? "Move right" : "Move left")),
-      mode === "page" && view ? h("span", { class: "row" }, h("span", { class: "m" }, view.label()),
-        h("span", { class: "seg" }, h("button", { "aria-label": "Previous page", onclick: () => view.prev() }, "←"), h("button", { "aria-label": "Next page", onclick: () => view.next() }, "→"))) : h("span"));
+      pager ? h("span", { class: "row" }, h("span", { class: "m" }, view.label()), pager) : h("span"));
     return drawTop();
   }
   const map = h("div", { class: "map" });
@@ -399,11 +388,10 @@ function drawFoot() {
   for (const s of book.sections) {
     if (last !== null && s.chapter !== last) map.append(h("i", { class: "gap" }));
     last = s.chapter;
-    const read = f && (chapterOrder(s.chapter) < chapterOrder(f.chapter) || (s.chapter === f.chapter && s.end <= f.word));
     const now = s.chapter === pos.chapter && pos.word >= s.start && pos.word < s.end;
     map.append(h("div", { class: "col", style: `--w:${Math.max(1, s.end - s.start)}` },
-      h("button", { class: "sec" + (now ? " now" : read ? " read" : ""), title: s.label, "aria-label": "Go to " + s.label, onclick: () => jump(s.chapter, s.start) }),
-      s.prompts.map((p) => h("i", { class: S.grades[p.id] ? (S.grades[p.id].first === "correct" ? "ok" : "no") : "" }))));
+      h("button", { class: "sec" + (now ? " now" : passed(s) ? " read" : ""), title: s.label, "aria-label": "Go to " + s.label, onclick: () => jump(s.chapter, s.start) }),
+      s.prompts.map((p) => h("i", { class: square(p) }))));
   }
   const left = Math.max(0, book.words - wordsBefore(pos.chapter, pos.word)), minutes = Math.round(left / pace());
   const time = minutes >= 60 ? `${Math.floor(minutes / 60)} h ${minutes % 60} min` : `${minutes} min`;
@@ -414,18 +402,16 @@ function drawFoot() {
       h("button", { id: "qc-on", onclick: () => closeCheck("done") }, "Continue reading"))) : null,
     map, h("span", { class: "row" },
       h("span", { class: "m" }, `${Math.round(100 * S.x_progress)}% / ${time} left` + (view && view.label ? " / " + view.label() : "")),
-      mode === "page" && view ? h("span", { class: "seg" }, h("button", { "aria-label": "Previous page", onclick: () => view.prev() }, "←"), h("button", { "aria-label": "Next page", onclick: () => view.next() }, "→")) : null));
+      pager));
   drawTop();
 }
 
-/* ---------- moving ---------- */
 async function setMode(m) {
   if (view && view.stop) view.stop();
   mode = m; if (!reread && !revisit) S.position = { ...pos, mode };
-  if (qc) qc.resume = { ...qc.resume, mode: m };          // a question that is open stays open, over the new view
-  if (cp && cp.resume) cp.resume = { ...cp.resume, mode: m };
+  if (qc) qc.resume = { ...qc.resume, mode: m };          // a question that is open goes back to the new view
+  if (cp) cp.resume = { ...cp.resume, mode: m };
   await render(); save();
-  if (qc) drawCheck(); else if (cp) drawCp();
 }
 // Going somewhere else ends a look back at a passage: the question it belonged to is done with.
 function endRevisit() {
@@ -433,7 +419,13 @@ function endRevisit() {
   S.x_checks[revisit.check.id] = { at: stamp(), outcome: "done", revisits: revisit.revisits };
   revisit = null;
 }
-async function jump(c, w) { closeDrawer(); if (view && view.stop) view.stop(); qc = null; endRevisit(); pos = { chapter: c, word: w }; await render(); setPos(c, w, false); }
+// Going somewhere else leaves a question or a checkpoint that is open, as a place given in the address does.
+async function jump(c, w) {
+  closeDrawer(); if (view && view.stop) view.stop();
+  qc = null; endRevisit();
+  if (cp) { cp = null; delete S.active_checkpoint; }   // a reread keeps its way back to the question
+  pos = { chapter: c, word: w }; await render(); setPos(c, w, false);
+}
 function rearm(w) {
   handled = new Set(sectionsIn(pos.chapter).filter((s) => s.end <= w).map((s) => s.id));
   behind = new Set(sectionsIn(pos.chapter).flatMap((s) => (s.checks || []).filter((c) => c.at < w).map((c) => c.id)));
@@ -446,6 +438,7 @@ async function render() {
   hideTip(); stage.querySelector(".offer")?.remove();
   view = { page: pageView, scroll: scrollView, rsvp: rsvpView }[mode]();
   paint(); drawFoot();
+  if (qc) drawCheck(); else if (cp) drawCp();   // a question that is open stays open over the new view
 }
 // A checkpoint is completed once every question of it has a grade. A completed one never opens by itself again;
 // one with questions skipped opens when its section is read through again, and then asks the skipped ones.
@@ -453,7 +446,6 @@ const completed = (s) => s.prompts.length > 0 && s.prompts.every((p) => S.grades
 const unanswered = (s) => s.prompts.filter((p) => !S.grades[p.id]).length;
 const toPreview = (s) => s.prompts.filter((p) => !p.hq && !S.grades[p.id]);   // not the reader's own, made while reading
 const due = (s) => !PANE && s.prompts.length && !completed(s) && !handled.has(s.id) && !(reread && reread.section.id === s.id);
-/* ---------- quick checks (the graduated pathway) ---------- */
 // A book prepared with them has brief questions that are asked inside a section, close to the passage they are
 // about: `s.checks`, each with the word it follows (`at`) and the word its passage begins at (`from`). What the
 // reader did with one is kept in S.x_checks as done or skipped, never as a grade: it is asked once, and it becomes a
@@ -471,6 +463,8 @@ function checksOf(s) {                // the ones the reader's setting lets thro
   return all.filter((c) => order.indexOf(c.id) % 2 === 0 || (revisit && revisit.check.id === c.id));
 }
 const pending = (s) => checksOf(s).filter((c) => !S.x_checks[c.id]);
+// The paragraph a quick check follows, of a chapter's paragraphs: the one that ends at its word, else the last before it.
+const followed = (els, c) => els.find((x) => +x.dataset.w + +x.dataset.n === c.at) || els.filter((x) => +x.dataset.w < c.at).pop();
 const checkById = (id) => { for (const s of book.sections) for (const c of s.checks || []) if (c.id === id) return c; return null; };
 // "Help me recall" at a checkpoint: the quick checks that support a practice question, whether or not the
 // reader met them, or else the cue written for it.
@@ -487,7 +481,7 @@ const promoteLink = (c) => (c.promoted ? h("span", { class: "m", id: "qc-kept" }
       c.promoted = made.id;
       await questionChanged({ id: made.id, added: true });
       if (qc) drawCheck();
-      say("Kept for Practice. It is a new card."); setTimeout(refreshPractice, 300);
+      say("Kept for Practice. It is a new card."); refreshPractice();
     } }) }, "Keep for Practice") : null);
 function drawCheck() {
   stage.querySelector(".cp")?.remove();
@@ -496,7 +490,7 @@ function drawCheck() {
   qcAsk = null;
   const skip = h("button", { class: "link", id: "qc-skip", onclick: () => closeCheck("skipped") }, "Skip");
   let body;
-  if (!answered && graded) {            // a form the app grades: the verdict is shown, and nothing is kept of it
+  if (!answered && graded) {            // a form the app grades: the verdict is shown, and only whether it was right is kept
     qcAsk = QForms.ask(c, (given) => { qc.given = given; drawCheck(); }, qc.order);
     qc.order = qcAsk.order;
     body = [qcAsk.el, h("div", { class: "acts" }, h("span", {}), skip)];
@@ -508,8 +502,8 @@ function drawCheck() {
         h("button", { class: "primary", id: "qc-next", onclick: () => closeCheck("done") }, "Continue", h("kbd", {}, "↵")),
         h("button", { id: "qc-back", title: "Go back to the passage this question is about, then try again or read on", onclick: startRevisit }, "I lost the thread: show me the passage")),
       h("span", { class: "row" }, promoteLink(c)))];
-  const now = settings.read_checks || "all";
-  stage.append(h("div", { class: "cp qc", role: "dialog", "aria-label": "Quick check" }, h("div", { class: "in" },
+  const now = settings.read_checks;
+  stage.append(h("div", { class: "cp qc", role: "dialog", "aria-label": "Quick check", tabindex: "-1" }, h("div", { class: "in" },
     h("div", { class: "head" }, h("span", { class: "m" }, "Quick check" + (qc.place ? ` ${qc.place[0]} of ${qc.place[1]}` : "") + " / " + s.label), h("span", { class: "m" }, c.promoted ? "Kept for Practice" : "Not graded, not kept")),
     graded ? h("span", { class: "m kind" }, QForms.label(c) + (QForms.form(c) === "truefalse" ? "?" : "")) : null,
     h("h1", {}, QForms.heading(c, graded && !!qc.given)), body,
@@ -517,7 +511,7 @@ function drawCheck() {
       h("span", { class: "seg", role: "group", "aria-label": "How many questions are asked while you read" },
         [["all", "All"], ["fewer", "Fewer"], ["off", "None"]].map(([k, t]) => h("button", { "aria-pressed": String(now === k), "data-freq": k, onclick: () => { AppSettings.set("read_checks", k); drawCheck(); } }, t)))))));
   if (qcAsk && QForms.form(c) === "cloze") qcAsk.focus();
-  else (stage.querySelector("#qc-next") || stage.querySelector("#qc-reveal"))?.focus();
+  else (stage.querySelector("#qc-next") || stage.querySelector("#qc-reveal") || stage.querySelector(".cp")).focus();
 }
 // Done with the question that is open, or with the look at its passage: `outcome` is "done" or "skipped". Reading
 // goes on where the question stopped it.
@@ -532,7 +526,7 @@ async function closeCheck(outcome) {
   else if (view.refresh) view.refresh();
   save(true); drawFoot();
   if (moved) return;
-  if (mode === "rsvp" && view.toggle) view.toggle();          // the words go on
+  if (mode === "rsvp") view.toggle();          // the words go on
   else if (was.onward && mode === "page") view.next();        // the turn of the page that the question came before
 }
 // The reader lost the thread: back to where the passage begins, with the question waiting. Reading on to its place
@@ -543,7 +537,7 @@ async function startRevisit() {
   revisit = { check: was.check, section: was.section, resume: was.resume, revisits: was.revisits + 1 };
   pos = { chapter: was.check.chapter, word: was.check.from };
   await render(); behind.delete(was.check.id);
-  if (view && view.refresh) view.refresh();
+  if (view.refresh) view.refresh();
   aim(was.check.from); drawFoot();
 }
 
@@ -585,16 +579,17 @@ function addPreviews(root) {          // put the boxes into a chapter's text; a 
     el.before(box); previewWatch.observe(box);
   }
 }
-function refreshPreviews() {          // after an answer or a change of the setting
+function refreshPreviews() {
   if (!view_root) return;
   // In the scroll view a box that comes or goes above the reader must not move the text under their eyes.
   const sv = stage.querySelector(".sv"), edge = sv ? sv.getBoundingClientRect().top : 0;
   const held = sv ? [...view_root.querySelectorAll("[data-w]")].find((b) => b.getBoundingClientRect().bottom > edge) : null;
   const was = held ? held.getBoundingClientRect().top : 0;
   addPreviews(view_root);
-  if (view && view.relayout) view.relayout();
+  view.relayout();
   if (held) sv.scrollTop += held.getBoundingClientRect().top - was;
 }
+const square = (p) => (S.grades[p.id] ? (S.grades[p.id].first === "correct" ? "ok" : "no") : "");   // right or wrong at the first try, or not answered
 function passed(s) {                  // the reader has been beyond the end of this section
   const f = S.x_furthest;
   return !!f && (chapterOrder(s.chapter) < chapterOrder(f.chapter) || (s.chapter === f.chapter && s.end <= f.word));
@@ -606,11 +601,10 @@ async function nextChapter(dir) {
   pos = { chapter: c.index, word: dir > 0 ? 0 : Math.max(0, c.words - 1) };
   await render();
   if (pos.chapter !== c.index) return false;   // the reader went elsewhere while the chapter was fetched: that stands
-  setPos(pos.chapter, view.where ? view.where() : pos.word, false);
+  setPos(pos.chapter, view.where(), false);
   return true;
 }
 
-/* ---------- paged view ---------- */
 function pageView() {
   const data = chapters.get(pos.chapter);
   const cols = h("div", { class: "cols text" });
@@ -625,40 +619,44 @@ function pageView() {
   pv.addEventListener("scroll", () => { pv.scrollLeft = 0; pv.scrollTop = 0; });   // find-in-page must not shift the columns
   fill(cols, data.html);
   addPreviews(cols);
-  let screen = 0, screens = 1, step = 1, blocks = [], ends = new Map(), quick = new Map(), n = 1, colStep = 1;
+  let screen = 0, screens = 1, step = 1, blocks = [], ends = new Map(), quick = new Map(), n = 1, colStep = 1, size = "";
   let turn = null;                      // the quick checks met at one turn of the page, for "Quick check 1 of 3"
   const gap = 56;
-  function layout(keep) {
+  function layout() {
     const W = pv.clientWidth, H = pv.clientHeight;
-    const em = parseFloat(getComputedStyle(cols).fontSize), measure = { narrow: 28, medium: 34, wide: 42 }[settings.measure] * em;
+    size = `${W} ${H}`;
+    const em = parseFloat(getComputedStyle(cols).fontSize), measure = MEASURE[settings.measure] * em;
     n = W >= 2 * measure * 0.86 + gap ? 2 : 1;
     const colW = Math.min(n === 1 ? measure : Infinity, (W - gap * (n - 1)) / n);
     const pad = n === 1 ? Math.max(0, (W - colW) / 2) : 0;
     cols.style.cssText = `column-width:${colW}px;column-gap:${n === 1 ? gap + 2 * pad : gap}px;width:${n === 1 ? colW : W}px;margin-left:${pad}px;--img-h:${H - 2 * em * settings.leading}px`;
     step = (n === 1 ? colW + gap + 2 * pad : W + gap);
     colStep = n === 1 ? step : colW + gap;
-    const left = cols.getBoundingClientRect().left;
-    const at = (el) => { const r = el.getClientRects()[0] || el.parentElement.getBoundingClientRect(); return Math.floor(Math.floor((r.left - left + 2) / colStep) / n); };
-    blocks = [...cols.querySelectorAll("[data-w]")].map((el) => ({ w: +el.dataset.w, s: at(el) }));
+    const left = cols.getBoundingClientRect().left, els = [...cols.querySelectorAll("[data-w]")];
+    const at = (el) => pageOf(el.getClientRects()[0] || el.parentElement.getBoundingClientRect(), left);
+    blocks = els.map((el) => ({ w: +el.dataset.w, s: at(el) }));
     ends = new Map([...cols.querySelectorAll("[data-anchor$='-end']")].map((el) => [el.dataset.anchor.slice(0, -4), at(el)]));
     // the page each quick check's paragraph ends on: the question is asked before that page is turned
-    const endAt = (el) => { const rs = el.getClientRects(), r = rs[rs.length - 1] || el.getBoundingClientRect(); return Math.floor(Math.floor((r.left - left + 2) / colStep) / n); };
-    const els = [...cols.querySelectorAll("[data-w]")];
+    const endAt = (el) => { const rs = el.getClientRects(); return pageOf(rs[rs.length - 1] || el.getBoundingClientRect(), left); };
     quick = new Map();
     for (const s of sectionsIn(pos.chapter)) for (const c of s.checks || []) {
-      const el = els.find((x) => +x.dataset.w + +x.dataset.n === c.at) || els.filter((x) => +x.dataset.w < c.at).pop();
+      const el = followed(els, c);
       if (el) quick.set(c.id, endAt(el));
     }
     screens = Math.max(1, Math.ceil((Math.round(cols.scrollWidth / colStep + 0.4)) / n));
-    if (keep) { screen = 0; for (const b of blocks) if (b.w <= pos.word) screen = b.s; }
+    screen = 0; for (const b of blocks) if (b.w <= pos.word) screen = b.s;   // the page of the place
     show();
   }
+  // the page a box of the text is on; 2 pixels of slack, as a column's width is a fraction of a pixel that a browser may round
+  const pageOf = (r, left = cols.getBoundingClientRect().left) => Math.floor(Math.floor((r.left - left + 2) / colStep) / n);
   function show() {
     screen = Math.max(0, Math.min(screens - 1, screen));
     cols.style.transform = `translateX(${-screen * step}px)`;
   }
-  const where = () => { const b = blocks.find((x) => x.s >= screen); return b ? (b.s === screen ? b.w : Math.max(pos.word, 0)) : pos.word; };
-  function settle(forward) { const b = blocks.filter((x) => x.s === screen)[0]; setPos(pos.chapter, b ? b.w : pos.word, forward); }
+  // The checkpoints of the sections that end on an earlier page are behind the reader, as rearm() has it for the other views.
+  const behindPage = () => { handled = new Set(sectionsIn(pos.chapter).filter((s) => (ends.get(s.id) ?? -1) < screen).map((s) => s.id)); };
+  const where = () => { const b = blocks.find((x) => x.s === screen); return b ? b.w : pos.word; };   // the first paragraph that starts on the page
+  function settle(forward) { setPos(pos.chapter, where(), forward); }
   async function next() {
     if (reread && ends.get(reread.section.id) === screen) return endReread();
     // what stops the reader on this page, in reading order: a question inside a section, a checkpoint at its end
@@ -676,43 +674,41 @@ function pageView() {
     if (screen < screens - 1) { screen++; show(); settle(true); } else await nextChapter(1);
   }
   async function prev() {
-    if (screen > 0) { screen--; show(); settle(false); handled = new Set(sectionsIn(pos.chapter).filter((s) => (ends.get(s.id) ?? -1) < screen).map((s) => s.id)); }
+    if (screen > 0) { screen--; show(); settle(false); behindPage(); }
     else if (await nextChapter(-1)) view.toEnd();
   }
-  layout(true);
-  handled = new Set(sectionsIn(pos.chapter).filter((s) => (ends.get(s.id) ?? -1) < screen).map((s) => s.id));
-  for (const img of cols.querySelectorAll("img")) img.addEventListener("load", () => { layout(true); drawFoot(); }, { once: true });
-  const onResize = () => { layout(true); drawFoot(); };
-  addEventListener("resize", onResize);
+  layout();
+  behindPage();
+  const relayout = () => { layout(); drawFoot(); };   // the foot says the new count of pages
+  for (const img of cols.querySelectorAll("img")) img.addEventListener("load", relayout, { once: true });
   wire(cols);
   view_root = cols;
   function reveal(w) {                // the page that holds a word, which may be past its paragraph's first page
     const rect = rangesFor(w, w + 1)[0]?.getClientRects()[0];
     if (!rect) return;
-    screen = Math.floor(Math.floor((rect.left - cols.getBoundingClientRect().left + 2) / colStep) / n); show(); drawFoot();
+    screen = pageOf(rect); show(); drawFoot();
   }
-  return { next, prev, where, reveal, relayout: () => layout(true), label: () => `page ${screen + 1} of ${screens}`,
-    toEnd() { screen = screens - 1; show(); settle(false); handled = new Set(sectionsIn(pos.chapter).filter((s) => (ends.get(s.id) ?? -1) < screen).map((s) => s.id)); },
-    stop() { removeEventListener("resize", onResize); } };
+  return { next, prev, where, reveal, relayout, label: () => `page ${screen + 1} of ${screens}`,
+    refit() { if (size !== `${pv.clientWidth} ${pv.clientHeight}`) relayout(); },
+    toEnd() { screen = screens - 1; show(); settle(false); behindPage(); } };
 }
 
-/* ---------- scroll view ---------- */
 function scrollView() {
   const data = chapters.get(pos.chapter);
   const text = h("article", { class: "text" });
   const i = chapterOrder(pos.chapter);
   const sv = h("div", { class: "sv" }, text, h("div", { class: "chapnav" },
-    i > 0 ? h("button", { onclick: async () => { await nextChapter(-1); } }, "Previous chapter") : h("span"),
+    i > 0 ? h("button", { onclick: () => nextChapter(-1) }, "Previous chapter") : h("span"),
     i < book.chapters.length - 1 ? h("button", { class: "primary", onclick: () => nextChapter(1) }, "Next chapter") : h("span", { class: "m mute" }, "End of the book")));
   put(stage, sv);
   fill(text, data.html);
   addPreviews(text);
   rearm(pos.word);
   const gates = [];
-  const all = [...text.querySelectorAll("[data-w]")];
+  const blocks = [...text.querySelectorAll("[data-w]")];
   for (const s of PANE ? [] : sectionsIn(pos.chapter)) {
     for (const c of s.checks || []) {   // a quick check stands after the paragraph it follows
-      let el = all.find((x) => +x.dataset.w + +x.dataset.n === c.at) || all.filter((x) => +x.dataset.w < c.at).pop();
+      let el = followed(blocks, c);
       if (!el) continue;
       while (el.parentElement !== text && /^(UL|OL|DL|TABLE|TBODY|THEAD|TFOOT|TR|FIGURE)$/.test(el.parentElement.tagName)) el = el.parentElement;
       const gate = h("div", { class: "gate quick", "data-check": c.id, hidden: true });
@@ -753,7 +749,6 @@ function scrollView() {
     sv.querySelector(".chapnav").style.display = clip ? "none" : "";
   }
   drawGates();
-  const blocks = [...text.querySelectorAll("[data-w]")];
   let target = blocks[0];
   for (const b of blocks) if (+b.dataset.w <= pos.word) target = b;
   if (target && +target.dataset.w > 0) sv.scrollTop = target.offsetTop - text.offsetTop + 20; else sv.scrollTop = 0;
@@ -781,7 +776,6 @@ function scrollView() {
     where: () => pos.word, toEnd() { sv.scrollTop = sv.scrollHeight; } };
 }
 
-/* ---------- RSVP ---------- */
 function rsvpView() {
   const data = chapters.get(pos.chapter);
   const N = data.words.length;
@@ -795,7 +789,6 @@ function rsvpView() {
     const sel = getSelection(), spans = sel.isCollapsed ? [] : [...ctx.querySelectorAll("span[data-i]")].filter((x) => sel.containsNode(x, true));
     if (spans.length) showTip(sel.getRangeAt(0).getBoundingClientRect(), { chapter: pos.chapter, start: +spans[0].dataset.i, end: +spans[spans.length - 1].dataset.i + 1 });
   });
-  const dom = h("div"); dom.innerHTML = data.html;
   const sentenceEnd = (k) => /[.!?]["'”’)\]]*$/.test(data.words[k]) || (data.flags[k] & PARA_END);
   const weight = (k) => { const w = data.words[k]; let x = 1 + (w.length > 8 ? 0.2 : 0); if (data.flags[k] & PARA_END) x += 1.4; else if (sentenceEnd(k)) x += 1.1; else if (/[,;:—–]$/.test(w)) x += 0.5; return x; };
   let total = 0, count = 0;
@@ -847,7 +840,7 @@ function rsvpView() {
       h("span", { class: "seg", role: "group", "aria-label": "Words at a time" }, [1, 2, 3].map((n) => h("button", { "aria-pressed": String(o.words_per_update === n), onclick: () => { o.words_per_update = n; settle(); } }, n))),
       !playing && delivered ? h("span", { class: "m mute" }, `delivered ${delivered} wpm`) : null);
   }
-  function settle() { lead = null; i = Math.min(i, N); draw(); context(); controls(); setPos(pos.chapter, i, false); }
+  function settle() { lead = still = null; i = Math.min(i, N); draw(); context(); controls(); setPos(pos.chapter, i, false); }
   function speed(d) { S.overrides.wpm = Math.max(100, Math.min(900, S.overrides.wpm + d)); controls(); drawFoot(); save(); }
   function sentence(dir) {
     pause();
@@ -864,6 +857,8 @@ function rsvpView() {
     settle();
   }
   function showStop(kind) {
+    still = kind;
+    const dom = h("div"); dom.innerHTML = data.html;
     const el = [...dom.querySelectorAll("[data-w]")].filter((x) => ["image", "table", "code", "math", "media"].includes(x.dataset.kind) && +x.dataset.w <= i && i <= +x.dataset.w + +x.dataset.n).pop();
     // The picture (or table, or listing) stands where the words do; the line that says what to do is under the controls.
     const box = h("div", { class: "text" });
@@ -876,7 +871,9 @@ function rsvpView() {
     controls();
   }
   const primed = new Set();           // sections whose questions were shown on this pass
-  let lead = null;                    // the section whose questions are on show now, until play or a move
+  // On show in place of the word until the reader moves on: a section's questions (lead), or the kind of a picture,
+  // table or listing (still). A new layout draws them again.
+  let lead = null, still = null;
   function showPreview(s) {
     lead = s;
     put(wordEl, h("span", { class: "m" }, "Before this section: read the questions, then press play"));
@@ -902,7 +899,8 @@ function rsvpView() {
     if (n0 % 40 < group.length) setPos(pos.chapter, i, true);
     timer = setTimeout(tick, ms);
   }
-  function toggle() { if (playing) return pause(); lead = null; playing = true; t0 = performance.now(); n0 = 0; put(ctx); controls(); tick(); }
+  function toggle() { if (playing) return pause(); playing = true; t0 = performance.now(); n0 = 0; put(ctx); controls(); tick(); }
+  function redraw() { if (playing) return; if (lead) showPreview(lead); else if (still) showStop(still); else { draw(); context(); } }
   draw(); context(); controls();
   // Opened at the start of a section with questions to preview: show them now, so that play then plays.
   const opening = previewing() ? sectionsIn(pos.chapter).find((s) => s.start === i && toPreview(s).length) : null;
@@ -913,20 +911,17 @@ function rsvpView() {
     while (b < N - 1 && !sentenceEnd(b)) b++;
     if (withNote || (withQuestion && settings.hq_review === "wait")) pause();
     const made = await addHighlight({ chapter: pos.chapter, start: a, end: b + 1 });
-    if (!playing) { draw(); context(); }
+    redraw();
     if (withNote && made) editItem(made);
     if (withQuestion && made) askQuestion(made);
   }
-  return { next: () => sentence(1), prev: () => sentence(-1), toggle, mark, where: () => i, relayout() { if (playing) return; if (lead) showPreview(lead); else { draw(); context(); } }, toEnd() {},
+  return { next: () => sentence(1), prev: () => sentence(-1), toggle, mark, where: () => i, relayout: redraw, toEnd() {},
     get playing() { return playing; }, stop() { pause(); }, label: () => `${S.overrides.wpm} wpm` };
 }
 
-/* ---------- checkpoints ---------- */
-function persistCp() {
-  if (!cp) return;
-  S.active_checkpoint = { id: cp.section.checkpoint, prompt_index: cp.index, resume: cp.resume, ...(cp.all ? { x_all: true } : {}) };
-  save(true);
-}
+// The checkpoint that is open, as it is saved: a start in the middle of it opens it again at the same question.
+const kept = (c) => ({ id: c.section.checkpoint, prompt_index: c.index, resume: c.resume, ...(c.all ? { x_all: true } : {}) });
+function persistCp() { S.active_checkpoint = kept(cp); save(true); }
 // Opened by reading, a checkpoint asks the questions that have no grade yet. With `all` it asks every question:
 // that is "go through it again", which never changes a first grade. `index` names the question to begin at.
 function openCheckpoint(section, { index, resume = null, all = false } = {}) {
@@ -980,7 +975,8 @@ function drawCp() {
     h("button", { class: "link", onclick: () => advance("skipped") }, "Skip question"),
     h("button", { class: "link", onclick: closeCp }, "Skip checkpoint"));
   let body;
-  const others = !cp.all && s.prompts.some((q) => q !== p && S.grades[q.id]);
+  const others = !cp.all && s.prompts.some((q) => q !== p && S.grades[q.id])
+    ? h("p", { class: "note" }, "The questions of this checkpoint that you have already answered are not asked again.") : null;
   const graded = QForms.form(p) !== "open";
   cpAsk = null;
   if (graded && !cp.given) {            // a form the app grades: one try, graded at once
@@ -993,7 +989,7 @@ function drawCp() {
     }, cp.order);
     cp.order = cpAsk.order;
     body = [cpAsk.el, h("div", { class: "acts" }, h("span", {}, helpLink), skips),
-      others ? h("p", { class: "note" }, "The questions of this checkpoint that you have already answered are not asked again.") : null];
+      others];
   } else if (graded) {
     const overrule = () => {            // a typed answer the app judged wrong and the reader knows to be right
       const mine = S.x_attempts.find((a) => a.id === p.id && a.at === cp.givenAt);
@@ -1012,7 +1008,7 @@ function drawCp() {
           !cp.given.correct && QForms.form(p) === "cloze" ? h("button", { class: "link", id: "cp-right", onclick: overrule }, "I was right") : null,
           h("button", { class: "primary", id: "cp-next", onclick: () => next() }, "Continue", h("kbd", {}, "↵"))))];
   } else if (!cp.revealed) body = [box, h("div", { class: "acts" }, h("button", { class: "primary", onclick: () => { cp.revealed = true; drawCp(); } }, "Reveal answer", h("kbd", {}, "ctrl ↵")), h("span", { class: "row" }, helpLink, skips)),
-    others ? h("p", { class: "note" }, "The questions of this checkpoint that you have already answered are not asked again.") : null];
+    others];
   else if (cp.missed) body = [
     h("div", { class: "two" }, h("div", {}, h("span", { class: "m" }, "Your recall"), h("p", {}, cp.text || "Nothing typed.")), h("div", {}, QForms.reference(p))),
     h("div", { class: "acts" },
@@ -1026,12 +1022,12 @@ function drawCp() {
     h("div", { class: "acts" }, h("span", { class: "row" },
       h("button", { class: "primary", onclick: () => advance("correct") }, "Correct", h("kbd", {}, "c or 2")),
       h("button", { class: "primary", onclick: () => advance("incorrect") }, "Incorrect", h("kbd", {}, "x or 1"))), h("span", { class: "row" }, editLink(p), skips))];
-  stage.append(h("div", { class: "cp", role: "dialog", "aria-label": "Checkpoint" }, h("div", { class: "in" },
+  stage.append(h("div", { class: "cp", role: "dialog", "aria-label": "Checkpoint", tabindex: "-1" }, h("div", { class: "in" },
     h("div", { class: "head" }, h("span", { class: "m" }, `Checkpoint ${number} / ${s.label}`), h("span", { class: "m" }, `Question ${cp.index + 1} of ${total}` + (p.hq ? " / from your highlight" : "") + ((p.earlier || []).length ? " / draws on earlier reading" : ""))),
     graded ? h("span", { class: "m kind" }, QForms.label(p) + (QForms.form(p) === "truefalse" ? "?" : "")) : null,
     h("h1", {}, QForms.heading(p, graded && !!cp.given)), body)));
   if (cpAsk && QForms.form(p) === "cloze") cpAsk.focus();
-  else if (graded) (stage.querySelector("#cp-next") || stage.querySelector(".cp"))?.focus?.();
+  else if (graded) (stage.querySelector("#cp-next") || stage.querySelector(".cp")).focus();
   else (stage.querySelector(".cp textarea") || stage.querySelector("#cp-next") || stage.querySelector(".cp button.primary"))?.focus();
   function advance(grade) {
     const at = stamp();
@@ -1052,20 +1048,21 @@ async function closeCp() {
   const was = cp; cp = null; cpClosed = Date.now();
   stage.querySelector(".cp")?.remove();
   if (was) {
-    handled.add(was.section.id); delete S.active_checkpoint;
-    if (was.resume.mode !== mode || was.resume.chapter !== pos.chapter) { mode = was.resume.mode; pos = { chapter: was.resume.chapter, word: was.resume.word }; await render(); handled.add(was.section.id); }
-    else if (mode === "rsvp") { pos.word = was.resume.word; await render(); handled.add(was.section.id); }
-    else if (view.refresh) view.refresh();
+    delete S.active_checkpoint;
+    if (was.resume.mode !== mode || was.resume.chapter !== pos.chapter) { mode = was.resume.mode; pos = { chapter: was.resume.chapter, word: was.resume.word }; await render(); }
+    else if (mode === "rsvp") { pos.word = was.resume.word; await render(); }
+    handled.add(was.section.id);      // after a new view, which sets anew what is behind the reader
+    if (view.refresh) view.refresh();
     S.position = { ...pos, mode };
   } else await render();
   refreshPreviews();                  // what was answered is no longer previewed
-  save(true); drawFoot(); setTimeout(refreshPractice, 600);
+  save(true).then(refreshPractice); drawFoot();   // Practice counts the answers the app has
   if (was && !reread) offerNote(was.section);
 }
 async function startReread(section, m) {
   const was = cp; cp = null; cpClosed = Date.now(); stage.querySelector(".cp")?.remove();
   reread = { section, held: was };
-  S.active_checkpoint = { id: section.checkpoint, prompt_index: was.index, resume: was.resume, ...(was.all ? { x_all: true } : {}), reread: { mode: m, chapter: section.chapter, word: section.start } };
+  S.active_checkpoint = { ...kept(was), reread: { mode: m, chapter: section.chapter, word: section.start } };
   mode = m; pos = { chapter: section.chapter, word: section.start };
   await render(); save(true);
 }
@@ -1080,7 +1077,6 @@ async function endReread() {
   persistCp(); drawCp(); drawFoot();
 }
 
-/* ---------- highlights and notes ---------- */
 // A highlight is a run of words of a chapter, [start, end) in the shared word positions. In the page and scroll
 // views the words are found in the text by splitting it as the engine does, block by block, and marked with the
 // CSS Custom Highlight API, which draws without changing the document.
@@ -1131,7 +1127,7 @@ function rangesFor(start, end) {      // DOM ranges covering words [start, end) 
   return out;
 }
 function paint() {
-  if (!view_root) { if (view && view.relayout) view.relayout(); return; }
+  if (!view_root) { if (view) view.relayout(); return; }
   for (const el of view_root.querySelectorAll(".pin")) el.remove();
   for (const n of NB.notes) {         // a note on a paragraph: a small square at its start, which opens the note
     const block = n.on === "place" && n.chapter === pos.chapter ? view_root.querySelector(`[data-w="${n.word}"]`) : null;
@@ -1167,26 +1163,32 @@ function selectionWords() {           // the words a text selection covers, as {
   return end > start ? { chapter: pos.chapter, start, end } : null;
 }
 function hideTip() { document.querySelector(".tip")?.remove(); tipFor = null; }
+// The words selected become a highlight, and then, if given, a note, a question or an idea note is made from it.
+async function fromTip(then) { const r = tipFor; hideTip(); getSelection().removeAllRanges(); const made = await addHighlight(r); if (then && made) then(made); }
 function showTip(rect, range) {
   hideTip(); tipFor = range;
-  const act = (then) => async () => { const r = tipFor; hideTip(); getSelection().removeAllRanges(); const made = await addHighlight(r); if (then && made) then(made); };
-  document.body.append(h("div", { class: "tip", style: `left:${rect.left + rect.width / 2}px;top:${Math.max(48, rect.top - 6)}px` },
-    h("button", { onmousedown: (e) => e.preventDefault(), onclick: act(null) }, "Highlight", h("kbd", {}, "h")),
-    h("button", { onmousedown: (e) => e.preventDefault(), onclick: act(editItem) }, "Note", h("kbd", {}, "n")),
-    PANE ? null : h("button", { onmousedown: (e) => e.preventDefault(), onclick: act(askQuestion) }, "Question", h("kbd", {}, "q")),
-    PANE ? null : h("button", { onmousedown: (e) => e.preventDefault(), onclick: act(ideaFrom) }, "Idea note", h("kbd", {}, "i"))));
+  const act = (then) => () => fromTip(then);
+  document.body.append(h("div", { class: "tip", style: `left:${rect.left + rect.width / 2}px;top:${Math.max(48, rect.top - 6)}px`,
+    onmousedown: (e) => e.preventDefault() },   // a press here keeps the selection
+    h("button", { onclick: act(null) }, "Highlight", h("kbd", {}, "h")),
+    h("button", { onclick: act(editItem) }, "Note", h("kbd", {}, "n")),
+    PANE ? null : h("button", { onclick: act(askQuestion) }, "Question", h("kbd", {}, "q")),
+    PANE ? null : h("button", { onclick: act(ideaFrom) }, "Idea note", h("kbd", {}, "i"))));
 }
 document.addEventListener("mouseup", (e) => {
   if (e.target.closest(".tip, .drawer, .cp, .rv, .np, .nt-capture")) return;
   setTimeout(() => { const range = selectionWords(); if (range) showTip(getSelection().getRangeAt(0).getBoundingClientRect(), range); else hideTip(); }, 0);
 });
-async function notesCall(path, options) {
-  let got;
-  try { got = await api(`/jobs/${ID}/notes${path}`, options); } catch (e) { failed(e); return null; }
+function takeNotes(got) {
   NB = got;
   NB.questions = NB.questions || [];  // a book with no question from a highlight yet has no list of them
   syncPrompts();
-  paint(); if (mode === "page" && view && view.relayout) view.relayout();
+  paint(); if (mode === "page" && view) view.relayout();   // a note's square can push words onto the next page
+}
+async function notesCall(path, options) {
+  let got;
+  try { got = await api(`/jobs/${ID}/notes${path}`, options); } catch (e) { failed(e.message); return null; }
+  takeNotes(got);
   tell({ ep: "notes" });
   return NB;
 }
@@ -1221,16 +1223,14 @@ function editItem(x) {                // a highlight and its note
     h("div", { class: "more", style: "margin-top:12px" }, h("button", { onclick: () => ideaFrom(x) }, "Idea note"))));
 }
 
-/* ---------- an idea note, written beside the text ---------- */
 // An idea note says one thing in your own words and cites where it came from. Started here, it opens in a column
 // beside the book with its source filled in: a highlight, or a note you wrote in the book. Nothing is kept until
 // something is written. The note is a file in the notes folder (see notes.js and the Notes area of the main page).
 let notePane = null;
-function relayout() { dispatchEvent(new Event("resize")); }   // the page view lays its columns out again
 function closeIdea() {
   if (!notePane) return;
   notePane.destroy(); notePane = null;
-  put($("np-in")); document.body.classList.remove("noting"); relayout();
+  put($("np-in")); document.body.classList.remove("noting"); if (view) view.relayout();
 }
 function showIdea(what) {
   if (notePane) { notePane.destroy(); notePane = null; }
@@ -1244,12 +1244,12 @@ function showIdea(what) {
       if (event) event.preventDefault();
       jump(source.go.chapter, source.go.word).then(() => aim(source.go.word));
     } });
-  relayout();
+  if (view) view.relayout();   // the text is narrower beside the note
 }
 // `from` is a highlight, or a note written in the book; a note's own words are where the idea note starts.
 async function ideaFrom(from, words) {
   let cited;
-  try { cited = await Notes.cite(ID, from.id); } catch (e) { return failed(e); }
+  try { cited = await Notes.cite(ID, from.id); } catch (e) { return failed(e.message); }
   showIdea({ draft: { kind: "idea", body: `${words ? words.trim() : ""}\n\nSource: ${cited.link}\n`, sources: [cited.link], cited: [cited] } });
 }
 addEventListener("pagehide", () => { if (notePane) notePane.destroy(true); });
@@ -1258,19 +1258,17 @@ function removeHighlight(x) {         // its accepted questions may stay without
   return questions ? notesCall(`/item/${x.id}?questions=${questions}`, { method: "DELETE" }) : null;
 }
 
-/* ---------- questions from highlights ---------- */
 // A question is asked for on a highlight. The model writes it in the background; what happens when it arrives
 // is a setting (hq_review): it waits in the notebook, shows in a panel that was left open, is announced by a
 // quiet notice, or is accepted without asking. An accepted question of a section not yet finished is asked at
 // that section's checkpoint, after the book's own: syncPrompts keeps the sections' questions in step.
-const questionsOf = (hid) => (NB.questions || []).filter((q) => q.highlight === hid);
+const questionsOf = (hid) => NB.questions.filter((q) => q.highlight === hid);
 let asking = { pending: [], failed: {} }, askTimer = null, panelFor = null;
 const awaited = new Map();            // highlight id -> { mode, had: ids of the questions it had when asked }
 function syncPrompts() {
-  if (!book) return;
   for (const s of book.sections) {
     s.own = s.own || s.prompts.filter((p) => !p.hq && !p.promoted);   // one kept from a quick check is a card, not asked here
-    s.prompts = s.own.concat((NB.questions || []).filter((q) => q.status === "accepted" && q.ask === "checkpoint" && q.section === s.id)
+    s.prompts = s.own.concat(NB.questions.filter((q) => q.status === "accepted" && q.ask === "checkpoint" && q.section === s.id)
       .map((q) => ({ id: q.id, prompt: q.question, answer: q.answer, hq: true,
         ...Object.fromEntries(["form", "choices", "correct", "truth", "accept"].filter((k) => k in q).map((k) => [k, q[k]])) })));
   }
@@ -1292,29 +1290,30 @@ async function questionChanged(change) {
   }
   refreshPreviews(); drawFoot(); save();
 }
+const FORM_CSS = { box: "one", row: "acts", cancel: "link", error: "why" };   // the reader's classes for the forms of forms.js
 // A question from a highlight is reworded where it is met, in the form of the notebook; its grade and its card stay.
 function rewordOwn(p) {
   const q = NB.questions.find((x) => x.id === p.id), inside = stage.querySelector(".cp .in");
   if (!q || !inside) return;
-  const made = QForms.ownForm({ question: q, css: { box: "one", row: "acts", cancel: "link", error: "why" }, stopKeys: true,
+  const made = QForms.ownForm({ question: q, css: FORM_CSS, stopKeys: true,
     onCancel: () => drawCp(),
     onSave: async (read) => { const refused = await questionTry("/" + q.id, { method: "PUT", json: read }); if (!refused) drawCp(); return refused; } });
   put(inside, h("div", { class: "head" }, h("span", { class: "m" }, "The question from your highlight"), h("span", { class: "m" }, "Its grade and its card stay")), made.el);
   made.focus();
 }
-const editLink = (p) => (p.hq && !PANE ? h("button", { class: "link", id: "cp-edit", onclick: () => rewordOwn(p) }, "Edit question")
-  : book.editable && !p.hq && !PANE
+const editLink = (p) => (p.hq ? h("button", { class: "link", id: "cp-edit", onclick: () => rewordOwn(p) }, "Edit question")
+  : book.editable
   ? h("button", { class: "link", id: "cp-edit", onclick: async () => {
       await save(true);               // the editor asks the app what has been answered: it must know the grade just given
       QForms.openEditor({ job: ID, id: p.id, onChange: questionChanged });
     } }, "Edit question") : null);
-function say(text, label, action) {   // a quiet notice at the edge; with an action, it can be pressed
+function say(text, label, action) {
   App.notice(text, { at: "reader", label, action });
 }
-const failed = (e) => App.notice(e.message, { at: "reader", bad: true });   // in place of an alert
+const failed = (text) => App.notice(text, { at: "reader", bad: true });
 async function questionCall(path, options) {   // change a question; the reply is the state of them all
   const refused = await questionTry(path, options);
-  if (refused) failedNotice(refused);
+  if (refused) failed(refused);
   return refused ? null : asking;
 }
 // The same, for a form: the app's sentence when it refused, null when the change was taken in.
@@ -1324,7 +1323,6 @@ async function questionTry(path, options) {
   takeQuestions(state);
   return null;
 }
-const failedNotice = (sentence) => App.notice(sentence, { at: "reader", bad: true });
 function takeQuestions(state) {
   NB.questions = state.questions; asking = state;
   syncPrompts(); drawFoot(); if (view && view.refresh) view.refresh();
@@ -1339,7 +1337,11 @@ function takeQuestions(state) {
   }
   if (panelFor) questionPanel(panelFor);
   clearTimeout(askTimer);
-  if (state.pending.length) askTimer = setTimeout(async () => { try { takeQuestions(await api(`/jobs/${ID}/questions`)); } catch (e) { /* tried again with the next request */ } }, 1500);
+  if (state.pending.length) askTimer = setTimeout(askAgain, 1500);
+}
+// While questions are being written the app is asked about them again, also after a request that failed.
+async function askAgain() {
+  try { takeQuestions(await api(`/jobs/${ID}/questions`)); } catch (e) { askTimer = setTimeout(askAgain, 1500); }
 }
 async function askQuestion(x) {
   const mode = settings.hq_review;
@@ -1354,7 +1356,7 @@ function questionPanel(hid) {         // a highlight's questions: to accept, rew
   const x = NB.highlights.find((it) => it.id === hid);
   if (!x) return closeDrawer();
   // the form of a question of any form (QForms.ownForm); a new one of the reader's own is open. A refusal stays in it.
-  const form = (q, onSave) => QForms.ownForm({ question: q, css: { box: "one", row: "acts", cancel: "link", error: "why" }, stopKeys: true,
+  const form = (q, onSave) => QForms.ownForm({ question: q, css: FORM_CSS, stopKeys: true,
     onCancel: () => questionPanel(hid), onSave }).el;
   const one = (q) => {
     const box = h("div", { class: "one", "data-q": q.id });
@@ -1377,10 +1379,10 @@ function questionPanel(hid) {         // a highlight's questions: to accept, rew
     h("div", { class: "more" },
       h("button", { disabled: writing, onclick: () => {
         const send = (instruction) => { awaited.set(hid, { mode: "wait", had: mine.map((q) => q.id) }); return questionTry("/propose", { method: "POST", json: { highlight: hid, instruction } }); };
-        if (!mine.length) return send("").then((failed) => { if (failed) failedNotice(failed); });
+        if (!mine.length) return send("").then((refused) => { if (refused) failed(refused); });
         // another one: with a word on what should be different, if you like (QForms.wish)
         const wish = QForms.wish({ fieldId: "hq-wish", placeholder: "What should be different? (optional)", stopKeys: true,
-          css: { box: "one", row: "acts", save: "primary", cancel: "link", error: "why" }, onCancel: () => questionPanel(hid), onSend: send });
+          css: { ...FORM_CSS, save: "primary" }, onCancel: () => questionPanel(hid), onSend: send });
         put(own, wish.el); wish.focus();
       } }, mine.length ? "Another" : "Make a question"),
       h("button", { class: "link", onclick: () => put(own, form(null, (written) => questionTry("", { method: "POST", json: { highlight: hid, ...written } }))) }, "Write my own"),
@@ -1398,9 +1400,10 @@ function editTarget(title, target, quote) {
     h("button", { title: "Start an idea note from what you wrote here", onclick: () => ideaFrom(existing, existing.text) }, "Make it an idea note"))));
 }
 let hovered = null;
-document.addEventListener("mousemove", (e) => { hovered = e.target.closest ? e.target.closest(".text [data-w]") : null; }, { passive: true });
-function editPlace() {                // a note on the paragraph under the pointer, else the one at the reading position
-  const block = (hovered && view_root && view_root.contains(hovered) ? hovered : null)
+document.addEventListener("mousemove", (e) => { hovered = e.target.closest(".text [data-w]"); }, { passive: true });
+// A note on a paragraph: the one given, else the one under the pointer, else the one at the reading position.
+function editPlace(block) {
+  block = block || (hovered && view_root && view_root.contains(hovered) ? hovered : null)
     || (view_root && [...view_root.querySelectorAll("[data-w]")].filter((b) => +b.dataset.w <= pos.word).pop());
   if (!block) return;
   const words = block.textContent.trim().split(/\s+/);
@@ -1429,7 +1432,6 @@ function marks() {                    // this chapter's highlights and notes, an
   ($("d-body").querySelector(".marks a") || $("d-body").querySelector("button"))?.focus();   // the keyboard goes into the panel
 }
 
-/* ---------- links, footnotes ---------- */
 function closeNote() { stage.querySelector(".notebox")?.remove(); }
 function wire(root) {
   root.addEventListener("click", async (e) => {
@@ -1438,8 +1440,7 @@ function wire(root) {
       e.preventDefault(); e.stopPropagation();
       const note = PANE && NB.notes.find((x) => x.on === "place" && x.chapter === pos.chapter && x.word === +pin.dataset.word);
       if (note) return tell({ ep: "show", id: note.id });   // beside the notebook, the note is read and edited there
-      const block = root.querySelector(`[data-w="${pin.dataset.word}"]`), words = (block ? block.textContent : "").trim().split(/\s+/);
-      return editTarget("Note on this paragraph", { on: "place", chapter: pos.chapter, word: +pin.dataset.word }, words.slice(0, 24).join(" ") + (words.length > 24 ? " …" : ""));
+      return editPlace(root.querySelector(`[data-w="${pin.dataset.word}"]`));
     }
     if (!a && getSelection().isCollapsed) {
       const at = document.caretPositionFromPoint ? document.caretPositionFromPoint(e.clientX, e.clientY) : null;
@@ -1451,18 +1452,17 @@ function wire(root) {
     if (!a) return;
     e.preventDefault(); e.stopPropagation();
     const [c, id] = [+a.dataset.go.split(":")[0], a.dataset.go.slice(a.dataset.go.indexOf(":") + 1)];
-    const data = await chapter(c), dom = h("div"); fill(dom, data.html);
+    const data = await chapter(c), dom = h("div"); dom.innerHTML = data.html;
     const target = id ? dom.querySelector(`[data-id="${CSS.escape(id)}"]`) : null;
     if (a.classList.contains("noteref") && target) {
       closeNote();
-      const body = h("div", { class: "text" }); body.innerHTML = (target.closest(".note-body") || target).innerHTML;
+      const body = h("div", { class: "text" }); fill(body, (target.closest(".note-body") || target).innerHTML);
       for (const back of body.querySelectorAll("a[data-go]")) if (/^[↩⏎↑←]/.test(back.textContent.trim())) back.remove();
       stage.append(h("div", { class: "notebox", role: "note" }, h("div", { class: "row", style: "justify-content:space-between;margin-bottom:8px" }, h("span", { class: "m" }, "Note " + a.textContent.trim()), h("button", { class: "link", onclick: closeNote }, "Close")), body));
     } else { const b = target && (target.closest("[data-w]") || target.querySelector("[data-w]")); jump(c, b ? +b.dataset.w : 0); }
   });
 }
 
-/* ---------- drawer: contents, search, settings ---------- */
 function openDrawer(title, body) { panelFor = null; $("d-title").textContent = title; put($("d-body"), body); $("drawer").classList.add("on"); }
 function closeDrawer() {             // the keys of the reader work again once the panel is gone
   if ($("drawer").contains(document.activeElement)) document.activeElement.blur();
@@ -1484,7 +1484,7 @@ function contents() {
       : h("button", { class: "link", title: completed(sec) ? "Go through this checkpoint again" : "Answer the questions you skipped",
           onclick: () => { closeDrawer(); openCheckpoint(sec, { all: completed(sec), resume: { chapter: pos.chapter, word: pos.word, mode } }); } }, completed(sec) ? "Again" : "Answer");
     return h("div", { class: cls }, h("a", place(at.chapter, at.word), label),
-      sec ? h("span", { class: "sq" }, sec.prompts.map((p) => h("i", { class: S.grades[p.id] ? (S.grades[p.id].first === "correct" ? "ok" : "no") : "" }))) : null, again);
+      sec ? h("span", { class: "sq" }, sec.prompts.map((p) => h("i", { class: square(p) }))) : null, again);
   };
   for (const c of book.chapters) {
     const sections = sectionsIn(c.index), only = sections.length === 1 && sections[0].label === c.title ? sections[0] : null;
@@ -1497,10 +1497,10 @@ function contents() {
   }
   openDrawer("Contents", list);
   const here = list.querySelector(".cur") || list.querySelector(".ch");
-  here?.scrollIntoView({ block: "center" });
+  here.scrollIntoView({ block: "center" });
   // The keyboard goes to the row of the place you are at: Tab and Enter choose another. Space, while the
   // contents are open, no longer turns the page: the row has it, as a button has it.
-  here?.querySelector("a")?.focus({ preventScroll: true });
+  here.querySelector("a").focus({ preventScroll: true });
 }
 function search() {
   const hits = h("div", { class: "hits" });
@@ -1523,19 +1523,19 @@ function applySettings() {
   const r = document.documentElement;
   r.style.setProperty("--face", settings.face === "sans" ? "var(--grot)" : "var(--serif)");
   r.style.setProperty("--size", settings.size + "px"); r.style.setProperty("--lead", settings.leading);
-  r.style.setProperty("--measure", { narrow: "28em", medium: "34em", wide: "42em" }[settings.measure]);
+  r.style.setProperty("--measure", MEASURE[settings.measure] + "em");
 }
 AppSettings.onChange((key) => {
   if (!book) return;
-  if (["face", "size", "leading", "measure"].includes(key)) { applySettings(); if (view && view.relayout) view.relayout(); }
-  if (PANE && key === "nb_view" && mode !== settings.nb_view) setMode(settings.nb_view === "page" ? "page" : "scroll");
+  if (["face", "size", "leading", "measure"].includes(key)) { applySettings(); if (view) view.relayout(); }
+  if (PANE && key === "nb_view" && mode !== settings.nb_view) setMode(settings.nb_view);
   if (PANE && key === "nb_side") drawFoot();
   if (key === "read_preview") refreshPreviews();
-  if (key === "read_checks" && view && view.relayout) view.relayout();   // more of the questions inside a section, or fewer
+  if (key === "read_checks" && view) view.relayout();   // more of the questions inside a section, or fewer
 });
 function aim(w) {                     // show the reader where a place is: bring it into view and light its paragraph
   if (!view_root) return;
-  if (view.reveal) view.reveal(w);
+  view.reveal(w);
   const block = [...view_root.querySelectorAll("[data-w]")].filter((b) => +b.dataset.w <= w).pop();
   if (!block) return;
   block.classList.remove("aim"); void block.offsetWidth; block.classList.add("aim");
@@ -1547,9 +1547,7 @@ if (PANE) addEventListener("message", async (e) => {
   else if (e.data.ep === "notes") {   // the notebook changed a note or a highlight
     let got;
     try { got = await api(`/jobs/${ID}/notes`); } catch (err) { return; }   // what is drawn stays: the notebook says so again at its next change
-    NB = got;
-    NB.questions = NB.questions || [];
-    paint(); if (mode === "page" && view && view.relayout) view.relayout();
+    takeNotes(got);
   }
 });
 $("b-close").onclick = () => tell({ ep: "close" });
@@ -1557,39 +1555,37 @@ $("b-notes").onclick = marks;
 // A quick note from the reader remembers the place it was written at. Opened from here, a note shows beside the text.
 Notes.install({ where: () => (book ? { job: ID, chapter: pos.chapter, word: pos.word } : null), button: $("b-capture") });
 Notes.open = PANE ? (id) => { top.location.href = "/#/notes/" + encodeURIComponent(id); } : (id) => showIdea({ id });
-// The "More" menu: a click elsewhere or Escape closes it; a button inside closes it after its own work.
+// The "More" menu: any click but on More itself closes it, on a button inside once the button has done its work
+// (the window hears a click last); Escape closes it too.
 function closeMore() { $("more-in").classList.remove("on"); $("b-more").setAttribute("aria-expanded", "false"); }
-$("b-more").onclick = (e) => { e.stopPropagation(); const on = $("more-in").classList.toggle("on"); $("b-more").setAttribute("aria-expanded", String(on)); if (on) $("more-in").querySelector("button").focus(); };
-$("more-in").addEventListener("click", () => setTimeout(closeMore));
-addEventListener("click", (e) => { if (!e.target.closest || !e.target.closest("#more-in, #b-more")) closeMore(); });
+$("b-more").onclick = () => { const on = $("more-in").classList.toggle("on"); $("b-more").setAttribute("aria-expanded", String(on)); if (on) $("more-in").querySelector("button").focus(); };
+addEventListener("click", (e) => { if (!e.target.closest("#b-more")) closeMore(); });
 $("b-toc").onclick = contents; $("b-find").onclick = search; $("b-set").onclick = () => AppSettings.open("reader");
 $("b-rev").onclick = () => { save(true); setTimeout(() => { location.href = "/#/practice/" + ID; }, 150); };
 
-/* ---------- keys ---------- */
 // A button pressed with the mouse does not keep the keyboard. Left on it, Space would press it again in place of
 // playing, and the settings window would hand the keyboard back to the Settings button when it closes.
 addEventListener("click", (e) => {
-  const pressed = e.detail > 0 && e.target.closest ? e.target.closest("button, a") : null;
+  const pressed = e.detail > 0 ? e.target.closest("button, a") : null;
   if (pressed && document.activeElement === pressed && !pressed.closest(".stg, .qf-dlg")) pressed.blur();
 }, true);
 addEventListener("keydown", (e) => {
   const typing = /^(TEXTAREA|INPUT|SELECT)$/.test(e.target.tagName);
   if (AppSettings.isOpen || QForms.isOpen) return;      // the settings window, or the question editor, has the keys
-  if (e.target.closest && e.target.closest(".np, .nt-capture")) return;   // so has a note that is being written
+  if (e.target.closest(".np, .nt-capture")) return;   // so has a note that is being written
   if (e.key === "Escape" && $("more-in").classList.contains("on")) { closeMore(); $("b-more").focus(); return; }   // the menu first
   if (e.key === "Escape") { if ($("drawer").classList.contains("on")) return closeDrawer(); if (stage.querySelector(".notebox")) return closeNote(); }
-  if (qc) {                             // a quick check is open
+  if (qc) {
     if (typing || e.ctrlKey || e.metaKey || e.altKey) return;
     if (qcAsk && !qc.given) { if (qcAsk.key(e)) e.preventDefault(); return; }
-    if ((e.key === "Enter" || e.key === " ") && !(e.target.closest && e.target.closest("button"))) { e.preventDefault(); (stage.querySelector("#qc-reveal") || stage.querySelector("#qc-next"))?.click(); }
+    if ((e.key === "Enter" || e.key === " ") && !e.target.closest("button")) { e.preventDefault(); (stage.querySelector("#qc-reveal") || stage.querySelector("#qc-next"))?.click(); }
     else if (e.key === "Escape") closeCheck("skipped");
     return;
   }
   if (cp && cp.help) {                  // "Help me recall" is open over a checkpoint's question
-    const it = cp.help.items[cp.help.index];
     if (typing || e.ctrlKey || e.metaKey || e.altKey) return;
-    if (QForms.form(it) !== "open" && cpAsk && !cp.help.given) { if (cpAsk.key(e)) e.preventDefault(); return; }
-    if (e.key === "Enter" && !(e.target.closest && e.target.closest("button"))) { e.preventDefault(); (stage.querySelector("#cp-help-reveal") || stage.querySelector("#cp-more") || stage.querySelector("#cp-back"))?.click(); }
+    if (cpAsk && !cp.help.given) { if (cpAsk.key(e)) e.preventDefault(); return; }
+    if (e.key === "Enter" && !e.target.closest("button")) { e.preventDefault(); (stage.querySelector("#cp-help-reveal") || stage.querySelector("#cp-more") || stage.querySelector("#cp-back"))?.click(); }
     else if (e.key === "Escape") { cp.help = null; drawCp(); }
     return;
   }
@@ -1598,7 +1594,7 @@ addEventListener("keydown", (e) => {
     if (asked && QForms.form(asked) !== "open") {   // a question the app grades has keys of its own
       if (typing || e.ctrlKey || e.metaKey || e.altKey) return;
       if (cpAsk && !cp.given) { if (cpAsk.key(e)) e.preventDefault(); return; }
-      if (cp.given && (e.key === "Enter" || e.key === " ") && !(e.target.closest && e.target.closest("button"))) { e.preventDefault(); stage.querySelector("#cp-next")?.click(); }
+      if (cp.given && (e.key === "Enter" || e.key === " ") && !e.target.closest("button")) { e.preventDefault(); stage.querySelector("#cp-next")?.click(); }
       return;
     }
     if (!cp.revealed && e.key === "Enter" && (e.ctrlKey || e.metaKey || !typing)) { e.preventDefault(); cp.revealed = true; return drawCp(); }
@@ -1608,16 +1604,16 @@ addEventListener("keydown", (e) => {
   if (typing || e.ctrlKey || e.metaKey || e.altKey || !view) return;
   // A button that has the keyboard takes Space and Enter itself. The reader must not act on them as well:
   // Firefox presses the button when the key comes up, whatever was done with the key going down.
-  if ((e.key === " " || e.key === "Enter") && e.target.closest && e.target.closest("button, a[href], summary")) return;
+  if ((e.key === " " || e.key === "Enter") && e.target.closest("button, a[href], summary")) return;
   if (e.key === "i" && !PANE && !tipFor) return;         // an idea note starts from words that are selected
   if (e.key === "h" || e.key === "n" || ((e.key === "q" || e.key === "i") && !PANE)) {
     e.preventDefault();
-    if (tipFor) { const r = tipFor; hideTip(); getSelection().removeAllRanges(); addHighlight(r).then((made) => { if (made && e.key === "n") editItem(made); if (made && e.key === "q") askQuestion(made); if (made && e.key === "i") ideaFrom(made); }); }
+    if (tipFor) fromTip({ h: null, n: editItem, q: askQuestion, i: ideaFrom }[e.key]);
     else if (view.mark) view.mark(e.key === "n", e.key === "q");
     else if (e.key === "n") editPlace();
     return;
   }
-  if ((e.key === "1" || e.key === "2" || e.key === "3") && Date.now() - cpClosed < 600) return;   // a second press meant for the checkpoint
+  if (["1", "2", "3", "c"].includes(e.key) && Date.now() - cpClosed < 600) return;   // a second press meant for the checkpoint
   stage.querySelector(".offer")?.remove();
   if (e.key === "ArrowRight" || e.key === "PageDown") { e.preventDefault(); view.next(); }
   else if (e.key === "ArrowLeft" || e.key === "PageUp") { e.preventDefault(); view.prev(); }
@@ -1627,7 +1623,6 @@ addEventListener("keydown", (e) => {
   else if (mode === "rsvp" && (e.key === "ArrowUp" || e.key === "ArrowDown")) { e.preventDefault(); stage.querySelector(e.key === "ArrowUp" ? ".ctl [aria-label=Faster]" : ".ctl [aria-label=Slower]")?.click(); }
 });
 
-/* ---------- start ---------- */
 (async function init() {
   try {
     [book, S, NB] = await Promise.all([api(`/jobs/${ID}/book`), api(`/jobs/${ID}/reading`), api(`/jobs/${ID}/notes`), AppSettings.ready]);
@@ -1638,12 +1633,8 @@ addEventListener("keydown", (e) => {
       code === "no_route" ? "The app may have been updated while it was running: stop it and start it again. " : "",
       h("a", { href: "/" }, "Back to the library")));
   }
-  S.x_previewed = S.x_previewed || {};   // a state saved before previews existed
-  S.x_checks = S.x_checks || {}; S.x_helped = S.x_helped || {};   // ... and before the questions inside a section
-  S.x_attempts = S.x_attempts || [];
   for (const a of S.x_attempts) sentAttempts.add(attemptKey(a));
-  NB.questions = NB.questions || [];
-  syncPrompts();
+  takeNotes(NB);
   // The questions being written are asked for after the highlights. One finished between the two requests is in this
   // second answer only, so its list is always the one that is kept.
   if (!PANE) api(`/jobs/${ID}/questions`).then((state) => {
@@ -1655,11 +1646,11 @@ addEventListener("keydown", (e) => {
   const want = new URLSearchParams(location.search);
   const first = book.sections[0] || { chapter: book.chapters[0].index, start: 0 };
   const p = S.position || { chapter: first.chapter, word: first.start, mode: settings.read_mode };
-  mode = MODES.some(([k]) => k === p.mode) ? p.mode : "page"; pos = { chapter: chapterAt(p.chapter) ? p.chapter : first.chapter, word: p.word };
+  mode = p.mode; pos = { chapter: chapterAt(p.chapter) ? p.chapter : first.chapter, word: p.word };
   const active = S.active_checkpoint, section = active && book.sections.find((s) => s.checkpoint === active.id);
   const go = (want.get("go") || "").match(/^(\d+):(\d+)$/);
   if (PANE) {
-    mode = settings.nb_view === "page" ? "page" : "scroll";
+    mode = settings.nb_view;
     if (go && chapterAt(+go[1])) pos = { chapter: +go[1], word: +go[2] };
     await render(); aim(pos.word);
     return tell({ ep: "ready" });

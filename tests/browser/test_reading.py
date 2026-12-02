@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from playwright.sync_api import Page, expect
 
-from tests.browser.helpers import Reader
+from tests.browser.helpers import Reader, setting_saved
 
 
 def test_the_page_view_turns_pages_and_stops_at_the_end_of_a_section(reader: Reader):
@@ -177,6 +177,22 @@ def test_a_quick_second_press_after_a_checkpoint_does_not_change_the_view(reader
     assert reader.state()["mode"] == "scroll"
 
 
+def test_a_quick_second_c_after_a_checkpoint_does_not_open_the_contents(reader: Reader):
+    """c is Correct's other key, and c alone opens the contents."""
+    reader.open("2:0", "page")
+    reader.read_to_checkpoint()
+    reader.answer("Correct")
+    reader.page.locator(".cp").get_by_role("button", name="Reveal answer").click()
+    reader.page.keyboard.press("c")                          # grades the last question and closes the checkpoint
+    reader.page.keyboard.press("c")                          # pressed once more by mistake
+    state = reader.state()
+    assert state["checkpoint"] is None and not state["drawer"]
+    reader.page.wait_for_timeout(700)
+    reader.dismiss_offer()
+    reader.key("c")                                          # a moment later the key opens the contents again
+    assert reader.state()["drawer"]
+
+
 def test_rsvp_shows_a_picture_where_the_words_stand_and_says_what_to_do_below(reader: Reader, page: Page):
     figure = page.request.get(f"{reader.app.url}/api/jobs/{reader.app.id}/book/chapter/2").json()
     at = next(a for kind, a, b in figure["markers"] if kind == "IMAGE")
@@ -249,3 +265,121 @@ def test_a_move_made_while_the_previous_chapter_is_fetched_is_where_the_reader_s
     page.wait_for_function("() => chapters.has(1)")            # the held answer is in
     page.evaluate("() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))")
     assert page.evaluate("() => [pos.chapter, pos.word]") == [2, 0]
+
+
+def test_the_count_of_pages_follows_a_change_of_the_text_size(reader: Reader, page: Page):
+    reader.open("2:0", "page")
+    before = reader.state()["label"]
+    with setting_saved(page):
+        page.evaluate("() => AppSettings.set('size', 28)")
+    page.wait_for_function("(was) => view.label() !== was", arg=before)
+    expect(page.locator(".foot")).to_contain_text(reader.state()["label"])
+
+
+def test_a_picture_in_rsvp_stays_on_show_when_the_text_size_changes(reader: Reader, page: Page):
+    figure = page.request.get(f"{reader.app.url}/api/jobs/{reader.app.id}/book/chapter/2").json()
+    at = next(a for kind, a, b in figure["markers"] if kind == "IMAGE")
+    reader.open(f"2:{at}", "rsvp")
+    page.keyboard.press("Space")
+    expect(page.locator(".rv .word.stop img")).to_be_visible()
+    with setting_saved(page):
+        page.evaluate("() => AppSettings.set('size', 22)")
+    expect(page.locator(".rv .word.stop img")).to_be_visible()
+    expect(page.locator(".rv .ctx .cue")).to_have_text("A picture: look, then press play")
+
+
+RESIZERS = """(() => {   // the listeners for the window's size that are in place
+    const live = new Set(), add = window.addEventListener, remove = window.removeEventListener;
+    window.addEventListener = function (type, fn, ...rest) { if (type === "resize") live.add(fn); return add.call(this, type, fn, ...rest); };
+    window.removeEventListener = function (type, fn, ...rest) { if (type === "resize") live.delete(fn); return remove.call(this, type, fn, ...rest); };
+    window.resizers = live; })();"""
+OFF_MARKS = """() => {   // how far the centre of the RSVP focus letter is from its marks, in pixels
+    const el = document.querySelector(".rv .word"), r = document.createRange(); r.selectNodeContents(el.querySelector(".focus").firstChild);
+    const letter = r.getBoundingClientRect(), box = el.getBoundingClientRect(), mark = getComputedStyle(el, "::before");
+    return Math.abs(letter.left + letter.width / 2 - box.left - parseFloat(mark.left) - parseFloat(mark.width) / 2); }"""
+
+
+def test_the_pages_follow_a_change_of_the_windows_size_after_a_checkpoint(reader: Reader, page: Page):
+    reader.open("2:0", "page")
+    reader.read_to_checkpoint()
+    page.locator(".cp").get_by_role("button", name="Skip checkpoint").click()
+    reader.dismiss_offer()
+    page.set_viewport_size({"width": 700, "height": 900})
+    page.wait_for_function("() => document.querySelector('.pv .cols').getBoundingClientRect().width <= document.querySelector('.pv').clientWidth",
+                           timeout=3000)
+
+
+def test_reading_on_through_chapters_keeps_one_listener_for_the_windows_size(reader: Reader, page: Page):
+    """A listener for each chapter drawn would keep that chapter's pages for as long as the reader is open."""
+    sections = reader.app.call("GET", f"/jobs/{reader.app.id}/book")["sections"]
+    answered = {p["id"]: {"first": "correct", "at": "2026-12-01T09:00:00"} for s in sections for p in s["prompts"]}
+    reader.app.call("PUT", f"/jobs/{reader.app.id}/reading", json_body={**reader.app.reading(), "grades": answered})
+    page.add_init_script(RESIZERS)
+    reader.open("2:0", "page")
+    first = page.evaluate("() => resizers.size")
+    for _ in range(30):
+        if reader.state()["chapter"] == 4:
+            break
+        reader.key("ArrowRight")
+    assert reader.state()["chapter"] == 4
+    assert page.evaluate("() => resizers.size") == first == 1
+
+
+def test_the_scroll_view_keeps_its_checkpoint_in_view_when_the_window_narrows(reader: Reader, page: Page):
+    reader.open("2:0", "scroll")
+    page.set_viewport_size({"width": 500, "height": 900})
+    page.wait_for_function("""() => { const text = document.querySelector(".sv .text").getBoundingClientRect();
+        return document.querySelector(".gate").getBoundingClientRect().bottom <= text.bottom + 1; }""", timeout=3000)
+
+
+def test_the_rsvp_focus_letter_stays_on_its_marks_when_the_window_changes(reader: Reader, page: Page):
+    reader.open("2:30", "rsvp")
+    assert page.evaluate(OFF_MARKS) < 0.05
+    page.set_viewport_size({"width": 900, "height": 900})
+    page.wait_for_function(f"() => ({OFF_MARKS})() < 0.05", timeout=3000)
+
+
+def test_a_move_through_the_map_while_a_checkpoint_is_open_leaves_the_checkpoint(reader: Reader, page: Page):
+    reader.open("2:0", "page")
+    reader.read_to_checkpoint()
+    third = reader.sections(3)[2]
+    page.locator(".foot .map .sec").nth(5).click()             # the third section of chapter 3
+    page.wait_for_function("(w) => pos.chapter === 3 && pos.word === w", arg=third["start"])
+    assert reader.state()["checkpoint"] is None
+    reader.key("2")                                             # the keys are the reader's again
+    assert reader.state()["mode"] == "scroll"
+    assert "active_checkpoint" not in reader.saved()            # and the checkpoint does not come back with the page
+
+
+def test_the_foots_arrows_do_nothing_while_a_checkpoint_is_open(reader: Reader, page: Page):
+    """As the arrow keys: a turn would open the checkpoint again and drop what was typed, or move the place behind it."""
+    reader.open("2:0", "page")
+    asked = reader.read_to_checkpoint()
+    page.locator(".cp textarea").fill("Something I recall.")
+    before = reader.state()
+    assert before["label"].startswith("page 1 ")
+    for arrow in ("Next page", "Previous page"):                # from the first page, Previous would go to the chapter before
+        page.get_by_role("button", name=arrow).click()
+        page.wait_for_timeout(300)                              # a turn would have drawn its page by now
+        after = reader.state()
+        assert after["checkpoint"] == asked and [after[k] for k in ("chapter", "word", "label")] == [before[k] for k in ("chapter", "word", "label")], arrow
+        expect(page.locator(".cp textarea")).to_have_value("Something I recall.")
+        assert page.evaluate("() => S.position") == {"chapter": 2, "word": before["word"], "mode": "page"}
+
+
+def test_the_count_of_practice_takes_in_a_checkpoint_whose_save_is_slow(reader: Reader, page: Page):
+    reader.open("2:0", "page")
+    reader.read_to_checkpoint()
+    reader.answer("Correct")
+    held: list = []
+    page.route("**/api/jobs/*/reading", lambda route: held.append(route) if route.request.method == "PUT" else route.continue_())
+    reader.answer("Incorrect")                                   # the checkpoint closes, and its save is held
+    page.wait_for_timeout(1000)                                  # longer than the save of a busy app may take
+    assert held, "the checkpoint's save was not sent"
+    for route in held:
+        route.continue_()
+    page.unroute("**/api/jobs/*/reading")
+    page.wait_for_function("() => !document.querySelector('#unsaved')")
+    left = reader.app.call("GET", f"/practice?job={reader.app.id}")["left"]
+    assert left > 0
+    expect(page.locator("#b-rev")).to_have_text(f"Practice {left}")

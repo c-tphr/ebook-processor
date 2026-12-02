@@ -392,9 +392,9 @@ async function openPromoter({ job, id, onChange }) {
   let shown;
   try { shown = await api(base); } catch (e) { App.notice(e.message, { bad: true }); return; }
   const w = windowFor("Keep for Practice", shown.section.label);
-  const practice = shown.practice_forms || [form(shown)];
+  const practice = shown.practice_forms;
   const own = Object.fromEntries(Object.entries(shown).filter(([k]) => !MEMBER_KEYS.includes(k)));   // the question without its kind
-  const kinds = practice.map((k) => (KINDS.find(([v]) => v === k) || [k, k])[1]).join(", ");
+  const kinds = practice.map((k) => KINDS.find(([v]) => v === k)[1]).join(", ");
   let current = null;                   // reads the form as it is now
   function draw(draft, message, bad) {
     const q = draft ? { ...own, ...draft, ...(draft.form || {}) } : shown;

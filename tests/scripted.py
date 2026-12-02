@@ -85,7 +85,6 @@ def text_groups(prompt: str) -> list[tuple[str, str, list[tuple[str, str, int]]]
 @dataclass
 class Script:
     blocks_per_section: int = 4
-    exclude: Callable[[str], bool] = lambda href: "title" in href
     fail: dict[str, int] = field(default_factory=dict)  # question id -> how many checks it fails
     withdraw: set[str] = field(default_factory=set)  # question ids the reviser withdraws
     reject_exclusions: bool = False
@@ -109,9 +108,8 @@ class Script:
         if "connections" in need:
             return self.connections(prompt)
         if "cues" in need:  # a recall prompt for each higher-order question listed
-            self.cues_asked = getattr(self, "cues_asked", 0) + 1
             return {"cues": [{"id": m.group(1), "cue_prompt": f"What does the section name first for {m.group(1)}?",
-                              "cue_answer": "The keeper's lamp."} for m in re.finditer(r"^QUESTION \[([^\]]+)\]$", prompt, re.M)]}
+                              "cue_answer": "The keeper's lamp."} for m in QUESTION_RE.finditer(prompt)]}
         if "covered" in need:
             return self.answer(prompt)
         if "supported_by_note" in need:
@@ -204,7 +202,7 @@ class Script:
                    if b.group(2) == "paragraph" and int(b.group(3))] if "\nEARLIER TEXT" in prompt.split("\nTEXT\n", 1)[0] else []
         before: list[str] = []  # a paragraph of each section drafted so far in this reply
         for prefix, href, blocks in text_groups(prompt):
-            if self.exclude(href) and not redraft:
+            if "title" in href and not redraft:
                 ranges.append({"kind": "excluded", "first_paragraph": blocks[0][0], "last_paragraph": blocks[-1][0],
                                "label": "", "reason": "Front matter: title page.", "prompts": [],
                                **({"checks": []} if with_checks else {})})

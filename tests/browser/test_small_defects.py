@@ -187,5 +187,25 @@ def test_a_setting_changed_in_another_tab_shows_in_an_open_settings_window(page:
     width[other].get_by_role("button", name="Wide").click()
     page.wait_for_function("() => AppSettings.values.measure === 'wide'")
     expect(page.locator("#st-steer_about")).to_have_value("Words not sent yet")
-    expect(page.locator("#st-steer_about")).to_be_focused()
+    assert page.locator("#st-steer_about").evaluate("(a) => [a.selectionStart, a.selectionEnd]") == [18, 18]   # the same field, its caret where it was
+    other.close()
+
+
+def test_a_number_being_typed_in_the_settings_window_outlives_a_change_made_in_another_tab(page: Page, book: App):
+    other = page.context.new_page()
+    other.goto(book.url + "/")
+    other.locator("#b-settings").click()
+    other.locator("#stg-tab-reader").click()
+    page.goto(book.url + "/")
+    page.locator("#b-settings").click()
+    page.locator("#stg-tab-practice").click()
+    field = page.locator(".stg .st-field", has_text="New cards per day").locator("input")
+    field.click()
+    page.keyboard.type("17")
+    # every request the page starts, written down at once: drawing the Practice tab again asks the app for its settings
+    page.evaluate("() => { const real = window.fetch; window.asked = []; window.fetch = (url, o) => { window.asked.push(String(url)); return real(url, o); }; }")
+    other.locator(".stg .st-row", has_text="Column width").get_by_role("button", name="Wide").click()
+    page.wait_for_function("() => AppSettings.values.measure === 'wide'")    # taken from the other tab: the window would be drawn in that same turn
+    assert page.evaluate("() => window.asked") == []
+    expect(field).to_have_value("17")
     other.close()

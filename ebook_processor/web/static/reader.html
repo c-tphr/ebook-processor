@@ -139,6 +139,7 @@ button:disabled { opacity: 0.4; cursor: not-allowed; }
 .rv .num { font-variant-numeric: tabular-nums; min-width: 4ch; text-align: center; display: inline-block; }
 
 .cp { position: absolute; inset: 0; background: var(--paper); z-index: 5; overflow: auto; display: grid; padding: 24px 0; }
+.cp:focus { outline: none; }   /* the box takes the keyboard only while none of its buttons can: no ring round the page */
 /* in the middle while it fits; from the top, and scrolled, when it is taller than the window (an answer with its evidence) */
 .cp .in { max-width: 900px; width: 100%; margin: auto; position: relative; }
 .cp .in::before, .cp .in::after { content: ""; position: absolute; width: 21px; height: 21px; pointer-events: none; background: linear-gradient(var(--ink), var(--ink)) center / 1px 100% no-repeat, linear-gradient(var(--ink), var(--ink)) center / 100% 1px no-repeat; }
@@ -500,7 +501,7 @@ function drawCheck() {
         h("button", { id: "qc-back", title: "Go back to the passage this question is about, then try again or read on", onclick: startRevisit }, "I lost the thread: show me the passage")),
       h("span", { class: "row" }, promoteLink(c)))];
   const now = settings.read_checks;
-  stage.append(h("div", { class: "cp qc", role: "dialog", "aria-label": "Quick check" }, h("div", { class: "in" },
+  stage.append(h("div", { class: "cp qc", role: "dialog", "aria-label": "Quick check", tabindex: "-1" }, h("div", { class: "in" },
     h("div", { class: "head" }, h("span", { class: "m" }, "Quick check" + (qc.place ? ` ${qc.place[0]} of ${qc.place[1]}` : "") + " / " + s.label), h("span", { class: "m" }, c.promoted ? "Kept for Practice" : "Not graded, not kept")),
     graded ? h("span", { class: "m kind" }, QForms.label(c) + (QForms.form(c) === "truefalse" ? "?" : "")) : null,
     h("h1", {}, QForms.heading(c, graded && !!qc.given)), body,
@@ -508,7 +509,7 @@ function drawCheck() {
       h("span", { class: "seg", role: "group", "aria-label": "How many questions are asked while you read" },
         [["all", "All"], ["fewer", "Fewer"], ["off", "None"]].map(([k, t]) => h("button", { "aria-pressed": String(now === k), "data-freq": k, onclick: () => { AppSettings.set("read_checks", k); drawCheck(); } }, t)))))));
   if (qcAsk && QForms.form(c) === "cloze") qcAsk.focus();
-  else (stage.querySelector("#qc-next") || stage.querySelector("#qc-reveal"))?.focus();
+  else (stage.querySelector("#qc-next") || stage.querySelector("#qc-reveal") || stage.querySelector(".cp")).focus();
 }
 // Done with the question that is open, or with the look at its passage: `outcome` is "done" or "skipped". Reading
 // goes on where the question stopped it.
@@ -1019,12 +1020,12 @@ function drawCp() {
     h("div", { class: "acts" }, h("span", { class: "row" },
       h("button", { class: "primary", onclick: () => advance("correct") }, "Correct", h("kbd", {}, "c or 2")),
       h("button", { class: "primary", onclick: () => advance("incorrect") }, "Incorrect", h("kbd", {}, "x or 1"))), h("span", { class: "row" }, editLink(p), skips))];
-  stage.append(h("div", { class: "cp", role: "dialog", "aria-label": "Checkpoint" }, h("div", { class: "in" },
+  stage.append(h("div", { class: "cp", role: "dialog", "aria-label": "Checkpoint", tabindex: "-1" }, h("div", { class: "in" },
     h("div", { class: "head" }, h("span", { class: "m" }, `Checkpoint ${number} / ${s.label}`), h("span", { class: "m" }, `Question ${cp.index + 1} of ${total}` + (p.hq ? " / from your highlight" : "") + ((p.earlier || []).length ? " / draws on earlier reading" : ""))),
     graded ? h("span", { class: "m kind" }, QForms.label(p) + (QForms.form(p) === "truefalse" ? "?" : "")) : null,
     h("h1", {}, QForms.heading(p, graded && !!cp.given)), body)));
   if (cpAsk && QForms.form(p) === "cloze") cpAsk.focus();
-  else if (graded) (stage.querySelector("#cp-next") || stage.querySelector(".cp"))?.focus?.();
+  else if (graded) (stage.querySelector("#cp-next") || stage.querySelector(".cp")).focus();
   else (stage.querySelector(".cp textarea") || stage.querySelector("#cp-next") || stage.querySelector(".cp button.primary"))?.focus();
   function advance(grade) {
     const at = stamp();

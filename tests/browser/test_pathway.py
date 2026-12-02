@@ -526,6 +526,19 @@ def test_a_multiple_choice_question_while_reading_shows_its_verdict_and_takes_no
     assert app.web.jobs.cards(app.id)["cards"] == {}            # no card comes of it
 
 
+def test_answer_pressed_with_the_keyboard_gives_the_keys_to_the_quick_check(page: Page, road: WebApp):
+    """A multiple-choice check has no button to take the keyboard before it is answered, so its box takes it: Enter must
+    not press the hidden Answer again and draw the choices anew."""
+    Reading(page, graded(road), "scroll")
+    page.locator(f".gate.quick[data-check='{ROAD}']").get_by_role("button", name="Answer").focus()
+    page.keyboard.press("Enter")
+    page.wait_for_function("() => !!qc")
+    assert page.evaluate("() => !!document.activeElement.closest('.cp.qc')")
+    order = page.evaluate("() => { window.asked = qc; return JSON.stringify(qc.order); }")
+    page.keyboard.press("Enter")
+    assert page.evaluate("() => qc === window.asked") and page.evaluate("() => JSON.stringify(qc.order)") == order
+
+
 def test_the_add_form_has_ticks_of_their_own_for_the_quick_checks_and_a_book_keeps_them(page: Page, road: WebApp, tmp_path):
     source = tmp_path / "The Forged Letter.epub"
     source.write_bytes(messenger.book())

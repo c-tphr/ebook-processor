@@ -76,6 +76,23 @@ def test_each_form_is_answered_and_graded_at_its_checkpoint(page: Page, formed: 
     assert [a["text"] for a in saved["x_attempts"] if a["grade"] == "incorrect"] == ["False"]
 
 
+def test_begin_pressed_with_the_keyboard_gives_the_keys_to_the_checkpoint(page: Page, formed: App):
+    """A question the app grades has no button to take the keyboard before it is answered, so the checkpoint takes it:
+    Enter must not press the hidden Begin again and draw the choices anew, nor Tab walk the hidden text."""
+    reader = Reader(page, formed)
+    reader.open("2:118", "scroll")
+    page.locator(".gate button.primary", has_text="Begin").first.focus()
+    page.keyboard.press("Enter")
+    page.wait_for_function("() => !!cp")
+    assert page.evaluate("() => QForms.form(cp.section.prompts[cp.index])") == "choice"
+    assert page.evaluate("() => !!document.activeElement.closest('.cp')")
+    order = page.evaluate("() => { window.asked = cp; return JSON.stringify(cp.order); }")
+    page.keyboard.press("Enter")
+    assert page.evaluate("() => cp === window.asked") and page.evaluate("() => JSON.stringify(cp.order)") == order
+    page.keyboard.press("Tab")
+    assert page.evaluate("() => !!document.activeElement.closest('.cp')")
+
+
 def test_a_typed_answer_judged_wrong_can_be_overruled(page: Page, formed: App):
     reader = Reader(page, formed)
     reader.open("3:0", "page")

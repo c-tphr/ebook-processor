@@ -100,8 +100,10 @@ let serial = 0;
 // for all the values and `set(key, value)` to change one from outside.
 function processing(inf, initial, onchange) {
   const d = inf.defaults || {}, dens = inf.densities || {}, models = inf.models || [];
-  const v = { density: "medium", max_questions: d.max_questions, kind: d.kind, content: d.content, rounds: d.rounds, jobs: d.jobs,
+  // what each field shows when Settings holds nothing for it: the tool's own default, or the choice that stands for it
+  const unset = { density: "medium", max_questions: d.max_questions, kind: d.kind, content: d.content, rounds: d.rounds, jobs: d.jobs,
     model: "", checker_model: "", effort: "", epubcheck: false, preview: false, forms: "open", quick_checks: "none", quick_check_forms: "open" };
+  const v = { ...unset };
   for (const [k, x] of Object.entries(initial || {})) if (x != null && k in v) v[k] = x;
   const name = "st-density-" + (++serial);
   const fire = (key) => { if (onchange) onchange(key, read()[key]); };
@@ -219,7 +221,7 @@ function processing(inf, initial, onchange) {
       forms: formTicks.read(), quick_checks: quick_checks.querySelector("input:checked").value, quick_check_forms: quickCheckTicks.read() };
   }
   function setOne(key, value) {
-    if (value == null) value = { density: "medium", model: "", checker_model: "", effort: "", epubcheck: false, preview: false, quick_checks: "none" }[key] ?? d[key];
+    if (value == null) value = unset[key];
     if (key === "density") { const box = density.querySelector(`input[value="${value}"]`); if (box) box.checked = true; return; }
     if (key === "quick_checks") { const box = quick_checks.querySelector(`input[value="${value}"]`); if (box) box.checked = true; sayQuickChecks(); return; }
     if (key === "forms") return formTicks.set(value);

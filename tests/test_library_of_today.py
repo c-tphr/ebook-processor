@@ -9,6 +9,7 @@ import datetime as dt
 import json
 import shutil
 import stat
+from typing import Any
 
 import pytest
 
@@ -97,18 +98,43 @@ def test_the_settings_come_back_as_stored(app, library):
     assert {k for k in stored if k.startswith("add_")} == {f"add_{name}" for name in preferences.RUN_KEYS}
 
 
-def as_kept(folder) -> dict[str, tuple[bytes | None, int]]:
-    """Every file under ``folder`` with its bytes and mode, and every folder with its mode. An outline cache is left
-    out: it holds the time of its book's file, which a checkout of the repository sets anew, and it is written
-    again when the two differ."""
-    return {str(p.relative_to(folder)): (p.read_bytes() if p.is_file() else None, stat.S_IMODE(p.stat().st_mode))
-            for p in sorted(folder.rglob("*")) if p.name != "outline.json"}
+def as_kept(folder) -> dict[str, tuple[Any, int | None]]:
+    """Every file under ``folder`` with its bytes and mode, and every folder with its mode. An outline cache holds
+    the time of its book's file, which a checkout of the repository sets anew: it is written again when the two
+    differ, so it is compared without that time and without its mode."""
+    def kept(p):
+        if p.name == "outline.json":
+            return {k: v for k, v in json.loads(p.read_text(encoding="utf-8")).items() if k != "of"}, None
+        return p.read_bytes() if p.is_file() else None, stat.S_IMODE(p.stat().st_mode)
+    return {str(p.relative_to(folder)): kept(p) for p in sorted(folder.rglob("*"))}
 
 
-def test_a_start_and_the_commands_that_only_read_change_no_file(library, make_web_app, capsys):
+def looked_at(app) -> list[str]:
+    """What the pages ask of the app for a reader who only looks: the list, each book's page, its questions page,
+    the reader at a place, the notebook, Practice, the notes folder's views and the settings."""
+    asked = ["/api/jobs", "/api/practice", "/api/practice/settings", "/api/settings", "/api/vault", "/api/vault/folder",
+             "/api/vault/search?q=lamp", "/api/vault/graph", "/api/vault/revisit", "/api/vault/projects", "/api/timeline",
+             "/api/process", "/api/info"]
+    for job in app.call("GET", "/api/jobs").data["jobs"]:
+        book = f"/api/jobs/{job['id']}"
+        asked += [book, f"{book}/book", f"{book}/book/chapter/1", f"{book}/reading", f"{book}/notes", f"{book}/notebook",
+                  f"{book}/notebook.md", f"{book}/questions", f"/api/practice?job={job['id']}", f"/api/process?job={job['id']}"]
+        if job.get("kind") != "imported":
+            asked.append(f"{book}/review")
+    for note in app.call("GET", "/api/vault").data["recent"]:
+        asked += [f"/api/vault/notes/{note['id']}", f"/api/vault/notes/{note['id']}/neighbourhood",
+                  f"/api/assist/questions?note={note['id']}"]
+    return asked
+
+
+def test_a_start_the_pages_and_the_commands_that_only_look_change_no_file(library, make_web_app, capsys):
     before = as_kept(library)
-    make_web_app(data=library / "books", today=LATER, model=None).close()
+    app = make_web_app(data=library / "books", today=LATER, model=None)
     assert as_kept(library) == before
+    for path in looked_at(app):
+        assert app.call("GET", path).status == 200, path
+        assert as_kept(library) == before, path
+    app.close()
     for argv in (["library"], ["library", "--json"], ["defaults"], ["questions", "Forged"],
                  ["question", "show", "Forged", "c0001-p1"], ["question", "show", "Forged", "s0001-e1"]):
         assert cli.main([*argv, "--data", str(library / "books")]) == 0, (argv, capsys.readouterr())

@@ -9,7 +9,7 @@ The owner decided these:
 1. A library written by today's version opens with nothing lost. A file of an older shape is refused with a plain sentence, or passed over; it is never misread, and an old member still in a file is ignored without an error.
 2. A change of a stored shape makes the kept library in `tests/data/library/` again with `tests/data/make_library.py`, in the same commit. No conversion of older files is written.
 3. An older version of the tool that meets files written by a newer one is not guarded. Nothing is done for it.
-4. A file of the reader's work that cannot be used is copied aside before anything is written over it, and the book's page says so.
+4. A file of the reader's work that cannot be used is copied aside before anything is written over it. The book's page names the copy of a book's file, and the settings window the copy of `reader-settings.json`; for the library's other files (`srs-settings.json`, `usage.json`, `notes-practice/`) a line is printed where the app or the command runs.
 
 A copy aside is named `<name>.unreadable-<8 hex digits of its SHA-256>.json` and kept beside the file (`store.keep_aside`): for `reading.json`, `srs.json`, `notes.json` and `process.json` of a book, `reader-settings.json`, `srs-settings.json`, `usage.json` and the two files of `notes-practice/`. It is made once for each content, and never removed by the tool.
 5. No change may leave an existing library unreadable, or lose a reader's place, answers, grades, cards, highlights or notes.
@@ -70,3 +70,10 @@ The questions made from notes, and their cards, are kept in the library (`notes-
 ## Files of an older version
 
 The tool converts no file of an older version. A run's state written by one is refused with a sentence (`pipeline.load_state`): its book can be read and practised, and its questions cannot be changed nor its run continued. A member that today's files do not hold is ignored where it is read.
+
+What is passed over without a word:
+
+- a book's `pathway.json` without quick checks (`pathway.load`): the reader shows the book without its quick checks, and its practice questions without what the pathway adds to them (**Help me recall**, the reasoning they ask for, the earlier passages);
+- the Add form's defaults for quick checks saved under their older names (`add_ephemeral`, `add_ephemeral_forms`): the form starts from the tool's defaults, and the next change of a setting writes the file without them.
+
+What is refused with the run's sentence besides: the download of a book's deck, cards file and questions file while they wait to be built again (`exports_stale`), as the download builds them first.

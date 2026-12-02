@@ -96,6 +96,23 @@ def test_notes_are_created_read_saved_renamed_and_trashed(app):
     assert app("GET", "/api/vault/notes/n00000000")[0] == 404 and app("DELETE", "/api/vault/notes/n00000000")[0] == 404
 
 
+def test_a_change_of_properties_that_hold_a_key_twice_is_refused_with_its_code(app):
+    """The page goes back to the file's properties on this refusal, so that the text it sends next is saved: it
+    must know the refusal by its code, not by its words."""
+    app.folder.mkdir(parents=True)
+    block = "---\nid: n7777aaaa\nkind: idea\ncreated: 2026-01-01T00:00:00Z\ntags: {a: 1}\ntags: [b]\n---\n"
+    path = app.folder / "Twice.md"
+    path.write_text(block + "Text\n", encoding="utf-8")
+    note = app("GET", "/api/vault/notes/n7777aaaa")[1]
+    refused = app("PUT", "/api/vault/notes/n7777aaaa", json_body={"body": "Typed.\n", "token": note["token"],
+                                                                     "props": note["props"] + [{"key": "status", "value": "x"}]})
+    assert refused[0] == 400 and refused[1]["code"] == "key_twice" and path.read_text(encoding="utf-8") == block + "Text\n"
+    assert refused[1]["error"] == ("This note's properties hold 'tags' twice. Keep one of the two in another program, "
+                                   "such as Obsidian, then change its properties here.")
+    assert app("PUT", "/api/vault/notes/n7777aaaa", json_body={"body": "Typed.\n", "token": note["token"]})[0] == 200
+    assert path.read_text(encoding="utf-8") == block + "Typed.\n"
+
+
 def test_an_idea_note_cites_a_highlight_and_a_quick_note_remembers_its_place(app):
     jid = app.book()
     made = app("POST", f"/api/jobs/{jid}/notes/highlight", json_body={"chapter": 2, "start": 3, "end": 9})[1]

@@ -284,6 +284,18 @@ def _shown_title(note: Note) -> str:
     return title if isinstance(title, str) and title else note.title
 
 
+def _rows(note: Note) -> list[dict[str, Any]]:
+    """A note's properties as the page is given them: each with its value, or with its lines when the app does not
+    read it."""
+    return [{"key": p.key, "raw": "\n".join(p.raw or [])} if p.value is OPAQUE else {"key": p.key, "value": p.value}
+            for p in note.props if p.key]
+
+
+def _same_value(had: Any, sent: Any) -> bool:
+    """A value the page sends back is the one it was given: its JSON reads 4.0 as 4."""
+    return had == sent and (type(had) is type(sent) or {type(had), type(sent)} == {int, float})
+
+
 def _plain_text(text: str) -> str:
     """A line or two of Markdown as words, for a list or a search result."""
     text = LINK_RE.sub(lambda m: m.group(4) or m.group(2) or m.group(3) or "", text)
@@ -829,9 +841,7 @@ class Vault:
                              "context": link.context or other.excerpt})
         links = [{"target": k.target, "anchor": k.anchor, "shown": k.shown, "embed": k.embed,
                   "to": self.peek(k.target, k.anchor, note)} for k in note.links]
-        props = [{"key": p.key, "raw": "\n".join(p.raw or [])} if p.value is OPAQUE else {"key": p.key, "value": p.value}
-                 for p in note.props if p.key]
-        return {**self.brief(note), "path": note.path, "body": note.body, "props": props, "token": note.token,
+        return {**self.brief(note), "path": note.path, "body": note.body, "props": _rows(note), "token": note.token,
                 "headings": note.headings, "backlinks": back, "links": links}
 
     def listing(self, kind: str | None = None) -> list[dict[str, Any]]:
@@ -914,17 +924,25 @@ class Vault:
             return list(note.props)
         if not isinstance(incoming, list) or len(incoming) > 60:
             raise VaultError("properties are a list of names and values")
+        keys = [p.key for p in note.props if p.key and p.key not in PROTECTED]
+        twice = next((k for k in keys if keys.count(k) > 1), None)
+        if twice is not None:  # the page cannot say which of the two lines a row stands for: only what it was given
+            given = _rows(note)
+            if len(incoming) == len(given) and all(
+                    isinstance(s, dict) and s.get("key") == g["key"] and ("value" in s) == ("value" in g)
+                    and ("value" not in g or _same_value(g["value"], s["value"])) for g, s in zip(given, incoming)):
+                return list(note.props)
+            raise VaultError(f"This note's properties hold '{twice}' twice. Keep one of the two in another program, "
+                             "such as Obsidian, then change its properties here.", code="key_twice")
         out: dict[str, Prop] = {}
-        named: set[str] = set()  # every name sent: one sent without a value is not always kept in out
         for item in incoming:
             if not isinstance(item, dict) or not isinstance(item.get("key"), str):
                 raise VaultError("a property has a name")
             name = item["key"].strip()
-            if not re.match(r"^\w[^:#\n]*$", name) or len(name) > 60 or name in named:
+            if not re.match(r"^\w[^:#\n]*$", name) or len(name) > 60 or name in out:
                 raise VaultError(f"'{name}' cannot be the name of a property, or is there twice")
             if name in PROTECTED:
                 continue
-            named.add(name)
             had = old.get(name)
             if "value" not in item:  # one the app does not read: kept as it was
                 if had is not None and had.value is OPAQUE:
@@ -940,10 +958,8 @@ class Vault:
                     raise VaultError(f"'{name}' is too long for a property")
             elif value is not None and not isinstance(value, (bool, int, float)):
                 raise VaultError(f"'{name}' has a value the app cannot keep")
-            # the page reads 4.0 as 4; tags are cleaned only when the reader changed them
-            same = had is not None and had.value == value and (type(had.value) is type(value)
-                                                               or {type(had.value), type(value)} == {int, float})
-            if name == "tags" and not same:
+            same = had is not None and _same_value(had.value, value)
+            if name == "tags" and not same:  # tags are cleaned only when the reader changed them
                 value = clean_tags(value if isinstance(value, (list, str)) else [])
             if name == "kind":
                 if value not in WRITABLE and value != note.kind:

@@ -188,7 +188,7 @@ class NotesFolder:
         except Conflict:
             raise
         except VaultError as exc:
-            raise ApiError(HTTPStatus.BAD_REQUEST, str(exc)) from exc
+            raise ApiError(HTTPStatus.BAD_REQUEST, str(exc), code=exc.code) from exc
 
     def vault_home(self) -> dict[str, Any]:
         waiting = self.process_view()["counts"]["waiting"]  # makes the folder and gives every book its file

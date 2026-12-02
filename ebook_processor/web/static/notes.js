@@ -672,7 +672,12 @@ function mount(root, options) {
         return got;
       } catch (e) {
         if (dead || closed) return null;
-        if (e.status === 409 && e.data && e.data.current) ask(e.data.current); else fail(e.message);
+        if (e.status === 409 && e.data && e.data.current) ask(e.data.current);
+        else {
+          // the file's properties cannot be changed here: the rows go back to the file's, so the text goes alone next
+          if (e.data && e.data.code === "key_twice") { props = note.props.map((p) => ({ ...p })); dirty.props = false; drawProps(); }
+          fail(e.message);
+        }
         return null;
       } finally {
         saving = null;

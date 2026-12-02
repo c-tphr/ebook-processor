@@ -11,19 +11,23 @@ import http.server
 import importlib.util
 import os
 import socket
+import shutil
 import subprocess
+import tempfile
 import threading
 from pathlib import Path
 from typing import Any
 
 import pytest
 
-from tests.helpers import install_guard
+from tests.helpers import fakes_first_on_path, fakes_started, install_guard
 from tests.paths import PREPARED
 from tests.scripted import fresh
 from tests.webapp import WebApp, start_web_app
 
 collect_ignore = [] if importlib.util.find_spec("playwright") and importlib.util.find_spec("pytest_playwright") else ["browser"]
+FAKES = Path(tempfile.mkdtemp(prefix="ebook-processor-tests-"))
+fakes_first_on_path(FAKES)   # now, so that code run as the test files are collected finds them too
 
 
 def pytest_collection_modifyitems(config, items):
@@ -45,14 +49,18 @@ def guards(tmp_path_factory):
 
     Where Claude Code or Codex is installed, a test that forgets its stand-in would start it and use the plan of
     whoever runs the tests: starting either program fails the test, by any path, link or shell string
-    (``tests/helpers.py``: ``install_guard``; the processes a test starts put the same guard in place). A test that
-    needs such a program starts a stand-in of its own, by its path (``tests/programs.py``). Every backend the tool
-    makes is the stand-in for the model (``runner.BACKEND_FACTORY``). A connection is made only to this computer,
-    where a test starts a server. No proxy is used: a proxy on this computer would carry a request on to the web.
-    git takes only repositories in folders."""
+    (``tests/helpers.py``: ``install_guard``, which the processes ``tests/helpers.py`` and ``tests/prep`` start put
+    in place too). Every other process finds programs of those names first on PATH that fail, and the test that
+    started one fails (``FAKES``). A test that needs such a program starts a stand-in of its own, by its path
+    (``tests/programs.py``). Every backend the tool makes is the stand-in for the model
+    (``runner.BACKEND_FACTORY``). A connection is made only to this computer, where a test starts a server. No
+    proxy is used: a proxy on this computer would carry a request on to the web. git takes only repositories in
+    folders."""
     from ebook_processor import awake, client, runner
     from ebook_processor.prep import epubcheck
 
+    started = fakes_started()
+    assert not started, f"code run as the tests were collected started a program of the model: {started}"
     with pytest.MonkeyPatch.context() as patch:
         install_guard(patch.setattr)
         patch.setenv("no_proxy", "*")
@@ -63,7 +71,8 @@ def guards(tmp_path_factory):
         yield {(owner, name): getattr(owner, name) for owner, name in [
             (subprocess, "Popen"), (socket, "getaddrinfo"), (socket.socket, "connect"), (awake, "STARTER"),
             (epubcheck, "_download"), (runner, "BACKEND_FACTORY"), (client, "DEFAULT_DATA")]} | {
-            ("environment", name): os.environ.get(name) for name in ("no_proxy", "NO_PROXY", "GIT_ALLOW_PROTOCOL", "EBOOK_PROCESSOR_HOME")}
+            ("environment", name): os.environ.get(name) for name in ("PATH", "no_proxy", "NO_PROXY", "GIT_ALLOW_PROTOCOL", "EBOOK_PROCESSOR_HOME")}
+    shutil.rmtree(FAKES, ignore_errors=True)
 
 
 def _new_home(patch: pytest.MonkeyPatch, factory: pytest.TempPathFactory) -> None:
@@ -77,8 +86,9 @@ def _new_home(patch: pytest.MonkeyPatch, factory: pytest.TempPathFactory) -> Non
 @pytest.fixture(autouse=True)
 def guards_held(guards):
     """After each test, once its ``monkeypatch`` has undone its changes (this fixture comes before ``own_home``,
-    which takes ``monkeypatch``), the guards must be the session's. A test that set one back by plain assignment
-    fails by name, and the guard is put back for the tests after it."""
+    which takes ``monkeypatch``), the guards must be the session's, and no process may have started a failing
+    claude or codex. A test that set a guard back by plain assignment fails by name, and the guard is put back for
+    the tests after it."""
     yield
     left = []
     for (owner, name), value in guards.items():
@@ -89,7 +99,8 @@ def guards_held(guards):
                 os.environ[name] = value
             else:
                 setattr(owner, name, value)
-    assert not left, f"the test left guards off, now put back: {left}"
+    started = fakes_started()
+    assert not left and not started, f"the test left guards off, now put back: {left}; {started}"
 
 
 @pytest.fixture(autouse=True)

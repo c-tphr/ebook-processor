@@ -10,7 +10,7 @@ import sys
 
 import pytest
 
-from tests.helpers import child_environment, command, guarded, install_guard
+from tests.helpers import child_environment, command, fakes_started, guarded, install_guard
 from tests.paths import FIXTURE, REPO
 from tests.programs import make_program
 
@@ -88,6 +88,16 @@ def test_nothing_reaches_the_web_by_any_part_of_the_tool_a_started_process_or_gi
     assert "the tests do not reach the web" in child.stderr
     git = subprocess.run(["git", "ls-remote", "https://192.0.2.1/x.git"], capture_output=True, text=True, timeout=60)
     assert git.returncode != 0 and "not allowed" in git.stderr
+
+
+def test_a_process_without_the_guards_finds_programs_of_the_models_names_that_fail():
+    """A process a test starts that does not put the guards in place, Python or not, finds claude and codex first
+    on PATH: they fail, and leave the mark that fails the test (taken here)."""
+    child = subprocess.run([sys.executable, "-c", "import subprocess; print(subprocess.run(['claude', '--version']).returncode)"],
+                           capture_output=True, text=True, timeout=60)
+    assert child.stdout.strip() == "1" and "no test asks a real model" in child.stderr
+    started = fakes_started()
+    assert len(started) == 1 and "claude" in started[0]
 
 
 def test_a_command_started_by_a_test_uses_a_library_of_the_test(tmp_path):

@@ -20,21 +20,47 @@ from typing import Any, Callable
 from ebook_processor.runner import run_book
 from ebook_processor.settings import Settings, from_options
 from tests.paths import FIXTURE, REPO
+from tests.programs import make_program
 from tests.scripted import Script, ScriptedBackend
 
 SHORT = from_options(density="short")
 
 MAY_DOWNLOAD = "EBOOK_PROCESSOR_TESTS_MAY_DOWNLOAD"  # set on GitHub: the tests may fetch EPUBCheck there, once
+FAKES = "EBOOK_PROCESSOR_TESTS_FAKES"   # the folder of the failing claude and codex first on PATH
+
+
+def fakes_first_on_path(folder: Path) -> None:
+    """Put programs named claude and codex first on PATH, for this process and every process it starts: each
+    leaves a mark in ``folder / "started"`` and fails. The tool finds both by their names on PATH, so a process
+    that did not put the guards in place (one a test starts, or code run as the tests are collected) finds these."""
+    (folder / "started").mkdir(parents=True, exist_ok=True)
+    for name in ("claude", "codex"):
+        make_program(folder, name, f"import os, pathlib, sys\npathlib.Path({str(folder / 'started')!r}, f'{name} {{os.getpid()}}').touch()\n"
+                                   f"sys.exit('a test started {name}: no test asks a real model')\n")
+    os.environ["PATH"] = str(folder) + os.pathsep + os.environ.get("PATH", "")
+    os.environ[FAKES] = str(folder)
+
+
+def fakes_started() -> list[str]:
+    """The failing programs started since this was last asked, by name and process; forgets them."""
+    marks = sorted(Path(os.environ[FAKES], "started").iterdir()) if os.environ.get(FAKES) else []
+    for mark in marks:
+        mark.unlink(missing_ok=True)
+    return [f"a process started the failing {mark.name}" for mark in marks]
 
 
 def real_tools() -> set[str]:
-    """The real paths of Claude Code and Codex on this computer, and on Windows the ``codex.exe`` that the
-    product starts in place of the ``codex.cmd`` script (``llm.native_codex``)."""
+    """The real paths of Claude Code and Codex on this computer, found past the failing ones first on PATH, which
+    are added too; and on Windows the ``codex.exe`` that the product starts in place of the ``codex.cmd`` script
+    (``llm.native_codex``)."""
     from ebook_processor.llm import native_codex
 
-    found = {shutil.which(name) for name in ("claude", "codex")} - {None}
-    native = native_codex(shutil.which("codex") or "")
-    return {os.path.realpath(path) for path in found | ({native} if native else set())}
+    fakes = os.environ.get(FAKES)
+    path = os.pathsep.join(p for p in os.environ.get("PATH", "").split(os.pathsep) if p != fakes)
+    found = {shutil.which(name, path=path) for name in ("claude", "codex")}
+    found |= {shutil.which(name, path=fakes) for name in ("claude", "codex")} if fakes else set()
+    native = native_codex(shutil.which("codex", path=path) or "")
+    return {os.path.realpath(p) for p in (found - {None}) | ({native} if native else set())}
 
 
 def _first_word(args: Any, shell: bool) -> str:

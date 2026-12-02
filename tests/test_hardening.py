@@ -125,6 +125,50 @@ def test_figures_mode_holds_claude_code_to_the_folder_of_the_pictures(tmp_path):
     assert argv[argv.index("--tools") + 1] == "" and "--add-dir" not in argv                # no pictures: no tool at all
 
 
+WHERE = r'''import json, os, sys
+here = os.path.dirname(os.path.abspath(__file__))
+args = sys.argv[1:]
+calls = os.path.join(here, "calls.json")
+seen = json.load(open(calls, encoding="utf-8")) if os.path.exists(calls) else []
+seen.append({"args": args, "cwd": os.getcwd(), "holds": sorted(os.listdir("."))})
+json.dump(seen, open(calls, "w", encoding="utf-8"))
+if args in (["--version"], ["login", "status"]):
+    print("1.0 (stand-in)")
+elif args == ["app-server"]:
+    for line in sys.stdin:
+        message = json.loads(line)
+        if "id" in message:
+            result = {"data": [{"model": "m1"}]} if message["method"] == "model/list" else {}
+            print(json.dumps({"id": message["id"], "result": result}), flush=True)
+else:
+    sys.stdin.read()
+    print(json.dumps({"type": "control_response", "response": {"response": {"models": [{"value": "m1"}]}}}))
+'''
+
+
+@pytest.mark.parametrize("tool", ["claude", "codex"])
+def test_the_short_calls_of_a_tool_run_in_an_empty_folder_and_not_in_the_callers(tool, tmp_path, monkeypatch):
+    """Its version, its login and its models are asked in an empty folder, as a call of a model is: a project's
+    files and instructions in the folder the app was started in never reach the tool."""
+    import json
+    import os
+
+    from ebook_processor import llm
+    from tests.programs import make_program
+    exe = make_program(tmp_path / "bin", tool, WHERE)
+    project = tmp_path / "project"
+    project.mkdir()
+    (project / "CLAUDE.md").write_text("Instructions of a project.", encoding="utf-8")
+    monkeypatch.chdir(project)
+    backend = (llm.ClaudeCodeBackend if tool == "claude" else llm.CodexBackend)(executable=exe)
+    assert backend.check_available() == "1.0 (stand-in)" and [m["value"] for m in backend.list_models()] == ["m1"]
+    calls = json.loads((tmp_path / "bin" / "calls.json").read_text(encoding="utf-8"))
+    asked = [c["args"][-1] if tool == "codex" else c["args"][0] for c in calls]
+    assert asked == (["--version", "-p"] if tool == "claude" else ["--version", "status", "app-server"])
+    for call in calls:
+        assert call["holds"] == [] and os.path.realpath(call["cwd"]) != os.path.realpath(project), call
+
+
 def test_a_python_without_certificates_gets_certifis(monkeypatch):
     """The python.org Python on a Mac has none until its "Install Certificates" step has run."""
     import ssl

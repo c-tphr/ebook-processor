@@ -509,7 +509,7 @@ function drawCheck() {
         h("button", { class: "primary", id: "qc-next", onclick: () => closeCheck("done") }, "Continue", h("kbd", {}, "↵")),
         h("button", { id: "qc-back", title: "Go back to the passage this question is about, then try again or read on", onclick: startRevisit }, "I lost the thread: show me the passage")),
       h("span", { class: "row" }, promoteLink(c)))];
-  const now = settings.read_checks || "all";
+  const now = settings.read_checks;
   stage.append(h("div", { class: "cp qc", role: "dialog", "aria-label": "Quick check" }, h("div", { class: "in" },
     h("div", { class: "head" }, h("span", { class: "m" }, "Quick check" + (qc.place ? ` ${qc.place[0]} of ${qc.place[1]}` : "") + " / " + s.label), h("span", { class: "m" }, c.promoted ? "Kept for Practice" : "Not graded, not kept")),
     graded ? h("span", { class: "m kind" }, QForms.label(c) + (QForms.form(c) === "truefalse" ? "?" : "")) : null,

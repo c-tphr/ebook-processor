@@ -258,3 +258,16 @@ def test_the_count_of_pages_follows_a_change_of_the_text_size(reader: Reader, pa
         page.evaluate("() => AppSettings.set('size', 28)")
     page.wait_for_function("(was) => view.label() !== was", arg=before)
     expect(page.locator(".foot")).to_contain_text(reader.state()["label"])
+
+
+def test_a_picture_in_rsvp_stays_on_show_when_the_text_size_changes(reader: Reader, page: Page):
+    figure = page.request.get(f"{reader.app.url}/api/jobs/{reader.app.id}/book/chapter/2").json()
+    at = next(a for kind, a, b in figure["markers"] if kind == "IMAGE")
+    reader.open(f"2:{at}", "rsvp")
+    page.keyboard.press("Space")
+    expect(page.locator(".rv .word.stop img")).to_be_visible()
+    with setting_saved(page):
+        page.evaluate("() => AppSettings.set('size', 22)")
+    page.wait_for_timeout(200)
+    expect(page.locator(".rv .word.stop img")).to_be_visible()
+    expect(page.locator(".rv .ctx .cue")).to_have_text("A picture: look, then press play")

@@ -847,7 +847,7 @@ function rsvpView() {
       h("span", { class: "seg", role: "group", "aria-label": "Words at a time" }, [1, 2, 3].map((n) => h("button", { "aria-pressed": String(o.words_per_update === n), onclick: () => { o.words_per_update = n; settle(); } }, n))),
       !playing && delivered ? h("span", { class: "m mute" }, `delivered ${delivered} wpm`) : null);
   }
-  function settle() { lead = null; i = Math.min(i, N); draw(); context(); controls(); setPos(pos.chapter, i, false); }
+  function settle() { lead = still = null; i = Math.min(i, N); draw(); context(); controls(); setPos(pos.chapter, i, false); }
   function speed(d) { S.overrides.wpm = Math.max(100, Math.min(900, S.overrides.wpm + d)); controls(); drawFoot(); save(); }
   function sentence(dir) {
     pause();
@@ -864,6 +864,7 @@ function rsvpView() {
     settle();
   }
   function showStop(kind) {
+    still = kind;
     const el = [...dom.querySelectorAll("[data-w]")].filter((x) => ["image", "table", "code", "math", "media"].includes(x.dataset.kind) && +x.dataset.w <= i && i <= +x.dataset.w + +x.dataset.n).pop();
     // The picture (or table, or listing) stands where the words do; the line that says what to do is under the controls.
     const box = h("div", { class: "text" });
@@ -876,7 +877,9 @@ function rsvpView() {
     controls();
   }
   const primed = new Set();           // sections whose questions were shown on this pass
-  let lead = null;                    // the section whose questions are on show now, until play or a move
+  // On show in place of the word until the reader moves on: a section's questions (lead), or the kind of a picture,
+  // table or listing (still). A new layout draws them again.
+  let lead = null, still = null;
   function showPreview(s) {
     lead = s;
     put(wordEl, h("span", { class: "m" }, "Before this section: read the questions, then press play"));
@@ -902,7 +905,8 @@ function rsvpView() {
     if (n0 % 40 < group.length) setPos(pos.chapter, i, true);
     timer = setTimeout(tick, ms);
   }
-  function toggle() { if (playing) return pause(); lead = null; playing = true; t0 = performance.now(); n0 = 0; put(ctx); controls(); tick(); }
+  function toggle() { if (playing) return pause(); playing = true; t0 = performance.now(); n0 = 0; put(ctx); controls(); tick(); }
+  function redraw() { if (playing) return; if (lead) showPreview(lead); else if (still) showStop(still); else { draw(); context(); } }
   draw(); context(); controls();
   // Opened at the start of a section with questions to preview: show them now, so that play then plays.
   const opening = previewing() ? sectionsIn(pos.chapter).find((s) => s.start === i && toPreview(s).length) : null;
@@ -913,11 +917,11 @@ function rsvpView() {
     while (b < N - 1 && !sentenceEnd(b)) b++;
     if (withNote || (withQuestion && settings.hq_review === "wait")) pause();
     const made = await addHighlight({ chapter: pos.chapter, start: a, end: b + 1 });
-    if (!playing) { draw(); context(); }
+    redraw();
     if (withNote && made) editItem(made);
     if (withQuestion && made) askQuestion(made);
   }
-  return { next: () => sentence(1), prev: () => sentence(-1), toggle, mark, where: () => i, relayout() { if (playing) return; if (lead) showPreview(lead); else { draw(); context(); } }, toEnd() {},
+  return { next: () => sentence(1), prev: () => sentence(-1), toggle, mark, where: () => i, relayout: redraw, toEnd() {},
     get playing() { return playing; }, stop() { pause(); }, label: () => `${S.overrides.wpm} wpm` };
 }
 

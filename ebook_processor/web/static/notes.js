@@ -295,7 +295,7 @@ function mount(root, options) {
   let wording = null;                                         // the open form: { which: the question's id, or "new" for one's own, form }
   let keeping = false, offered = null;                        // each change also goes to the browser's storage; kept { body, title, props } not yet put back or discarded
   let keptAt = null;                                          // the key of the kept text this view wrote or offered
-  let refused = null;                                         // a title the app refused, with its reason: said, not kept
+  let refused = null;                                         // a title the app refused (a 4xx other than 404 and 409): said, not kept
   let picking = null;                                         // the project picker of "Add to a project", while it is shown
   const buttons = el("span", { class: "row" });
   const shell = el("div", { class: "nt" + (opts.compact ? " compact" : "") },
@@ -699,7 +699,8 @@ function mount(root, options) {
         return got;
       } catch (e) {
         if (dead) return null;
-        if (extra.title && e.status && e.status !== 409 && e.status !== 404) refused = extra.title;   // 409: asked which version; 404: gone
+        // 409: asked which version; 404: gone; a 5xx (507: the disk is full) says nothing about the title, as no answer
+        if (extra.title && e.status >= 400 && e.status < 500 && e.status !== 409 && e.status !== 404) refused = extra.title;
         // the file's properties cannot be changed here: the rows go back to the file's, so the text goes alone next
         const twice = e.data && e.data.code === "key_twice";
         if (twice) { props = note.props.map((p) => ({ ...p })); dirty.props = false; }
@@ -719,7 +720,7 @@ function mount(root, options) {
   // What a save could not write, the text, a new title and changed properties, is kept in this browser from the first
   // failed or refused save (or while the page asks which version stays) until a save of this view works or the offer
   // is answered; a view removes only what it kept or offered itself. Not kept: a title or properties the app refused
-  // with its reason (said at once, they would be refused again), and what the last save as the tab closes fails to
+  // with a 4xx (said at once, they would be refused again), and what the last save as the tab closes fails to
   // write when no save had failed before, since its answer comes after the page is gone.
   const keyOf = () => KEPT + (note ? note.id : "new");
   // Where a new note was begun: its kept text is offered only in a new note of that kind, project and sources. Put

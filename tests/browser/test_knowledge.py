@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
@@ -1375,3 +1376,22 @@ def test_an_offer_answered_in_another_tab_is_no_longer_offered_here(page: Page, 
     expect(page.locator(".nt-note", has_text="What you typed here was not saved.")).to_have_count(0)
     expect(page.locator(".cm-content")).to_have_attribute("contenteditable", "true")   # the text can be written in again
     other.close()
+
+
+@pytest.mark.parametrize("status", [500, 507])
+def test_a_title_the_app_could_not_write_is_kept_and_offered_back(page: Page, book: App, vault: Path, status: int):
+    """A 5xx says nothing about the title: the app could not write (507: its disk is full), so the title is kept."""
+    note = make(book, title=f"Before {status}", body="Body.")
+    page.goto(f"{book.url}/#/notes/{note['id']}")
+    page.wait_for_selector(".cm-content")
+    saved(page)
+    page.route("**/api/vault/notes/*", lambda route: route.fulfill(status=status, content_type="application/json", body=json.dumps({"error": "The disk is full."}))
+               if route.request.method == "PUT" else route.continue_())
+    page.get_by_label("Title").fill(f"After {status}")
+    page.get_by_label("Title").press("Enter")
+    expect(page.locator(".nt-err")).to_contain_text("The disk is full.")
+    page.evaluate("() => { location.hash = '#/notes'; }")
+    kept(page, note["id"], f"After {status}")
+    page.unroute("**/api/vault/notes/*")
+    put_back(page, book, note["id"])
+    assert (vault / f"After {status}.md").read_text(encoding="utf-8").endswith("Body.")

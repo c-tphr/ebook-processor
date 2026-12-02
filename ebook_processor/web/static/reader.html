@@ -1337,7 +1337,11 @@ function takeQuestions(state) {
   }
   if (panelFor) questionPanel(panelFor);
   clearTimeout(askTimer);
-  if (state.pending.length) askTimer = setTimeout(async () => { try { takeQuestions(await api(`/jobs/${ID}/questions`)); } catch (e) { /* tried again with the next request */ } }, 1500);
+  if (state.pending.length) askTimer = setTimeout(askAgain, 1500);
+}
+// While questions are being written the app is asked about them again, also after a request that failed.
+async function askAgain() {
+  try { takeQuestions(await api(`/jobs/${ID}/questions`)); } catch (e) { askTimer = setTimeout(askAgain, 1500); }
 }
 async function askQuestion(x) {
   const mode = settings.hq_review;

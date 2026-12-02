@@ -17,7 +17,7 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import quote
 
-from . import client, preferences, running, sources
+from . import client, preferences, running
 from . import steer as steering
 from .client import Library, LibraryError
 from .web import library_entry
@@ -452,9 +452,9 @@ def add_one(library: Library, name: str, options: dict[str, Any], plan: dict[str
         note(f"Fetching {name} ...")
         return library.call("POST", "/jobs/url", {"url": name, "settings": options, "plan": plan})
     path = named_file(name)
-    again =[j for j in library.call("GET", "/jobs")["jobs"]
+    again = [j for j in library.call("GET", "/jobs")["jobs"]
              if j["file"] == path.name and j["status"] != "done" and not args.again]
-    if again and not sources.is_source(path.name):
+    if again:
         raise PipelineError(f"{path.name} is in the library already and not finished ({again[0]['id']}: {again[0]['status']}). "
                             f"'ebook-processor continue {again[0]['id']}' goes on with it; --again adds it a second time.")
     if args.try_chapter is not None:

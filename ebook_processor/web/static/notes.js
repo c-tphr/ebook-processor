@@ -290,8 +290,8 @@ function mount(root, options) {
   const top = el("div", { class: "nt-top" + (opts.compact ? " nt-aside" : "") }), more = el("div", { class: "nt-more" + (opts.compact ? " nt-aside" : "") });
   let related = null, relatedTurn = 0, outlineTimer = null;
   let found = null, finding = "", told = null;                // connections a model found; "ask" while what is sent is shown, "busy" during the call
-  let quest = null, writing = false, wording = null;          // the note's questions; a call under way; the question being reworded ("new": one's own)
-  let wordingFields = null;                                   // the open form (QForms.ownForm), kept until it closes
+  let quest = null, writing = false;                          // the note's questions; a call under way
+  let wording = null;                                         // the open form: { which: the question's id, or "new" for one's own, form }
   const buttons = el("span", { class: "row" });
   const shell = el("div", { class: "nt" + (opts.compact ? " compact" : "") },
     el("div", { class: "nt-head" }, status, buttons), title, meta, notice, propsBox,
@@ -468,23 +468,22 @@ function mount(root, options) {
     const change = (q, json) => run(() => call("/assist/questions/" + q.id, { method: "PUT", json }));
     // The form (QForms.ownForm) is made when it opens and kept until it closes: a draw of the page puts the same form
     // back, with what is typed in it and a refusal under it.
-    const close = () => { wording = wordingFields = null; drawAside(); };
+    const close = () => { wording = null; drawAside(); };
     const open = (which, q) => {
-      wording = which;
-      wordingFields = QForms.ownForm({ question: q, onCancel: close,
+      wording = { which, form: QForms.ownForm({ question: q, onCancel: close,
         css: { box: "nq-form", row: "rowline", rowStyle: "margin-top:8px", save: "primary", cancel: "quiet", error: "nt-err" },
         onSave: async (read) => {
           try { quest = await call(which === "new" ? "/assist/questions" : "/assist/questions/" + which, { method: which === "new" ? "POST" : "PUT", json: which === "new" ? { note: note.id, ...read } : read }); }
           catch (e) { return e.message; }
           close();
           return null;
-        } });
-      drawAside(); wordingFields.focus();
+        } }) };
+      drawAside(); wording.form.focus();
     };
-    const form = wording && wordingFields ? wordingFields.el : null;
+    const form = wording ? wording.form.el : null;
     const act = (label, fn, title) => el("button", { type: "button", class: "quiet", title, onclick: fn }, label);
     const row = (q) => {
-      if (wording === q.id) return el("div", { class: "nq" }, form);
+      if (wording && wording.which === q.id) return el("div", { class: "nq" }, form);
       const shown = QForms.plain(q);
       const state = q.status === "accepted" ? "In Practice" + (q.card && q.card.times ? `, answered ${q.card.times} time${q.card.times === 1 ? "" : "s"}` : "")
         : q.status === "held" ? "Held back by its check: " + q.problem : "Proposed by the model, and checked";
@@ -501,7 +500,7 @@ function mount(root, options) {
       run(() => call("/assist/questions", { method: "POST", json: { note: note.id } }));
     };
     return el("section", { class: "nt-questions" }, el("h3", {}, "Questions" + (rows.length ? " " + rows.length : "")), rows.map(row),
-      wording === "new" ? form : null,
+      wording && wording.which === "new" ? form : null,
       writing ? el("p", { class: "none", role: "status" }, "The model is at work")
         : wording ? null : el("div", { class: "rowline", style: "margin-top:10px" }, el("button", { type: "button", onclick: make, title: "A model writes a question about this note's idea, and it is checked against the note" }, "Make a question"),
           el("button", { type: "button", class: "quiet", onclick: () => open("new", null) }, "Write my own")),

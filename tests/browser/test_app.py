@@ -6,8 +6,20 @@ import json
 
 from playwright.sync_api import Page, expect
 
+from ebook_processor.llm import UsageLimitError
 from tests.browser.helpers import App, Reader, setting_saved
+from tests.helpers import Limited
 from tests.paths import FIXTURE
+from tests.webapp import start_web_app
+
+
+def running(tmp_path):
+    """An app of its own whose one book is being processed: the run waits at its first call to the model, for at most
+    20 seconds, until the test lets it go (``model.go``)."""
+    model = Limited(UsageLimitError("Claude's usage limit is reached."))
+    model.back = True
+    app = start_web_app(tmp_path / "data", model=model, claude={"ok": True, "version": "0.0.0 (test)"})
+    return app, model, app.add_fixture(density="short")
 
 
 def test_the_library_lists_the_book_and_the_settings_window_opens_on_the_tab_of_the_page(page: Page, book: App):
@@ -253,3 +265,53 @@ def test_the_form_says_when_a_book_is_not_in_english(page: Page, book: App, tmp_
     page.goto(book.url + "/#/add")
     page.locator("#app form input[type=file]").set_input_files(str(epub))
     expect(page.locator("#app form .msg", has_text="This book is in German.")).to_be_visible()
+
+
+
+def test_a_new_order_while_the_list_is_asked_for_leaves_one_look_going(page: Page, tmp_path):
+    """The order changed while a look of the list was on its way: two looks went on, every 2.5 seconds, for good."""
+    app, model, job = running(tmp_path)
+    try:
+        app.add_fixture(density="short")                               # a second book waits in line: the order is offered
+        page.clock.install()
+        page.goto(app.url + "/#/")
+        expect(page.locator("#app .run")).to_have_count(2)
+        page.clock.pause_at(page.evaluate("() => Date.now()") + 10)
+        asked: list[str] = []
+        page.on("request", lambda r: asked.append(r.url) if r.url.endswith("/api/jobs") else None)
+        held: list = []
+        page.route("**/api/jobs", lambda route: held.append(route))
+        page.clock.run_for(2500)                                       # the next look goes out, and waits
+        page.locator("#lib-order").select_option("title")              # a look of its own, meanwhile
+        for _ in range(100):
+            if len(held) == 2:
+                break
+            page.wait_for_timeout(50)
+        for route in held:
+            route.continue_()
+        page.unroute("**/api/jobs")
+        page.wait_for_timeout(300)
+        asked.clear()
+        page.clock.run_for(2500)
+        page.wait_for_timeout(300)
+        assert len(asked) == 1
+        # the library left while a look is on its way: that look is the last
+        page.route("**/api/jobs", lambda route: held.append(route))
+        held.clear()
+        page.clock.run_for(2500)
+        for _ in range(100):
+            if held:
+                break
+            page.wait_for_timeout(50)
+        page.locator("a", has_text="Add book or article").first.click()
+        page.locator("#app form").wait_for()
+        held[0].continue_()
+        page.unroute("**/api/jobs")
+        page.wait_for_timeout(300)
+        asked.clear()
+        page.clock.run_for(5000)
+        page.wait_for_timeout(300)
+        assert asked == []
+    finally:
+        model.go.set()
+        app.close()

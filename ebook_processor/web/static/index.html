@@ -835,12 +835,17 @@ function showLibrary() {
   const widths = [9, 15, 7, 12, 18, 8, 13];
   const strip = h("div", { class: "map big", role: "img", "aria-label": "A book as a row of sections, with a checkpoint at the end of each" },
     widths.map((w) => h("div", { class: "col", style: `--w:${w}` }, h("span", { class: "sec" }), h("i"))));
+  // A look sets the next one in place of any other, so that looks started together (a new order while one is on its
+  // way) go on as one; a look that comes back to a library that was left does nothing.
+  const again = (ms) => { clearTimeout(timer); timer = setTimeout(refresh, ms); };
   async function refresh() {
     let jobs, ofNotes, offered;
     try { ({ jobs, notes_practice: ofNotes, practice_offered: offered } = await api("/jobs")); } catch (e) {
+      if (!runs.isConnected) return;
       if (!lost(e, runs)) return put(runs, h("p", { class: "msg err" }, e.message));
-      timer = setTimeout(refresh, 5000); return;   // the app did not answer: what is drawn stays, and the page asks again
+      return again(5000);                 // the app did not answer: what is drawn stays, and the page asks again
     }
+    if (!runs.isConnected) return;
     found();
     const last = jobs.filter((j) => j.reading).sort((a, b) => readTime(b) - readTime(a) || 0)[0];
     if (last) {
@@ -894,7 +899,7 @@ function showLibrary() {
       rows.forEach((r, i) => { if (old[i].dataset.sig !== r.sig) old[i].replaceWith(keyed(r)); });
     } else put(runs, rows.length ? rows.map(keyed) : h("p", { class: "empty" }, "No books yet."));
     sift();
-    if (jobs.some((j) => j.status === "queued" || j.status === "running")) timer = setTimeout(refresh, 2500);
+    if (jobs.some((j) => j.status === "queued" || j.status === "running")) again(2500);
   }
   window.libraryLook = refresh;           // for the tests: one more look at the list, as the page takes during a run
   viewRefresh = refresh;

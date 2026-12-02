@@ -1037,19 +1037,21 @@ async function showNotes(params) {
   }
   let finishedToo = false;
   const part = (title, count, ...kids) => h("section", { class: "nz-part" }, h("h2", {}, title, count != null ? h("small", {}, String(count)) : null), kids);
+  // The name of a new project is made once for the page: a name being typed outlives the page's draws (Finished, a
+  // quick note saved).
+  const name = h("input", { type: "text", "aria-label": "Name of a new project", placeholder: "Name of a new project", maxlength: "120", style: "flex:1 1 220px;min-width:0" });
+  let making = false;                   // a second Enter or click while the project is made makes no second one
+  const make = async () => {
+    if (making) return;
+    if (!name.value.trim()) return name.focus();
+    making = true;
+    try { const made = await api("/vault/notes", { method: "POST", json: { kind: "project", title: name.value.trim() } }); location.hash = "#/notes/" + encodeURIComponent(made.id); }
+    catch (e) { failed(e); }
+    making = false;
+  };
+  name.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); make(); } });
   function projectsPart() {
     const active = home.projects.filter((p) => p.status === "active"), finished = home.projects.filter((p) => p.status !== "active");
-    const name = h("input", { type: "text", "aria-label": "Name of a new project", placeholder: "Name of a new project", maxlength: "120", style: "flex:1 1 220px;min-width:0" });
-    let making = false;                 // a second Enter or click while the project is made makes no second one
-    const make = async () => {
-      if (making) return;
-      if (!name.value.trim()) return name.focus();
-      making = true;
-      try { const made = await api("/vault/notes", { method: "POST", json: { kind: "project", title: name.value.trim() } }); location.hash = "#/notes/" + encodeURIComponent(made.id); }
-      catch (e) { failed(e); }
-      making = false;
-    };
-    name.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); make(); } });
     const row = (p) => h("a", { class: "nz-row", href: "#/notes/" + encodeURIComponent(p.id) }, h("b", {}, p.title),
       h("span", { class: "when m mute" }, p.status === "active" ? null : h("span", { class: "lab quiet", style: "margin-right:10px" }, "Finished"), day(p.modified)),
       h("span", { class: "sub" }, `${fmt(p.gathered)} gathered / ${fmt(p.outline)} in the outline / ${fmt(p.project_notes)} project note${p.project_notes === 1 ? "" : "s"}`));

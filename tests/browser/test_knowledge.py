@@ -944,3 +944,22 @@ def test_set_aside_and_idea_note_pressed_twice_send_once(page: Page, book: App, 
     page.locator(".pz-pane .cm-content").wait_for()
     page.wait_for_timeout(500)
     assert sent == ["process/aside", "vault/cite"]
+
+
+def test_a_project_name_being_typed_outlives_finished_and_a_quick_note(page: Page, book: App, vault: Path):
+    """The name of a new project, typed and not yet sent, stays when the front page is drawn again: by Finished, and
+    by a quick note saved from the top strip."""
+    vault.mkdir(parents=True, exist_ok=True)
+    (vault / "Old talk.md").write_text("---\nkind: project\nstatus: finished\n---\nDone.\n", encoding="utf-8")
+    page.goto(book.url + "/#/notes")
+    name = page.get_by_label("Name of a new project")
+    name.fill("A talk on fog")
+    page.get_by_role("button", name="Finished (1)").click()
+    expect(page.get_by_role("button", name="Hide the finished")).to_be_visible()
+    expect(name).to_have_value("A talk on fog")
+    page.locator("#b-capture").click()
+    box = page.get_by_role("textbox", name="Quick note")
+    box.fill("buy wicks")
+    box.press("ControlOrMeta+Enter")
+    expect(page.locator("#nz-inbox")).to_contain_text("buy wicks")
+    expect(name).to_have_value("A talk on fog")

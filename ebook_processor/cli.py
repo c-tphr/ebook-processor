@@ -688,7 +688,6 @@ def main(argv: list[str] | None = None) -> int:
     except KeyboardInterrupt:
         print("\nStopped.", file=sys.stderr)
         return EXIT_STOPPED
-    return EXIT_OK
 
 
 if __name__ == "__main__":

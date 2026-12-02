@@ -156,7 +156,9 @@ class Script:
         text = prompt.split("\n\n", 2)[1].replace("~~~\n", "").replace("\n~~~", "")  # the note, fenced
         again = prompt.count("\n- ") if "\nALREADY ASKED\n" in prompt else 0
         wish = " FAIL" if "THE READER ASKS OF THIS QUESTION\n~~~\nfail" in prompt else ""
-        return {"question": f"What is claimed under \"{title}\"?" + (f" ({again + 1})" if again else "") + wish, "answer": self._sentence(text)}
+        form = {**EMPTY_FORM, "form": "open"} if self.schema.get("properties", {}).get("form") else {}
+        return {**form, "question": f"What is claimed under \"{title}\"?" + (f" ({again + 1})" if again else "") + wish,
+                "answer": self._sentence(text)}
 
     def question(self, prompt: str) -> dict[str, Any]:
         """A question for a highlight: about its first words, and each one for the same highlight different."""
@@ -282,32 +284,31 @@ class Script:
 
     def revise(self, prompt: str) -> dict[str, Any]:
         revisions = []
+        pathway = EMPTY_PATHWAY if "reasoning" in self.schema["properties"]["revisions"]["items"]["properties"] else {}
         marks = list(SECTION_RE.finditer(prompt))
         for n, m in enumerate(marks):
             body = prompt[m.end() : marks[n + 1].start() if n + 1 < len(marks) else len(prompt)]
             cite = next(b.group(1) for b in BLOCK_RE.finditer(body) if b.group(2) == "paragraph")
             for q in FIX_RE.finditer(body):
                 qid = q.group(1)
+                n_checks = self.checks_seen.get(qid, 0)
+                allowed = forms_in(self.schema, "revisions")
+                roles = ROLE_FORMS_RE.search(prompt)
+                if roles:  # the two roles have forms of their own: those of the question's role
+                    mine = body[q.end():].split("QUESTION TO FIX [", 1)[0]
+                    names = roles.group(2 if "Role: quick check" in mine else 1).split(", ")
+                    allowed = [f for f, name in NAMES.items() if name in names]
+                form = {**EMPTY_FORM, "form": "open" if "open" in allowed else allowed[0]} if allowed else {}
                 if qid in self.withdraw:
-                    revisions.append({"id": qid, "action": "withdraw", "prompt": "", "answer": "",
+                    revisions.append({**pathway, **form, "id": qid, "action": "withdraw", "prompt": "", "answer": "",
                                       "supporting_paragraphs": []})
+                    continue
+                if form and form["form"] != "open":  # revised in the first form that is allowed
+                    made = formed(form["form"], cite, f"the book (try {n_checks})")
                 else:
-                    n_checks = self.checks_seen.get(qid, 0)
-                    allowed = forms_in(self.schema, "revisions")
-                    roles = ROLE_FORMS_RE.search(prompt)
-                    if roles:  # the two roles have forms of their own: those of the question's role
-                        mine = body[q.end():].split("QUESTION TO FIX [", 1)[0]
-                        names = roles.group(2 if "Role: quick check" in mine else 1).split(", ")
-                        allowed = [f for f, name in NAMES.items() if name in names]
-                    if allowed and "open" not in allowed:  # revised in the first form that is allowed
-                        made = formed(allowed[0], cite, f"the book (try {n_checks})")
-                        revisions.append({**made, "id": qid, "action": "revise", "supporting_paragraphs": [cite]})
-                        continue
-                    revisions.append({**({**EMPTY_FORM, "form": "open"} if allowed else {}),
-                                      **(EMPTY_PATHWAY if "reasoning" in self.schema["properties"]["revisions"]["items"]["properties"] else {}),
-                                      "id": qid, "action": "revise", "prompt": f"What does {cite} say (try {n_checks})?",
-                                      "answer": f"What {cite} says, revised after check {n_checks}.",
-                                      "supporting_paragraphs": [cite]})
+                    made = {**form, "prompt": f"What does {cite} say (try {n_checks})?",
+                            "answer": f"What {cite} says, revised after check {n_checks}."}
+                revisions.append({**pathway, **made, "id": qid, "action": "revise", "supporting_paragraphs": [cite]})
         if "\nTHE READER ASKS\n~~~\n" in prompt:  # a rewrite to the reader's wish: the wish shows in the answer
             wish = prompt.split("\nTHE READER ASKS\n~~~\n", 1)[1].split("\n~~~", 1)[0]
             for r in revisions:

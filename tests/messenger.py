@@ -60,7 +60,8 @@ def _paragraph(blocks: list[tuple[str, str, str]], words: str) -> str:
 def script() -> Script:
     """A stand-in for the model that writes the expected questions for this book."""
     made = Script()
-    made.draft_hook = lambda reply, prompt: worked(prompt, LINKED in made.system, forms_in(made.schema, "ranges", "checks"))
+    made.draft_hook = lambda reply, prompt: worked(prompt, LINKED in made.system, forms_in(made.schema, "ranges", "checks"),
+                                                   bool(forms_in(made.schema, "ranges", "prompts")))
     return made
 
 
@@ -83,11 +84,12 @@ CHOICES = {
 }
 
 
-def worked(prompt: str, linked: bool, check_forms: list[str] | None = None) -> dict[str, Any]:
+def worked(prompt: str, linked: bool, check_forms: list[str] | None = None, forms: bool = False) -> dict[str, Any]:
     """What a careful model writes for this book in the graduated pathway: the expected questions. The
     chapter of the letter is one section and the short chapter after it another. ``linked``: the reader asked for
     quick checks that build toward the practice questions explicitly. ``check_forms`` are the forms the reply
-    schema allows for a quick check: where open questions are not among them, they are multiple choice."""
+    schema allows for a quick check: where open questions are not among them, they are multiple choice. ``forms``:
+    the practice questions have a form, which is open."""
     blocks = [(m.group(1), m.group(2), m.group(3)) for m in _BLOCK.finditer(prompt.split("\nTEXT\n", 1)[1])]
     refs = [ref for ref, _, _ in blocks]
     fork, forged = _paragraph(blocks, "At the fork he stopped"), _paragraph(blocks, "Only those two knew")
@@ -111,8 +113,9 @@ def worked(prompt: str, linked: bool, check_forms: list[str] | None = None) -> d
     road = check("Which road does Tomas take to the council, and why?",
                  "The slow river road: the bridge on the ridge road was washed away.", fork, [])
     gate = check("What did Maren tell the gatekeeper about the courier's road?", "That he had gone by the ridge.", seal, [])
+    form = {**EMPTY_FORM, "form": "open"} if forms else {}
     reactions = {
-        **EMPTY_PATHWAY, "key": "reactions", "reasoning": "explain",
+        **EMPTY_PATHWAY, **form, "key": "reactions", "reasoning": "explain",
         "prompt": "Why do Councillors Varga and Oduya react so differently to the way the steward's letter was delivered?",
         "answer": "Both look at the same facts. Varga takes the unbroken seal after three days on the slow road as proof that "
                   "nobody tampered with the letter. Oduya takes the fresh wax and the slow road with a single rider as signs "
@@ -123,7 +126,7 @@ def worked(prompt: str, linked: bool, check_forms: list[str] | None = None) -> d
         # with links, "Help me recall" brings back the quick check that supports it; without, its own cue
         **({} if linked else {"cue_prompt": "Who knows that the steward's letter was forged?",
                               "cue_answer": "Only the steward Maren and the scribe Ilse."})}
-    result = {**EMPTY_PATHWAY, "key": "vote", "prompt": "How did the council vote on the wardship of the Arl valley?",
+    result = {**EMPTY_PATHWAY, **form, "key": "vote", "prompt": "How did the council vote on the wardship of the Arl valley?",
               "answer": "It granted the wardship to the steward by nine votes to one, Oduya alone voting against.",
               "supporting_paragraphs": [vote]}
     return {"ranges": [

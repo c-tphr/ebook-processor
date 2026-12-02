@@ -1,11 +1,48 @@
-"""The stand-in for the model answers as the real tools can: each reply fits the schema of its own call, also when a
-run makes calls side by side."""
+"""The stand-in for the model answers as the real tools can: each reply fits the schema of its own call, as Claude
+Code's and Codex's structured output does, also when a run makes calls side by side. A test that means to send a
+reply the tools cannot give writes it itself (a ``draft_hook``, a reply of its own)."""
 
 from __future__ import annotations
 
 import threading
 
+import jsonschema
+import pytest
+
+from ebook_processor.runner import run_book
+from ebook_processor.settings import from_options
+from tests.data import make_library
+from tests.paths import FIXTURE
 from tests.scripted import Script
+
+
+@pytest.fixture
+def wrong(monkeypatch) -> list[str]:
+    """What each reply of a ``Script`` in this test has that its call's schema does not allow."""
+    found: list[str] = []
+    real = Script.reply
+
+    def reply(self, role, system, prompt, schema):
+        got = real(self, role, system, prompt, schema)
+        found.extend(f"{role}: {e.message}" for e in jsonschema.validators.validator_for(schema)(schema).iter_errors(got))
+        return got
+    monkeypatch.setattr(Script, "reply", reply)
+    return found
+
+
+@pytest.mark.parametrize("how", [{}, {"forms": "all", "quick_checks": "linked", "quick_check_forms": "all"},
+                                 {"forms": "choice,cloze", "quick_checks": "attention"}])
+def test_a_run_gets_only_replies_that_fit(tmp_path, wrong, how):
+    script = Script(fail={"c0001-p1": 1, "c0002-p1": 9, "s0001-e1": 9}, withdraw={"c0002-p1"})
+    run_book(FIXTURE, tmp_path / "out", from_options(density="short", **how), backend=script.backend())
+    assert script.drafts and sum(script.checks_seen.values()) > 1 and wrong == []
+
+
+def test_a_library_made_with_the_stand_ins_gets_only_replies_that_fit(tmp_path, wrong):
+    """The kept library's maker asks for every kind of reply: the messenger's chapter, readings of the reader's
+    wishes, a question on a highlight and one on a note."""
+    make_library.make(tmp_path / "library")
+    assert wrong == []
 
 
 def test_calls_side_by_side_each_get_a_reply_to_their_own_schema():

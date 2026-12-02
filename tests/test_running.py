@@ -413,10 +413,10 @@ def test_two_servers_cannot_share_one_port(tmp_path, make_web_app):
 
 @pytest.fixture
 def quick(monkeypatch):
-    """The mark is renewed every 0.05 s and watched for 0.3 s, in place of 15 and 60."""
+    """The mark is renewed every 0.05 s and watched for 0.3 s, in place of 15 and 60, on the computer "c-here"."""
     monkeypatch.setattr(running, "RENEW", 0.05)
     monkeypatch.setattr(running, "WATCH", 0.3)
-    monkeypatch.setenv("EBOOK_PROCESSOR_COMPUTER", "c-here:Here")
+    monkeypatch.setattr(running, "computer", lambda: {"id": "c-here", "name": "Here"})
 
 
 def foreign(data: Path, name: str = "open-on.json", beat: int = 1) -> Path:

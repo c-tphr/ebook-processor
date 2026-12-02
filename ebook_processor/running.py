@@ -227,11 +227,7 @@ class OpenElsewhere(UserError):
 
 def computer() -> dict[str, str]:
     """This computer: a random id made once and kept in the tool's own folder, which tells apart two computers of
-    one name, and its name for people. ``EBOOK_PROCESSOR_COMPUTER`` (``id:name``) sets both, for the tests."""
-    given = os.environ.get("EBOOK_PROCESSOR_COMPUTER")
-    if given and ":" in given:
-        cid, name = given.split(":", 1)
-        return {"id": cid, "name": name}
+    one name, and its name for people."""
     path = home() / "computer-id"
     try:
         cid = path.read_text(encoding="utf-8").strip()

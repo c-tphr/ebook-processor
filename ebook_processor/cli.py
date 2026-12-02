@@ -171,7 +171,7 @@ def make_parser() -> argparse.ArgumentParser:
     add_source_options(p)
     add_run_options(p)
     add_steer_options(p)
-    p.set_defaults(func=cmd_estimate)
+    p.set_defaults(func=cmd_estimate, web_pictures=False)
 
     p = sub.add_parser("rebuild", help="build the outputs again after taking questions out (no model is called)",
                        description="Build every output again from a finished run, with some questions taken out "
@@ -287,7 +287,7 @@ def make_parser() -> argparse.ArgumentParser:
                        help="stop the app even while it is processing a book (the run can be continued afterwards)")
         if branch:
             p.add_argument("--branch", default=branch, metavar="NAME", help=f"the branch to take (default: {branch})")
-        p.set_defaults(func=cmd_update)
+        p.set_defaults(func=cmd_update, branch=branch)
     parser.commands = tuple(sub.choices)  # type: ignore[attr-defined]  # main: any other first word is a file to process
     return parser
 
@@ -391,7 +391,7 @@ def converted(path: Path, args: argparse.Namespace) -> sources.Made:
     """A file that is no EPUB, as the EPUB that is processed in its place."""
     try:
         return _say(sources.convert(path.name, path.read_bytes(), folder=path.parent, **_how(args),
-                                    web=bool(getattr(args, "web_pictures", False))))  # estimate has no --web-pictures
+                                    web=args.web_pictures))
     except (sources.SourceError, OSError) as exc:
         raise PipelineError(str(exc)) from exc
 
@@ -615,7 +615,7 @@ def cmd_models(args: argparse.Namespace) -> int:
 def cmd_update(args: argparse.Namespace) -> int:
     from . import update
     try:
-        return update.update(serve=not args.no_serve, force=args.force, branch=getattr(args, "branch", None) or update.BRANCH)
+        return update.update(serve=not args.no_serve, force=args.force, branch=args.branch or update.BRANCH)
     except update.UpdateError as exc:
         print(f"ebook-processor: {exc}", file=sys.stderr)
         return EXIT_INPUT

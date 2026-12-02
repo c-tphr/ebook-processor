@@ -121,8 +121,6 @@ def release() -> None:
     """A run has ended: at the last one, the system is let go."""
     global _count, _stop
     with _lock:
-        if _count == 0:
-            return
         _count -= 1
         if _count == 0 and _stop is not None:
             stop, _stop = _stop, None

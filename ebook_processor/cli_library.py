@@ -29,7 +29,6 @@ EXIT_OK, EXIT_INPUT, EXIT_STOPPED = 0, 1, 3
 # other things the settings hold that a command reads: name on the command line -> key in the settings file.
 OTHER_KEYS = {"about-me": "steer_about", "question-style": "steer_style", "confirm-reading": "steer_confirm",
               "own-passage": "own_passage"}
-CHOICES = {"own-passage": ("section", "pick", "model_review", "model"), "promote-kind": ("keep", "rewrite", "ask")}
 
 
 def note(text: str) -> None:
@@ -538,23 +537,23 @@ def _quoted(name: str) -> str:
     return quote(name, safe="")
 
 
-def _value(name: str, value: str) -> Any:
-    """What ``NAME=VALUE`` of the ``defaults`` command means for the settings file. An empty value takes the
-    setting away, so that the tool's own default stands again."""
+def _value(name: str, key: str, value: str) -> Any:
+    """What ``NAME=VALUE`` of the ``defaults`` command means for the setting ``key``, by the kind of value the
+    settings table gives it. An empty value takes the setting away, so that the tool's own default stands again."""
     if value == "":
         return None
-    key = name.replace("-", "_")
-    if key in ("max_questions", "rounds", "jobs"):
+    rule = preferences.TABLE[key][1]
+    if rule[0] == "whole":
         if not value.isdigit():
             raise SettingsError(f"{name} is a number")
         return int(value)
-    if key in ("epubcheck", "preview") or name == "confirm-reading":
+    if rule[0] == "yes or no":
         if value.lower() not in ("on", "off", "true", "false", "yes", "no"):
             raise SettingsError(f"{name} is on or off")
         return value.lower() in ("on", "true", "yes")
-    if name in CHOICES and value not in CHOICES[name]:
-        raise SettingsError(f"{name} is one of: {', '.join(CHOICES[name])}")
-    if key in ("forms", "quick_check_forms"):
+    if rule[0] == "one of" and not key.startswith("add_") and value not in rule[1]:  # a run's option is checked with the others
+        raise SettingsError(f"{name} is one of: {', '.join(rule[1])}")
+    if rule[0] == "forms":
         return ",".join(clean_forms(value))
     return value
 
@@ -566,7 +565,7 @@ def cmd_defaults(args: argparse.Namespace) -> int:
         name, sep, value = item.partition("=")
         if not sep or name not in names:
             raise SettingsError(f"{item!r}: write NAME=VALUE, with NAME one of: {', '.join(names)}")
-        changes[names[name]] = _value(name, value)
+        changes[names[name]] = _value(name, names[name], value)
     with client.open_library(data_of(args)) as library:
         if changes:
             now = {**library.call("GET", "/settings"), **changes}
@@ -582,8 +581,7 @@ def cmd_defaults(args: argparse.Namespace) -> int:
     for name, key in names.items():
         value = saved.get(key)
         if value in (None, ""):
-            own = "medium" if name == "density" else built_in.get(key[4:]) if key.startswith("add_") else \
-                {"confirm-reading": True, "own-passage": "section", "promote-kind": "keep"}.get(name, "")
+            own = "medium" if name == "density" else built_in.get(key[4:]) if key.startswith("add_") else preferences.default(key)
             shown = f"(not set; the tool's own: {_shown(own)})" if own not in (None, "") else "(not set)"
         else:
             shown = _shown(value)

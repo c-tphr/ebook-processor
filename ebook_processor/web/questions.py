@@ -318,10 +318,8 @@ class Questions:
 
     def _exports_stale(self, job_id: str) -> None:
         """The deck and the other exports no longer hold the book's questions from highlights as they are now."""
-        job = self.jobs[job_id]
-        if not self.imported(job):  # a number, not a yes: a build must see a change made while it ran
-            job["exports_stale"] = int(job.get("exports_stale") or 0) + 1
-            self._store(job)
+        if not self.imported(self.jobs[job_id]):  # a number, not a yes: a build must see a change made while it ran
+            self._change_entry(job_id, lambda job: job.update(exports_stale=int(job.get("exports_stale") or 0) + 1))
 
     def question_do(self, job_id: str, change: Any) -> dict[str, Any]:
         """Change the book's questions from highlights with ``change(store)``, and return their state."""

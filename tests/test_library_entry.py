@@ -155,6 +155,37 @@ def test_continue_all_passes_over_the_book_a_command_has_taken(web_app):
         app.close()
 
 
+def test_a_question_accepted_in_the_app_while_a_command_builds_the_book_is_not_lost(tmp_path, monkeypatch):
+    """A command built a done book's files again; meanwhile the reader accepted a question from a highlight in an
+    app. The command then wrote its older copy of the entry: the mark that the files lack that question was lost, and
+    the download after a restart did not hold it."""
+    from ebook_processor import notes
+    from ebook_processor.web import runs
+    from tests.webapp import wait_for_run
+    data = tmp_path / "data"
+    command = web.Jobs(data, backend_factory=lambda s: Script().backend())
+    job_id = command.create("fixture.epub", FIXTURE.read_bytes(), from_options(density="short"))["id"]
+    assert wait_for_run(command, job_id)["status"] == "done"
+    section = command.manifest(job_id)["sections"][0]
+    store = command.notes_do(job_id, lambda st, bk: notes.add_highlight(st, bk, section["chapter"], section["start"] + 1,
+                                                                        section["start"] + 4))
+    app = web.Jobs(data, backend_factory=lambda s: Script().backend())
+    real = runs.rebuild
+
+    def built_then_accepted(*args, **kwargs):
+        report = real(*args, **kwargs)
+        accept = threading.Thread(target=app.write_question,
+                                  args=(job_id, store["highlights"][0]["id"], "What did the keeper do?", "Lit the lamp."))
+        accept.start(), accept.join()
+        return report
+    monkeypatch.setattr(runs, "rebuild", built_then_accepted)
+    command.rebuild(job_id, None)
+    monkeypatch.setattr(runs, "rebuild", real)
+    again = web.Jobs(data, backend_factory=lambda s: Script().backend())
+    download = again.file_for(job_id, f"{again.get(job_id)['file'][:-len('.epub')]}.questions.json")
+    assert "Lit the lamp." in download.read_text(encoding="utf-8")
+
+
 def test_a_refused_import_names_the_file_it_was_given(jobs):
     """The error named the file the import would have kept ("why.txt.prepared.epub"), a name never given."""
     with pytest.raises(web.ApiError, match=r"^This file cannot be read as an EPUB: why\.txt: "):

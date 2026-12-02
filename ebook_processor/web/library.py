@@ -96,6 +96,16 @@ class Library:
         job["updated"] = now()
         write_json(self.folder(job["id"]) / "job.json", job)
 
+    def _change_entry(self, job_id: str, change: Any) -> None:
+        """Change some members of a book's entry as its file holds it now, and keep it. A command in a terminal and an
+        app can both write the entry of a book that is done (an edit, a question from a highlight): each changes
+        only its own members, so that neither writes back what the other changed with an older copy."""
+        with self.lock:
+            job = self._read_entry(self.folder(job_id) / "job.json") or self.jobs[job_id]
+            change(job)
+            self._store(job)
+            self.jobs[job_id] = job
+
     def added_before(self, data: bytes) -> str | None:
         """When an EPUB with these very bytes was added last (the newest ``created`` among entries of its hash)."""
         mine = hashlib.sha256(data).hexdigest()

@@ -613,12 +613,13 @@ class Runs:
     def _built(self, job: dict[str, Any], stale: Any, counts: dict[str, Any] | None) -> None:
         """A book's files were built again: keep the new counts. The exports are fresh again unless a question from
         a highlight changed while they were built (``stale`` is the mark as it was before the build)."""
-        with self.lock:
+        def change(entry: dict[str, Any]) -> None:
             if counts is not None:
-                job["counts"] = counts
-            if job.get("exports_stale") == stale:
-                job.pop("exports_stale", None)
-            self._store(job)
+                entry["counts"] = counts
+            if entry.get("exports_stale") == stale:
+                entry.pop("exports_stale", None)
+        with self.lock:
+            self._change_entry(job["id"], change)
             # the build wrote the outline beside the book: the next look takes it, whatever the file's time says
             self.books.pop(job["id"], None)
 

@@ -143,3 +143,13 @@ def test_a_wish_is_sent_once_and_a_send_that_throws_gives_the_buttons_back(page:
     expect(row.get_by_role("button", name="Cancel")).to_be_enabled()
     assert page.evaluate("() => window.sent") == 1
     expect(row.locator("xpath=../p[@role='alert']")).to_have_text("The model could not be asked.")
+
+
+def test_a_tab_of_the_settings_window_chosen_with_the_keyboard_keeps_the_keyboard(page: Page, book: App):
+    page.goto(book.url + "/")
+    page.locator("#b-settings").click()
+    for tab, key in (("reader", "Enter"), ("notebook", " ")):
+        page.locator(f"#stg-tab-{tab}").focus()
+        page.keyboard.press(key)
+        expect(page.locator(f"#stg-tab-{tab}")).to_have_attribute("aria-selected", "true")
+        expect(page.locator(f"#stg-tab-{tab}")).to_be_focused()

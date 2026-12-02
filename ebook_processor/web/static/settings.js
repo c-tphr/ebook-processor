@@ -470,7 +470,8 @@ function release() { if (dialog.contains(document.activeElement)) document.activ
 function shut() { dialog.close(); release(); }
 function build() {
   if (dialog) return;
-  nav = el("nav", { role: "tablist", "aria-label": "Settings", "aria-orientation": "vertical" });
+  nav = el("nav", { role: "tablist", "aria-label": "Settings", "aria-orientation": "vertical" },
+    TABS.map(([k, t]) => el("button", { type: "button", role: "tab", id: "stg-tab-" + k, onclick: () => show(k) }, t)));
   tab = el("div", { class: "tab", role: "tabpanel", tabindex: "-1" });
   dialog = el("dialog", { class: "stg", "aria-label": "Settings" },
     el("header", {}, el("b", {}, "Settings"), el("button", { type: "button", onclick: shut }, "Close")),
@@ -488,8 +489,8 @@ function build() {
 }
 async function show(name, focus) {
   current = TABS.some(([k]) => k === name) ? name : "general";
-  nav.replaceChildren(...TABS.map(([k, t]) => el("button", { type: "button", role: "tab", id: "stg-tab-" + k, "aria-selected": String(k === current),
-    tabindex: k === current ? "0" : "-1", onclick: () => show(k) }, t)));
+  // the buttons stay: a tab chosen with Enter or Space keeps the keyboard
+  for (const b of nav.children) { const on = b.id === "stg-tab-" + current; b.setAttribute("aria-selected", String(on)); b.tabIndex = on ? 0 : -1; }
   if (focus) nav.querySelector("[aria-selected=true]").focus();
   tab.setAttribute("aria-labelledby", "stg-tab-" + current);
   const mine = current;

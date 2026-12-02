@@ -1404,8 +1404,9 @@ function editTarget(title, target, quote) {
 }
 let hovered = null;
 document.addEventListener("mousemove", (e) => { hovered = e.target.closest(".text [data-w]"); }, { passive: true });
-function editPlace() {                // a note on the paragraph under the pointer, else the one at the reading position
-  const block = (hovered && view_root && view_root.contains(hovered) ? hovered : null)
+// A note on a paragraph: the one given, else the one under the pointer, else the one at the reading position.
+function editPlace(block) {
+  block = block || (hovered && view_root && view_root.contains(hovered) ? hovered : null)
     || (view_root && [...view_root.querySelectorAll("[data-w]")].filter((b) => +b.dataset.w <= pos.word).pop());
   if (!block) return;
   const words = block.textContent.trim().split(/\s+/);
@@ -1443,8 +1444,7 @@ function wire(root) {
       e.preventDefault(); e.stopPropagation();
       const note = PANE && NB.notes.find((x) => x.on === "place" && x.chapter === pos.chapter && x.word === +pin.dataset.word);
       if (note) return tell({ ep: "show", id: note.id });   // beside the notebook, the note is read and edited there
-      const block = root.querySelector(`[data-w="${pin.dataset.word}"]`), words = (block ? block.textContent : "").trim().split(/\s+/);
-      return editTarget("Note on this paragraph", { on: "place", chapter: pos.chapter, word: +pin.dataset.word }, words.slice(0, 24).join(" ") + (words.length > 24 ? " …" : ""));
+      return editPlace(root.querySelector(`[data-w="${pin.dataset.word}"]`));
     }
     if (!a && getSelection().isCollapsed) {
       const at = document.caretPositionFromPoint ? document.caretPositionFromPoint(e.clientX, e.clientY) : null;

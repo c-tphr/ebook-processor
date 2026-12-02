@@ -9,7 +9,7 @@ import json
 import pytest
 from playwright.sync_api import Page, expect
 
-from tests.browser.helpers import App, Reader, highlight, next_checkpoint, setting_saved
+from tests.browser.helpers import App, Reader, highlight, next_checkpoint, setting_saved, start_app
 
 
 @pytest.fixture
@@ -210,3 +210,45 @@ def test_the_fields_of_a_run_are_the_options_the_app_keeps_as_defaults(page: Pag
     page.goto(book.url + "/#/add")
     page.locator("#app form").wait_for()
     assert page.evaluate("async () => Object.keys(AppSettings.processing(await AppSettings.info(), {}).read())") == list(preferences.RUN_KEYS)
+
+
+def test_words_typed_in_a_fill_in_card_outlive_a_change_of_a_practice_setting(page: Page, formed: App):
+    cloze = next(p for s in formed.call("GET", f"/jobs/{formed.id}/book")["sections"] for p in s["prompts"] if p.get("form") == "cloze")
+    stamp = f"{dt.date.today() - dt.timedelta(days=1)}T10:00:00"
+    state = formed.reading()
+    state.update(grades={cloze["id"]: {"first": "incorrect", "at": stamp}},
+                 x_attempts=[{"id": cloze["id"], "at": stamp, "grade": "incorrect", "text": "y", "where": "read"}])
+    formed.call("PUT", f"/jobs/{formed.id}/reading", json_body=state)
+    page.goto(formed.url + "/#/practice")
+    field = page.locator(".pr .qf-input")
+    field.click()
+    page.keyboard.type("words I typed")
+    was = field.element_handle()
+    page.get_by_role("button", name="Schedule settings").click()
+    page.locator(".stg .st-field", has_text="Vary due dates").get_by_role("button", name="On").click()
+    page.wait_for_function("(old) => !old.isConnected", arg=was)            # the card is drawn again
+    expect(field).to_have_value("words I typed")
+
+
+@pytest.fixture(scope="module")
+def checked(tmp_path_factory):
+    """An app of its own, whose one book has quick checks that are filled in."""
+    it = start_app(tmp_path_factory.mktemp("checks"), density="short", quick_checks="attention", quick_check_forms="cloze")
+    yield it
+    it.web.close()
+
+
+def test_words_typed_in_a_fill_in_quick_check_outlive_fewer_pressed_on_it(page: Page, checked: App):
+    reader = Reader(page, checked.never_opened()).open("1:0", "page")
+    for _ in range(20):
+        if page.evaluate("() => !!qc"):
+            break
+        reader.key("ArrowRight")
+    field = page.locator(".cp.qc .qf-input")
+    field.click()
+    page.keyboard.type("words I typed")
+    was = field.element_handle()
+    with setting_saved(page):
+        page.locator(".cp.qc [data-freq=fewer]").click()
+    page.wait_for_function("(old) => !old.isConnected", arg=was)            # the card is drawn again
+    expect(field).to_have_value("words I typed")

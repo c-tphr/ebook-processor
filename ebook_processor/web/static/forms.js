@@ -102,10 +102,12 @@ function shuffled(n) {
   return order;
 }
 // `order` (for multiple choice) keeps the choices where they were when the same question is drawn again.
+// `typed` does the same for the words of a fill-in, which a page draws again when a setting changes.
+let typed = { q: null, words: "" };
 function ask(q, onAnswer, order) {
   const f = form(q);
   let done = false;
-  const give = (correct, given) => { if (done) return; done = true; onAnswer({ correct, text: given }); };
+  const give = (correct, given) => { if (done) return; done = true; typed = { q: null, words: "" }; onAnswer({ correct, text: given }); };
   if (f === "choice") {
     const at = order && order.length === q.choices.length ? order : shuffled(q.choices.length);
     const buttons = at.map((i, n) => el("button", { type: "button", class: "qf-choice", onclick: () => give(i === q.correct, q.choices[i]) },
@@ -129,6 +131,8 @@ function ask(q, onAnswer, order) {
   }
   const input = el("input", { type: "text", class: "qf-input", "aria-label": "The missing words", placeholder: "The missing words",
     autocomplete: "off", autocapitalize: "off", spellcheck: "false" });
+  if (typed.q === text(q)) input.value = typed.words;
+  input.addEventListener("input", () => { typed = { q: text(q), words: input.value }; });
   const send = () => { if (input.value.trim()) give(matches(input.value, q.accept), input.value.trim()); else input.focus(); };
   input.addEventListener("keydown", (e) => { e.stopPropagation(); if (e.key === "Enter") { e.preventDefault(); send(); } });
   return { el: el("div", { class: "qf-ask qf-type" }, input, el("button", { type: "button", class: "primary", onclick: send }, "Check", el("kbd", {}, "↵"))),

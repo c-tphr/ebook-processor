@@ -251,25 +251,32 @@ class Runs:
         except sources.SourceError as exc:
             raise ApiError(HTTPStatus.BAD_REQUEST, str(exc)) from exc
 
-    def look_source(self, name: str, data: bytes, split_how: str = "auto", folder: Path | None = None,
-                    url: str | None = None) -> dict[str, Any]:
-        """What the Add form shows of a file that is no EPUB. The file is converted and held, so that "Process"
-        does not send it again."""
-        entry = {"name": Path(name.replace("\\", "/")).name, "data": data, "folder": folder, "url": url, "pictures": {},
-                 "time": time.monotonic()}
-        return self._hold(entry, split_how)
+    @staticmethod
+    def _source(name: str, data: bytes, folder: Path | None = None) -> dict[str, Any]:
+        """A file that is no EPUB, as the app holds it until it is converted (see ``_convert``)."""
+        return {"name": Path(name.replace("\\", "/")).name, "data": data, "folder": folder, "url": None, "pictures": {},
+                "time": time.monotonic()}
 
-    def look_url(self, url: Any, split_how: str = "auto") -> dict[str, Any]:
-        """What the Add form shows of the page at a web address. The page is fetched once and held."""
+    @staticmethod
+    def _page(url: Any) -> dict[str, Any]:
+        """The page at a web address, fetched, as the app holds it until it is converted."""
         if not isinstance(url, str) or not url.strip():
             raise ApiError(HTTPStatus.BAD_REQUEST, "Give a web address.")
         try:
             page = sources.fetch_page(url)
         except sources.SourceError as exc:
             raise ApiError(HTTPStatus.BAD_REQUEST, str(exc)) from exc
-        entry = {"name": page.name, "data": page.data, "folder": None, "url": page.url, "pictures": {}, "time": time.monotonic(),
-                 "fetched": page.fetched, "charset": page.charset}
-        return self._hold(entry, split_how)
+        return {"name": page.name, "data": page.data, "folder": None, "url": page.url, "pictures": {}, "time": time.monotonic(),
+                "fetched": page.fetched, "charset": page.charset}
+
+    def look_source(self, name: str, data: bytes, split_how: str = "auto", folder: Path | None = None) -> dict[str, Any]:
+        """What the Add form shows of a file that is no EPUB. The file is converted and held, so that "Process"
+        does not send it again."""
+        return self._hold(self._source(name, data, folder), split_how)
+
+    def look_url(self, url: Any, split_how: str = "auto") -> dict[str, Any]:
+        """What the Add form shows of the page at a web address. The page is fetched once and held."""
+        return self._hold(self._page(url), split_how)
 
     def _forget_held(self) -> None:
         """Drop the files of the Add form that were looked at and left (the caller holds the lock). A held file is up
@@ -322,18 +329,25 @@ class Runs:
                 "seen_before": max((j["created"] for j in same), default=None)}
 
     def create_held(self, token: Any, settings: Settings, plan: Any = None) -> dict[str, Any]:
-        """Add what the form holds and start its run. ``plan`` may also say how the reader set it: ``title``,
-        ``author``, ``split`` and ``type``."""
-        entry = self._held(token)
+        """Add what the form holds and start its run."""
+        job = self._create_from(self._held(token), settings, plan)
+        with self.lock:
+            self.held.pop(token, None)
+        return job
+
+    def add_url(self, url: Any, settings: Settings, plan: Any = None) -> dict[str, Any]:
+        """Add the page at a web address and start its run, as a command asks for it: in one request."""
+        return self._create_from(self._page(url), settings, plan)
+
+    def _create_from(self, entry: dict[str, Any], settings: Settings, plan: Any) -> dict[str, Any]:
+        """Convert a file that is no EPUB as ``plan`` says, add it and start its run. ``plan`` may also say how the
+        reader set it: ``title``, ``author``, ``split``, ``whole``, ``web_pictures`` and ``type``."""
         plan = plan if isinstance(plan, dict) else {}
         title, author = plan.get("title"), plan.get("author")
         made = self._convert(entry, _split_how(plan.get("split")), _text(title, 300) if isinstance(title, str) else None,
                              _text(author, 300) if isinstance(author, str) else None, _whole(plan.get("whole")),
                              web=True if plan.get("web_pictures") is True else None)
-        job = self.create(made.name, made.epub, settings, plan, made, entry)
-        with self.lock:
-            self.held.pop(token, None)
-        return job
+        return self.create(made.name, made.epub, settings, plan, made, entry)
 
     def add(self, name: str, data: bytes, settings: Settings, plan: Any = None, folder: Path | None = None,
             told: list[str] | None = None) -> dict[str, Any]:
@@ -345,8 +359,7 @@ class Runs:
         if isinstance(plan, dict) and plan.get("batch") is True:
             raise ApiError(HTTPStatus.BAD_REQUEST, "A batch takes EPUB files only. Add this file by itself: the form then "
                                                    "shows how it was read, and you can correct that before it runs.")
-        split_how = _split_how(plan.get("split") if isinstance(plan, dict) else None)
-        return self.create_held(self.look_source(name, data, split_how, folder)["held"], settings, plan)
+        return self._create_from(self._source(name, data, folder), settings, plan)
 
     # ---- a run
 

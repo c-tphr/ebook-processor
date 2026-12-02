@@ -175,3 +175,23 @@ def test_a_start_removes_old_temporary_files_and_names_an_entry_that_is_not_json
     make_web_app(model=None)
     assert not old.exists() and young.exists()
     assert f"Skipped {first.data / '20260101-000000-broken' / 'job.json'}: it is not JSON." in capsys.readouterr().out
+
+
+def test_a_file_a_command_adds_is_converted_once_and_leaves_the_files_the_form_holds(make_web_app, tmp_path, monkeypatch):
+    """A command's file that is no EPUB was converted twice (looked at, then added) and was held as the Add form's
+    files are: of four files a page held, the first was let go, and the page was told to choose it again."""
+    from ebook_processor import sources
+    from tests.sources.makers import MARKDOWN, body
+
+    app = make_web_app()
+    text = (MARKDOWN + "\n\n" + body(600)).encode("utf-8")
+    held = [app.call("POST", f"/api/look?name=note{n}.md", body=text).data["held"] for n in range(4)]
+    converted = []
+    real = sources.convert
+    monkeypatch.setattr(sources, "convert", lambda *a, **k: (converted.append(1), real(*a, **k))[1])
+    path = tmp_path / "lamps.md"
+    path.write_bytes(text)
+    job = app.call("POST", "/api/jobs/local", json={"path": str(path), "settings": {"density": "short"}})
+    assert job.status == 201 and app.call("POST", "/api/look/held", json={"held": held[0]}).status == 200
+    assert len(converted) == 2                                       # the add's, and the look again at the held file
+    assert app.wait(job.data["id"])["status"] == "done"

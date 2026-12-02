@@ -387,9 +387,8 @@ class Handler(BaseHTTPRequestHandler):
             case ("POST", ["jobs", "url"]):
                 request = self.json_body()
                 settings = self.settings(request.get("settings") or {})
-                plan = request.get("plan")
-                held = jobs.look_url(request.get("url"), _split_how(plan.get("split") if isinstance(plan, dict) else None))["held"]
-                return self.send_json(jobs.summary(jobs.create_held(held, settings, plan)), HTTPStatus.CREATED)
+                return self.send_json(jobs.summary(jobs.add_url(request.get("url"), settings, request.get("plan"))),
+                                      HTTPStatus.CREATED)
             case ("POST", ["books", "adopt"]):  # a finished run in a folder of its own, as a full book of the library
                 path = home_path(str(self.json_body().get("path", "")))
                 return self.send_json(jobs.summary(jobs.adopt(path)), HTTPStatus.CREATED)

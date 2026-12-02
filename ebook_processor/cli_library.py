@@ -17,6 +17,7 @@ from pathlib import Path
 from typing import Any
 
 from . import client, preferences, running, sources
+from . import steer as steering
 from .client import Library, LibraryError
 from .web import library_entry
 from .prompts import CRITERIA_WORDS
@@ -47,6 +48,36 @@ def ask(prompt: str) -> str | None:
         return None
 
 
+def option_text(value: str | None) -> str:
+    """An option's words, or with ``@FILE`` the words of that file, cleaned as the reader's wishes are."""
+    if value and value.startswith("@"):
+        try:
+            value = Path(value[1:]).expanduser().read_text(encoding="utf-8")
+        except OSError as exc:
+            raise PipelineError(f"cannot read {value[1:]}: {exc}") from exc
+        except UnicodeDecodeError as exc:
+            raise PipelineError(f"{value[1:]} is not UTF-8 text. Save it as UTF-8 and try again.") from exc
+    return steering.clean(value)
+
+
+def is_address(text: str) -> bool:
+    return text.lower().startswith(("http://", "https://"))
+
+
+def print_reading(reading: dict[str, Any]) -> None:
+    out = sys.stderr
+    print("\nHow your wishes were read", file=out)
+    for title, text in (("What the questions will favour", reading["focus"]), ("How they will be written", reading["style"]),
+                        ("Cannot be followed", reading["cannot"]), ("Not found in this book", reading["gaps"])):
+        if text:
+            print(f"\n  {title}:\n" + "\n".join("    " + line for line in text.splitlines()), file=out)
+    if reading["chapters"]:
+        print("\n  Chapters it bears on most:", file=out)
+        for c in reading["chapters"]:
+            print(f"    {c['doc']} {c['title']}: {c['why']}", file=out)
+    print(file=out, flush=True)
+
+
 def data_of(args: argparse.Namespace) -> Path:
     return (getattr(args, "data", None) or client.DEFAULT_DATA).expanduser().resolve()
 
@@ -75,14 +106,13 @@ def run_options(args: argparse.Namespace, saved: dict[str, Any]) -> dict[str, An
     return out
 
 
-def steer_texts(args: argparse.Namespace, text: Any) -> dict[str, Any]:
-    """What the command says about the reader's wishes, as the plan of a new book holds it. ``text`` reads an
-    option's value (words, or ``@FILE``)."""
-    plan: dict[str, Any] = {"purpose": text(args.purpose)}
+def steer_texts(args: argparse.Namespace) -> dict[str, Any]:
+    """What the command says about the reader's wishes, as the plan of a new book holds it."""
+    plan: dict[str, Any] = {"purpose": option_text(args.purpose)}
     if args.about_me is not None:
-        plan["about"] = text(args.about_me)
+        plan["about"] = option_text(args.about_me)
     if args.question_style is not None:
-        plan["style"] = text(args.question_style)
+        plan["style"] = option_text(args.question_style)
     if getattr(args, "no_settings", False):  # the saved texts are not used: empty stands in their place
         plan.setdefault("about", ""), plan.setdefault("style", "")
     if getattr(args, "no_interests", False):
@@ -222,8 +252,6 @@ class Follower:
 
     def reading(self, job: dict[str, Any]) -> bool:
         """The run waits for the reader's word on how their wishes were read. False: it is left waiting."""
-        from .cli import print_reading  # here, not at the top: cli.py imports this module
-
         shown = job.get("read_as") or {}
         send = lambda body: self.library.call("POST", f"/jobs/{job['id']}/reading", body)  # noqa: E731
         print_reading({"focus": "", "style": "", "cannot": "", "gaps": "", "chapters": [], "questions": [], **shown})
@@ -329,13 +357,12 @@ def unasked_reading(args: argparse.Namespace) -> None:
                             "it without asking) or --no-reading (use your words as they are).")
 
 
-def process(args: argparse.Namespace, text: Any, is_address: Any) -> int:
-    """``text`` reads an option's value (words or ``@FILE``); ``is_address`` says whether a name is a web address."""
+def process(args: argparse.Namespace) -> int:
     files = list(args.epub)
     saved = saved_for(args)
     options = run_options(args, saved)
     from_options(**options)
-    plan = steer_texts(args, text)
+    plan = steer_texts(args)
     several = len(files) > 1
     if several and args.try_chapter is not None:
         raise PipelineError("A trial is of one book: give --try-chapter with one file.")
@@ -366,7 +393,7 @@ def process(args: argparse.Namespace, text: Any, is_address: Any) -> int:
         ids, failed = [], 0
         for name in files:
             try:
-                job = add_one(library, name, options, plan, args, is_address)
+                job = add_one(library, name, options, plan, args)
             except (LibraryError, PipelineError) as exc:
                 if not several:
                     raise
@@ -385,8 +412,7 @@ def process(args: argparse.Namespace, text: Any, is_address: Any) -> int:
         return status or (EXIT_INPUT if failed else EXIT_OK)
 
 
-def add_one(library: Library, name: str, options: dict[str, Any], plan: dict[str, Any], args: argparse.Namespace,
-            is_address: Any) -> dict[str, Any]:
+def add_one(library: Library, name: str, options: dict[str, Any], plan: dict[str, Any], args: argparse.Namespace) -> dict[str, Any]:
     """Add one file, or the page at one address, to the library and start its run."""
     plan = dict(plan)
     if is_address(name):

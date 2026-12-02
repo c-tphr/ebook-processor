@@ -36,6 +36,7 @@ from pathlib import Path
 from typing import Any
 
 from . import __version__, cli_library, cli_questions, client, running, sources
+from .cli_library import is_address, option_text, print_reading
 from .content import one_paragraph_warnings
 from .errors import UserError
 from . import steer as steering
@@ -335,17 +336,6 @@ def print_summary(report: dict[str, Any], out_dir: Path) -> None:
         print("  The firmware-format book did not pass all its structure checks; the report says which.")
 
 
-def _text(value: str | None) -> str:
-    if value and value.startswith("@"):
-        try:
-            value = Path(value[1:]).expanduser().read_text(encoding="utf-8")
-        except OSError as exc:
-            raise PipelineError(f"cannot read {value[1:]}: {exc}") from exc
-        except UnicodeDecodeError as exc:
-            raise PipelineError(f"{value[1:]} is not UTF-8 text. Save it as UTF-8 and try again.") from exc
-    return steering.clean(value)
-
-
 def estimate_line(book: Any, settings: Settings, steered: bool) -> str:
     e = steering.estimate([c["words"] for c in steering.chapter_list(book)], settings, steered)
     line = (f"{e['words']:,} words: about {e['sections'][0]} to {e['sections'][1]} sections and {e['questions'][0]} to "
@@ -359,25 +349,11 @@ def estimate_line(book: Any, settings: Settings, steered: bool) -> str:
     return line + "."
 
 
-def print_reading(reading: dict[str, Any]) -> None:
-    out = sys.stderr
-    print("\nHow your wishes were read", file=out)
-    for title, text in (("What the questions will favour", reading["focus"]), ("How they will be written", reading["style"]),
-                        ("Cannot be followed", reading["cannot"]), ("Not found in this book", reading["gaps"])):
-        if text:
-            print(f"\n  {title}:\n" + "\n".join("    " + line for line in text.splitlines()), file=out)
-    if reading["chapters"]:
-        print("\n  Chapters it bears on most:", file=out)
-        for c in reading["chapters"]:
-            print(f"    {c['doc']} {c['title']}: {c['why']}", file=out)
-    print(file=out, flush=True)
-
-
 def confirmed_steer(args: argparse.Namespace, epub: Path, out_dir: Path, settings: Settings,
                     cancel: threading.Event) -> tuple[steering.Steer | None, list[Any]]:
     """What the reader wants from the book, as the question writers will be told it, and the calls it took. With
     a terminal the model's reading is shown for the reader to confirm, to correct or to do without."""
-    raw = steering.Steer(_text(args.purpose), _text(args.about_me), _text(args.question_style))
+    raw = steering.Steer(option_text(args.purpose), option_text(args.about_me), option_text(args.question_style))
     if raw.empty:
         return None, []
     for folder in (out_dir, trial_dir(out_dir)):  # a run or a trial made from these same words: its reading stands
@@ -425,10 +401,6 @@ def print_trial(data: dict[str, Any]) -> None:
     """A trial in a folder of its own: its questions, and how the whole book follows."""
     cli_library.print_trial(data)
     print("Run the same command without --try-chapter for the whole book; this chapter is taken over as it is.")
-
-
-def is_address(text: str) -> bool:
-    return text.lower().startswith(("http://", "https://"))
 
 
 def _say(made: sources.Made) -> sources.Made:
@@ -505,7 +477,7 @@ def _kept_page(kept: Path, url: str) -> sources.Page | None:
 def cmd_process(args: argparse.Namespace) -> int:
     """Into the library the app shows, unless ``-o`` names a folder for the run."""
     if args.output is None:
-        return cli_library.process(args, _text, is_address)
+        return cli_library.process(args)
     if len(args.epub) > 1:
         raise PipelineError("-o names the folder of one run. Give one file with it, or leave it out: several books go into "
                             "the library.")
@@ -603,7 +575,7 @@ def _book_of(name: str, args: argparse.Namespace) -> tuple[Any, str]:
 def cmd_estimate(args: argparse.Namespace) -> int:
     settings = settings_from(args)
     saved = cli_library.saved_for(args)
-    steered = cli_library.steered(cli_library.steer_texts(args, _text), saved)  # what you want from a book is counted
+    steered = cli_library.steered(cli_library.steer_texts(args), saved)  # what you want from a book is counted
     books = [_book_of(name, args) for name in args.epub]
     for book, named in books:
         print(f"{book.title or named}: {estimate_line(book, settings, steered)}")

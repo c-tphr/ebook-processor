@@ -479,15 +479,18 @@ def test_a_run_s_buttons_pressed_twice_send_once_and_say_no_error(page: Page, tm
 
 
 def test_save_of_what_you_want_pressed_twice_sends_once(page: Page, book: App):
-    """A double click on Save under What you want sends one request."""
+    """Save under What you want, pressed twice with the keyboard, sends one request and keeps the keyboard."""
     sent: list[str] = []
     page.on("request", lambda r: sent.append(r.method) if r.url.endswith("/steer") else None)
     page.goto(f"{book.url}/#/run/{book.id}")
     page.locator(".files .file").first.wait_for()
-    page.locator("#save-purpose").dblclick()
+    page.locator("#save-purpose").focus()
+    page.keyboard.press("Enter")
+    page.keyboard.press("Enter")
     expect(page.locator("#app")).to_contain_text("Saved")
     page.wait_for_timeout(300)
     assert sent == ["PUT"]
+    assert page.evaluate("() => document.activeElement.id") == "save-purpose"   # the keyboard stays on Save
 
 
 def test_the_progress_of_a_run_is_kept_over_a_look_that_changes_nothing(page: Page, tmp_path):

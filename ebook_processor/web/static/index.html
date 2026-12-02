@@ -361,8 +361,15 @@ function putNew(el, ...kids) {
 // tab back in view) then go on as one.
 const later = (look, ms) => { clearTimeout(timer); timer = setTimeout(look, ms); };
 // A plain click on a link the page follows itself; with a modifier key the browser follows its address.
-// A press that sends: its button waits for the answer, so that a second press is not sent with the first.
-const pressing = (send) => async (e) => { const button = e.currentTarget; button.disabled = true; try { await send(e); } finally { button.disabled = false; } };
+// A press that sends: while its request, and the page's look after it, are on their way, another press of the same
+// button does nothing (the app would refuse it, or do it twice). The button is not disabled: it would lose the keyboard.
+const sending = new WeakSet();
+const pressing = (send) => async (e) => {
+  const button = e.currentTarget;
+  if (sending.has(button)) return;
+  sending.add(button);
+  try { await send(e); } finally { sending.delete(button); }
+};
 const plainClick = (e) => { if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button > 0) return false; e.preventDefault(); return true; };
 const fmt = (n) => Number(n).toLocaleString("en");
 const kv = (key, value) => h("div", { class: "kv" }, h("span", {}, key), h("i"), h("b", {}, value));
@@ -1414,17 +1421,15 @@ async function showRun(id) {
     lastStatus = job.status;
     if (job.status === "queued" || job.status === "running") later(poll, 1500);
   }
-  // What a press sends to the run. The pressed button waits for the answer, so that a second press is not sent (the
-  // app would refuse it, in a notice); then the page looks at the run again.
-  async function tell(pressed, path, body, method = "POST") {
-    pressed.disabled = true;
+  // A press on the run's state: sent once, then the page looks at the run again.
+  const tell = (path, body, method = "POST") => pressing(async () => {
     try {
       await api(`/jobs/${id}${path}`, { method, json: body });
       try { sessionStorage.removeItem("reading:" + id); } catch (e) { /* no storage */ }   // what was typed there is sent
       lastStatus = null;
-    } catch (e) { pressed.disabled = false; failed(e); }
-    clearTimeout(timer); poll();
-  }
+    } catch (e) { failed(e); }
+    clearTimeout(timer); await poll();
+  });
   function kindOf(job) {                // what the entry is; a wrong guess is put right here
     const sel = h("select", { class: "quiet", "aria-label": "Kind", onchange: async () => {
       try { await api(`/jobs/${job.id}/type`, { method: "POST", json: { type: sel.value } }); clearTimeout(timer); showRun(id); } catch (err) { failed(err); sel.value = job.type; }   // the page is drawn again in the entry's new words
@@ -1459,13 +1464,11 @@ async function showRun(id) {
             (() => { const n = job.practice.offered || 0; return n ? `Practice ${n}` : "Practice"; })()) : null,
           job.status === "asking" || job.status === "tried" ? h("span", { class: "m" }, job.status === "asking" ? "Look at how your wishes were read, below." : "Look at the chapter you tried, below.") : null,
           job.elsewhere ? h("span", { class: "m", id: "elsewhere" }, "A command in a terminal is processing this book. It can be stopped and changed here when that command has finished.") : null,
-          active && !job.elsewhere ? h("button", { onclick: (e) => tell(e.currentTarget, "/cancel") }, "Stop") : null,
-          job.status === "stopped" || job.status === "failed" ? h("button", { onclick: (e) => tell(e.currentTarget, "/continue") }, "Continue") : null,
-          !active && !job.elsewhere ? h("button", { class: "text", onclick: async (e) => {
+          active && !job.elsewhere ? h("button", { onclick: tell("/cancel") }, "Stop") : null,
+          job.status === "stopped" || job.status === "failed" ? h("button", { onclick: tell("/continue") }, "Continue") : null,
+          !active && !job.elsewhere ? h("button", { class: "text", onclick: pressing(async () => {
             if (!confirm(`Remove “${job.title}” from the library, with all its files? This cannot be undone.`)) return;
-            const pressed = e.currentTarget;
-            pressed.disabled = true;
-            try { await api("/jobs/" + id, { method: "DELETE" }); location.hash = "#/"; } catch (err) { pressed.disabled = false; failed(err); } } }, "Remove book") : null))));
+            try { await api("/jobs/" + id, { method: "DELETE" }); location.hash = "#/"; } catch (e) { failed(e); } }) }, "Remove book") : null))));
   }
   function drawProgress() {
     const active = job.status === "queued" || job.status === "running";
@@ -1490,7 +1493,7 @@ async function showRun(id) {
     const tried = (job.trial || {}).doc, at = chapters.findIndex((c) => c.index === tried);
     const sel = chapterSelect(chapters, another && at >= 0 ? chapters[(at + 1) % chapters.length].index : tried);
     sel.style.maxWidth = "32ch";
-    return h("span", { class: "row", style: "flex-wrap:nowrap" }, h("button", { type: "button", style: "white-space:nowrap", onclick: (e) => send(e.currentTarget, +sel.value) }, label), sel);
+    return h("span", { class: "row", style: "flex-wrap:nowrap" }, h("button", { type: "button", style: "white-space:nowrap", onclick: (e) => send(+sel.value)(e) }, label), sel);
   }
   function drawAsking() {
     const r = job.read_as || { focus: "", style: "", chapters: [], questions: [] };
@@ -1500,7 +1503,7 @@ async function showRun(id) {
     const answers = r.questions.map((q) => h("input", { type: "text", "aria-label": q, placeholder: "Your answer, or leave it" }));
     const feedback = h("textarea", { "aria-label": "What should change", style: "min-height:72px", placeholder: "Anything it got wrong or left out. For example: I care about the method, not the history; do not favour chapter 2." });
     const mine = () => ({ focus: focus.value, style: style.value, chapters: ticks.filter(([, box]) => box.checked).map(([doc]) => doc), answers: answers.map((a) => a.value) });
-    const confirm_ = (pressed, next, doc) => tell(pressed, "/reading", { action: "confirm", ...mine(), next, doc });
+    const confirm_ = (next, doc) => tell("/reading", { action: "confirm", ...mine(), next, doc });
     // What is typed here is kept for this tab until it is sent, so that a reload does not lose it; it belongs to
     // this reading of the wishes only.
     const KEPT = "reading:" + id, as = [r.focus, r.style];
@@ -1527,12 +1530,12 @@ async function showRun(id) {
         r.questions.length ? fieldOf("The model asks", h("div", {}, r.questions.map((q, n) => h("div", { style: "margin-top:10px" }, h("div", {}, q), answers[n]))),
           "Answer any you like. An answer you confirm with is added to the reading in your words; with Read again it is worked in.") : null,
         fieldOf("Tell the model what to change", feedback),
-        h("div", { class: "row", style: "margin-top:10px" }, h("button", { type: "button", id: "read-again", onclick: (e) => tell(e.currentTarget, "/reading", { action: "again", feedback: feedback.value, ...mine() }) }, "Read again")),
+        h("div", { class: "row", style: "margin-top:10px" }, h("button", { type: "button", id: "read-again", onclick: (e) => tell("/reading", { action: "again", feedback: feedback.value, ...mine() })(e) }, "Read again")),
         job.estimate ? h("div", { class: "est" }, estimateText(job.estimate)) : null,
         h("div", { class: "actions" },
-          h("button", { class: "primary", type: "button", id: "confirm-whole", onclick: (e) => confirm_(e.currentTarget, "whole") }, "Confirm and process the book"),
-          trialPick("Confirm and try a chapter", (pressed, doc) => confirm_(pressed, "trial", doc)),
-          h("button", { class: "text", type: "button", style: "margin-left:auto", onclick: (e) => { if (confirm("Process without your wishes? The questions will be on each section's own main ideas.")) tell(e.currentTarget, "/reading", { action: "without" }); } }, "Go on without them")))));
+          h("button", { class: "primary", type: "button", id: "confirm-whole", onclick: (e) => confirm_("whole")(e) }, "Confirm and process the book"),
+          trialPick("Confirm and try a chapter", (doc) => confirm_("trial", doc)),
+          h("button", { class: "text", type: "button", style: "margin-left:auto", onclick: (e) => { if (confirm("Process without your wishes? The questions will be on each section's own main ideas.")) tell("/reading", { action: "without" })(e); } }, "Go on without them")))));
   }
   function wants(extra) {               // the box for why you read this book, as it is kept with the book
     const st = job.steer;
@@ -1562,12 +1565,12 @@ async function showRun(id) {
             : h("p", { class: "note" }, "No questions for this section."))))),
       band("What next",
         h("div", { class: "want" },
-          h("div", { class: "row" }, h("button", { class: "primary", type: "button", id: "go-whole", onclick: (e) => tell(e.currentTarget, "/next", { next: "whole" }) }, "Process the whole book"),
+          h("div", { class: "row" }, h("button", { class: "primary", type: "button", id: "go-whole", onclick: tell("/next", { next: "whole" }) }, "Process the whole book"),
             h("span", { class: "mute", style: "font-size:14px" }, "This chapter is kept as it is.")),
-          h("div", { style: "margin-top:26px" }, trialPick("Try another chapter", (pressed, doc) => tell(pressed, "/next", { next: "trial", doc }), true)),
+          h("div", { style: "margin-top:26px" }, trialPick("Try another chapter", (doc) => tell("/next", { next: "trial", doc }), true)),
           h("div", { style: "margin-top:26px" }, fieldOf("Or change what you want from this book", w.box,
             "The chapter is then written again with the new wishes" + (AppSettings.values.steer_confirm === false ? "." : ", after you have confirmed how they were read.") + " To change how you like questions for every book, use Settings first.")),
-          h("div", { class: "row", style: "margin-top:10px" }, h("button", { type: "button", id: "retry", onclick: (e) => tell(e.currentTarget, "/steer", w.read(), "PUT") }, "Try this chapter again")))));
+          h("div", { class: "row", style: "margin-top:10px" }, h("button", { type: "button", id: "retry", onclick: (e) => tell("/steer", w.read(), "PUT")(e) }, "Try this chapter again")))));
   }
   function wantsBand() {                // on a finished book: guides the questions asked for on highlights
     const w = wants({}), saved = h("span", { class: "m mute" });

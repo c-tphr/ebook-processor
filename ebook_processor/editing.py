@@ -228,10 +228,13 @@ def add(state: dict[str, Any], book: Book, sid: Any, raw: dict[str, Any]) -> dic
     members = raw.get("form") if isinstance(raw.get("form"), dict) else {}
     if members and members.get("form") not in qforms.FORMS:
         raise EditError("the kinds of question are: " + ", ".join(qforms.NAMES.values()))
-    made = _wording(raw, {b.ref for b in blocks}, _passage(raw.get("supporting_paragraphs"), inside, inside))
+    return _added(state, section, _wording(raw, {b.ref for b in blocks}, _passage(raw.get("supporting_paragraphs"), inside, inside)))
+
+
+def _added(state: dict[str, Any], section: dict[str, Any], made: dict[str, Any], **more: Any) -> dict[str, Any]:
     if section["checkpoint"] is None:  # a section that had no questions gets its checkpoint now
         section["checkpoint"] = next_checkpoint(state)
-    q = new_question(next_question_id(state, section), section["id"], made, status="edited", added=now(), edited=now())
+    q = new_question(next_question_id(state, section), section["id"], made, status="edited", added=now(), edited=now(), **more)
     state["questions"].append(q)
     sort_questions(state)
     return q
@@ -269,12 +272,7 @@ def promote(state: dict[str, Any], book: Book, eid: Any, raw: Any = None) -> dic
     made = _wording({"question": raw.get("question", c["prompt"]), "answer": raw.get("answer", c["answer"]),
                      "form": {**qforms.members(c), **members}}, {b.ref for b in blocks},
                     _passage(raw.get("supporting_paragraphs"), inside, [r for r in c["supporting_paragraphs"] if r in inside] or inside))
-    if section["checkpoint"] is None:
-        section["checkpoint"] = next_checkpoint(state)
-    q = new_question(next_question_id(state, section), section["id"], made, status="edited", added=now(), edited=now(),
-                     promoted_from=c["id"], ask="practice")
-    state["questions"].append(q)
-    sort_questions(state)
+    q = _added(state, section, made, promoted_from=c["id"], ask="practice")
     c["promoted"] = q["id"]
     return q
 

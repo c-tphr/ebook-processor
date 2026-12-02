@@ -1562,11 +1562,11 @@ $("b-notes").onclick = marks;
 // A quick note from the reader remembers the place it was written at. Opened from here, a note shows beside the text.
 Notes.install({ where: () => (book ? { job: ID, chapter: pos.chapter, word: pos.word } : null), button: $("b-capture") });
 Notes.open = PANE ? (id) => { top.location.href = "/#/notes/" + encodeURIComponent(id); } : (id) => showIdea({ id });
-// The "More" menu: a click elsewhere or Escape closes it; a button inside closes it after its own work.
+// The "More" menu: any click but on More itself closes it, on a button inside once the button has done its work
+// (the window hears a click last); Escape closes it too.
 function closeMore() { $("more-in").classList.remove("on"); $("b-more").setAttribute("aria-expanded", "false"); }
-$("b-more").onclick = (e) => { e.stopPropagation(); const on = $("more-in").classList.toggle("on"); $("b-more").setAttribute("aria-expanded", String(on)); if (on) $("more-in").querySelector("button").focus(); };
-$("more-in").addEventListener("click", () => setTimeout(closeMore));
-addEventListener("click", (e) => { if (!e.target.closest || !e.target.closest("#more-in, #b-more")) closeMore(); });
+$("b-more").onclick = () => { const on = $("more-in").classList.toggle("on"); $("b-more").setAttribute("aria-expanded", String(on)); if (on) $("more-in").querySelector("button").focus(); };
+addEventListener("click", (e) => { if (!e.target.closest || !e.target.closest("#b-more")) closeMore(); });
 $("b-toc").onclick = contents; $("b-find").onclick = search; $("b-set").onclick = () => AppSettings.open("reader");
 $("b-rev").onclick = () => { save(true); setTimeout(() => { location.href = "/#/practice/" + ID; }, 150); };
 

@@ -1522,7 +1522,7 @@ async function showRun(id) {
   function drawProgress() {
     const active = job.status === "queued" || job.status === "running";
     const share = job.total ? Math.min(1, (job.done || 0) / job.total) : null;
-    const stages = [...(job.reading_state && job.reading_state !== "none" ? [["reading", "Read wishes"]] : []), ...STAGES];
+    const stages = [...(job.reading_state !== "none" ? [["reading", "Read wishes"]] : []), ...STAGES];
     const at = stages.findIndex(([k]) => k === job.stage);
     const cells = Array.from({ length: 32 }, (_, n) => h("i", { class: share != null && n < Math.round(share * 32) ? "f" : "", style: `--n:${n}` }));
     put(body, band("Progress",

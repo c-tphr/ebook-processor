@@ -75,13 +75,6 @@ def run_options(args: argparse.Namespace, saved: dict[str, Any]) -> dict[str, An
     return out
 
 
-def checked(options: dict[str, Any]) -> Settings:
-    try:
-        return from_options(**options)
-    except TypeError as exc:  # a saved value of a kind the option does not take
-        raise SettingsError(f"a saved setting cannot be used ({exc}); 'ebook-processor defaults' shows them") from exc
-
-
 def steer_texts(args: argparse.Namespace, saved: dict[str, Any], text: Any) -> dict[str, Any]:
     """What the command says about the reader's wishes, as the plan of a new book holds it. ``text`` reads an
     option's value (words, or ``@FILE``)."""
@@ -339,7 +332,7 @@ def process(args: argparse.Namespace, text: Any, is_address: Any) -> int:
     files = list(args.epub)
     saved = saved_for(args)
     options = run_options(args, saved)
-    checked(options)
+    from_options(**options)
     plan = steer_texts(args, saved, text)
     several = len(files) > 1
     if several and args.try_chapter is not None:
@@ -569,7 +562,7 @@ def cmd_defaults(args: argparse.Namespace) -> int:
     with client.open_library(data_of(args)) as library:
         if changes:
             now = {**library.call("GET", "/settings"), **changes}
-            checked({k[4:]: v for k, v in now.items() if k.startswith("add_") and k[4:] in preferences.RUN_KEYS and v not in (None, "")})
+            from_options(**{k[4:]: v for k, v in now.items() if k.startswith("add_") and k[4:] in preferences.RUN_KEYS and v not in (None, "")})
             saved = library.call("PUT", "/settings", changes)
         else:
             saved = library.call("GET", "/settings")

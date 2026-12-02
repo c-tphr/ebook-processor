@@ -48,7 +48,7 @@ from .runner import ready_backend
 from .runner import default_out_dir, rebuild, run_book, trial_dir, try_chapter, work_dir
 from .web.common import suggested_chapter
 from .store import write_bytes, write_text
-from .settings import CONTENT_MODES, DENSITIES, EFFORTS, QUICK_CHECKS, KINDS, MAX_QUESTIONS, Settings, SettingsError
+from .settings import CONTENT_MODES, DENSITIES, EFFORTS, QUICK_CHECKS, KINDS, MAX_QUESTIONS, Settings, SettingsError, from_options
 
 EXIT_OK, EXIT_INPUT, EXIT_USAGE, EXIT_STOPPED = 0, 1, 2, 3
 COMMANDS = ("process", "estimate", "rebuild", "serve", "models", "update", "beta", "library", "continue", "stop", "remove", "type", "add",
@@ -126,7 +126,7 @@ def add_steer_options(p: argparse.ArgumentParser) -> None:
 def settings_from(args: argparse.Namespace) -> Settings:
     """The settings of a run: what the command says, on top of what the library's settings keep (unless
     ``--no-settings``), on top of the tool's own defaults."""
-    return cli_library.checked(cli_library.run_options(args, cli_library.saved_for(args)))
+    return from_options(**cli_library.run_options(args, cli_library.saved_for(args)))
 
 
 def add_library_options(p: argparse.ArgumentParser, settings: bool = False) -> None:

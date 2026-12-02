@@ -164,6 +164,13 @@ def serve_command(record: dict[str, Any] | None) -> list[str]:
     return cmd
 
 
+def serve_line(record: dict[str, Any]) -> str:
+    """``serve_command`` as a person types it."""
+    options = serve_command(record)[4:]
+    options[options.index("--data") + 1] = f'"{record["data"]}"'
+    return " ".join(["ebook-processor", "serve", *options])
+
+
 def restart(cmd: list[str]) -> None:
     """Become the app again: on POSIX this process is replaced by it. On Windows ``execv`` does not quote its
     arguments, so a space in the user's name or in ``--data`` would break the start: the app is run as a child
@@ -208,11 +215,15 @@ def update(serve: bool = True, force: bool = False, say: Callable[[str], None] =
                 "give --force to stop it now; the run can be continued afterwards with its Continue button.")
     say(f"Fetching the latest {branch} ...")
     current = ready(repo, branch)  # before the app is stopped: an update that cannot be made leaves it running
+    stopped: list[dict[str, Any]] = []
     for record in running:
         say(f"Stopping the app on port {record['port']} ...")
         if not stop(record):
+            again = "".join(f"\nThe app on port {r['port']} was stopped for the update. Start it again with: "
+                            f"{serve_line(r)}" for r in stopped)
             raise UpdateError(f"the app on port {record['port']} (process {record['pid']}) did not stop; stop it "
-                              "by hand and give this command again. Nothing was updated.")
+                              f"by hand and give this command again. Nothing was updated.{again}")
+        stopped.append(record)
     try:
         before, after = pull(repo, branch, current)
         if before == after:

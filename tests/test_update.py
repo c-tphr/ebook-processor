@@ -313,6 +313,20 @@ def test_update_asks_the_app_with_no_proxy(proxy, tmp_path, monkeypatch, make_we
     assert it.wait(job_id)["status"] == "done"
 
 
+def test_an_app_that_does_not_stop_is_named_with_the_apps_already_stopped_and_how_to_start_them(tmp_path, checkout, monkeypatch, make_web_app):
+    clone, _ = checkout
+    monkeypatch.setattr(update, "repo_root", lambda: clone)
+    first, second = make_web_app(tmp_path / "one library").recorded(), make_web_app(tmp_path / "two").recorded()
+    ports = [r["port"] for r in running.servers()]
+    monkeypatch.setattr(update, "stop", lambda record, timeout=20.0: record["port"] == ports[0])   # the second stays
+    with pytest.raises(update.UpdateError) as refused:
+        update.update(say=lambda s: None, installer=lambda r: None, launch=lambda c: None)
+    stopped = first if first.port == ports[0] else second
+    assert f"the app on port {ports[1]}" in str(refused.value) and "Nothing was updated." in str(refused.value)
+    assert (f"The app on port {ports[0]} was stopped for the update. Start it again with: ebook-processor serve "
+            f"--host 127.0.0.1 --port {ports[0]} --data \"{stopped.data}\"" in str(refused.value).replace("\n", " "))
+
+
 def test_update_will_not_stop_an_app_that_does_not_answer(app, checkout, monkeypatch):
     record, _ = app
     clone, _ = checkout

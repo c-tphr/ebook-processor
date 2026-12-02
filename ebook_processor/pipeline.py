@@ -166,8 +166,7 @@ def question_problems(q: dict[str, Any], inside: set[str], allowed: tuple[str, .
     """What is wrong with one question, in words the drafter can act on (empty when nothing is). ``allowed`` are
     the forms a question may take."""
     out = qforms.problems(q, allowed, cp.plain_text_problem)
-    for name, limit in (("prompt", cp.PROMPT_MAX_CHARS), ("answer", cp.ANSWER_MAX_CHARS)):
-        label = "question" if name == "prompt" else "answer"
+    for name, label, limit in (("prompt", "question", cp.PROMPT_MAX_CHARS), ("answer", "answer", cp.ANSWER_MAX_CHARS)):
         text = q[name]
         if not text or cp.is_blank(text):
             out.append(f"the {label} is empty")

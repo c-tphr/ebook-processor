@@ -105,8 +105,9 @@ def test_a_refusal_in_a_thread_that_no_one_catches_fails_the_test():
 
 def test_a_process_without_the_guards_finds_programs_of_the_models_names_that_fail():
     """A process a test starts that does not put the guards in place, Python or not, finds claude and codex first
-    on PATH: they fail, and leave the mark that fails the test (taken here)."""
-    child = subprocess.run([sys.executable, "-c", "import subprocess; print(subprocess.run(['claude', '--version']).returncode)"],
+    on PATH: they fail, and leave the mark that fails the test (taken here). The child looks the name up on PATH
+    as a shell does: on Windows the failing programs are ``.cmd`` scripts, which a bare name does not start."""
+    child = subprocess.run([sys.executable, "-c", "import shutil, subprocess; print(subprocess.run([shutil.which('claude'), '--version']).returncode)"],
                            capture_output=True, text=True, timeout=60)
     assert child.stdout.strip() == "1" and "no test asks a real model" in child.stderr
     started = fired()

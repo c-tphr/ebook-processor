@@ -386,12 +386,6 @@ def confirmed_steer(args: argparse.Namespace, epub: Path, out_dir: Path, setting
         previous = reading
 
 
-def print_trial(data: dict[str, Any]) -> None:
-    """A trial in a folder of its own: its questions, and how the whole book follows."""
-    cli_library.print_trial(data)
-    print("Run the same command without --try-chapter for the whole book; this chapter is taken over as it is.")
-
-
 def _say(made: sources.Made) -> sources.Made:
     if made.read_as:
         print(f"This file was read as {made.read_as}. If its words look wrong, save the file as UTF-8 and give it again.",
@@ -534,8 +528,9 @@ def process_into_folder(args: argparse.Namespace) -> int:
                 args.try_chapter = suggested_chapter(listed)
             if args.try_chapter not in chapters:
                 raise PipelineError(f"there is no chapter {args.try_chapter}; 'ebook-processor estimate' lists them")
-            print_trial(try_chapter(epub, out_dir, settings, args.try_chapter, progress=Printer(), cancel=cancel,
-                                    steer=steer, spent=spent, without_ereader=bool(getattr(args, "without_ereader", False))))
+            cli_library.print_trial(try_chapter(epub, out_dir, settings, args.try_chapter, progress=Printer(), cancel=cancel,
+                                                steer=steer, spent=spent, without_ereader=bool(getattr(args, "without_ereader", False))))
+            print("Run the same command without --try-chapter for the whole book; this chapter is taken over as it is.")
             return EXIT_OK
     except KeyboardInterrupt:
         cancel.set()

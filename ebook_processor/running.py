@@ -205,31 +205,16 @@ def lock_holder(data: Path, believe: int | None = None) -> dict[str, Any] | None
 
 
 def take_lock(data: Path, port: int) -> bool:
-    """Leave the mark, unless another command has left one in the same moment."""
+    """Leave the mark, unless another command has left one in the same moment. The mark is made in one step and
+    written just after: a reader that meets it empty takes it for a mark being written (``lock_holder``)."""
     data.mkdir(parents=True, exist_ok=True, mode=0o700)
-    text = json.dumps({"pid": os.getpid(), "port": port, "started": time.strftime("%Y-%m-%dT%H:%M:%S")})
-    mine = data / f".{LOCK}.{os.getpid()}.tmp"
     try:
-        _write_new(mine, text, replace=True)
-        try:  # the mark appears with its whole content at once: it is never seen half written
-            os.link(mine, data / LOCK)
-        except FileExistsError:
-            return False
-        except OSError:  # a disk without hard links: made in one step all the same, and written at once
-            try:
-                _write_new(data / LOCK, text)
-            except FileExistsError:
-                return False
-    finally:
-        mine.unlink(missing_ok=True)
-    return True
-
-
-def _write_new(path: Path, text: str, replace: bool = False) -> None:
-    """Write a file readable by this account only. Without ``replace`` it must not exist (``FileExistsError``)."""
-    handle = os.open(path, os.O_CREAT | os.O_WRONLY | (os.O_TRUNC if replace else os.O_EXCL), 0o600)
+        handle = os.open(data / LOCK, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
+    except FileExistsError:
+        return False
     with os.fdopen(handle, "w", encoding="utf-8") as out:
-        out.write(text)
+        out.write(json.dumps({"pid": os.getpid(), "port": port, "started": time.strftime("%Y-%m-%dT%H:%M:%S")}))
+    return True
 
 
 # --------------------------------------------------------------------------

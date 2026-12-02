@@ -919,7 +919,9 @@ def cmd_keep(args: argparse.Namespace) -> int:
 
             def apply(after: str) -> Any:
                 read = read_layout(after, kind, inside)
-                return book.promote(args.id, {"form": {"form": "open"}, **read})  # the kind is named, also for an open question
+                # an open text gives no form, and a promotion without one keeps the quick check's own kind: a quick
+                # check that the model rewrote as an open question would be kept in its old kind with open words
+                return book.promote(args.id, {"form": {"form": "open"}, **read})
             kept = through_editor(book, text, apply, nothing, unchanged_applies=True)
         if kept is None:
             return say(args, f"{nothing} {args.id} is a quick check as before.", None)

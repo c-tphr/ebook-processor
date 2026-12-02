@@ -177,33 +177,36 @@ class Follower:
     """Prints what happens to the books a command started, asks the reader what the app would ask, and ends when
     every one of them has ended or waits for another day."""
 
-    POLL = 0.4    # seconds between two looks at the books
-    SETTLE = 0.2  # seconds between two looks at runs told to stop
+    # Seconds between two looks. Each look is a request for every book followed, so a shorter pause costs the library
+    # more work for progress the person could not read faster; runs told to stop are looked at more often, so that
+    # the command ends soon after the last one has saved itself.
+    POLL = 0.4
+    SETTLE = 0.2
 
     def __init__(self, library: Library, ids: list[str], onward: bool = False, ask: bool = True):
         """``onward``: a chapter that was tried is followed by the whole book when nobody is asked. ``ask``: the
         reader is asked at a terminal; without it, as with ``--yes`` or in a script, a reading is used as it is."""
         self.library, self.ids, self.onward = library, list(ids), onward
-        self.last: dict[str, Any] = {}       # the last event printed of each book
-        self.shown: str | None = None        # the book whose progress is being printed
+        self.last_printed: dict[str, Any] = {}
+        self.printing: str | None = None
         self.asked = ask and sys.stdin.isatty()
         self.ended: dict[str, dict[str, Any]] = {}
 
     def events(self, job: dict[str, Any]) -> None:
         events = job.get("events") or []
-        last = self.last.get(job["id"])
+        last = self.last_printed.get(job["id"])
         start = next((n + 1 for n in range(len(events) - 1, -1, -1) if events[n] == last), 0)
         for event in events[start:]:
-            if self.shown != job["id"] and len(self.ids) > 1:
+            if self.printing != job["id"] and len(self.ids) > 1:
                 note(f"\n{job['title']} ({self.ids.index(job['id']) + 1} of {len(self.ids)})")
-            self.shown = job["id"]
+            self.printing = job["id"]
             note(event_line(event))
         if events:
-            self.last[job["id"]] = events[-1]
+            self.last_printed[job["id"]] = events[-1]
 
     def run(self) -> int:
         pending = list(self.ids)
-        seen: dict[str, tuple[Any, ...]] = {}  # the summary of each book as last seen in full
+        last_look: dict[str, tuple[Any, ...]] = {}
         look = lambda j: tuple(j.get(k) for k in ("status", "stage", "message", "done", "total"))  # noqa: E731
         try:
             while pending:
@@ -213,10 +216,10 @@ class Follower:
                 listed = {j["id"]: j for j in self.library.call("GET", "/jobs")["jobs"]} if len(pending) > 1 else {}
                 for job_id in list(pending):
                     brief = listed.get(job_id)
-                    if brief is not None and brief["status"] == "queued" and seen.get(job_id) == look(brief):
+                    if brief is not None and brief["status"] == "queued" and last_look.get(job_id) == look(brief):
                         continue
                     job = self.library.call("GET", f"/jobs/{job_id}")
-                    seen[job_id] = look(job)
+                    last_look[job_id] = look(job)
                     self.events(job)
                     if job["status"] == "asking":
                         if not self.reading(job):
@@ -230,7 +233,9 @@ class Follower:
                         self.summary(job)
                 if pending:
                     time.sleep(self.POLL)
-        except running.Ended:  # the terminal was closed: the runs stop as at the end of the app (held back)
+        # SIGHUP or SIGTERM: the command's own server then stops its runs as the app does at its end (held back), and
+        # a running app goes on with the books it was given
+        except running.Ended:
             note("\nThe terminal was closed. What was done is saved. 'ebook-processor continue' goes on with it.")
             return EXIT_STOPPED
         except KeyboardInterrupt:

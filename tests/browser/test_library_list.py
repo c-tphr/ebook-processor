@@ -101,5 +101,7 @@ def test_the_filter_has_the_look_of_the_other_fields(page: Page, book: App):
     """The filter has the app's own look, as the order beside it: not the browser's white box, also in the dark."""
     page.emulate_media(color_scheme="dark")
     library(page, book)
-    look = "(el) => { const s = getComputedStyle(el); return [s.backgroundColor, s.color, s.fontFamily, s.borderTopColor, s.borderTopLeftRadius]; }"
+    look = "(el) => { const s = getComputedStyle(el); return [s.backgroundColor, s.color, s.fontFamily, s.borderTopColor]; }"
     assert page.locator("#lib-filter").evaluate(look) == page.locator("#lib-order").evaluate(look)
+    # asked of the filter alone: WebKit reports corners of 5px for a select whatever the page's rule says
+    assert page.locator("#lib-filter").evaluate("(el) => getComputedStyle(el).borderTopLeftRadius") == "0px"

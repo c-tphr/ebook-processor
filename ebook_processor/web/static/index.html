@@ -1475,7 +1475,7 @@ async function showRun(id) {
     const stages = [...(job.reading_state !== "none" ? [["reading", "Read wishes"]] : []), ...STAGES];
     const at = stages.findIndex(([k]) => k === job.stage);
     const cells = Array.from({ length: 32 }, (_, n) => h("i", { class: share != null && n < Math.round(share * 32) ? "f" : "", style: `--n:${n}` }));
-    put(body, band("Progress",
+    putNew(body, band("Progress",
       job.trial && job.trial.state === "wanted" ? h("p", { class: "lede" }, "Trying one chapter: its questions are written and checked as the whole book's would be.") : null,
       h("div", { class: "steps m" }, stages.map(([k, t], n) => h("span", { class: n < at ? "past" : n === at ? "on" : "" }, t))),
       active ? h("div", { class: "cells" + (share == null ? " wait" : ""), role: "progressbar", "aria-valuemin": 0, "aria-valuemax": 100,

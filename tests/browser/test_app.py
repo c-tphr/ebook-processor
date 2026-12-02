@@ -485,3 +485,20 @@ def test_save_of_what_you_want_pressed_twice_sends_once(page: Page, book: App):
     expect(page.locator("#app")).to_contain_text("Saved")
     page.wait_for_timeout(300)
     assert sent == ["PUT"]
+
+
+def test_the_progress_of_a_run_is_kept_over_a_look_that_changes_nothing(page: Page, tmp_path):
+    """While a run waits at one step, a look at it changes nothing on the page: the Progress band stays, so that its
+    waiting cells go on marching and a scrolled activity log stays where it was put."""
+    app, model, job = running(tmp_path)
+    try:
+        page.goto(f"{app.url}/#/run/{job}")
+        expect(page.get_by_role("button", name="Stop", exact=True)).to_be_visible()
+        page.evaluate("() => { window.kept = document.querySelector('.steps').closest('.band'); }")
+        with page.expect_response(lambda r: r.url.endswith(f"/api/jobs/{job}")):
+            pass                                                       # the next look of the run
+        page.wait_for_timeout(200)
+        assert page.evaluate("() => document.querySelector('.steps').closest('.band') === window.kept")
+    finally:
+        model.go.set()
+        app.close()

@@ -53,8 +53,8 @@ async function showNotebook(id) {
   async function load() {
     const y = window.scrollY;
     clearTimeout(timer);
-    // One request for the entries and for what is being written. Two could disagree: a question finished between
-    // them was in neither, and the page stopped looking for it.
+    // One request for the entries and for what is being written: with two, a question finished between them would be
+    // in neither, and the page would stop looking for it.
     try { data = await api(`/jobs/${id}/notebook`); asks = data.asking; }
     catch (e) {
       if (!body.isConnected) return;

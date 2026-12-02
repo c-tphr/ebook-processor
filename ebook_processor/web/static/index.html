@@ -36,7 +36,6 @@ a { color: inherit; }
 .lab.blue { background: var(--blue); border-color: var(--blue); color: var(--on-blue); }
 .lab.quiet { border-color: var(--ghost); color: var(--mute); text-transform: none; }
 
-/* registration marks: a crosshair on two opposite corners */
 .reg { position: relative; }
 .reg::before, .reg::after { content: ""; position: absolute; width: 21px; height: 21px; pointer-events: none;
   background: linear-gradient(var(--ink), var(--ink)) center / 1px 100% no-repeat, linear-gradient(var(--ink), var(--ink)) center / 100% 1px no-repeat; }
@@ -473,7 +472,7 @@ const ACCEPTED_FILES = ".epub,.md,.markdown,.txt,.text,.html,.htm,.xhtml,.docx,.
 const SOURCE_NAMES = { markdown: "Markdown file", text: "Text file", html: "HTML file", docx: "Word file", saved: "Saved page", web: "Web page", epub: "EPUB" };
 // What is typed in the Add form's field: a web address ("example.org/essay" counts), or else a path on this computer.
 const isAddress = (text) => /^https?:\/\//i.test(text) || (/^[\w-]+(\.[\w-]+)*\.[a-z]{2,}(\/|$)/i.test(text) && !/\.(epub|md|markdown|txt|text|html?|xhtml|docx|mhtml?)$/i.test(text));
-const BATCH_MAX = 50;                   // the most files of one batch (web/common.py has the same number)
+const BATCH_MAX = 50;
 const PURPOSE_HINT = "For example: I am reading this to decide how to price our product. I want to come away able to explain the main models and when each one fails.";
 
 function showAdd() {
@@ -554,7 +553,7 @@ function showAdd() {
     if (!batch.length) { file = null; pathInput.value = ""; looked = lookedOf = null; name.textContent = "No file chosen"; name.classList.add("mute"); drawSeen(); }
     let left = 0;
     for (const f of files) {
-      if (batch.some((b) => b.file.name === f.name && b.file.size === f.size)) continue;   // the same file, given twice
+      if (batch.some((b) => b.file.name === f.name && b.file.size === f.size)) continue;
       if (batch.length >= BATCH_MAX) { left++; continue; }
       const epub = /\.epub$/i.test(f.name);
       const entry = { file: f, state: epub ? "looking" : "bad", note: epub ? "" : "Not an EPUB. Add it by itself: the form then shows how it was read, and you can correct that." };
@@ -806,7 +805,6 @@ function showLibrary() {
   const tools = h("div", { class: "row", style: "justify-content:flex-end;margin-bottom:16px" }, h("a", { class: "btn", href: "#/add" }, "Add book or article"));
   let only = "";                        // the library narrowed to books or to articles
   try { only = localStorage.getItem("library-kind") || ""; } catch (e) { /* no storage: every entry is shown */ }
-  // A filter by title or author, and an order kept in this browser.
   let order = "added";
   try { order = localStorage.getItem("ep-library-order") || "added"; } catch (e) { /* no storage: newest first */ }
   if (!["added", "read", "title"].includes(order)) order = "added";
@@ -814,7 +812,7 @@ function showLibrary() {
   const orderBy = h("select", { id: "lib-order", "aria-label": "Order" }, [["added", "Added"], ["read", "Last read"], ["title", "Title"]].map(([v, t]) => h("option", { value: v }, t)));
   orderBy.value = order;
   const narrow = h("div", { class: "row", id: "lib-controls", style: "margin-bottom:14px" }, filter, h("label", { class: "m mute" }, "Order ", orderBy));
-  const sift = (rows = runs.querySelectorAll(".run")) => {   // hide the rows whose title and author do not hold every typed word
+  const sift = (rows = runs.querySelectorAll(".run")) => {
     const words = filter.value.toLowerCase().split(/\s+/).filter(Boolean);
     for (const row of rows) row.hidden = words.length > 0 && !words.every((w) => row.dataset.find.includes(w));
   };
@@ -989,7 +987,7 @@ function openPlace(source, event) {
   if (event) event.preventDefault();
   sideOpen(source.job, source.go.chapter, source.go.word);
 }
-function lit(text, words) {             // a text with the words that were searched for marked
+function lit(text, words) {
   const found = words.filter(Boolean).map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
   if (!found.length) return [text];
   return text.split(new RegExp("(" + found.join("|") + ")", "gi")).map((part, i) => (i % 2 ? h("mark", {}, part) : part));
@@ -1639,7 +1637,6 @@ async function showRun(id) {
     return map;
   }
   let wanting = null;                   // the band of what you want, made once: what is typed in it outlives the draws
-  // The files built again with what is asked for changed; the page then takes the book as it now is.
   async function rebuild(asked) { job = await api(`/jobs/${id}/rebuild`, { method: "POST", json: asked }); drawHead(); await loadReview(); }
   const choice = (key, now, values) => h("div", { class: "filters", role: "group", style: "margin:0" }, values.map(([v, t]) =>
     h("button", { type: "button", "aria-pressed": String(now === v), onclick: async (e) => {

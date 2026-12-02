@@ -47,13 +47,6 @@ def ask_with_retry(backend: Backend, *, role: str, system: str, message: str, sc
     raise BackendError(failed(problems))
 
 
-def with_form(settings: Settings, q: dict[str, Any]) -> Settings:
-    """The settings with the question's own form among the allowed ones. A form that was allowed when the question
-    was written may not be allowed now, and a check must know the forms."""
-    form = qforms.form_of(q)
-    return settings if form in settings.forms else replace(settings, forms=clean_forms([*settings.forms, form]))
-
-
 def check_one(backend: Backend, book: Book, item: dict[str, Any], settings: Settings,
               steer: Steer | None = None) -> tuple[dict[str, Any] | None, dict[str, bool]]:
     """Have one question checked against its section. ``item`` is the section as ``prompts.check_message`` takes
@@ -61,7 +54,9 @@ def check_one(backend: Backend, book: Book, item: dict[str, Any], settings: Sett
     entry for the question, or None when its reply has none, and each criterion as true or false: anything that is
     not ``true`` counts as false."""
     q = item["questions"][0]
-    settings = with_form(settings, q)
+    form = qforms.form_of(q)
+    if form not in settings.forms:  # allowed when the question was written, maybe not now; a check must know its form
+        settings = replace(settings, forms=clean_forms([*settings.forms, form]))
     done = backend.complete(role="check", system=prompts.checker_system(settings, steer),
                             prompt=prompts.check_message(book, [item], settings, None), schema=prompts.check_schema(settings),
                             model=settings.checker_model or settings.model)

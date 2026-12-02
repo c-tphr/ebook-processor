@@ -143,7 +143,7 @@ def problems(q: dict[str, Any], allowed: tuple[str, ...] | None = None,
             out.append(f"a multiple-choice question needs correct_choice and exactly {CHOICES - 1} wrong_choices, none empty")
         elif len({c.casefold() for c in choices}) != CHOICES:
             out.append("two of the choices are the same")
-        if not isinstance(q.get("correct"), int) or not 0 <= q["correct"] < max(1, len(choices)):
+        if not isinstance(q.get("correct"), int) or not 0 <= q["correct"] < len(choices):
             out.append("which choice is correct is not given")
         texts = [("a choice", c, CHOICE_MAX) for c in choices if isinstance(c, str)]
     elif form == "truefalse":

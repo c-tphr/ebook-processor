@@ -80,11 +80,7 @@ function set(key, value) {
 function tellPractice(settings) {
   for (const fn of listeners) fn("practice", settings);
 }
-if (channel) channel.onmessage = (e) => {
-  if (!e.data) return;
-  if (e.data.practice) return tellPractice(e.data.practice);
-  if (typeof e.data.key === "string") take(e.data.key, e.data.value);
-};
+if (channel) channel.onmessage = (e) => (e.data.practice ? tellPractice(e.data.practice) : take(e.data.key, e.data.value));
 const ready = api("/settings").then((stored) => {
   Object.assign(values, stored); applyTheme();   // the app sends only values a page can show
   return values;

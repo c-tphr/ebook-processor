@@ -1317,8 +1317,8 @@ function rewordOwn(p) {
   put(inside, h("div", { class: "head" }, h("span", { class: "m" }, "The question from your highlight"), h("span", { class: "m" }, "Its grade and its card stay")), made.el);
   made.focus();
 }
-const editLink = (p) => (p.hq && !PANE ? h("button", { class: "link", id: "cp-edit", onclick: () => rewordOwn(p) }, "Edit question")
-  : book.editable && !p.hq && !PANE
+const editLink = (p) => (p.hq ? h("button", { class: "link", id: "cp-edit", onclick: () => rewordOwn(p) }, "Edit question")
+  : book.editable
   ? h("button", { class: "link", id: "cp-edit", onclick: async () => {
       await save(true);               // the editor asks the app what has been answered: it must know the grade just given
       QForms.openEditor({ job: ID, id: p.id, onChange: questionChanged });

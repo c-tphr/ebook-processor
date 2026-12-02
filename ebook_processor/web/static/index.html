@@ -1135,6 +1135,7 @@ async function showAsk(params) {
     h("div", { class: "by" }, h("span", {}, s.kind === "note" ? "Your note" : "A passage you highlighted"))));
   async function ask() {
     const question = box.value.trim();
+    if (button.disabled) return;        // Enter in the box while a question is answered: the model is asked once
     if (!question) return box.focus();
     history.replaceState(null, "", "#/notes/ask?" + new URLSearchParams({ q: question }));
     button.disabled = true;

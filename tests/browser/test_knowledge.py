@@ -782,3 +782,22 @@ def test_an_older_answer_of_the_process_list_that_comes_late_is_not_kept(page: P
     page.locator(".pz-bar .filters button").nth(2).click()                     # Set aside: the list drawn from what the page holds
     expect(page.locator(".pz-bar .filters button")).to_have_text(["Waiting 1", "Processed 0", "Set aside 1"])
     expect(page.locator(".pz-item")).to_have_count(1)
+
+
+def test_enter_pressed_again_while_a_question_is_answered_asks_the_model_once(page: Page, book: App, vault: Path):
+    """Ask's button waits while the model answers; Enter in the question box waits as well."""
+    make(book, title="A duty is kept by rule", body="The keeper lights the lamp whatever the weather.\n")
+    asked: list[str] = []
+    held: list = []
+    page.route("**/api/assist/answer", lambda route: (asked.append(route.request.url), held.append(route)))
+    page.goto(book.url + "/#/notes/ask")
+    page.locator("#az-q").fill("Why does the keeper light the lamp whatever the weather?")
+    page.locator("#az-q").press("Enter")
+    expect(page.locator("#az-busy")).to_be_visible()
+    page.locator("#az-q").press("Enter")
+    page.wait_for_timeout(300)
+    for route in held:
+        route.continue_()
+    page.unroute("**/api/assist/answer")
+    expect(page.locator("#az-answer")).to_be_visible()
+    assert len(asked) == 1

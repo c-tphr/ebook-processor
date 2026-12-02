@@ -258,7 +258,7 @@ let placed = null;                    // side reader: the place "Continue here" 
 const chapters = new Map();           // chapter index -> { html, words, flags, markers, skip, stops }
 let mode = "page", pos = { chapter: 0, word: 0 };
 let handled = new Set();              // sections whose checkpoint is behind the reader on this pass
-let cp = null;                        // the open checkpoint: { section, index, all, revealed, missed, text, given, order, help, resume }
+let cp = null;                        // the open checkpoint: { section, index, all, revealed, missed, text, given, givenAt, order, help, resume }
 let cpClosed = 0;                     // when the last checkpoint closed: a quick second press of 1, 2 or 3 does not change the view
 let reread = null;                    // a reread after a missed answer: { section, held: the checkpoint to go back to }
 let behind = new Set();               // quick checks behind the reader on this pass, as `handled` is for checkpoints
@@ -1575,7 +1575,7 @@ addEventListener("keydown", (e) => {
   if (e.target.closest(".np, .nt-capture")) return;   // so has a note that is being written
   if (e.key === "Escape" && $("more-in").classList.contains("on")) { closeMore(); $("b-more").focus(); return; }   // the menu first
   if (e.key === "Escape") { if ($("drawer").classList.contains("on")) return closeDrawer(); if (stage.querySelector(".notebox")) return closeNote(); }
-  if (qc) {                             // a quick check is open
+  if (qc) {
     if (typing || e.ctrlKey || e.metaKey || e.altKey) return;
     if (qcAsk && !qc.given) { if (qcAsk.key(e)) e.preventDefault(); return; }
     if ((e.key === "Enter" || e.key === " ") && !e.target.closest("button")) { e.preventDefault(); (stage.querySelector("#qc-reveal") || stage.querySelector("#qc-next"))?.click(); }

@@ -163,6 +163,13 @@ def test_the_command_line_estimates_and_processes_a_file(tmp_path: Path, capsys,
     assert (out_dir / "On Keeping Lamps.epub").stat().st_mtime_ns == made  # carried on, not made again
 
 
+def test_a_folder_named_as_the_file_to_process_is_said_to_be_a_folder(tmp_path: Path, capsys) -> None:
+    for argv in (["estimate", str(tmp_path)], [str(tmp_path), "-o", str(tmp_path / "out")], [str(tmp_path), "--data", str(tmp_path / "data")]):
+        assert cli.main(argv) == 1
+        said = capsys.readouterr().err
+        assert f"{tmp_path} is a folder" in said and "does not exist" not in said
+
+
 def test_the_command_line_takes_an_address(tmp_path: Path, the_web, capsys, monkeypatch) -> None:
     monkeypatch.chdir(tmp_path)
 

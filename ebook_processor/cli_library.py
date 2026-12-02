@@ -70,6 +70,8 @@ def option_text(value: str | None) -> str:
 def named_file(name: str) -> Path:
     """The file a command names, as a full path."""
     path = Path(name).expanduser().resolve()
+    if path.is_dir():
+        raise PipelineError(f"{path} is a folder, not a file")
     if not path.is_file():
         raise PipelineError(f"{path} does not exist")
     return path

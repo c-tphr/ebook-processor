@@ -169,3 +169,23 @@ def test_a_default_set_on_the_command_line_is_what_the_add_form_shows_and_sends(
     expect(rounds.locator("option:checked")).to_have_text("Up to 5 checks")
     sent = page.evaluate("async () => AppSettings.processing(await AppSettings.info(), AppSettings.runDefaults()).read()")
     assert (sent["jobs"], sent["rounds"]) == (8, 5)
+
+
+def test_a_setting_changed_in_another_tab_shows_in_an_open_settings_window(page: Page, book: App):
+    other = page.context.new_page()
+    for tab in (page, other):
+        tab.goto(book.url + "/")
+        tab.locator("#b-settings").click()
+        tab.locator("#stg-tab-reader").click()
+    width = {tab: tab.locator(".stg .st-row", has_text="Column width") for tab in (page, other)}
+    width[other].get_by_role("button", name="Narrow").click()
+    expect(width[page].get_by_role("button", name="Narrow")).to_have_attribute("aria-pressed", "true")
+    # words being typed in the window are not drawn away
+    page.locator("#stg-tab-questions").click()
+    page.locator("#st-steer_about").click()
+    page.keyboard.type("Words not sent yet")
+    width[other].get_by_role("button", name="Wide").click()
+    page.wait_for_function("() => AppSettings.values.measure === 'wide'")
+    expect(page.locator("#st-steer_about")).to_have_value("Words not sent yet")
+    expect(page.locator("#st-steer_about")).to_be_focused()
+    other.close()

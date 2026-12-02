@@ -81,7 +81,12 @@ function set(key, value) {
 function tellPractice(settings) {
   for (const fn of listeners) fn("practice", settings);
 }
-if (channel) channel.onmessage = (e) => (e.data.practice ? tellPractice(e.data.practice) : take(e.data.key, e.data.value));
+if (channel) channel.onmessage = (e) => {
+  if (e.data.practice) tellPractice(e.data.practice); else take(e.data.key, e.data.value);
+  // an open window shows another tab's change, but is not drawn again over a field being typed in
+  const at = document.activeElement;
+  if (dialog && dialog.open && !(tab.contains(at) && (at.tagName === "TEXTAREA" || at.type === "text"))) show(current);
+};
 const ready = api("/settings").then((stored) => {
   Object.assign(values, stored); applyTheme();   // the app sends only values a page can show
   return values;

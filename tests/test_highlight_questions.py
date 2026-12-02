@@ -30,10 +30,6 @@ def empty():
     return {"version": 1, "highlights": [], "notes": []}
 
 
-# --------------------------------------------------------------------------
-# The store
-
-
 def test_a_question_waits_for_the_reader_and_is_then_asked_at_its_checkpoint_or_in_practice(book):
     store, manifest = empty(), book.manifest()
     h = marked(book, store)
@@ -89,10 +85,6 @@ def test_questions_follow_highlights_that_join_and_outlive_one_that_is_removed_w
     assert [q["id"] for q in hq.highlight_removed(store, other["id"], keep=False)] == [c["id"]]
 
 
-# --------------------------------------------------------------------------
-# The model
-
-
 def test_the_model_sees_the_highlight_inside_its_section_with_the_note_and_what_was_asked(book):
     store, manifest = empty(), book.manifest()
     h = marked(book, store, note="Why does the speed matter?")
@@ -143,10 +135,6 @@ def test_the_check_is_the_one_the_books_questions_get(book):
     failed = hq.check(ScriptedBackend(reply), book, manifest, q, Settings())
     assert not failed["passed"] and failed["problem"] == "The question quotes its answer." and failed["criteria"]["does_not_give_away_answer"] is False
     assert not hq.check(ScriptedBackend(lambda *a: {"prompts": [], "sections": []}), book, manifest, q, Settings())["passed"]
-
-
-# --------------------------------------------------------------------------
-# The app
 
 
 class Stand:
@@ -280,7 +268,7 @@ def test_accepted_without_review_a_question_is_checked_first_and_held_when_it_fa
 
 def test_the_notebook_never_shows_a_question_as_neither_written_nor_being_written(app):
     """The notebook page stops looking for a question when none is pending, so what is pending comes with the
-    entries, as of the same moment. Read apart, a question finished in between was missing from both."""
+    entries, as of the same moment. Read apart, a question finished in between would be missing from both."""
     jobs, jid, stand = app
     section = next(s for s in jobs.manifest(jid)["sections"] if s["prompts"])
     h = highlight(jobs, jid, section["chapter"], section["start"] + 3, section["start"] + 9)
@@ -406,7 +394,7 @@ def test_the_exports_hold_the_questions_from_highlights_and_are_refreshed_when_t
 
 
 def as_before(jobs, jid, q) -> list:
-    """A card's passage as Practice made it before a question kept its paragraphs: from the book's own words."""
+    """A card's passage made from the book's own words, with what is highlighted marked: what the kept passage gives."""
     book, store = jobs.book(jid), notes.load(jobs.folder(jid))
     out = []
     sd = next(d for d in book.book.spine if d.index == q["chapter"] and d.doc is not None)
@@ -428,8 +416,8 @@ def as_before(jobs, jid, q) -> list:
 
 
 def test_a_card_from_a_highlight_is_shown_without_reading_the_book(app, monkeypatch):
-    """Practice read the whole EPUB for the passage of a card made from a highlight. Now the question keeps its
-    paragraphs: one the model wrote from the start, one the reader wrote the first time it is shown."""
+    """A question keeps its paragraphs, so that Practice shows its card without reading the EPUB: one the model
+    wrote from the start, one the reader wrote from the first time it is shown."""
     from ebook_processor import reading
     jobs, jid, stand = app
     sections = [s for s in jobs.manifest(jid)["sections"] if s["prompts"]]

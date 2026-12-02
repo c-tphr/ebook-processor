@@ -40,10 +40,6 @@ def shown(folder: Path, qid: str) -> dict:
     return next(q for s in review_data(folder)["sections"] for q in s["questions"] if q["id"] == qid)
 
 
-# --------------------------------------------------------------------------
-# By hand
-
-
 def test_an_edited_question_is_the_readers_and_is_in_every_output(out):
     made = change_run(out, lambda book, state: editing.edit(state, book, "c0001-p1", {
         "question": "  What reached Gannet Rock a little after noon? ", "answer": "The supply boat."}))
@@ -227,10 +223,6 @@ def test_a_section_without_questions_gets_its_checkpoint_with_the_first_one_adde
     assert report["firmware_format_ok"] and report["counts"]["checkpoints"] == before + 1
 
 
-# --------------------------------------------------------------------------
-# With the model, on request
-
-
 def test_the_model_rewrites_a_question_to_a_wish_in_the_same_form(out):
     backend = Script().backend()
     made = change_run(out, lambda book, state: editing.rewrite(backend, book, state, "c0002-p1", " Make it harder. ", ALL, Steer(style="Short answers.")), build=False)
@@ -291,10 +283,6 @@ def test_the_model_can_choose_the_passage_of_an_added_question(out):
         "d02-p005", "d02-p006", "d02-p008"]                                      # nothing usable: the whole section
 
 
-# --------------------------------------------------------------------------
-# What a reader's saved record does with a changed first grade
-
-
 def test_an_overruled_verdict_and_a_question_started_over_survive_a_later_save():
     old = {"grades": {"c1-p1": {"first": "incorrect", "at": "T1"}, "c1-p2": {"first": "incorrect", "at": "T2"}}, "x_attempts": []}
     new = {"grades": {"c1-p1": {"first": "correct", "at": "T1"}, "c1-p2": {"first": "correct", "at": "T2"}},
@@ -308,10 +296,6 @@ def test_an_overruled_verdict_and_a_question_started_over_survive_a_later_save()
     assert stale["grades"] == {} and stale["x_restarted"] == {"c1-p1": "T1"}
     fresh = reading.merge_state(old, {"grades": {"c1-p1": {"first": "incorrect", "at": "T9"}}, "x_attempts": []})
     assert fresh["grades"]["c1-p1"] == {"first": "incorrect", "at": "T9"}
-
-
-# --------------------------------------------------------------------------
-# The app
 
 
 @pytest.fixture
@@ -484,7 +468,7 @@ def test_a_question_too_many_for_a_section_is_refused_and_the_book_stays(app):
 
 
 def test_looking_at_a_question_writes_nothing(app):
-    """Opening the editor went through the path that writes the run's state, and could undo a change made meanwhile."""
+    """A look at a question writes nothing: a write of the run's state could undo a change made meanwhile."""
     state_file = app.data / app.id / "work" / "state.json"
     stamp = state_file.stat().st_mtime_ns
     sid = app("GET", f"/jobs/{app.id}/book")[1]["sections"][0]["id"]

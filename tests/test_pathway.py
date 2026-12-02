@@ -41,10 +41,6 @@ def pathway_of(folder: Path) -> dict:
     return json.loads((folder / pathway.FILE).read_text(encoding="utf-8"))
 
 
-# --------------------------------------------------------------------------
-# Preparing a book both ways
-
-
 def test_prepared_for_attention_a_check_about_the_road_needs_no_link(tmp_path):
     report, out = letter(tmp_path, ATTENTION)
     state = state_of(out)
@@ -106,10 +102,6 @@ def test_a_book_prepared_without_quick_checks_is_as_it_was(tmp_path):
     assert "## 12. The graduated pathway" in prompts.drafter_system(with_them) and "## The graduated pathway" in prompts.checker_system(with_them)
     assert "sustain their attention generally" in prompts.drafter_system(with_them)
     assert "build toward practice questions explicitly" in prompts.drafter_system(Settings(quick_checks="linked"))
-
-
-# --------------------------------------------------------------------------
-# The rules a draft is held to
 
 
 def part(settings: Settings = LINKED):
@@ -216,10 +208,6 @@ def test_a_higher_order_question_with_neither_a_cue_nor_a_check_that_supports_it
     assert q["id"] in unhelped and set(pathway.without_help(state, kept)) == unhelped
 
 
-# --------------------------------------------------------------------------
-# What the checker is shown, and what it may cite
-
-
 def test_the_checker_reads_each_question_by_its_role_and_against_every_passage_it_uses(tmp_path):
     _, backend, _ = run(tmp_path, Script(), LINKED)
     state = state_of(tmp_path / "out")
@@ -292,10 +280,6 @@ def test_a_chapter_that_was_tried_is_taken_over_with_its_quick_checks_and_links(
     assert script.drafts == drafts                                                   # nothing was drafted again
     assert [(c["id"], c["supports"], c["status"]) for c in state["quick_checks"]] == [("s0001-e1", [REACTIONS], "passed")]
     assert state["questions"][0]["reasoning"] == "explain" and len(state["questions"][0]["accounts_for"]) == 3
-
-
-# --------------------------------------------------------------------------
-# The reader's record, and Practice
 
 
 def test_what_the_reader_does_with_a_quick_check_is_kept_and_is_never_a_grade():
@@ -491,9 +475,6 @@ def test_the_notebook_opens_the_passage_of_an_answer_in_its_own_section(make_web
     assert app.jobs.sources(job["id"])[crossing["id"]] == {"chapter": own[0], "word": own[1]}
 
 
-# --------------------------------------------------------------------------
-# The forms of each role: practice questions in some, quick checks in others
-
 SPLIT = from_options(density="short", quick_checks="attention", forms="open", quick_check_forms="choice,truefalse")
 GRADED_CHECKS = from_options(density="short", quick_checks="attention", forms="open", quick_check_forms="choice")
 
@@ -596,10 +577,6 @@ def test_the_command_line_takes_the_forms_of_the_quick_checks():
     settings = settings_from(args)
     assert settings.forms == ("open",) and settings.quick_check_forms == ("choice", "truefalse")
     assert settings_from(make_parser().parse_args(["process", "book.epub"])).quick_check_forms == ("open",)
-
-
-# --------------------------------------------------------------------------
-# Promotion when the forms of the two roles differ
 
 
 def test_a_graded_quick_check_is_kept_in_its_own_kind_or_in_one_of_the_practice_kinds(tmp_path):

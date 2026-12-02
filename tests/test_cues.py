@@ -15,7 +15,7 @@ ATTENTION = from_options(density="short", quick_checks="attention")
 
 
 def without_cues(reply, prompt):
-    """The drafter writes its higher-order questions with no cue: the case of the model report."""
+    """The drafter writes its higher-order questions with no cue."""
     for r in reply["ranges"]:
         for q in r["prompts"]:
             if q.get("reasoning"):

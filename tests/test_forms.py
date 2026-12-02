@@ -32,10 +32,6 @@ CLOZE = {"prompt": "The lens was turned by ____ driven by a falling weight.", "a
 OPEN = {"prompt": "Why was the weight wound up?", "answer": "So that the lens kept turning."}
 
 
-# --------------------------------------------------------------------------
-# The forms themselves
-
-
 def test_the_allowed_forms_are_a_setting_of_the_run():
     assert Settings().forms == ("open",) and Settings().open_only
     assert from_options(forms="cloze, open").forms == ("open", "cloze")       # kept in the fixed order
@@ -119,10 +115,6 @@ def test_the_form_travels_in_the_firmware_format_book_beside_the_plain_text():
         assert plain == {"id": "c1-p1", "prompt": "Q?", "answer": "A."}
 
 
-# --------------------------------------------------------------------------
-# What the models are told
-
-
 def test_with_open_questions_only_nothing_about_forms_is_said():
     plain = from_options()
     assert "Forms of question" not in prompts.drafter_system(plain) and "one_right_answer" not in prompts.checker_system(plain)
@@ -166,10 +158,6 @@ def test_the_checker_judges_a_sixth_point_where_the_app_grades():
                                                            "Statement: The lamp turned by clockwork."]
     assert "Also accepted: a clockwork" in prompts.question_lines({**CLOZE}, "Q")
     assert prompts.question_lines(OPEN, "Q") == ["Q", "Question: Why was the weight wound up?", "Reference answer: So that the lens kept turning."]
-
-
-# --------------------------------------------------------------------------
-# A run
 
 
 @pytest.fixture(scope="module")
@@ -282,10 +270,6 @@ def test_a_key_that_is_not_the_one_right_answer_fails_the_check(tmp_path):
     assert "Failed: one_right_answer" in next(c for c in backend.calls if c["role"] == "revise")["prompt"]
 
 
-# --------------------------------------------------------------------------
-# Questions from highlights
-
-
 def test_a_question_on_a_highlight_can_take_an_allowed_form_and_be_changed():
     told = hq.system(from_options(forms="open,choice"))
     assert "$" not in told and "## The form of the question" in told and "`question` is a question that could be answered" in told
@@ -391,7 +375,6 @@ def test_questions_on_highlights_take_the_forms_ticked_in_the_settings(app):
 
 
 def test_every_criterion_has_its_plain_wording_and_the_page_gets_them():
-    """The sixth criterion had none: the report printed 'One_right_answer.' and the page the raw name."""
     from ebook_processor import outputs, prompts
     assert set(prompts.CRITERIA_WORDS) == {*prompts.CRITERIA, prompts.ONE_RIGHT}
     assert outputs.CRITERIA_WORDS is prompts.CRITERIA_WORDS and all(" " in w for w in prompts.CRITERIA_WORDS.values())

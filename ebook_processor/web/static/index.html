@@ -500,8 +500,8 @@ function showAdd() {
   let splitHow = "auto", wholeHow = null;   // wholeHow: all of a page (true), only its article (false), or as the app guesses
   function noun() {                     // the form speaks of what was chosen
     const word = kindSel.value;
-    if (!$("go").disabled) $("go").textContent = "Process " + word;
-    $("want-label").textContent = `What do you want from this ${word}?`;
+    if (!goButton.disabled) goButton.textContent = "Process " + word;
+    wantLabel.textContent = `What do you want from this ${word}?`;
     return word;
   }
   function drawSeen() {
@@ -571,7 +571,7 @@ function showAdd() {
     drawBatch();
   }
   async function lookAt(entry) {
-    if (!batch.includes(entry)) return;
+    if (!batch.includes(entry) || !form.isConnected) return;
     try {
       const got = await api(`/look?name=${encodeURIComponent(entry.file.name)}&split=auto`, { method: "POST", body: entry.file, headers: { "Content-Type": "application/octet-stream" } });
       Object.assign(entry, got.held ? { state: "bad", note: "This file is not an EPUB inside. Add it by itself." }
@@ -584,9 +584,8 @@ function showAdd() {
     const on = batch.length > 0, ok = ready(), looking = batch.some((b) => b.state === "looking");
     batchBox.hidden = batchNote.hidden = batchTooLarge.hidden = !on;
     pathField.hidden = want.hidden = on;
-    if (on) { seen.hidden = true; $("try").hidden = true; }
-    const go = $("go");
-    if (go && !adding) { go.disabled = on && (!ok.length || looking); go.textContent = on ? `Process ${ok.length} book${ok.length === 1 ? "" : "s"}` : "Process " + kindSel.value; }
+    if (on) seen.hidden = tryRow.hidden = true;
+    if (!adding) { goButton.disabled = on && (!ok.length || looking); goButton.textContent = on ? `Process ${ok.length} book${ok.length === 1 ? "" : "s"}` : "Process " + kindSel.value; }
     if (!on) return next();
     const words = ok.reduce((n, b) => n + b.words, 0);
     put(batchBox,
@@ -645,7 +644,7 @@ function showAdd() {
   let chapter = null, estTimer = null, estCall = 0;
   // What a look draws comes above the buttons: Process waits while a look is under way, so that it does not move
   // between a press and its release (a batch waits the same way, in drawBatch).
-  const waitLook = (on) => { const go = $("go"); if (go && !adding && !batch.length) go.disabled = on; };
+  const waitLook = (on) => { if (!adding && !batch.length) goButton.disabled = on; };
   async function look(again) {          // again: the same file, with another choice for its chapters
     const path = pathInput.value.trim(), key = file || path;
     if (!key) { looked = lookedOf = null; waitLook(false); drawSeen(); return estimate(); }
@@ -662,15 +661,15 @@ function showAdd() {
       let got;
       try { got = held ? await api("/look/held", { method: "POST", json: { held, split: splitHow, whole: wholeHow } }) : await fresh(); }
       catch (err) { if (!held || err.status !== 410) throw err; got = await fresh(); }   // the app was started again since
-      if (lookedOf !== key) return;
+      if (lookedOf !== key || !form.isConnected) return;
       if (!again) { titleIn.value = got.title || ""; authorIn.value = got.author || ""; kindSel.value = got.type || "book"; }
       looked = got;
-    } catch (err) { if (lookedOf !== key) return; looked = lookedOf = null; error.textContent = err.message; error.hidden = false; }
+    } catch (err) { if (lookedOf !== key || !form.isConnected) return; looked = lookedOf = null; error.textContent = err.message; error.hidden = false; }
     waitLook(false); drawSeen(); noun();
     // a trial is of one chapter among several: a piece that is one document has nothing to try it on
     chapter = looked && looked.chapters.filter((c) => c.words >= 100).length > (looked.held ? 1 : 0) ? chapterSelect(looked.chapters, looked.suggested) : null;
     put(chapterBox, chapter);
-    $("try").hidden = !chapter;
+    tryRow.hidden = !chapter;
     estimate();
   }
   function estimate() {                 // follows the options as they change; for a batch, all of its books together
@@ -695,7 +694,7 @@ function showAdd() {
     put(tooLarge, h("p", { style: "margin:0 0 10px" }, data.error),
       helps ? null : h("p", { style: "margin:0 0 10px" }, "No section length helps with this book."),
       h("span", { class: "row" },
-        h("button", { class: "primary", type: "button", id: "go-without", onclick: () => { withoutEreader = true; tooLarge.hidden = true; form.requestSubmit($("go")); } }, "Go on without the e-reader edition"),
+        h("button", { class: "primary", type: "button", id: "go-without", onclick: () => { withoutEreader = true; tooLarge.hidden = true; form.requestSubmit(goButton); } }, "Go on without the e-reader edition"),
         helps ? h("button", { type: "button", id: "change-length", onclick: () => {
           tooLarge.hidden = true; const adv = form.querySelector("details.adv"); if (adv) adv.open = true;
           (form.querySelector('[aria-label="Section length"] input:checked') || form.querySelector('[aria-label="Section length"] input'))?.focus();
@@ -703,9 +702,13 @@ function showAdd() {
     tooLarge.hidden = false;
   }
   const pathField = h("div", { style: "margin-top:18px" }, field("Or a web address, or the path of a file on this computer", pathInput));
+  const wantLabel = h("span", { class: "m", id: "want-label" }, "What do you want from this book?");
   const want = h("div", { class: "want", style: "margin-top:26px;border-top:1px solid var(--ghost);padding-top:18px" },
-    h("label", { class: "field" }, h("span", { class: "m", id: "want-label" }, "What do you want from this book?"), purpose, h("small", {}, "Why you are reading it and what you want to keep from it. The questions favour what bears on this, and the parts of the book that do may get more of them. Every answer still comes from the book. Leave it empty for questions on each section's own main ideas.")),
+    h("label", { class: "field" }, wantLabel, purpose, h("small", {}, "Why you are reading it and what you want to keep from it. The questions favour what bears on this, and the parts of the book that do may get more of them. Every answer still comes from the book. Leave it empty for questions on each section's own main ideas.")),
     about);
+  const goButton = h("button", { class: "primary", type: "submit", id: "go", onclick: () => { trial = false; } }, "Process book");
+  const tryButton = h("button", { type: "submit", id: "go-try", onclick: () => { trial = true; } }, "Try on a chapter");
+  const tryRow = h("span", { class: "row want", id: "try", hidden: true }, tryButton, chapterBox);
   const form = h("form", { onsubmit: submit },
     drop,
     batchBox,
@@ -716,8 +719,7 @@ function showAdd() {
     want, batchNote,
     error, tooLarge,
     batchTooLarge,
-    h("div", { class: "actions" }, h("button", { class: "primary", type: "submit", id: "go", onclick: () => { trial = false; } }, "Process book"),
-      h("span", { class: "row want", id: "try", hidden: true }, h("button", { type: "submit", id: "go-try", onclick: () => { trial = true; } }, "Try on a chapter"), chapterBox),
+    h("div", { class: "actions" }, goButton, tryRow,
       h("button", { class: "text", type: "button", style: "margin-left:auto", onclick: () => AppSettings.open("add") }, "Change what this form starts with")),
     // The estimate comes when the app has answered, and changes with every option: under the buttons it moves none
     // of them between a press and its release.
@@ -729,11 +731,11 @@ function showAdd() {
   async function submitBatch(settings) {
     const todo = ready();
     if (!todo.length) return;
-    adding = true; $("go").disabled = true; drawBatch();
+    adding = true; goButton.disabled = true; drawBatch();
     const plan = encodeURIComponent(JSON.stringify({ batch: true, ...(batchTooLarge.querySelector("input").checked ? { without_ereader: true } : {}) })), sent = encodeURIComponent(JSON.stringify(settings));
     let failed = 0;
     for (const [n, b] of todo.entries()) {
-      $("go").textContent = `Adding ${n + 1} of ${todo.length}`;
+      goButton.textContent = `Adding ${n + 1} of ${todo.length}`;
       try {
         await api(`/jobs?name=${encodeURIComponent(b.file.name)}&settings=${sent}&plan=${plan}`, { method: "POST", body: b.file, headers: { "Content-Type": "application/octet-stream" } });
         b.state = "added"; b.note = "";
@@ -741,6 +743,7 @@ function showAdd() {
       drawBatch();
     }
     adding = false;
+    if (!form.isConnected) return;      // the page was left: the books are added all the same
     if (!failed) { location.hash = "#/"; return; }
     const added = todo.length - failed;
     error.textContent = `${failed} of ${todo.length} could not be added; the list says why. ` + (added ? `${added} ${added === 1 ? "is" : "are"} in your library and will run.` : "");
@@ -762,7 +765,7 @@ function showAdd() {
     const held = looked && looked.held;
     if (held) Object.assign(plan, { title: titleIn.value.trim(), author: authorIn.value.trim(), split: splitHow, whole: wholeHow,
       ...(webPictures.checked ? { web_pictures: true } : {}) });
-    $("go").disabled = $("go-try").disabled = true; $("go").textContent = "Reading the " + kindSel.value;
+    goButton.disabled = tryButton.disabled = true; goButton.textContent = "Reading the " + kindSel.value;
     const whole = () => (path && !file
       ? api(isAddress(path) ? "/jobs/url" : "/jobs/local", { method: "POST", json: { path, url: path, settings, plan } })
       : api(`/jobs?name=${encodeURIComponent(file.name)}&settings=${encodeURIComponent(JSON.stringify(settings))}&plan=${encodeURIComponent(JSON.stringify(plan))}`,
@@ -771,9 +774,9 @@ function showAdd() {
       let job;
       try { job = held ? await api("/jobs/held", { method: "POST", json: { held, settings, plan } }) : await whole(); }
       catch (err) { if (!held || err.status !== 410) throw err; job = await whole(); }   // no longer held: send the file itself
-      location.hash = "#/run/" + job.id;
+      if (form.isConnected) location.hash = "#/run/" + job.id;
     } catch (err) {
-      $("go").disabled = $("go-try").disabled = false; noun();
+      goButton.disabled = tryButton.disabled = false; noun();
       if (err.data && err.data.code === "too_large") return askTooLarge(err.data);
       error.textContent = err.message; error.hidden = false;
     }

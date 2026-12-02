@@ -230,3 +230,58 @@ def test_the_process_button_waits_while_the_chosen_file_is_looked_at(page: Page,
         expect(page.locator("#go")).to_be_enabled()
     finally:
         app.close()
+
+
+def test_a_batch_left_while_it_is_sent_is_added_whole_and_the_page_stays_where_it_went(page: Page, tmp_path, files):
+    """The form is left while its first book is sent: every book is still added, and the page stays on the library."""
+    app = started(tmp_path)
+    try:
+        almanac, letter, _, _ = files
+        page.goto(app.url + "/#/add")
+        page.locator("#app form .drop input[type=file]").set_input_files([str(almanac), str(letter)])
+        expect(page.locator("#go")).to_have_text("Process 2 books")
+        expect(page.locator("#go")).to_be_enabled()
+        held: list = []
+        page.route("**/api/jobs?*", lambda route: held.append(route) if route.request.method == "POST" else route.continue_())
+        page.locator("#go").click()
+        for _ in range(100):
+            if held:
+                break
+            page.wait_for_timeout(50)
+        page.get_by_role("link", name="← Library").click()
+        page.locator("#app .runs").wait_for()
+        held[0].continue_()
+        page.unroute("**/api/jobs?*")
+        for _ in range(100):
+            if len(app.call("GET", "/api/jobs").data["jobs"]) == 2:
+                break
+            page.wait_for_timeout(100)
+        assert len(app.call("GET", "/api/jobs").data["jobs"]) == 2
+        page.wait_for_timeout(300)
+        assert page.evaluate("location.hash") == "#/"
+    finally:
+        app.close()
+
+
+def test_a_file_looked_at_after_its_form_was_left_changes_nothing(page: Page, tmp_path, files):
+    """A path typed in the form is looked at when the field is left, here for the library: its answer comes to a form
+    that is gone."""
+    app = started(tmp_path)
+    try:
+        almanac, _, _, _ = files
+        held: list = []
+        page.route("**/api/look/local", lambda route: held.append(route))
+        page.goto(app.url + "/#/add")
+        page.locator("#path").fill(str(almanac))
+        page.get_by_role("link", name="← Library").click()
+        page.locator("#app .runs").wait_for()
+        for _ in range(100):
+            if held:
+                break
+            page.wait_for_timeout(50)
+        held[0].continue_()
+        page.unroute("**/api/look/local")
+        page.wait_for_timeout(500)                      # a script error here fails the test (the page fixture)
+        expect(page.locator("#app .runs")).to_be_visible()
+    finally:
+        app.close()

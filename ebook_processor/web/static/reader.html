@@ -681,9 +681,9 @@ function pageView() {
   }
   layout(true);
   handled = new Set(sectionsIn(pos.chapter).filter((s) => (ends.get(s.id) ?? -1) < screen).map((s) => s.id));
-  for (const img of cols.querySelectorAll("img")) img.addEventListener("load", () => { layout(true); drawFoot(); }, { once: true });
-  const onResize = () => { layout(true); drawFoot(); };
-  addEventListener("resize", onResize);
+  const relayout = () => { layout(true); drawFoot(); };   // the foot says the new count of pages
+  for (const img of cols.querySelectorAll("img")) img.addEventListener("load", relayout, { once: true });
+  addEventListener("resize", relayout);
   wire(cols);
   view_root = cols;
   function reveal(w) {                // the page that holds a word, which may be past its paragraph's first page
@@ -691,9 +691,9 @@ function pageView() {
     if (!rect) return;
     screen = Math.floor(Math.floor((rect.left - cols.getBoundingClientRect().left + 2) / colStep) / n); show(); drawFoot();
   }
-  return { next, prev, where, reveal, relayout: () => layout(true), label: () => `page ${screen + 1} of ${screens}`,
+  return { next, prev, where, reveal, relayout, label: () => `page ${screen + 1} of ${screens}`,
     toEnd() { screen = screens - 1; show(); settle(false); handled = new Set(sectionsIn(pos.chapter).filter((s) => (ends.get(s.id) ?? -1) < screen).map((s) => s.id)); },
-    stop() { removeEventListener("resize", onResize); } };
+    stop() { removeEventListener("resize", relayout); } };
 }
 
 /* ---------- scroll view ---------- */

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from playwright.sync_api import Page, expect
 
-from tests.browser.helpers import Reader
+from tests.browser.helpers import Reader, setting_saved
 
 
 def test_the_page_view_turns_pages_and_stops_at_the_end_of_a_section(reader: Reader):
@@ -249,3 +249,12 @@ def test_a_move_made_while_the_previous_chapter_is_fetched_is_where_the_reader_s
     page.wait_for_function("() => chapters.has(1)")            # the held answer is in
     page.evaluate("() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))")
     assert page.evaluate("() => [pos.chapter, pos.word]") == [2, 0]
+
+
+def test_the_count_of_pages_follows_a_change_of_the_text_size(reader: Reader, page: Page):
+    reader.open("2:0", "page")
+    before = reader.state()["label"]
+    with setting_saved(page):
+        page.evaluate("() => AppSettings.set('size', 28)")
+    page.wait_for_function("(was) => view.label() !== was", arg=before)
+    expect(page.locator(".foot")).to_contain_text(reader.state()["label"])

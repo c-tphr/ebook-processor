@@ -171,7 +171,7 @@ def opened(args: argparse.Namespace) -> Iterator[Any]:
     except client.LibraryError as exc:
         if not book.id and folder.is_dir():  # the name is a folder, and no book of the library is called so
             raise client.LibraryError(f"{exc}\n{folder} is a folder, but it holds no run: there is no {runner.work_dir(folder) / STATE_FILE}.",
-                                      exc.status) from None
+                                      status=exc.status) from None
         raise
     finally:
         book.release()
@@ -521,7 +521,7 @@ def through_editor(book: Any, text: str, apply: Callable[[str], Any], nothing: s
     try:
         result = apply(after)
     except client.LibraryError as exc:
-        raise client.LibraryError(f"{exc}\n{kept}", exc.status) from None
+        raise client.LibraryError(f"{exc}\n{kept}", status=exc.status) from None
     except (editing.EditError, PipelineError) as exc:
         raise type(exc)(f"{exc}\n{kept}") from None
     except BackendError:

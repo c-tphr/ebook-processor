@@ -24,11 +24,7 @@ DEFAULT_DATA = Path.home() / "ebook-processor-runs"
 
 class LibraryError(UserError):
     """A request the library refused, or could not be asked; the message says why. ``status`` is the HTTP status of
-    a refusal of the app's routes, 0 otherwise."""
-
-    def __init__(self, message: str, status: int = 0, code: str | None = None):
-        super().__init__(message, code=code)
-        self.status = status
+    a refusal of the app's routes, and None otherwise."""
 
 
 class Library:
@@ -62,7 +58,7 @@ class Library:
                 message = json.loads(exc.read()).get("error") or str(exc)
             except (ValueError, AttributeError):
                 message = str(exc)
-            raise LibraryError(message, exc.code) from None
+            raise LibraryError(message, status=exc.code) from None
         except (urllib.error.URLError, OSError) as exc:
             where = "The app" if self.how == "app" else "The command that was working in this library"
             raise LibraryError(f"{where} no longer answers ({getattr(exc, 'reason', exc)}). What was running is saved and "

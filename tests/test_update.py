@@ -89,15 +89,12 @@ def test_beta_switches_to_the_development_branch_and_update_goes_back_to_main(tm
         update.pull(clone, "no/such")
     assert git(clone, "rev-parse", "--abbrev-ref", "HEAD") == "dev/next"
     # the command: beta takes the development branch, and names another with --branch; update takes main
-    monkeypatch.setenv("EBOOK_PROCESSOR_HOME", str(tmp_path / "home"))
     monkeypatch.setattr(update, "repo_root", lambda: clone)
     asked = []
-    monkeypatch.setattr(update, "update", lambda **kw: asked.append(kw) or 0)
-    assert cli.main(["beta", "--no-serve"]) == 0 and cli.main(["beta", "--branch", "dev/next"]) == 0 and cli.main(["update", "--force"]) == 0
+    with monkeypatch.context() as patched:
+        patched.setattr(update, "update", lambda **kw: asked.append(kw) or 0)
+        assert cli.main(["beta", "--no-serve"]) == 0 and cli.main(["beta", "--branch", "dev/next"]) == 0 and cli.main(["update", "--force"]) == 0
     assert [(kw["branch"], kw["serve"], kw["force"]) for kw in asked] == [(update.BETA_BRANCH, False, False), ("dev/next", True, False), ("main", True, True)]
-    monkeypatch.undo()
-    monkeypatch.setenv("EBOOK_PROCESSOR_HOME", str(tmp_path / "home"))
-    monkeypatch.setattr(update, "repo_root", lambda: clone)
     said, installed = [], []
     assert update.update(serve=False, say=said.append, installer=installed.append, branch="main") == 0
     text = "\n".join(said)

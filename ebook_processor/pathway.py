@@ -236,8 +236,8 @@ def model_lines(q: dict[str, Any], questions: dict[str, dict[str, Any]] | None =
             if target is not None:
                 lines.append(f"It supports the practice question [{qid}]: {target['prompt']} / Answer: {target['answer']}")
         return lines
-    if not any(q.get(k) for k in EXTRAS):
-        return ["Role: practice question (recall)"] if "reasoning" in q else []
+    if "reasoning" not in q and not any(q.get(k) for k in EXTRAS):
+        return []
     lines = ["Role: practice question" + (f", higher-order ({REASONING_WORDS[q['reasoning']]})" if q.get("reasoning") else " (recall)")]
     if q.get("earlier_paragraphs"):
         lines.append("It also draws on these earlier paragraphs, given under EARLIER PARAGRAPHS: " + ", ".join(q["earlier_paragraphs"]))

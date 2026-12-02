@@ -883,14 +883,14 @@ def cmd_rewrite(args: argparse.Namespace) -> int:
         return _done(args, kept, f"Kept the rewrite of {args.id}.")
 
 
-def _practice_kind(args: argparse.Namespace, book: Any, shown: dict[str, Any]) -> bool:
+def _practice_kind(args: argparse.Namespace, shown: dict[str, Any]) -> bool:
     """Whether the model is asked to rewrite a quick check in one of the book's practice kinds."""
-    own, practice = qforms.form_of(shown), shown.get("practice_forms") or [qforms.form_of(shown)]
-    if own in practice:
-        if args.in_practice_kind:
-            note(f"{shown['id']} is {KIND_WORDS[own]}, which is one of the book's practice kinds already. It keeps its kind.")
-        return False
-    return bool(args.in_practice_kind)
+    own = qforms.form_of(shown)
+    if own not in (shown.get("practice_forms") or [own]):
+        return args.in_practice_kind
+    if args.in_practice_kind:
+        note(f"{shown['id']} is {KIND_WORDS[own]}, which is one of the book's practice kinds already. It keeps its kind.")
+    return False
 
 
 def cmd_keep(args: argparse.Namespace) -> int:
@@ -904,7 +904,7 @@ def cmd_keep(args: argparse.Namespace) -> int:
         if not args.as_written and not wish and not sys.stdin.isatty():
             return no_editor("Give --as-written to keep the question as it is written, or --wish TEXT to have the model rewrite it first.")
         made = None
-        if _practice_kind(args, book, shown):
+        if _practice_kind(args, shown):
             note(f"Asking the model to rewrite {args.id} in a practice kind ...")
             try:
                 made = book.rewrite(args.id, {"convert": True, **({"wish": wish} if wish else {})})

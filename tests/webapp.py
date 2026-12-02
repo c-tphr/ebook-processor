@@ -184,17 +184,15 @@ class WebApp:
         return self
 
     def function(self, prefix: str = "", answer: Callable[[Reply], Any] | None = None) -> "Calls":
-        """This app as a function, for the test files that were written with one (see ``Calls``)."""
+        """This app as a function that gives the status and the answer together (see ``Calls``)."""
         return Calls(self, prefix, answer)
 
 
 class Calls:
-    """An app as a function: ``app(method, path, body=None, json_body=None)`` answers ``(status, data)``.
-
-    Many test files were written against a function of this shape, each with a small difference: some give the
-    paths without "/api" (``prefix``), one wants the headers as a third value (``answer``). This adapter keeps
-    their calls as they are. Everything else asked of it (``app.jobs``, ``app.data``, ``app.wait``) is the
-    ``WebApp``'s, and a test file may set names of its own on it (``app.id``)."""
+    """An app as a function: ``app(method, path, body=None, json_body=None)`` answers ``(status, data)``, for the
+    tests that check both at once (``status, data = app(...)``). ``prefix`` goes before every path ("/api"), and
+    ``answer`` makes something else of the ``Reply``. Everything else asked of it (``app.jobs``, ``app.data``,
+    ``app.wait``) is the ``WebApp``'s, and a test file may set names of its own on it (``app.id``)."""
 
     def __init__(self, app: WebApp, prefix: str = "", answer: Callable[[Reply], Any] | None = None):
         self.app, self.prefix = app, prefix

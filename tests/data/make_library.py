@@ -6,7 +6,8 @@ from the repository's folder:
 
     python3 -m tests.data.make_library
 
-Two runs of it on one version make the same library but for its ids and its times.
+Two runs of it on one version make the same library but for its ids and its times; ``tests/test_make_library.py``
+holds the kept library to what it makes.
 
 It holds no text of a real book: only the tests' own made-up books. What it holds:
 

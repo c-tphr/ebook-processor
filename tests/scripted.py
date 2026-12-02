@@ -118,8 +118,6 @@ class Script:
             return self.note_question(prompt) if prompt.startswith("THE NOTE") else self.question(prompt)
         return getattr(self, role)(prompt)
 
-    # ---- the notes folder (assist.py): each reply is read off the message, as a careful model's would be
-
     @staticmethod
     def _sentence(text: str) -> str:
         first = " ".join(text.strip().split("\n\n")[0].split())

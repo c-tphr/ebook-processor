@@ -1,4 +1,5 @@
-"""Small helpers that more than one test file uses. No test file takes a helper from another test file."""
+"""Small helpers that more than one test file uses: a test file takes them from here, never from another test
+file, so that each test file can be read and changed alone."""
 
 from __future__ import annotations
 
@@ -22,10 +23,6 @@ from tests.paths import FIXTURE, REPO
 from tests.scripted import Script, ScriptedBackend
 
 SHORT = from_options(density="short")
-
-# --------------------------------------------------------------------------
-# The guards: no test, and no process a test starts, asks a real model, reaches the web, downloads, or uses the
-# real library
 
 MAY_DOWNLOAD = "EBOOK_PROCESSOR_TESTS_MAY_DOWNLOAD"  # set on GitHub: the tests may fetch EPUBCheck there, once
 
@@ -117,7 +114,7 @@ def install_guard(setattr: Callable[[Any, str, Any], None] = setattr, data: Path
     setattr(socket, "getaddrinfo", looked_up)
     setattr(socket.socket, "connect", connected)
     from ebook_processor import awake
-    setattr(awake, "STARTER", lambda: None)  # no test keeps the machine it runs on awake (tests/test_awake.py)
+    setattr(awake, "STARTER", lambda: None)  # a run asks the system to stay awake; tests/test_awake.py records it
     if os.environ.get(MAY_DOWNLOAD) != "1":
         def refuse(url: str, target: Path) -> None:
             raise epubcheck.EpubcheckUnavailable(f"the tests do not download {url}: set {MAY_DOWNLOAD}=1 to allow it")

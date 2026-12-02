@@ -32,7 +32,7 @@ WORDS = ("the keeper lit the lamp at dusk and wrote the hour in the log while th
 
 def made_up(path: Path, words: int) -> Path:
     """An EPUB of about this many words: chapters of 5,000 words in paragraphs of 500 (the stand-in makes a section of
-    three paragraphs, so that the book stays under the e-reader's limit on sections)."""
+    every four blocks, three or four paragraphs, so that the book stays under the e-reader's limit on sections)."""
     from tests.prep.bookmaker import make_epub, xhtml
 
     chapters = []

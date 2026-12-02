@@ -475,7 +475,7 @@ def problem_of(qid: str, problems: list[str]) -> str:
 def count_call(usage: dict[str, Any], role: str, completion: Completion) -> None:
     """Add one call to a run's totals, its failed tries to ``failed``, and keep the longest call's time."""
     count_failed(usage, completion.failed)
-    usage["longest_seconds"] = round(max(usage.get("longest_seconds", 0.0), completion.seconds), 1)
+    usage["longest_seconds"] = round(max(usage["longest_seconds"], completion.seconds), 1)
     per = usage["by_role"].setdefault(role, _totals())
     for target in (usage, per):
         target["calls"] += 1
@@ -493,32 +493,32 @@ def add_usage(usage: dict[str, Any], other: dict[str, Any]) -> None:
     """Add the totals of another run (a trial whose chapter is taken over) to a run's totals."""
     def add(target: dict[str, Any], source: dict[str, Any]) -> None:
         for key in ("calls", "input_tokens", "output_tokens"):
-            target[key] = target.get(key, 0) + source.get(key, 0)
-        target["cost_usd"] = round(target.get("cost_usd", 0.0) + source.get("cost_usd", 0.0), 6)
-        target["seconds"] = round(target.get("seconds", 0.0) + source.get("seconds", 0.0), 1)
+            target[key] += source[key]
+        target["cost_usd"] = round(target["cost_usd"] + source["cost_usd"], 6)
+        target["seconds"] = round(target["seconds"] + source["seconds"], 1)
 
     add(usage, other)
-    usage["longest_seconds"] = max(usage.get("longest_seconds", 0.0), other.get("longest_seconds", 0.0))  # not a sum
+    usage["longest_seconds"] = max(usage["longest_seconds"], other["longest_seconds"])  # not a sum
     for version, n in other.get("instructions", {}).items():
         seen = usage.setdefault("instructions", {})
         seen[version] = seen.get(version, 0) + n
-    usage.setdefault("again", []).extend(other.get("again", []))
-    failed = usage.setdefault("failed", failed_totals())
+    usage["again"].extend(other["again"])
+    failed = usage["failed"]
     for key in ("calls", "input_tokens", "output_tokens"):
-        failed[key] += other.get("failed", {}).get(key, 0)
-    if other.get("failed", {}).get("unpriced"):
+        failed[key] += other["failed"][key]
+    if other["failed"].get("unpriced"):
         failed["unpriced"] = failed.get("unpriced", 0) + other["failed"]["unpriced"]
-    failed["cost_usd"] = round(failed["cost_usd"] + other.get("failed", {}).get("cost_usd", 0.0), 6)
-    for role, per in other.get("by_role", {}).items():
+    failed["cost_usd"] = round(failed["cost_usd"] + other["failed"]["cost_usd"], 6)
+    for role, per in other["by_role"].items():
         add(usage["by_role"].setdefault(role, _totals()), per)
     if other.get("unpriced_calls"):
         usage["unpriced_calls"] = usage.get("unpriced_calls", 0) + other["unpriced_calls"]
-    for role, model in other.get("models", {}).items():
+    for role, model in other["models"].items():
         usage["models"].setdefault(role, model)
 
 
 def steer_key(state: dict[str, Any]) -> str:
-    return Steer.from_json(state.get("steer")).key()
+    return Steer.from_json(state["steer"]).key()
 
 
 def carried_ranges(trial: dict[str, Any], book: Book) -> dict[str, list[dict[str, Any]]]:
@@ -650,7 +650,7 @@ class Run:
         """Record that a part or a batch is sent again because its reply could not be used: ``where`` is
         ``{"part": key}`` or ``{"batch": ids}``, ``why`` the first problem, ``chars`` the size of what is sent."""
         with self.lock:
-            self.state["usage"].setdefault("again", []).append(
+            self.state["usage"]["again"].append(
                 {"role": role, **where, "why": " ".join(why.split())[:300], "chars": len(message)})
 
     def every(self) -> list[dict[str, Any]]:
@@ -745,11 +745,11 @@ class Run:
                     "the same options to continue it, or choose a new output folder to start again.")
             if steer_key(existing) != (self.steer.key() if self.steer else ""):
                 raise PipelineError(
-                    f"{self.work} holds a run made with {'another' if existing.get('steer') else 'no'} statement of "
+                    f"{self.work} holds a run made with {'another' if existing['steer'] else 'no'} statement of "
                     "what you want from the book. Give the same one to continue it, or choose a new output folder "
                     "to start again.")
-            if existing.get("only") != (sorted(self.only) if self.only is not None else None):
-                raise PipelineError(f"{self.work} holds a run of {'a part of' if existing.get('only') else 'the whole'} "
+            if existing["only"] != (sorted(self.only) if self.only is not None else None):
+                raise PipelineError(f"{self.work} holds a run of {'a part of' if existing['only'] else 'the whole'} "
                                     "book; choose a new output folder")
             if self.settings.rounds > old.rounds:  # more rounds: a question whose revision could not be used is revised again
                 for q in existing["questions"] + existing["quick_checks"]:
@@ -777,7 +777,7 @@ class Run:
     def take_over(self) -> None:
         """Start from the chapter a trial has already written and checked, when it was made the same way."""
         trial = self.carry
-        if not trial or trial.get("stage") != "done" or trial["source"]["sha256"] != self.book.sha256 \
+        if not trial or trial["stage"] != "done" or trial["source"]["sha256"] != self.book.sha256 \
                 or Settings.from_json(trial["settings"]).drafting_key() != self.settings.drafting_key() \
                 or steer_key(trial) != (self.steer.key() if self.steer else ""):
             return
@@ -790,7 +790,7 @@ class Run:
     # ---- draft
 
     def draft(self) -> None:
-        units = plan_units(self.book, self.settings, self.only, set(self.state.get("carried") or []))
+        units = plan_units(self.book, self.settings, self.only, set(self.state["carried"]))
         total = sum(words_of(sd.blocks) for u in units for sd in u.docs)
         self.drafted_words = 0
         self.emit("draft", f"drafting {total:,} words in {len(units)} part{'s' if len(units) != 1 else ''}"

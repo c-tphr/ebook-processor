@@ -375,7 +375,7 @@ The kinds of note: an **idea note** (one idea in your own words), a **quick note
 - **Projects.** A project's page works on two sections of its file, **Gathered** and **Outline**. **Add to a project** on a note gathers it. **Export the outline** downloads one Markdown file. **Mark as finished** puts the project away, and **Reopen** brings it back.
 - **Seeing the whole.** **Graph** (every note a point, every book a square), **Timeline** (day by day, the newest first) and **Revisit** (notes joined to no other note, and notes not changed for 30 days or more). On any note, **Neighbourhood** shows where it sits.
 - **Edits made in another program** are seen. When a note you changed in the app also changed on disk, the app does not write over the file: it asks which version to keep.
-- **Text that could not be saved** (the app did not answer, the note was moved to the trash, or you left while asked which version to keep) stays in your browser. When you open the note again, **Put it back** or **Discard** it.
+- **Text that could not be saved** (the app did not answer, the note was moved to the trash, or you left while asked which version to keep) stays in your browser. When you open the note again, **Put it back** or **Discard** it; until you do, the note's text cannot be changed.
 
 **Help from a model.** Three things ask a model, each only when you press its button, and each says first what it sends. The model never writes into a note.
 

@@ -1212,3 +1212,29 @@ def test_text_kept_by_one_tab_outlives_a_save_of_the_same_note_in_another_tab(pa
     other.close()
     put_back(page, book, note["id"])
     assert "Typed in this tab." in (vault / "Open twice.md").read_text(encoding="utf-8")
+
+
+def test_the_text_of_a_note_waits_until_the_offer_of_its_kept_text_is_answered(page: Page, book: App, vault: Path):
+    note = make(book, title="Answer first", body="As first written.")
+    page.goto(f"{book.url}/#/notes/{note['id']}")
+    page.wait_for_selector(".cm-content")
+    saved(page)
+    page.route("**/api/vault/notes/*", lambda route: route.abort() if route.request.method == "PUT" else route.continue_())
+    write(page, " Lost words one.")
+    expect(page.locator(".nt-status")).to_have_text("Not saved")
+    page.evaluate("() => { location.hash = '#/notes'; }")
+    kept(page, note["id"], "Lost words one.")
+    page.goto(f"{book.url}/#/notes/{note['id']}")                    # the app still does not take the saves
+    offer = page.locator(".nt-note", has_text="Text you typed here was not saved.")
+    expect(offer).to_be_visible()
+    page.locator(".cm-content").click()
+    page.keyboard.type(" Other words two.")
+    expect(page.locator(".cm-content")).to_have_text("As first written.")
+    kept(page, note["id"], "Lost words one.")
+    page.unroute("**/api/vault/notes/*")
+    offer.get_by_role("button", name="Put it back").click()
+    saved(page)
+    page.keyboard.press("ControlOrMeta+End")                             # the text has the keyboard again
+    page.keyboard.type(" Then more.")
+    saved(page)
+    assert (vault / "Answer first.md").read_text(encoding="utf-8").endswith("As first written. Lost words one. Then more.")

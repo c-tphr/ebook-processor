@@ -341,9 +341,16 @@ function mount(root, options) {
     if (asked) return;
     if (picking) { if (notice.firstChild !== picking) notice.replaceChildren(picking); return; }   // drawn again, its list would lose the keyboard
     if (offered !== null) {
+      // the text cannot be typed in until the offer is answered: Put it back would replace what was typed under it
+      const answer = (back) => {
+        if (back) { editor.setText(offered); dirty.body = true; }
+        offered = null; editor.lock(false); drawNotice();
+        if (back) save(); else dropText();
+        editor.focus();
+      };
       return notice.replaceChildren(el("div", { class: "nt-note" }, el("span", {}, "Text you typed here was not saved."),
-        el("button", { type: "button", class: "primary", onclick: () => { editor.setText(offered); offered = null; dirty.body = true; drawNotice(); save(); } }, "Put it back"),
-        el("button", { type: "button", onclick: () => { offered = null; dropText(); drawNotice(); } }, "Discard")));
+        el("button", { type: "button", class: "primary", onclick: () => answer(true) }, "Put it back"),
+        el("button", { type: "button", onclick: () => answer(false) }, "Discard")));
     }
     if (note && note.kind === "quick" && kindNow() === "quick") {
       return notice.replaceChildren(el("div", { class: "nt-note" },
@@ -640,13 +647,13 @@ function mount(root, options) {
     if (note && !readOnly()) {
       try { offered = localStorage.getItem(KEPT + note.id); } catch (e) { /* no storage */ }
       owned = offered !== null;
-      if (offered === note.body) { offered = null; dropText(); } else drawNotice();
+      if (offered === note.body) { offered = null; dropText(); } else { if (offered !== null) editor.lock(true); drawNotice(); }
     }
     say(note ? "Saved" : "");
     findRelated(); loadQuestions();
     watching = setInterval(look, 4000);
     addEventListener("focus", look);
-    if (!readOnly()) editor.focus(draft ? "start" : undefined);
+    if (!readOnly() && offered === null) editor.focus(draft ? "start" : undefined);
   }
 
   function schedule() { clearTimeout(timer); timer = setTimeout(() => save(), 1200); }
@@ -705,7 +712,7 @@ function mount(root, options) {
   // Text that cannot reach the file (a save failed, or the page asks which version stays) is kept in this browser
   // until a save works or the person discards it: leaving the note or closing the tab then loses nothing.
   function keepText() {
-    if (!note || !editor || !dirty.body) return;
+    if (!note || !editor || !dirty.body || offered !== null) return;   // a text still offered is not written over
     keeping = owned = true;
     try { localStorage.setItem(KEPT + note.id, editor.getText()); } catch (e) { /* no storage: the text lives in the page only */ }
   }

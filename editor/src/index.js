@@ -9,7 +9,7 @@
 //
 // Built into ebook_processor/web/static/editor.js by `npm run build` in this folder. The built file is committed.
 
-import { EditorSelection, EditorState, Annotation, StateEffect, StateField, Prec } from "@codemirror/state";
+import { EditorSelection, EditorState, Annotation, Compartment, StateEffect, StateField, Prec } from "@codemirror/state";
 import { EditorView, keymap, Decoration, ViewPlugin, WidgetType, placeholder, hoverTooltip } from "@codemirror/view";
 import { defaultKeymap, history, historyKeymap, indentWithTab } from "@codemirror/commands";
 import { syntaxTree, Language, LanguageSupport } from "@codemirror/language";
@@ -496,6 +496,7 @@ const looks = EditorView.theme({
 //   kinds          the name of each kind of note, by its key
 function create(parent, opts) {
   const holder = { current: null };
+  const locked = new Compartment(), fixed = (on) => (on ? [EditorState.readOnly.of(true), EditorView.editable.of(false)] : []);
   const links = asked(holder, opts.peek), embeds = asked(holder, opts.embed);
   const view = new EditorView({
     parent,
@@ -517,7 +518,7 @@ function create(parent, opts) {
         hover(links, opts.kinds),
         looks,
         placeholder(opts.placeholder),
-        opts.readOnly ? [EditorState.readOnly.of(true), EditorView.editable.of(false)] : [],
+        locked.of(fixed(opts.readOnly)),
         EditorView.updateListener.of((u) => {
           if (u.docChanged && !u.transactions.every((tr) => tr.annotation(fromOutside))) opts.onChange();
         }),
@@ -568,6 +569,7 @@ function create(parent, opts) {
       if (where === "end") view.dispatch({ selection: { anchor: view.state.doc.length } });
       view.focus();
     },
+    lock(on) { view.dispatch({ effects: locked.reconfigure(fixed(on)) }); },   // while on, the person cannot change the text: as readOnly
     hasFocus: () => view.hasFocus,
     forgetLinks: () => { embeds.forget(); links.forget(); if (holder.current) holder.current.dispatch({ effects: redraw.of(null) }); },  // notes were made, renamed or removed: ask again what links lead to
     destroy() { holder.current = null; view.destroy(); },

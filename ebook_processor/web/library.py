@@ -142,7 +142,7 @@ class Library:
                 continue
             with self.booked(job_id), self.lock:
                 job = self.jobs.get(job_id)
-                if job is None or job.get("sha256") or job_id in self.elsewhere:
+                if job is None or job.get("sha256") or job_id in self.elsewhere or self.stopping.is_set():
                     continue
                 job["sha256"] = found
                 try:

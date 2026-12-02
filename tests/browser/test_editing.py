@@ -187,3 +187,19 @@ def test_a_highlights_own_question_can_be_of_any_kind_and_the_passage_is_set_in_
         page.locator(".stg .st-row", has_text="Its passage").get_by_role("button", name="I pick the paragraphs").click()
     page.wait_for_function("() => AppSettings.values.own_passage === 'pick'")
     assert edited.call("GET", "/settings")["own_passage"] == "pick"
+
+
+def test_a_wish_sent_again_while_the_model_writes_asks_the_model_once(page: Page, edited: App):
+    """Each rewrite is a call to the model: Enter pressed again in the field while one is on its way sends nothing."""
+    page.goto(f"{edited.url}/#/run/{edited.id}")
+    page.get_by_role("button", name="Edit question c0002-p1").click()
+    window = page.locator(".qf-dlg[open]")
+    held: list = []
+    page.route("**/rewrite", lambda route: held.append(route))
+    window.locator("#qf-wish").fill("Make it harder.")
+    window.locator("#qf-wish").press("Enter")
+    window.locator("#qf-wish").press("Enter")
+    page.wait_for_timeout(500)                                   # what the page sends reaches the route
+    assert len(held) == 1
+    held[0].continue_()
+    expect(window.locator(".qf-note")).to_contain_text("Save keeps it")

@@ -277,9 +277,12 @@ function windowFor(title, sub) {
   root.addEventListener("close", () => { root.remove(); if (open && open.root === root) open = null; });
   document.body.append(root);
   root.showModal();
+  let busy = false;
   const it = { root, body, foot, close: () => root.close(),
     say(text, bad) { note.textContent = text || ""; note.hidden = !text; note.classList.toggle("bad", !!bad); },
     async run(button, work) {         // one request at a time, with its failure said in the window
+      if (busy) return undefined;     // Enter in the wish field is no button that can be disabled
+      busy = true;
       const buttons = [...root.querySelectorAll("button")];
       const label = button ? button.textContent : "";
       for (const b of buttons) b.disabled = true;
@@ -287,7 +290,7 @@ function windowFor(title, sub) {
       it.say("");
       try { return await work(); }
       catch (e) { it.say(e.message, true); return undefined; }
-      finally { for (const b of buttons) b.disabled = false; if (button && button.isConnected) button.textContent = label; }
+      finally { busy = false; for (const b of buttons) b.disabled = false; if (button && button.isConnected) button.textContent = label; }
     } };
   open = it;
   return it;

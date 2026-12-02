@@ -843,3 +843,33 @@ def test_earlier_pressed_twice_on_the_timeline_shows_each_day_once(page: Page, b
     days = page.locator(".tl-day").evaluate_all("(days) => days.map((d) => d.id)")
     assert asked == 1
     assert len(days) == len(set(days))
+
+
+def test_an_older_answer_of_the_notes_front_page_that_comes_late_is_not_kept(page: Page, book: App, vault: Path):
+    """Of two looks at the front page on their way at once, the newest one's answer is kept, also when the older one
+    comes last: a search made afterwards offers the newest folder's tags."""
+    make(book, title="Oil", body="On oil. #oil\n")
+    page.goto(book.url + "/#/notes")
+    page.locator(".nz-cols").wait_for()
+    held: list = []
+
+    def answer(route) -> None:
+        if held or route.request.method != "GET":
+            return route.continue_()
+        held.append((route, route.fetch()))          # the folder as it is now, given only later
+    page.route("**/api/vault", answer)
+    page.evaluate("() => { notesReload(); }")
+    for _ in range(100):
+        if held:
+            break
+        page.wait_for_timeout(50)
+    make(book, kind="quick", body="Lamps need wicks. #lamps")
+    page.evaluate("() => { notesReload(); }")
+    expect(page.locator("#nz-inbox")).to_contain_text("Lamps need wicks")
+    route, old = held[0]
+    route.fulfill(response=old)
+    page.unroute("**/api/vault")
+    page.wait_for_timeout(300)
+    page.locator("#nz-q").fill("thought")
+    expect(page.locator(".nz-filters button", has_text="Clear")).to_be_visible()   # the filters drawn for the search
+    expect(page.locator("select[aria-label=Tag] option")).to_have_text(["Any tag", "#lamps (1)", "#oil (1)"])

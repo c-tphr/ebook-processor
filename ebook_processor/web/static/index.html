@@ -1110,9 +1110,10 @@ async function showNotes(params) {
   async function load() {
     const mine = ++turn;
     try {
-      if (!home || !searching()) home = await api("/vault");
+      const got = !home || !searching() ? await api("/vault") : home;
       const found = searching() ? await api("/vault/search?" + new URLSearchParams(Object.entries(state).filter(([, v]) => v))) : null;
-      if (mine !== turn) return;        // something newer was asked for meanwhile
+      if (mine !== turn) return;        // something newer was asked for meanwhile: its answer is the one kept
+      home = got;
       drawFilters();
       if (found) drawFound(found); else drawHome();
     } catch (e) { if (mine === turn) put(body, h("p", { class: "msg err" }, e.message, " ", h("button", { class: "text", type: "button", onclick: () => AppSettings.open("notes") }, "The notes folder"))); }

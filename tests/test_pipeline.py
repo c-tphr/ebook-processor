@@ -5,15 +5,17 @@ from __future__ import annotations
 import csv
 import io
 import json
+import re
 import sqlite3
 import threading
+import time
 import zipfile
 from pathlib import Path
 
 import pytest
 
 from ebook_processor import pipeline
-from ebook_processor.llm import UsageLimitError
+from ebook_processor.llm import BackendError, UsageLimitError
 from ebook_processor.prep.build import CHECKPOINTS_HREF
 from ebook_processor.prep.epub import load_book
 from ebook_processor.prep.validate import validate_files
@@ -316,6 +318,39 @@ def test_cancelling_stops_before_the_next_call(tmp_path):
     with pytest.raises(pipeline.Cancelled):
         run(tmp_path, cancel=cancel)
     assert state_of(tmp_path)["usage"]["calls"] == 0
+
+
+def test_a_long_document_drafts_no_new_window_once_another_part_has_failed(tmp_path):
+    """Two parts side by side: a long document of three windows, and a chapter whose call is given up while the
+    first window is drafted. The long document stops after that window, which stays saved and counted; the run,
+    continued, drafts its other windows and not that one again."""
+    epub = make_epub(tmp_path / "two.epub", [
+        ("long.xhtml", xhtml("<h1>Long</h1>" + "".join(f"<p>Paragraph {n} of the long chapter has exactly these twelve "
+                                                       "words in it.</p>" for n in range(1, 451)))),
+        ("short.xhtml", xhtml("<h1>Short</h1>" + "<p>The keeper trims the wick. </p>" * 60))])
+    settings = from_options(section_words="100-400", part_words=2000, jobs=2)
+    given_up = threading.Event()
+
+    def reply(role, system, prompt, schema):
+        if "=== d02 " in prompt.split("\nTEXT\n", 1)[1]:
+            given_up.set()
+            raise BackendError("Claude Code did not answer the draft request after 4 attempts: overloaded")
+        assert given_up.wait(10)
+        time.sleep(0.2)  # the failure reaches the run before the first window's answer
+        return Script(blocks_per_section=10).reply(role, system, prompt, schema)
+
+    def first_refs(calls):
+        return [re.search(r"\[(d\d+-p\d+)\]", c["prompt"].split("\nTEXT\n", 1)[1]).group(1) for c in calls if c["role"] == "draft"]
+    backend = ScriptedBackend(reply)
+    with pytest.raises(BackendError):
+        run_book(epub, tmp_path / "out", settings, backend=backend)
+    assert sorted(first_refs(backend.calls)) == ["d01-p001", "d02-p001"]
+    state = state_of(tmp_path)
+    assert list(state["parts"]) == ["d01-p001"] and state["usage"]["calls"] == 1
+    backend = Script(blocks_per_section=10).backend()
+    run_book(epub, tmp_path / "out", settings, backend=backend)
+    drafts = first_refs(backend.calls)
+    assert "d01-p001" not in drafts and "d02-p001" in drafts and len(drafts) == 3
 
 
 def test_continued_with_more_rounds_a_run_revises_again_every_question_whose_revision_was_refused(tmp_path):

@@ -671,20 +671,21 @@ class Run:
         return out[::-1] or None
 
     def parallel(self, jobs: list[Callable[[], None]]) -> None:
-        """Run the jobs side by side. After the first failure no job that is waiting starts; the jobs running end
-        their step, and then the first failure is raised."""
+        """Run the jobs side by side. After the first failure (``self.failure``) no job that is waiting starts and a
+        long document starts no new window; the jobs running end the part, window or batch they are in, and then the
+        first failure is raised."""
         if not jobs:
             return
-        stop = threading.Event()
+        self.failure = threading.Event()
         first: BaseException | None = None
 
         def guarded(job: Callable[[], None]) -> None:
-            if stop.is_set() or self.cancel.is_set():
+            if self.failure.is_set() or self.cancel.is_set():
                 return
             try:
                 job()
             except BaseException:
-                stop.set()  # here, not when the pool reports it: by then the worker may have started the next job
+                self.failure.set()  # here, not when the pool reports it: by then the worker may have started the next job
                 raise
 
         with ThreadPoolExecutor(max_workers=self.settings.jobs) as pool:
@@ -789,7 +790,7 @@ class Run:
         def long(unit: Unit) -> None:
             sd = unit.docs[0]
             start, previous = 0, None
-            while start < len(sd.blocks):
+            while start < len(sd.blocks) and not self.failure.is_set():
                 end, words = start, 0
                 while end < len(sd.blocks) and words < self.settings.part_words:
                     words += sd.blocks[end].word_count

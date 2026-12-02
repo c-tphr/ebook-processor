@@ -247,15 +247,13 @@ def after_lines(q: dict[str, Any]) -> list[str]:
 
 
 def load(folder: Path) -> dict[str, Any] | None:
-    """The pathway of a book as ``outputs`` wrote it, or None for a book that has none or whose file cannot be
-    used."""
+    """The pathway of a book as ``outputs`` wrote it, or None for a book that has none, or whose file cannot be read
+    or is of another format or version (written by a version of the tool that saves it otherwise)."""
     try:
         doc = json.loads((folder / FILE).read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return None
-    if not isinstance(doc, dict) or doc.get("format") != FORMAT or doc.get("version") != VERSION:
-        return None
-    return doc if isinstance(doc.get("questions"), dict) and isinstance(doc.get("quick_checks"), list) else None
+    return doc if isinstance(doc, dict) and doc.get("format") == FORMAT and doc.get("version") == VERSION else None
 
 
 def ids(doc: dict[str, Any] | None) -> set[str]:

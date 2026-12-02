@@ -530,6 +530,48 @@ def test_a_second_app_on_the_same_library_is_refused_with_the_address_of_the_fir
         server.serve(tmp_path / "other", "127.0.0.1", 0, False)
 
 
+def test_of_two_apps_started_together_on_one_library_one_gives_way(tmp_path, monkeypatch):
+    """Each app looks for another app's record when it starts, and once more after it has written its own: the
+    second to write it finds the first. Held open here: the first app waits between its look and its record, while
+    the second starts whole."""
+    from ebook_processor.pipeline import PipelineError
+    from ebook_processor.web import server
+
+    data = tmp_path / "data"
+    looked, go_on = threading.Event(), threading.Event()
+    real = server.listen
+
+    def held(*args, **kwargs):  # the first app waits after its look; the second does not
+        if not looked.is_set():
+            looked.set()
+            assert go_on.wait(60)
+        return real(*args, **kwargs)
+    monkeypatch.setattr(server, "listen", held)
+    refused: list[BaseException] = []
+
+    def first_app() -> None:
+        try:
+            server.serve(data, "127.0.0.1", 0, False)
+        except PipelineError as exc:
+            refused.append(exc)
+    first = threading.Thread(target=first_app, daemon=True)
+    first.start()
+    assert looked.wait(20)
+    second = app_in_a_thread(monkeypatch, data)
+    try:
+        until = time.monotonic() + 20
+        while not running.servers():
+            assert time.monotonic() < until
+            time.sleep(0.05)
+        go_on.set()
+        first.join(30)
+        assert not first.is_alive() and "The app is already running for this library" in str(refused[0])
+        assert len(running.servers()) == 1
+    finally:
+        go_on.set()
+        stop_app(second)
+
+
 def test_two_servers_cannot_share_one_port(tmp_path, make_web_app):
     from ebook_processor.web import server
 

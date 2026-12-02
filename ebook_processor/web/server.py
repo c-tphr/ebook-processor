@@ -811,13 +811,18 @@ def make_server(data: Path, host: str = "127.0.0.1", port: int = 8765, backend_f
     return server
 
 
-def serve(data: Path, host: str, port: int, open_browser: bool, notes_folder: Path | None = None,
-          allow_hosts: list[str] | None = None) -> None:
-    """``notes_folder`` points the app at a notes folder, as the field in Settings does; it is remembered."""
-    for record in running.servers():  # a second app on one library would process its books a second time
+def _one_app(data: Path, records: list[dict[str, Any]]) -> None:
+    """Refuse to start beside another app of the same library: it would process its books a second time."""
+    for record in records:
         if running.same_folder(record.get("data"), data):
             raise PipelineError(f"The app is already running for this library, at http://localhost:{record['port']}/. "
                                 "Open that address, or stop that app first.")
+
+
+def serve(data: Path, host: str, port: int, open_browser: bool, notes_folder: Path | None = None,
+          allow_hosts: list[str] | None = None) -> None:
+    """``notes_folder`` points the app at a notes folder, as the field in Settings does; it is remembered."""
+    _one_app(data, running.servers())
     print(f"ebook-processor {__version__} is starting ...", flush=True)  # the tools are asked next: that can take a while
     presence = running.Presence(data, lambda text: print(text, flush=True))
     presence.claim()  # the library may be open on another computer: then this app does not start
@@ -833,6 +838,7 @@ def serve(data: Path, host: str, port: int, open_browser: bool, notes_folder: Pa
     record = running.write_record(host, port, data, *(allow_hosts or []))
     library: Jobs | None = None
     try:
+        _one_app(data, running.servers(but=port))  # once more: another app may have looked in the same moment
         make_server(data, host, port, shutdown_token=record["token"], allow_hosts=allow_hosts, server=server)
         library = server.jobs
         presence.start()

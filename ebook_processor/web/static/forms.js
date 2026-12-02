@@ -442,7 +442,7 @@ async function openPromoter({ job, id, onChange }) {
 async function openAdder({ job, section, onChange }) {
   let data;
   try { data = await api(`/jobs/${job}/sections/${encodeURIComponent(section)}/paragraphs`); } catch (e) { App.notice(e.message, { bad: true }); return; }
-  const mode = ["pick", "model", "model_review"].includes(window.AppSettings && AppSettings.values.own_passage) ? AppSettings.values.own_passage : "section";
+  const mode = AppSettings.values.own_passage;
   const w = windowFor("Add a question", data.section.label);
   const fields = compose(), refs = data.paragraphs.map((p) => p.ref);
   const passage = passagePicker(data.paragraphs, mode === "section" ? refs : [], mode === "pick");

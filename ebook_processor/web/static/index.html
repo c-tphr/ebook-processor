@@ -384,8 +384,9 @@ const day = (iso) => { const d = new Date(iso); return [d.getFullYear(), String(
 // 09:30 in London. A time without a zone is local, as it was written; a book never read comes last.
 const readTime = (j) => { const t = Date.parse((j.reading && j.reading.last_read) || ""); return Number.isNaN(t) ? -Infinity : t; };
 const band = (title, ...kids) => h("section", { class: "band" }, h("h2", {}, title), h("div", {}, kids));
-const STATUS = { queued: "Waiting", running: "Working", done: "Finished", failed: "Failed", stopped: "Stopped", asking: "Waiting for you", tried: "Waiting for you" };
-const STATUS_LAB = { queued: "lab", running: "lab blue", done: "lab inv", failed: "lab", stopped: "lab", asking: "lab blue", tried: "lab blue" };
+const STATUS = { queued: ["Waiting", "lab"], running: ["Working", "lab blue"], done: ["Finished", "lab inv"], failed: ["Failed", "lab"],
+  stopped: ["Stopped", "lab"], asking: ["Waiting for you", "lab blue"], tried: ["Waiting for you", "lab blue"] };
+const statusLab = (status) => { const [word, look] = STATUS[status] || [status, "lab"]; return h("span", { class: look }, word); };
 const STAGES = [["draft", "Draft"], ["check", "Check"], ["revise", "Revise"], ["build", "Build"]];
 const FILES = [
   ["visible", "Book with visible checkpoints", "For any reading app: each question on its own page, its answer on the next."],
@@ -929,7 +930,7 @@ function runRow(j, labelled, repeated) {
   const author = (j.origin && j.origin.author) || "";   // an article says who wrote it; a book has no author in its entry
   return h("div", { class: "run", "data-find": `${j.title || ""} ${author}`.toLowerCase() },
     h("span", { class: "m mute d" }, day(j.created)), h("a", { class: "t", href: "#/run/" + j.id }, j.title), repeated ? h("span", { class: "m mute added" }, added(j.created)) : null,
-    j.can_read ? h("a", { class: "btn", href: "/read/" + j.id }, r ? "Continue" : "Read") : h("span", { class: STATUS_LAB[j.status] || "lab" }, STATUS[j.status] || j.status),
+    j.can_read ? h("a", { class: "btn", href: "/read/" + j.id }, r ? "Continue" : "Read") : statusLab(j.status),
     h("span", { class: "sub" }, sub), r ? h("div", { class: "prog", style: `--p:${r.progress}` }) : null);
 }
 
@@ -1489,7 +1490,7 @@ async function showRun(id) {
     putNew(head, h("div", { class: "title" },
       h("h1", {}, job.title),
       h("div", {},
-        kv("Status", h("span", { class: STATUS_LAB[job.status] || "lab" }, STATUS[job.status])),
+        kv("Status", statusLab(job.status)),
         kv("Kind", kindOf(job)),
         job.origin && job.origin.url ? kv("From", h("a", { href: job.origin.url, target: "_blank", rel: "noopener noreferrer", title: "Open the original" }, fromOf(job.origin))) : null,
         job.origin && job.origin.fetched ? kv("Fetched", day(job.origin.fetched)) : null,

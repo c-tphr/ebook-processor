@@ -318,6 +318,15 @@ function verdictBox(v) {
         el("p", {}, el("span", { class: "m" }, ""), "The question is kept as you wrote it. Change it, or leave it.")]);
 }
 
+// The row of a window in which the model is asked to rewrite the question in the form to a wish, by Rewrite or Enter.
+function wishRow(w, base, { label, placeholder, draft, said, draw }) {
+  const wish = el("input", { type: "text", id: "qf-wish", "aria-label": label, maxlength: 300, placeholder });
+  const rewrite = async () => { const made = await w.run(button, () => api(base + "/rewrite", { method: "POST", json: { wish: wish.value, draft: draft() } })); if (made) draw(made, said); };
+  const button = el("button", { type: "button", id: "qf-rewrite", onclick: rewrite }, "Rewrite");
+  wish.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); rewrite(); } });
+  return el("div", { class: "qf-wish" }, wish, button);
+}
+
 async function openEditor({ job, id, onChange }) {
   const told = (what) => onChange({ id, ...what });
   const base = `/jobs/${job}/book-questions/${encodeURIComponent(id)}`;
@@ -329,7 +338,6 @@ async function openEditor({ job, id, onChange }) {
     const fields = edit(q);
     const passage = passagePicker(shown.paragraphs, shown.supporting_paragraphs, false);
     if (draft && draft.supporting_paragraphs) passage.set(draft.supporting_paragraphs);
-    const wish = el("input", { type: "text", id: "qf-wish", "aria-label": "What the model should change", maxlength: 300, placeholder: "Or tell the model what to change: make it harder, ask about the cause instead" });
     // A question that several answers can meet: the evidence a well-supported answer accounts for, one statement a line.
     // The field is there when the question has such evidence as it is saved, also after a rewrite that left it out:
     // what the field holds is what is kept, so a rewrite into a question with one answer takes the evidence away.
@@ -347,12 +355,6 @@ async function openEditor({ job, id, onChange }) {
       if (checked) { shown = checked; told({ edited: true }); }   // the page behind shows the verdict too
       draw(null, checked ? "" : undefined);
     };
-    const rewrite = async (button) => {
-      const made = await w.run(button, () => api(base + "/rewrite", { method: "POST", json: { wish: wish.value, draft: fields.read() } }));
-      if (made) draw(made, "The model's rewrite is in the form. Change it if you like; Save keeps it.");
-    };
-    wish.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); rewrite(wishButton); } });
-    const wishButton = el("button", { type: "button", id: "qf-rewrite", onclick: (e) => rewrite(e.currentTarget) }, "Rewrite");
     const state = shown.left_out_because ? `Left out by the check: ${shown.left_out_because} Once you change it, it is yours and is kept.`
       : shown.promoted_from ? "Kept by you from a question asked while reading. It is a card in Practice and is not asked at the checkpoint."
       : shown.added ? "Written by you." : shown.status === "edited" ? "Edited by you." : "";
@@ -360,7 +362,8 @@ async function openEditor({ job, id, onChange }) {
       evidence ? el("div", { class: "qf-edit" }, el("span", { class: "qf-cap" }, "A well-supported answer accounts for (one statement a line)"), evidence) : null,
       (shown.earlier || []).length ? el("details", { class: "qf-passage", id: "qf-earlier" }, el("summary", {}, `Also draws on ${shown.earlier.length} earlier paragraph${shown.earlier.length === 1 ? "" : "s"}`),
         shown.earlier.map((p) => el("p", { class: "qf-hint" }, p.text))) : null,
-      passage.el, el("div", { class: "qf-wish" }, wish, wishButton), verdictBox(shown.verdict)].filter(Boolean));
+      passage.el, wishRow(w, base, { label: "What the model should change", placeholder: "Or tell the model what to change: make it harder, ask about the cause instead", draft: fields.read, said: "The model's rewrite is in the form. Change it if you like; Save keeps it.", draw }),
+      verdictBox(shown.verdict)].filter(Boolean));
     w.foot.replaceChildren(
       el("span", { class: "qf-side" },
         shown.has_original ? el("button", { type: "button", class: "quiet", id: "qf-restore", onclick: async (e) => {
@@ -403,13 +406,6 @@ async function openPromoter({ job, id, onChange }) {
     const read = current = () => { const r = fields.read(); return r.form ? r : { ...r, form: { form: "open" } }; };
     const passage = passagePicker(shown.paragraphs, shown.supporting_paragraphs, false);
     if (draft && draft.supporting_paragraphs) passage.set(draft.supporting_paragraphs);
-    const wish = el("input", { type: "text", id: "qf-wish", "aria-label": "What you want to remember", maxlength: 300, placeholder: "Or tell the model what you want to remember, and it rewrites the question" });
-    const rewrite = async (button) => {
-      const made = await w.run(button, () => api(base + "/rewrite", { method: "POST", json: { wish: wish.value, draft: read() } }));
-      if (made) draw(made, "The model's rewrite is in the form. Change it if you like, then keep it.");
-    };
-    wish.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); rewrite(wishButton); } });
-    const wishButton = el("button", { type: "button", id: "qf-rewrite", onclick: (e) => rewrite(e.currentTarget) }, "Rewrite");
     const foreign = !practice.includes(form(q));
     const kind = practice.includes(form(shown)) ? null : el("div", { class: "qf-kind", id: "qf-kind" },
       el("p", { class: "qf-hint" }, `This quick check is ${KIND_WORDS[form(shown)]}. This book's practice questions are of these kinds: ${kinds}.`
@@ -418,7 +414,7 @@ async function openPromoter({ job, id, onChange }) {
         foreign ? el("button", { type: "button", id: "qf-convert", onclick: (e) => convert(e.currentTarget) }, "Rewrite in a practice kind") : null,
         form(q) !== form(shown) ? el("button", { type: "button", class: "quiet", id: "qf-own", onclick: () => draw(null, "The question is back in its own kind.") }, "Back to its own kind") : null));
     w.body.replaceChildren(...[el("p", { class: "qf-hint", id: "qf-state" }, "This question was asked while you read and is not kept. Keep it, and it is a card in Practice from now on: as it is written, as you change it here, or as the model rewrites it."),
-      kind, fields.el, passage.el, el("div", { class: "qf-wish" }, wish, wishButton)].filter(Boolean));
+      kind, fields.el, passage.el, wishRow(w, base, { label: "What you want to remember", placeholder: "Or tell the model what you want to remember, and it rewrites the question", draft: read, said: "The model's rewrite is in the form. Change it if you like, then keep it.", draw })].filter(Boolean));
     w.foot.replaceChildren(el("span", { class: "qf-side" }), el("span", { class: "qf-side" },
       el("button", { type: "button", class: "primary", id: "qf-save", onclick: async (e) => {
         const made = await w.run(e.currentTarget, () => api(base + "/promote", { method: "POST", json: { ...read(), supporting_paragraphs: passage.read() } }));

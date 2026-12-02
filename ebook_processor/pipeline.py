@@ -477,6 +477,12 @@ def add_usage(usage: dict[str, Any], other: dict[str, Any]) -> None:
         usage["models"].setdefault(role, model)
 
 
+def refuse_another_book(work: Path, state: dict[str, Any] | None, sha256: str) -> None:
+    """Refuse the folder ``work`` when the run it holds (``state``) is of another book than the one of ``sha256``."""
+    if state is not None and state["source"]["sha256"] != sha256:
+        raise PipelineError(f"{work} holds a run of another book ({state['source']['file']}); choose a new output folder")
+
+
 def steer_key(state: dict[str, Any]) -> str:
     return Steer.from_json(state["steer"]).key()
 
@@ -709,9 +715,7 @@ class Run:
         if stops(limits) and not going_on:  # before any call: no run is paid for a book that cannot be read
             raise too_large(limits)
         if existing is not None:
-            if existing["source"]["sha256"] != self.book.sha256:
-                raise PipelineError(f"{self.work} holds a run of another book ({existing['source']['file']}); "
-                                    "choose a new output folder")
+            refuse_another_book(self.work, existing, self.book.sha256)
             old = Settings.from_json(existing["settings"])
             if old.drafting_key() != self.settings.drafting_key():
                 raise PipelineError(

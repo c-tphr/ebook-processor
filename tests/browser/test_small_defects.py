@@ -209,3 +209,16 @@ def test_a_number_being_typed_in_the_settings_window_outlives_a_change_made_in_a
     assert page.evaluate("() => window.asked") == []
     expect(field).to_have_value("17")
     other.close()
+
+
+def test_the_add_form_leaves_the_tools_own_defaults_alone_when_it_cannot_learn_them(page: Page, book: App):
+    """Without /info the form does not know the tool's defaults: an option the person did not set is not sent."""
+    page.route("**/api/info", lambda route: route.abort())
+    page.goto(book.url + "/#/add")
+    page.locator("#app form").wait_for()
+    sent = page.evaluate("() => addForm.read()")
+    assert not {"max_questions", "kind", "content", "rounds", "jobs"} & set(sent), sent
+    page.locator("#app form details.adv summary").click()
+    rounds = page.locator("#app form label.st-field").filter(has=page.get_by_text("Independent check", exact=True)).locator("select")
+    rounds.select_option(label="Up to 2 checks")
+    assert page.evaluate("() => addForm.read().rounds") == 2

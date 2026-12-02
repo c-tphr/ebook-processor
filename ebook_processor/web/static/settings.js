@@ -117,8 +117,10 @@ function processing(inf, initial, onchange) {
     model: "", checker_model: "", effort: "", epubcheck: false, preview: false, forms: "open", quick_checks: "none", quick_check_forms: "open" };
   const v = { ...unset };
   for (const [k, x] of Object.entries(initial || {})) if (x != null && k in v) v[k] = x;
+  // without /info the tool's own defaults are not known: a field that stands for one is not sent until it is set
+  const unknown = new Set(Object.keys(v).filter((k) => v[k] === undefined));
   const name = "st-density-" + (++serial);
-  const fire = (key) => onchange(key, read()[key]);
+  const fire = (key) => { unknown.delete(key); onchange(key, read()[key]); };
   const select = (key, options, value) => {
     const s = el("select", { onchange: () => fire(key) },
       options.map(([val, t]) => el("option", { value: val }, t)));
@@ -226,13 +228,16 @@ function processing(inf, initial, onchange) {
   }
   sync(false);
   function read() {
-    return { density: density.querySelector("input:checked").value, max_questions: +c.max_questions.value, kind: c.kind.value,
+    const all = { density: density.querySelector("input:checked").value, max_questions: +c.max_questions.value, kind: c.kind.value,
       content: c.content.value, rounds: +c.rounds.value, model: c.model.value.trim(), checker_model: c.checker_model.value.trim(),
       effort: c.effort.value, jobs: +c.jobs.value, epubcheck: c.epubcheck.value === "1", preview: c.preview.value === "1",
       forms: formTicks.read(), quick_checks: quick_checks.querySelector("input:checked").value, quick_check_forms: quickCheckTicks.read() };
+    for (const k of unknown) delete all[k];
+    return all;
   }
   function setOne(key, value) {
     if (value == null) value = unset[key];
+    if (value === undefined) unknown.add(key); else unknown.delete(key);
     if (key === "density") { const box = density.querySelector(`input[value="${value}"]`); if (box) box.checked = true; return; }
     if (key === "quick_checks") { const box = quick_checks.querySelector(`input[value="${value}"]`); if (box) box.checked = true; sayQuickChecks(); return; }
     if (key === "forms") return formTicks.set(value);

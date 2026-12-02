@@ -383,9 +383,9 @@ def estimate(doc_words: list[int], settings: Settings, steered: bool = False) ->
 
     def wanted(sections: int, base: float, words_per_question: float) -> float:
         """How many questions a section of the average length calls for, whatever the limit."""
-        return max(1.0, base + (words / sections) / words_per_question)
+        return base + (words / sections) / words_per_question
 
-    limit = float(settings.max_questions)
+    limit = settings.max_questions
     most = wanted(high_s, 2.5, 250) if steered else wanted(high_s, 1.6, 350)
     low_q = math.floor(low_s * min(limit, wanted(low_s, 1.0, 900)) * 0.9)  # some sections get no question at all
     high_q = math.ceil(high_s * min(limit, most))

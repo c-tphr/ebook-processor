@@ -226,7 +226,7 @@ class Script:
                 allowed = forms_in(self.schema, "ranges", "prompts")
                 question = {"prompt": f"What does the passage starting at {support} of {href} say?",
                             "answer": f"What {support} says."}
-                if allowed:  # one form after another, section by section
+                if allowed:
                     question = formed(allowed[self.sections_drafted % len(allowed)], support, href, self.sections_drafted)
                 self.sections_drafted += 1
                 more: dict[str, Any] = {}
@@ -241,7 +241,6 @@ class Script:
                             question["accounts_for"] = [f"What {paragraphs[0]} says.", f"What {paragraphs[1]} says."]
                         if not linked:
                             question.update(cue_prompt=f"What does {paragraphs[0]} say first?", cue_answer=f"What {paragraphs[0]} says.")
-                    # in the forms the schema allows for a quick check, one after another, section by section
                     check_forms = forms_in(self.schema, "ranges", "checks")
                     check: dict[str, Any] = {"prompt": f"What was just said at {paragraphs[0]}?", "answer": f"What {paragraphs[0]} says."}
                     if check_forms:
@@ -303,7 +302,7 @@ class Script:
                     revisions.append({**pathway, **form, "id": qid, "action": "withdraw", "prompt": "", "answer": "",
                                       "supporting_paragraphs": []})
                     continue
-                if form and form["form"] != "open":  # revised in the first form that is allowed
+                if form and form["form"] != "open":
                     made = formed(form["form"], cite, f"the book (try {n_checks})")
                 else:
                     made = {**form, "prompt": f"What does {cite} say (try {n_checks})?",

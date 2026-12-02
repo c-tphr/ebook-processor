@@ -75,27 +75,24 @@ def make(library: Path) -> None:
         ok(call("PUT", "/api/settings", json=SETTINGS))
         ok(call("PUT", "/api/practice/settings", json={"new_per_day": 15, "fuzz": False}))
 
-        # 1. the messenger's book, with the graduated pathway and the reader's wishes; its reading is confirmed
+        # the messenger's book, with the graduated pathway and the reader's wishes
         query = urllib.parse.urlencode({"name": "The Forged Letter.epub", "settings": json.dumps(
             {"density": "short", "forms": "open,choice", "quick_checks": "linked", "quick_check_forms": "open"}),
             "plan": json.dumps({"purpose": "Who knew that the letter was forged?"})})
         confirmed(ok(call("POST", "/api/jobs?" + query, body=messenger.book()))["id"])
 
-        # 2. the almanac, plainly
         query = urllib.parse.urlencode({"name": "fixture.epub", "settings": json.dumps({"density": "short", "quick_checks": "none",
                                                                                        "forms": "open"}),
                                         "plan": json.dumps({"batch": True})})
         almanac = ok(call("POST", "/api/jobs?" + query, body=FIXTURE.read_bytes()))["id"]
         assert app.wait(almanac)["status"] == "done"
 
-        # 3. an article from Markdown
         query = urllib.parse.urlencode({"name": "lamps.md", "settings": json.dumps({"density": "short", "quick_checks": "none",
                                                                                    "forms": "open"})})
         article = ok(call("POST", "/api/jobs?" + query, body=(MARKDOWN + "\n\n" + body(600)).encode("utf-8")))["id"]
         confirmed(article)
         ok(call("POST", f"/api/jobs/{article}/type", json={"type": "article"}))
 
-        # 4. the almanac as a prepared book made elsewhere
         imported = ok(call("POST", "/api/books/import?name=fixture.prepared.epub", body=PREPARED.read_bytes()))["id"]
 
         # the reader's state of the almanac: a place, answers, grades, a question answered twice
@@ -125,7 +122,6 @@ def make(library: Path) -> None:
             practice = ok(call("POST", "/api/practice/answer", json={"job": card["job"], "id": card["id"],
                                                                       "remembered": answers.pop(0), "text": "My answer."}))
 
-        # highlights, a note on one, and a question made from a highlight
         made = ok(call("POST", f"/api/jobs/{almanac}/notes/highlight", json={"chapter": 2, "start": 3, "end": 9,
                                                                                "note": "Why the boat matters."}))["made"]
         ok(call("POST", f"/api/jobs/{almanac}/notes/highlight", json={"chapter": 3, "start": 10, "end": 14}))

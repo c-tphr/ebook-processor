@@ -297,10 +297,11 @@ class Follower:
         send({"action": action, "answers": answers, "feedback": feedback})  # after "again" the new reading is shown next
         return True
 
-    def later(self, job: dict[str, Any]) -> bool:
-        """The reader leaves the book for later ("q", or the end of the input): it waits in the library."""
+    def later(self, job: dict[str, Any], status: str = "stopped") -> bool:
+        """The reader leaves the book for later ("q", or the end of the input): it waits in the library. ``status``
+        is what the exit status counts it as: a chapter that was tried is work done, an unanswered reading is not."""
         note(f"It waits in the library. 'ebook-processor continue {job['id']}' takes it up again.")
-        self.ended[job["id"]] = {**job, "status": "stopped"}
+        self.ended[job["id"]] = {**job, "status": status}
         return False
 
     # ---- the chapter that was tried
@@ -327,9 +328,7 @@ class Follower:
                 go({"next": "whole"})
                 return True
             if choice.lower() == "q":
-                note(f"It waits in the library. 'ebook-processor continue {job['id']}' takes it up again.")
-                self.ended[job["id"]] = {**job, "status": "done"}
-                return False
+                return self.later(job, "done")
             if choice.lower() == "w":
                 self.library.call("PUT", f"/jobs/{job['id']}/steer", {"purpose": wish, "next": "trial", "doc": (job.get("trial") or {}).get("doc")})
                 return True

@@ -636,9 +636,11 @@ class Run:
                                                model=model or self.settings.model, read_dir=self.read_dir)
         except BackendCancelled:  # stopped while the call was running or waiting for the network
             raise Cancelled() from None
-        except BackendError as exc:  # given up: what its tries cost is still the run's
-            with self.lock:
-                count_failed(self.state["usage"], exc.failed)
+        except BackendError as exc:
+            if exc.failed:  # given up: what its tries cost is still the run's, which stops here
+                with self.lock:
+                    count_failed(self.state["usage"], exc.failed)
+                self.save()
             raise
         with self.lock:
             count_call(self.state["usage"], role, completion)

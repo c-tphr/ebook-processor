@@ -5,6 +5,8 @@ from __future__ import annotations
 import datetime as dt
 import json
 
+import pytest
+
 from ebook_processor import llm, usage
 from ebook_processor.llm import BackendError, Completion
 from ebook_processor.runner import run_book
@@ -83,6 +85,22 @@ def test_the_cost_of_a_failed_try_is_kept_when_the_call_is_made_again_or_given_u
     kept = json.loads((tmp_path / usage.FILE).read_text(encoding="utf-8"))["days"][dt.date.today().isoformat()]["rewrite"]
     assert kept["calls"] == 0 and kept["cost_usd"] == 0.0                     # no answer came: the totals are of answers
     assert kept["failed"] == {"calls": 1, "cost_usd": 0.1, "input_tokens": 0, "output_tokens": 0}
+
+
+def test_what_the_tries_of_a_call_given_up_cost_is_saved_with_the_run_it_stops(tmp_path):
+    script = Script()
+
+    def reply(role, system, prompt, schema):
+        if role == "draft":
+            gave_up = BackendError("Claude Code did not answer the draft request after 3 attempts: overloaded")
+            gave_up.failed = tuple(Completion(data={}, cost_usd=0.25, input_tokens=40, output_tokens=2) for _ in range(3))
+            raise gave_up
+        return script.reply(role, system, prompt, schema)
+    with pytest.raises(BackendError, match="did not answer the draft request"):
+        run_book(FIXTURE, tmp_path / "out", SHORT, backend=ScriptedBackend(reply))
+    assert state_of(tmp_path / "out")["usage"]["failed"] == {"calls": 3, "cost_usd": 0.75, "input_tokens": 120, "output_tokens": 6}
+    report = run_book(FIXTURE, tmp_path / "out", SHORT, backend=script.backend())       # continued: the cost is in its report
+    assert report["usage"]["failed"]["calls"] == 3 and report["usage"]["calls"] == 3
 
 
 def test_a_failed_try_is_counted_in_one_way_in_a_run_and_in_the_library(tmp_path):

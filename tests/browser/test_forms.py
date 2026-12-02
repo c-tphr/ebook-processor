@@ -90,7 +90,8 @@ def test_begin_pressed_with_the_keyboard_gives_the_keys_to_the_checkpoint(page: 
     page.keyboard.press("Enter")
     assert page.evaluate("() => cp === window.asked") and page.evaluate("() => JSON.stringify(cp.order)") == order
     page.keyboard.press("Tab")
-    assert page.evaluate("() => !!document.activeElement.closest('.cp')")
+    where = "() => { const a = document.activeElement; return a.closest('.cp') ? 'the checkpoint' : `${a.tagName} #${a.id} .${a.className} in ${a.parentElement?.id}`; }"
+    assert page.evaluate(where) == "the checkpoint"
 
 
 def test_a_typed_answer_judged_wrong_can_be_overruled(page: Page, formed: App):

@@ -24,7 +24,6 @@ const DEFAULTS = {
   own_passage: "section",                                                        // the passage of a question you add yourself
   keep_awake: true,                         // the computer stays awake while books are processed
 };
-const RUN_KEYS = ["density", "max_questions", "kind", "content", "rounds", "model", "checker_model", "effort", "jobs", "epubcheck", "preview", "forms", "quick_checks", "quick_check_forms"];
 // What should guide the questions asked inside a section (the graduated pathway). The words of the two choices are the reader's own.
 const QUICK_CHECKS = [["none", "None", "Questions at the end of each section only, as before."],
   ["attention", "To sustain my attention", "I want quick checks to help me sustain my attention generally."],
@@ -90,7 +89,7 @@ const ready = api("/settings").then((stored) => {
 }).catch(() => values);
 let infoPromise = null;
 const info = () => (infoPromise = infoPromise || api("/info").catch((e) => { infoPromise = null; throw e; }));
-const runDefaults = () => Object.fromEntries(RUN_KEYS.map((k) => [k, values["add_" + k]]));
+const runDefaults = () => Object.fromEntries(Object.entries(values).filter(([k]) => k.startsWith("add_")).map(([k, v]) => [k.slice(4), v]));
 
 /* ---------- the options of a run ---------- */
 const EFFORT = { low: "Low", medium: "Medium", high: "High", xhigh: "Extra high", max: "Maximum" };
@@ -357,7 +356,7 @@ const DRAW = {
       el("p", { style: "margin:22px 0 0;max-width:62ch" }, "What the models are told about you and how you like questions is on its own tab: ",
         el("button", { type: "button", class: "quiet", onclick: () => show("questions") }, "Your questions"), "."),
       el("div", { style: "margin-top:26px" }, el("button", { type: "button", class: "quiet", onclick: async () => {
-        for (const k of RUN_KEYS) if (values["add_" + k] != null) set("add_" + k, null);
+        for (const k of Object.keys(form.read())) if (values["add_" + k] != null) set("add_" + k, null);
         show("add");
       } }, "Put back the tool's own defaults"))];
   },

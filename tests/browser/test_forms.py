@@ -201,3 +201,12 @@ def test_the_page_words_a_question_as_plain_text_as_the_files_do(page: Page, boo
     for q in cases:
         shown = page.evaluate("(q) => QForms.plain(q)", q)
         assert (shown["question"], shown["answer"]) == forms.as_text(q), q
+
+
+def test_the_fields_of_a_run_are_the_options_the_app_keeps_as_defaults(page: Page, book: App):
+    """What the Add form reads, and what Put back the tool's own defaults takes away, are the options of a run that
+    the settings table keeps as add_<name>."""
+    from ebook_processor import preferences
+    page.goto(book.url + "/#/add")
+    page.locator("#app form").wait_for()
+    assert page.evaluate("async () => Object.keys(AppSettings.processing(await AppSettings.info(), {}).read())") == list(preferences.RUN_KEYS)

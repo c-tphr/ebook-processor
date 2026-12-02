@@ -46,7 +46,7 @@ from .prep.validate import exclusion_category
 from .settings import INSTRUCTIONS_VERSION, Settings
 from .steer import Steer
 from .store import copy_file, now, write_json
-from .usage import count_failed, failed_totals
+from .usage import count_answer, count_failed, failed_totals, totals
 from .errors import UserError
 
 STATE_FORMAT = "ebook-processor-state"
@@ -407,11 +407,6 @@ def fallback_ranges(groups: list[tuple[SpineDoc, list[Block]]], settings: Settin
 # State
 
 
-def _totals() -> dict[str, Any]:
-    """The totals of the calls to the models, before the first call: of a run, or of one role in it."""
-    return {"calls": 0, "cost_usd": 0.0, "input_tokens": 0, "output_tokens": 0, "seconds": 0.0}
-
-
 def new_state(book: Book, settings: Settings, steer: Steer | None = None,
               only: set[int] | None = None) -> dict[str, Any]:
     return {
@@ -438,7 +433,7 @@ def new_state(book: Book, settings: Settings, steer: Steer | None = None,
         "next": {"section": 1, "checkpoint": 1},
         "exclusions_reviewed": False,
         "warnings": [],
-        "usage": {**_totals(), "by_role": {}, "models": {}, "again": [], "longest_seconds": 0.0, "failed": failed_totals()},
+        "usage": {**totals(), "by_role": {}, "models": {}, "again": [], "longest_seconds": 0.0, "failed": failed_totals()},
     }
 
 
@@ -468,13 +463,8 @@ def count_call(usage: dict[str, Any], role: str, completion: Completion) -> None
     """Add one call to a run's totals, its failed tries to ``failed``, and keep the longest call's time."""
     count_failed(usage, completion.failed)
     usage["longest_seconds"] = round(max(usage["longest_seconds"], completion.seconds), 1)
-    per = usage["by_role"].setdefault(role, _totals())
-    for target in (usage, per):
-        target["calls"] += 1
-        target["cost_usd"] = round(target["cost_usd"] + completion.cost_usd, 6)
-        target["input_tokens"] += completion.input_tokens
-        target["output_tokens"] += completion.output_tokens
-        target["seconds"] = round(target["seconds"] + completion.seconds, 1)
+    for target in (usage, usage["by_role"].setdefault(role, totals())):
+        count_answer(target, completion)
     if not completion.priced:  # Codex: the tool reports no price, so the total covers the other calls only
         usage["unpriced_calls"] = usage.get("unpriced_calls", 0) + 1
     if completion.model:
@@ -502,7 +492,7 @@ def add_usage(usage: dict[str, Any], other: dict[str, Any]) -> None:
         failed["unpriced"] = failed.get("unpriced", 0) + other["failed"]["unpriced"]
     failed["cost_usd"] = round(failed["cost_usd"] + other["failed"]["cost_usd"], 6)
     for role, per in other["by_role"].items():
-        add(usage["by_role"].setdefault(role, _totals()), per)
+        add(usage["by_role"].setdefault(role, totals()), per)
     if other.get("unpriced_calls"):
         usage["unpriced_calls"] = usage.get("unpriced_calls", 0) + other["unpriced_calls"]
     for role, model in other["models"].items():

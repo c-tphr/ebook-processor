@@ -28,6 +28,20 @@ VERSION = 2
 _LOCK = threading.Lock()  # one file for every call of the app
 
 
+def totals() -> dict[str, Any]:
+    """The totals of the calls that gave an answer, before the first: of a run, of one of its roles, or of a role
+    on a day."""
+    return {"calls": 0, "cost_usd": 0.0, "input_tokens": 0, "output_tokens": 0, "seconds": 0.0}
+
+
+def count_answer(target: dict[str, Any], done: Completion) -> None:
+    target["calls"] += 1
+    target["cost_usd"] = round(target["cost_usd"] + done.cost_usd, 6)
+    target["input_tokens"] += done.input_tokens
+    target["output_tokens"] += done.output_tokens
+    target["seconds"] = round(target["seconds"] + done.seconds, 1)
+
+
 def failed_totals() -> dict[str, Any]:
     """The tries of calls that failed and were made again, or given up: what they cost as far as the tool said."""
     return {"calls": 0, "cost_usd": 0.0, "input_tokens": 0, "output_tokens": 0}
@@ -52,15 +66,11 @@ def count(data: Path, role: str, done: Completion | None, failed: Sequence[Compl
         path = data / FILE
         store = load_json(path, VERSION, lambda: {"version": VERSION, "days": {}},
                           lambda d: isinstance(d.get("days"), dict))
-        totals = store["days"].setdefault(_dt.date.today().isoformat(), {}).setdefault(
-            role, {"calls": 0, "cost_usd": 0.0, "input_tokens": 0, "output_tokens": 0, "seconds": 0.0, "failed": failed_totals()})
+        day = store["days"].setdefault(_dt.date.today().isoformat(), {}).setdefault(
+            role, {**totals(), "failed": failed_totals()})
         if done is not None:
-            totals["calls"] += 1
-            totals["cost_usd"] = round(totals["cost_usd"] + done.cost_usd, 6)
-            totals["input_tokens"] += done.input_tokens
-            totals["output_tokens"] += done.output_tokens
-            totals["seconds"] = round(totals["seconds"] + done.seconds, 1)
-        count_failed(totals, failed)
+            count_answer(day, done)
+        count_failed(day, failed)
         write_json(path, store)
 
 

@@ -67,7 +67,7 @@ button:disabled { opacity: 0.4; cursor: not-allowed; }
 #stage { position: relative; min-height: 0; overflow: hidden; }
 .text { font-family: var(--face); font-size: var(--size); line-height: var(--lead); }
 .text p { margin: 0; text-indent: 1.3em; text-wrap: pretty; hyphens: auto; }
-.text h1 + p, .text h2 + p, .text h3 + p, .text h4 + p, .text hr + p, .text blockquote + p, .text figure + p, .text p:first-child, .text table + p, .text pre + p { text-indent: 0; }
+.text h1 + p, .text h2 + p, .text h3 + p, .text h4 + p, .text hr + p, .text blockquote + p, .text figure + p, .text p:first-child, .text table + p, .text pre + p, .text .pre + p { text-indent: 0; }
 .text h1, .text h2, .text h3, .text h4, .text h5, .text h6 { font-family: var(--grot); font-weight: 500; letter-spacing: -0.03em; line-height: 1.1; margin: 1.4em 0 0.6em; break-after: avoid; text-wrap: balance; }
 .text h1 { font-size: 2em; margin-top: 0.4em; } .text h2 { font-size: 1.5em; } .text h3 { font-size: 1.2em; } .text h4, .text h5, .text h6 { font-size: 1em; }
 .text blockquote { margin: 1em 0 1em 1.3em; padding-left: 1em; border-left: 2px solid var(--ghost); }
@@ -209,7 +209,6 @@ body.pane .sv { padding-top: 20px; }
 .text .pre .m { display: block; font-size: 11px; margin-bottom: 0.7em; }
 .text .pre ul { list-style: none; margin: 0; padding: 0; } .text .pre li { margin: 0.45em 0; font-weight: 600; text-wrap: pretty; }
 .text .pre small { display: block; margin-top: 0.7em; color: var(--mute); font-size: 0.92em; }
-.text .pre + p { text-indent: 0; }
 @keyframes aim { from { background: color-mix(in srgb, var(--blue) 22%, transparent); } to { background: transparent; } }
 /* an idea note being written beside the text (drawn by notes.js); over the text when the window is narrow */
 .np { position: fixed; top: 0; right: 0; bottom: 0; width: var(--np-w); background: var(--paper); border-left: 1px solid var(--ink); z-index: 18; display: none; overflow: auto; padding: 0 20px 40px; }

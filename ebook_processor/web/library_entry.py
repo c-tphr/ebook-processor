@@ -20,7 +20,8 @@ The members, with what each holds:
     events          the last progress events
     steer           {"purpose", "interests", "about", "style"} and, when a command said them for this one book,
                     "given": {"about", "style", "confirm"}
-    reading_state   how far the reading of the reader's wishes is: one of WISHES
+    reading_state   how far the reading of the reader's wishes is: "none", "wanted", "ready", "confirmed" or
+                    "without"
     read_as, confirmed, confirmed_for, again   the model's reading while it waits; the reading the reader
                     confirmed; the key of the words it was confirmed for; what the reader said should change
     spent           the calls made before the run had a state (the reading of the wishes), each with its failed
@@ -48,8 +49,6 @@ GOING = (QUEUED, RUNNING)            # a thread of the app is working on it, or 
 WAITING = (ASKING, TRIED)            # it waits for its reader: to confirm a reading, or after a trial chapter
 ENDED = (DONE, STOPPED, FAILED)      # nothing more happens by itself
 CONTINUABLE = (STOPPED, FAILED)      # "Continue" starts it again
-
-WISHES = ("none", "wanted", "ready", "confirmed", "without")   # the values of reading_state
 
 # What each maker writes, in the order it writes them. Other members come later in an entry's life.
 RUN = ("id", "file", "title", "created", "type", "origin", "status", "message", "stage", "done", "total", "words",
@@ -94,12 +93,3 @@ def imported_book(job_id: str, stem: str, title: str, words: int, counts: dict[s
 
 def can_continue(job: dict[str, Any]) -> bool:
     return job.get("status") in CONTINUABLE
-
-
-def under_way(job: dict[str, Any]) -> bool:
-    return job.get("status") in GOING
-
-
-def wishes(job: dict[str, Any]) -> str:
-    """How far the reading of the reader's wishes is (``reading_state``; an old entry has none)."""
-    return job.get("reading_state") or "none"

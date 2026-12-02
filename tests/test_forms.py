@@ -131,7 +131,7 @@ def test_with_open_questions_only_nothing_about_forms_is_said():
     assert draft == ["prompt", "answer", "supporting_paragraphs"] and prompts.criteria(plain) == prompts.CRITERIA
     assert check == ["id", *prompts.CRITERIA, "citations", "evidence", "problem", "suggested_fix", "minor_note"]
     assert prompts.revise_schema(plain)["properties"]["revisions"]["items"]["required"] == ["id", "action", *draft]
-    assert hq.propose_schema(plain) is hq.PROPOSE_SCHEMA and "The form of the question" not in hq.system(plain)
+    assert prompts.question_schema(plain)["required"] == ["question", "answer"] and "The form of the question" not in hq.system(plain)
     assert "no multiple choice" in steer.reading_system(plain) and "Practice questions" in steer.reading_system(plain)
     assert "it is the only form of question" in prompts.drafter_system(plain, steer.Steer(purpose="x"))
 
@@ -289,7 +289,7 @@ def test_a_key_that_is_not_the_one_right_answer_fails_the_check(tmp_path):
 def test_a_question_on_a_highlight_can_take_an_allowed_form_and_be_changed():
     told = hq.system(from_options(forms="open,choice"))
     assert "$" not in told and "## The form of the question" in told and "`question` is a question that could be answered" in told
-    assert hq.propose_schema(from_options(forms="open,choice"))["required"][:3] == ["question", "form", "answer"]
+    assert prompts.question_schema(from_options(forms="open,choice"))["required"][:3] == ["question", "form", "answer"]
     made = hq.formed(" What did the keeper  wind? ", "The log says so.", {"form": "choice", "choices": ["The lamp ", "The clockwork", "The bell", "The winch"], "correct": 1})
     assert made == {"question": "What did the keeper wind?", "answer": "The log says so.", "form": "choice",
                     "choices": ["The lamp", "The clockwork", "The bell", "The winch"], "correct": 1}

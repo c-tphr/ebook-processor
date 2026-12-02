@@ -43,10 +43,6 @@ from .settings import INSTRUCTIONS_VERSION, Settings, instruction
 from .steer import Steer, fenced, highlight_rules
 from .errors import UserError
 
-PROPOSE_SCHEMA = {"type": "object", "additionalProperties": False, "required": ["question", "answer"],
-                  "properties": {"question": {"type": "string"}, "answer": {"type": "string"}}}
-
-
 class QuestionError(UserError, ValueError):
     """A request about a question cannot be carried out; the message says why."""
 
@@ -273,15 +269,6 @@ def system(settings: Settings, steer: Steer | None = None) -> str:
                                      reader_rules=highlight_rules(steer), form_rules=form_rules, form_reply=form_reply)
 
 
-def propose_schema(settings: Settings) -> dict[str, Any]:
-    if settings.open_only:
-        return PROPOSE_SCHEMA
-    draft = prompts.draft_schema(settings)["properties"]["ranges"]["items"]["properties"]["prompts"]["items"]["properties"]
-    members = {k: v for k, v in draft.items() if k not in ("prompt", "supporting_paragraphs")}
-    return {"type": "object", "additionalProperties": False, "required": ["question", *members],
-            "properties": {"question": {"type": "string"}, **members}}
-
-
 def propose_message(book: ReadingBook, place: dict[str, Any], highlight: dict[str, Any], asked: list[str],
                     settings: Settings, instruction: str = "") -> str:
     sd: SpineDoc = place["doc"]
@@ -322,7 +309,7 @@ def propose(backend: Backend, book: ReadingBook, manifest: dict[str, Any], store
         except QuestionError as exc:
             raise Unusable([str(exc)]) from exc
 
-    return ask_with_retry(backend, role="draft", system=system(settings, steer), message=message, schema=propose_schema(settings),
+    return ask_with_retry(backend, role="draft", system=system(settings, steer), message=message, schema=prompts.question_schema(settings),
                           model=settings.model, read=read, feedback=lambda wrong: prompts.problem_block(wrong[0]),
                           failed=could_not_be_used)
 

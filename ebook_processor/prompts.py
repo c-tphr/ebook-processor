@@ -415,6 +415,12 @@ def draft_schema(settings: Settings) -> dict[str, Any]:
         reason=_STR, prompts={"type": "array", "items": prompt}, **checks)})
 
 
+def question_schema(settings: Settings) -> dict[str, Any]:
+    """The reply that holds one question, on a highlight or on a note: its text is ``question``."""
+    members = _question_members(settings.forms)
+    return _obj(question=_STR, **{k: v for k, v in members.items() if k not in ("prompt", "supporting_paragraphs")})
+
+
 def check_schema(settings: Settings) -> dict[str, Any]:
     sixth = {} if settings.all_forms == ("open",) else {ONE_RIGHT: _BOOL}
     return _obj(prompts={"type": "array", "items": _obj(

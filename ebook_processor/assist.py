@@ -321,7 +321,7 @@ def propose(backend: Backend, vault: Vault, note: Note, asked: list[str], settin
         except hq.QuestionError as exc:
             raise Unusable([str(exc)]) from exc
 
-    return ask_with_retry(backend, role="draft", system=system(settings), message="\n".join(parts), schema=hq.propose_schema(settings),
+    return ask_with_retry(backend, role="draft", system=system(settings), message="\n".join(parts), schema=prompts.question_schema(settings),
                           model=settings.model, read=read, feedback=lambda wrong: prompts.problem_block(wrong[0]),
                           failed=hq.could_not_be_used)
 

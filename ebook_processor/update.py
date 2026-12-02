@@ -27,6 +27,7 @@ import time
 from pathlib import Path
 from typing import Any, Callable
 
+from . import client
 from .errors import UserError
 from .running import _reach, listening, local_request, lock_holder, remove_record, servers
 
@@ -194,8 +195,6 @@ def restart(cmd: list[str]) -> None:
 def commands_at_work(running: list[dict[str, Any]]) -> list[str]:
     """The commands that work by themselves in the default library or in a library of a running app, as
     "process PID" (``running.lock_holder``). Their code and their instructions must not change under them."""
-    from . import client  # here: client imports this module (for its default library)
-
     libraries = {Path(str(r.get("data"))) for r in running if r.get("data")} | {client.DEFAULT_DATA.expanduser()}
     found = []
     for data in sorted(libraries):

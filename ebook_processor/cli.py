@@ -400,7 +400,7 @@ def _how(args: argparse.Namespace) -> dict[str, Any]:
 
 def _chapter_number(value: Any) -> int | None:
     """What ``--try-chapter`` names: a chapter's number, or None for the word ``suggested``."""
-    if str(value).isdigit():
+    if str(value).isdecimal():
         return int(value)
     if value == "suggested":
         return None

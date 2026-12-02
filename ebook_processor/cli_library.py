@@ -334,7 +334,7 @@ class Follower:
                 self.library.call("PUT", f"/jobs/{job['id']}/steer", {"purpose": wish, "next": "trial", "doc": (job.get("trial") or {}).get("doc")})
                 return True
             head, _, number = choice.partition(" ")
-            if head.lower() == "t" and number.strip().isdigit() and int(number) in chapters:
+            if head.lower() == "t" and number.strip().isdecimal() and int(number) in chapters:
                 go({"next": "trial", "doc": int(number)})
                 return True
             print("The chapters: " + ", ".join(f"{i} {c['title']}" for i, c in chapters.items()))
@@ -460,7 +460,7 @@ def add_one(library: Library, name: str, options: dict[str, Any], plan: dict[str
     if args.try_chapter is not None:
         seen = library.call("POST", "/look/local", {"path": str(path), "split": plan.get("split", "auto")})
         chapters = {c["index"] for c in seen["chapters"]}
-        wanted = seen.get("suggested") if args.try_chapter == "suggested" else int(args.try_chapter) if str(args.try_chapter).isdigit() else None
+        wanted = seen.get("suggested") if args.try_chapter == "suggested" else int(args.try_chapter) if str(args.try_chapter).isdecimal() else None
         if wanted not in chapters:
             raise PipelineError(f"there is no chapter {args.try_chapter}; 'ebook-processor estimate' lists them")
         plan["trial"] = wanted
@@ -594,7 +594,7 @@ def _value(name: str, key: str, value: str) -> Any:
         return None
     rule = preferences.TABLE[key][1]
     if rule[0] == "whole":
-        if not value.isdigit():
+        if not value.isdecimal():
             raise SettingsError(f"{name} is a number")
         return int(value)
     if rule[0] == "yes or no":

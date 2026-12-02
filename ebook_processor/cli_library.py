@@ -36,6 +36,13 @@ def note(text: str) -> None:
     print(text, file=sys.stderr, flush=True)
 
 
+def event_line(event: dict[str, Any]) -> str:
+    """A run's progress event as one line, with a percentage where there is one."""
+    done, total = event.get("done"), event.get("total")
+    share = f" [{100 * done // total:3d}%]" if total and done is not None else ""
+    return f"{event['stage']:>8}{share}  {event['message']}"
+
+
 def ask(prompt: str) -> str | None:
     """One line from the person at the terminal, without the spaces around it. The prompt goes to the standard
     error, so that it is seen when the output goes to a file. None at the end of the input (Ctrl-D, or a script
@@ -159,9 +166,7 @@ class Follower:
             if self.shown != job["id"] and len(self.ids) > 1:
                 note(f"\n{job['title']} ({self.ids.index(job['id']) + 1} of {len(self.ids)})")
             self.shown = job["id"]
-            done, total = event.get("done"), event.get("total")
-            share = f" [{100 * done // total:3d}%]" if total and done is not None else ""
-            note(f"{event['stage']:>8}{share}  {event['message']}")
+            note(event_line(event))
         if events:
             self.last[job["id"]] = events[-1]
 

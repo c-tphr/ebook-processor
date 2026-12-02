@@ -311,16 +311,15 @@ def make_parser() -> argparse.ArgumentParser:
 
 
 class Printer:
-    """Progress on stderr: one line per event, with a percentage where there is one."""
+    """A run's progress on stderr. Its events come from the run's threads, and print writes a line and its end
+    apart: the lock keeps each line whole."""
 
     def __init__(self) -> None:
         self.lock = threading.Lock()
 
     def __call__(self, event: dict[str, Any]) -> None:
-        done, total = event.get("done"), event.get("total")
-        share = f" [{100 * done // total:3d}%]" if total and done is not None else ""
         with self.lock:
-            print(f"{event['stage']:>8}{share}  {event['message']}", file=sys.stderr, flush=True)
+            cli_library.note(cli_library.event_line(event))
 
 
 def print_summary(report: dict[str, Any], out_dir: Path) -> None:

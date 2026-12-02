@@ -135,17 +135,17 @@ def test_the_library_replaces_only_the_rows_that_changed(page: Page, book: App):
     """A look of the list during a run replaces only the rows that changed: a row with the keyboard's place keeps it."""
     page.goto(book.url + "/")
     expect(page.locator(".run .t").first).to_have_text("The Lighthouse Keeper's Almanac")
-    mine = f"#app [data-key='{book.id}']"
-    page.evaluate("(sel) => { document.querySelector(sel).dataset.same = '1'; document.querySelector(sel + ' a').focus(); }", mine)
+    row = page.locator("#app .run").filter(has=page.locator(f"a.t[href='#/run/{book.id}']"))
+    row.evaluate("(r) => { window.kept = r; r.querySelector('a').focus(); }")   # the element itself, held by the page
     page.evaluate("() => viewRefresh()")                          # nothing changed: the row stays, and so does the focus
-    assert page.evaluate("(sel) => [document.querySelector(sel).dataset.same, document.querySelector(sel).contains(document.activeElement)]", mine) == ["1", True]
+    assert row.evaluate("(r) => [r === window.kept, r.contains(document.activeElement)]") == [True, True]
     place = {"chapter": 3, "word": 300}                           # how far is worked out from the furthest place
     book.call("PUT", f"/jobs/{book.id}/reading", json_body={**book.reading(), "position": {**place, "mode": "page"},
                                                             "x_furthest": place})
     saved = book.reading()
     page.evaluate("() => viewRefresh()")                          # this book changed: its row is a new one
-    expect(page.locator(mine)).to_contain_text(f"{round(100 * saved['x_progress'])}% read")
-    assert page.evaluate("(sel) => document.querySelector(sel).dataset.same", mine) is None
+    expect(row).to_contain_text(f"{round(100 * saved['x_progress'])}% read")
+    assert row.evaluate("(r) => r === window.kept") is False
 
 
 def test_a_file_of_the_readers_work_that_could_not_be_read_is_said_on_the_books_page_and_in_settings(page: Page, book: App):

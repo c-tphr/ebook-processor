@@ -811,11 +811,11 @@ function showLibrary() {
   const orderBy = h("select", { id: "lib-order", "aria-label": "Order" }, [["added", "Added"], ["read", "Last read"], ["title", "Title"]].map(([v, t]) => h("option", { value: v }, t)));
   orderBy.value = order;
   const narrow = h("div", { class: "row", id: "lib-controls", style: "margin-bottom:14px" }, filter, h("label", { class: "m mute" }, "Order ", orderBy));
-  const sift = () => {                  // hide the rows whose title and author do not hold every typed word
+  const sift = (rows = runs.querySelectorAll(".run")) => {   // hide the rows whose title and author do not hold every typed word
     const words = filter.value.toLowerCase().split(/\s+/).filter(Boolean);
-    for (const row of runs.querySelectorAll(".run")) row.hidden = words.length > 0 && !words.every((w) => row.dataset.find.includes(w));
+    for (const row of rows) row.hidden = words.length > 0 && !words.every((w) => row.dataset.find.includes(w));
   };
-  filter.addEventListener("input", sift);
+  filter.addEventListener("input", () => sift());
   filter.addEventListener("keydown", (e) => { if (e.key === "Escape" && filter.value) { e.preventDefault(); filter.value = ""; sift(); } });
   orderBy.addEventListener("change", () => { order = orderBy.value; try { localStorage.setItem("ep-library-order", order); } catch (e) { /* not kept */ } clearTimeout(timer); refresh(); });
   put(app, hero, band("Library",
@@ -878,21 +878,17 @@ function showLibrary() {
     const titles = new Map();
     for (const j of jobs) titles.set(j.title, (titles.get(j.title) || 0) + 1);
     const shown = ordered.filter((j) => !only || j.type === only);
-    // While a run goes on the list is asked for every 2.5 seconds. Only the rows whose data changed are replaced:
-    // a row that has the keyboard's place keeps it.
-    const rows = shown.map((j) => ({ key: j.id, sig: JSON.stringify([j, mixed, titles.get(j.title) > 1]), make: () => runRow(j, mixed, titles.get(j.title) > 1) }));
-    const old = [...runs.children].filter((el) => el.dataset.key);
-    if (rows.length && old.length === rows.length && old.length === runs.children.length && rows.every((r, i) => old[i].dataset.key === r.key)) {
-      rows.forEach((r, i) => { if (old[i].dataset.sig !== r.sig) old[i].replaceWith(keyed(r)); });
-    } else put(runs, rows.length ? rows.map(keyed) : h("p", { class: "empty" }, "No books yet."));
-    sift();
+    // While a run goes on the list is asked for every 2.5 seconds: a row that shows the same stays, with the keyboard's
+    // place in it. Rows are sifted before they are put, so that a row hidden by the filter is the same as well.
+    const rows = shown.map((j) => runRow(j, mixed, titles.get(j.title) > 1));
+    sift(rows);
+    putNew(runs, rows.length ? rows : h("p", { class: "empty" }, "No books yet."));
     if (jobs.some((j) => j.status === "queued" || j.status === "running")) later(refresh, 2500);
   }
   viewRefresh = refresh;
   refresh();
 }
 const fromOf = (o) => (!o ? "" : o.site || (o.url ? new URL(o.url).hostname : SOURCE_NAMES[o.format] || ""));   // where an article came from, in a word or two
-const keyed = (r) => { const el = r.make(); el.dataset.key = r.key; el.dataset.sig = r.sig; return el; };   // a row of the library that knows what it shows
 // "29 November, 09:16" in the local time: under a title the library holds more than once, it tells the entries apart.
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 const dayMonth = (iso) => { const d = new Date(iso); return `${d.getDate()} ${MONTHS[d.getMonth()]}`; };   // "12 November", local

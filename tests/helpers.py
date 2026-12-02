@@ -158,7 +158,7 @@ class Limited:
 
         def reply(role, system, prompt, schema):
             self.calls += 1
-            self.go.wait(20)
+            assert self.go.wait(20), "the test did not let the model answer within 20 seconds (Limited.go)"
             if not self.back:
                 raise self.error
             return script.reply(role, system, prompt, schema)

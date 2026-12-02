@@ -702,7 +702,11 @@ class Run:
         def guarded(job: Callable[[], None]) -> None:
             if stop.is_set() or self.cancel.is_set():
                 return
-            job()
+            try:
+                job()
+            except BaseException:
+                stop.set()  # here, not when the pool reports it: by then the worker may have started the next job
+                raise
 
         with ThreadPoolExecutor(max_workers=self.settings.jobs) as pool:
             futures = [pool.submit(guarded, job) for job in jobs]
@@ -711,7 +715,6 @@ class Run:
                     exc = future.exception()
                     if exc is not None and first is None:
                         first = exc
-                        stop.set()
             except BaseException:  # Ctrl-C: give up the calls that are running, or leaving the pool waits for them
                 self.cancel.set()
                 raise

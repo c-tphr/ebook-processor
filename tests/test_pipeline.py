@@ -263,6 +263,22 @@ def test_a_run_stopped_by_the_usage_limit_continues_without_repeating_work(tmp_p
     assert report["complete"] and report["counts"]["passed"] == 8
 
 
+def test_a_failure_ends_the_run_before_a_part_waiting_for_its_turn_is_drafted(tmp_path):
+    """One part at a time, and the first fails: the parts after it are not started, as they would be paid for (or
+    wait for the network) after the run has failed."""
+    epub = make_epub(tmp_path / "four.epub", [(f"c{n}.xhtml", xhtml(f"<h1>Chapter {n}</h1>" + "<p>The keeper trims the wick. </p>" * 300))
+                                             for n in range(4)])
+    settings = from_options(section_words="100-400", part_words=2000, jobs=1)
+    assert len(pipeline.plan_units(load_book(epub), settings)) == 4
+
+    def limited(role, system, prompt, schema):
+        raise UsageLimitError("Claude's usage limit is reached (resets 3pm).")
+    backend = ScriptedBackend(limited)
+    with pytest.raises(UsageLimitError):
+        run_book(epub, tmp_path / "out", settings, backend=backend)
+    assert len(backend.calls) == 1
+
+
 def test_cancelling_stops_before_the_next_call(tmp_path):
     cancel = threading.Event()
     cancel.set()

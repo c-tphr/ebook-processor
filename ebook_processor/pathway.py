@@ -150,8 +150,8 @@ def extras_problems(q: dict[str, Any], shown_before: set[str]) -> list[str]:
     for text in accounts:
         if len(text) > ACCOUNT_CHARS:
             out.append(f"a statement of accounts_for has {len(text)} characters; the limit is {ACCOUNT_CHARS}")
-        if plain_text_problem(text):
-            out.append(f"a statement of accounts_for {plain_text_problem(text)}; write plain text")
+        if problem := plain_text_problem(text):
+            out.append(f"a statement of accounts_for {problem}; write plain text")
     if accounts and qforms.form_of(q) != "open":
         out.append("accounts_for belongs to an open question: a question the app grades has one right answer")
     cue = q.get("cue")
@@ -169,8 +169,8 @@ def _short_problems(prompt: str, answer: str, what: str, what_answer: str) -> li
             out.append(f"{label} is empty")
         elif len(text) > limit:
             out.append(f"{label} has {len(text)} characters; the limit is {limit}: keep it brief")
-        elif plain_text_problem(text):
-            out.append(f"{label} {plain_text_problem(text)}; write plain text")
+        elif problem := plain_text_problem(text):
+            out.append(f"{label} {problem}; write plain text")
     return out
 
 

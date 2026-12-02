@@ -38,11 +38,12 @@ jobs:
           cache-dependency-path: pyproject.toml
       - name: Install
         run: python -m pip install -e ".[test]"
-      # EPUBCheck is fetched once and kept between runs. Here a test that could not run it fails; it is not skipped.
+      # EPUBCheck is kept between runs, under a key that changes with the file that names its version. Here a test
+      # that could not run it fails; it is not skipped.
       - uses: actions/cache@v4
         with:
           path: ~/.cache/ebook-processor
-          key: epubcheck-5.3.0-${{ runner.os }}
+          key: epubcheck-${{ runner.os }}-${{ hashFiles('ebook_processor/prep/epubcheck.py') }}
       - name: Test
         run: python -m pytest -q
         env:

@@ -409,7 +409,10 @@ class NotesFolder:
             folder = self.folder(job_id)
             marked = notes.load(folder)
             # a book with nothing marked has nothing to process, and need not be opened to know it
-            rows = process.items(self.book(job_id), marked) if marked["highlights"] or marked["notes"] else []
+            try:
+                rows = process.items(self.book(job_id), marked) if marked["highlights"] or marked["notes"] else []
+            except ApiError:  # its file cannot be read, as the list of books says: the others are still shown
+                continue
             with self.lock:
                 state = process.load(folder)
                 if process.tidy(state, {r["id"] for r in rows}):

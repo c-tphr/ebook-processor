@@ -190,6 +190,16 @@ def test_serve_remembers_the_folder_it_is_started_with(tmp_path, monkeypatch, ca
     assert not (tmp_path / "chosen notes").exists()
 
 
+def test_a_book_that_cannot_be_read_leaves_the_others_to_process(app):
+    """One book whose prepared file was not an EPUB made the whole view answer 400."""
+    jid, broken = app.book(), app.book()
+    for book in (jid, broken):
+        app("POST", f"/api/jobs/{book}/notes/highlight", json_body={"chapter": 2, "start": 3, "end": 9})
+    app.jobs.prepared(broken).write_bytes(b"not an EPUB")
+    status, view = app("GET", "/api/process")
+    assert status == 200 and [b["job"] for b in view["books"]] == [jid]
+
+
 def test_processing_what_was_marked_ends_in_a_note_a_source_or_aside(app):
     jid = app.book()
     first = app("POST", f"/api/jobs/{jid}/notes/highlight", json_body={"chapter": 2, "start": 3, "end": 9, "note": "Why it matters."})[1]["made"]

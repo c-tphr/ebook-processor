@@ -1199,7 +1199,7 @@ async function showTimeline() {
       d.books.map((b) => h("div", { class: "tl-group" }, h("span", { class: "m" }, `${b.counts.highlights} highlight${b.counts.highlights === 1 ? "" : "s"}, ${b.counts.notes} note${b.counts.notes === 1 ? "" : "s"} in`),
         h("a", { class: "n", href: "#/notebook/" + b.job }, b.title), [...b.highlights, ...b.notes].slice(0, 3).map((x) => h("q", {}, x.text)),
         b.counts.highlights + b.counts.notes > 3 ? h("span", { class: "m mute" }, `and ${b.counts.highlights + b.counts.notes - 3} more`) : null))))));
-    put(more, got.more ? h("button", { type: "button", onclick: () => load(got.days[got.days.length - 1].day) }, "Earlier") : null);
+    put(more, got.more ? h("button", { type: "button", onclick: (e) => { e.currentTarget.disabled = true; load(got.days[got.days.length - 1].day); } }, "Earlier") : null);
   }
   load(null);
 }

@@ -820,3 +820,26 @@ def test_a_project_is_made_once_for_two_presses(page: Page, book: App, vault: Pa
     page.wait_for_function("() => /^#\\/notes\\/n[0-9a-f]+$/.test(location.hash)")
     assert len(made) == 1
     assert [p.name for p in vault.rglob("*.md") if "A talk on lamps" in p.name] == ["A talk on lamps.md"]
+
+
+def test_earlier_pressed_twice_on_the_timeline_shows_each_day_once(page: Page, book: App, vault: Path):
+    """A double click on Earlier asks for the earlier days once."""
+    vault.mkdir(parents=True, exist_ok=True)
+    for n in range(36):
+        day = f"2026-{10 if n < 30 else 9}-{n % 30 + 1:02d}"
+        (vault / f"Day {n:02d}.md").write_text(f"---\nkind: idea\ncreated: {day}T10:00:00Z\n---\nA thought of day {n}.\n", encoding="utf-8")
+    page.goto(book.url + "/#/notes/timeline")
+    earlier = page.get_by_role("button", name="Earlier")
+    earlier.wait_for()
+    held: list = []
+    page.route("**/api/timeline?*", lambda route: held.append(route))
+    earlier.dblclick()
+    page.wait_for_timeout(300)
+    asked = len(held)
+    for route in held:
+        route.continue_()
+    page.unroute("**/api/timeline?*")
+    page.wait_for_timeout(500)
+    days = page.locator(".tl-day").evaluate_all("(days) => days.map((d) => d.id)")
+    assert asked == 1
+    assert len(days) == len(set(days))

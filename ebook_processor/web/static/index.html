@@ -1295,8 +1295,10 @@ async function showPractice(only) {
   }
   // The card's question can be changed where its flaw is noticed. The card stays on show as it was; one that was
   // started over or deleted is gone from today's line.
-  let rewording = null;                // a card from a highlight whose question is being reworded here
-  const editCard = (c) => (c.from_highlight ? h("button", { class: "text", id: "pr-edit", type: "button", onclick: () => { rewording = c.id; draw(); } }, "Edit question")
+  // A card from a highlight whose question is being reworded here: { id, form }. The form is made when it opens and
+  // kept until it closes, so that a new drawing of the card (a setting changed) keeps what is typed in it.
+  let rewording = null;
+  const editCard = (c) => (c.from_highlight ? h("button", { class: "text", id: "pr-edit", type: "button", onclick: () => { rewording = { id: c.id, form: null }; draw(); } }, "Edit question")
     : c.editable ? h("button", { class: "text", id: "pr-edit", type: "button", onclick: () => QForms.openEditor({ job: c.job, id: c.id, onChange: async (change) => {
     const same = data.card && data.card.id;
     try { data = await api("/practice" + q); } catch (e) { return; }
@@ -1320,8 +1322,9 @@ async function showPractice(only) {
     }
     const head = h("div", { class: "head" }, h("span", { class: "m" }, [c.book, c.chapter, c.section !== c.chapter ? c.section : null].filter(Boolean).join(" / ")),
       h("span", { class: "m" }, tally, data.undo ? h("button", { class: "text", id: "pr-undo", type: "button", style: "margin-left:12px", onclick: undo }, "Undo last answer", h("kbd", {}, "u")) : null));
-    if (rewording === c.id) {           // the form of the notebook; the card's grade, interval and due day stay
-      const made = QForms.ownForm({ question: c, css: { box: "slot short" }, onCancel: () => { rewording = null; draw(); },
+    if (rewording && rewording.id === c.id) {   // the form of the notebook; the card's grade, interval and due day stay
+      const opened = !rewording.form;
+      const made = rewording.form = rewording.form || QForms.ownForm({ question: c, css: { box: "slot short" }, onCancel: () => { rewording = null; draw(); },
         onSave: async (read) => {
           try { await api(`/jobs/${c.job}/questions/${encodeURIComponent(c.id)}`, { method: "PUT", json: read }); } catch (e) { return e.message; }
           rewording = null;
@@ -1330,7 +1333,7 @@ async function showPractice(only) {
           return null;
         } });
       put(box, head, made.el);
-      made.focus();
+      if (opened) made.focus();
       return;
     }
     const standing = h("span", { class: "m mute" }, c.state === "new" ? "New card" : c.again ? "Forgotten earlier today" : c.first ? "Learned today" : `Interval ${c.interval} days`);

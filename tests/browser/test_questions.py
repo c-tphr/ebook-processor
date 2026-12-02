@@ -271,3 +271,25 @@ def test_the_notebooks_presses_made_twice_send_once(page: Page, book: App):
     page.wait_for_timeout(300)
     assert [s.split(" ")[0] for s in sent] == ["POST", "DELETE"]
     expect(page.locator(".notice.bad, .notice")).to_have_count(0)
+
+
+def test_a_question_being_reworded_in_practice_outlives_a_change_of_a_practice_setting(reader: Reader, page: Page, book: App):
+    reader.open("2:0", "scroll")
+    highlight(reader, 2, 7)
+    hid = reader.app.notes()["highlights"][0]["id"]
+    reader.page.evaluate("() => jump(3, 0)")       # read on, past the end of the section
+    reader.saved()
+    book.call("POST", f"/jobs/{book.id}/questions", json_body={"highlight": hid, "question": "Asked later, in practice?", "answer": "Yes."})
+    page.goto(book.url + "/#/practice")
+    page.get_by_role("button", name="Reveal answer").click()
+    page.locator("#pr-edit").click()
+    field = page.locator(".pr").get_by_label("Question", exact=True)
+    field.fill("A better wording, not saved yet?")
+    head = page.locator(".pr .head").element_handle()
+    page.get_by_role("button", name="Schedule settings").click()
+    page.locator(".stg .st-field", has_text="Vary due dates").get_by_role("button", name="On").click()
+    page.wait_for_function("(old) => !old.isConnected", arg=head)          # the card is drawn again
+    expect(field).to_have_value("A better wording, not saved yet?")
+    page.locator(".stg").get_by_role("button", name="Close").click()
+    page.locator(".pr").get_by_role("button", name="Save").click()
+    expect(page.locator(".pr h1")).to_have_text("A better wording, not saved yet?")

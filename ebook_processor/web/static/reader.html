@@ -311,11 +311,9 @@ function save(now, leaving) {
   clearTimeout(saveTimer);
   const send = () => {
     const fresh = S.x_attempts.filter((a) => !sentAttempts.has(attemptKey(a)));   // the app keeps the answers it already has
-    const body = JSON.stringify({ ...S, x_attempts: fresh });
-    // Only the save made as the page is left has to outlive it, and only a body that fits can (App.outlives).
-    const keepalive = !!leaving && App.outlives(body);
-    return fetch(`/api/jobs/${ID}/reading`, { method: "PUT", keepalive, headers: { "X-Ebook-Processor": "1", "Content-Type": "application/json" }, body })
-      .then((r) => { if (!r.ok) throw new Error(String(r.status)); for (const a of fresh) sentAttempts.add(attemptKey(a)); unsaved(false); })
+    // Only the save made as the page is left has to outlive it (api() sends it so if its body fits).
+    return api(`/jobs/${ID}/reading`, { method: "PUT", keepalive: !!leaving, json: { ...S, x_attempts: fresh } })
+      .then(() => { for (const a of fresh) sentAttempts.add(attemptKey(a)); unsaved(false); })
       .catch(() => unsaved(true));
   };
   if (now) return send();

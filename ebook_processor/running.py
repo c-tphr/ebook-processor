@@ -213,7 +213,7 @@ def take_lock(data: Path, port: int) -> bool:
     except FileExistsError:
         return False
     with os.fdopen(handle, "w", encoding="utf-8") as out:
-        out.write(json.dumps({"pid": os.getpid(), "port": port, "started": time.strftime("%Y-%m-%dT%H:%M:%S")}))
+        out.write(json.dumps({"pid": os.getpid(), "port": port}))
     return True
 
 

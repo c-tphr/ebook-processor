@@ -20,6 +20,7 @@ from tests.webapp import WebApp, start_web_app
 
 READY = "() => { try { return !!view && !!book; } catch (e) { return false; } }"   # the reader has drawn its view
 ASKED = "() => cp ? cp.section.prompts[cp.index] : null"   # the question on show
+TWO_FRAMES = "() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))"
 SAVE = re.compile(r"^/api/jobs/[^/]+/reading$")   # the reader's save of its state
 QUIET = 0.25   # seconds with no save of the reader on its way, after which no save is taken to be coming
 
@@ -87,10 +88,13 @@ def start_app(data: Path, **settings: Any) -> App:
 
 class Reader:
     """The reader page, driven as a person would, with a look at its state for the assertions. It follows the
-    reader's saves on their way, which ``saved`` waits for."""
+    page's requests on their way: a step waits for those it sent (``settled``), and ``saved`` for the reader's
+    saves."""
 
     def __init__(self, page: Page, app: App):
         self.page, self.app = page, app
+        self.sent = 0                          # the page's requests so far
+        self.on_way: dict[Request, int] = {}   # each request with no answer yet, by its number
         self.saving: set[Request] = set()      # the reader's saves with no answer yet
         self.last_save = time.monotonic()      # when a save was last sent or answered
         page.on("request", self._sent)
@@ -102,14 +106,28 @@ class Reader:
         return request.method == "PUT" and bool(SAVE.match(urllib.parse.urlsplit(request.url).path))
 
     def _sent(self, request: Request) -> None:
+        self.sent += 1
+        self.on_way[request] = self.sent
         if self._save(request):
             self.saving.add(request)
             self.last_save = time.monotonic()
 
     def _ended(self, request: Request) -> None:
+        self.on_way.pop(request, None)
         if request in self.saving:
             self.saving.discard(request)
             self.last_save = time.monotonic()
+
+    def settled(self, since: int, within: float = 1.0) -> None:
+        """Wait until the requests the page sent after its ``since``-th have their answers, and two frames have been
+        drawn after the last of them: what a key or a click set going is done, a chapter fetched and drawn too. A
+        request that a test holds by a route of its own gets no answer: after ``within`` the wait ends without it."""
+        until = time.monotonic() + within
+        while True:
+            self.page.evaluate(TWO_FRAMES)
+            if time.monotonic() > until or not any(n > since for n in self.on_way.values()):
+                return
+            self.page.wait_for_timeout(10)
 
     def open(self, at: str | None = "2:0", mode: str | None = None, query: str = "") -> "Reader":
         self.page.goto(f"{self.app.url}/read/{self.app.id}" + (f"?go={at}" if at else "") + query)
@@ -134,8 +152,9 @@ class Reader:
         return self.page.evaluate("(c) => sectionsIn(c).map((s) => ({ id: s.id, start: s.start, end: s.end, prompts: s.prompts.map((p) => p.id) }))", chapter)
 
     def key(self, key: str) -> None:
+        since = self.sent
         self.page.keyboard.press(key)
-        self.page.wait_for_timeout(120)
+        self.settled(since)
 
     def read_to_checkpoint(self, limit: int = 40) -> dict[str, Any]:
         for _ in range(limit):
@@ -145,7 +164,9 @@ class Reader:
         raise AssertionError(f"no checkpoint opened: {self.state()}")
 
     def answer(self, grade: str) -> None:
-        """Answer the question on show: Correct, Incorrect (and go on), or skip."""
+        """Answer the question on show: Correct, Incorrect (and go on), or skip. The page then saves the answer
+        and draws the next question, or closes the checkpoint and asks for Practice's count."""
+        since = self.sent
         box = self.page.locator(".cp")
         if grade == "skip":
             box.get_by_role("button", name="Skip question").click()
@@ -154,7 +175,7 @@ class Reader:
             box.get_by_role("button", name=grade, exact=False).first.click()
             if grade == "Incorrect":
                 box.get_by_role("button", name="Continue").click()
-        self.page.wait_for_timeout(150)
+        self.settled(since)
 
     def dismiss_offer(self) -> None:
         self.page.evaluate("() => document.querySelector('.offer')?.remove()")

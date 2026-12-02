@@ -4,11 +4,13 @@ from __future__ import annotations
 
 import datetime as dt
 import json
+import threading
 
 import pytest
 
 from ebook_processor import llm, usage
-from ebook_processor.llm import BackendError, Completion
+from ebook_processor.llm import BackendCancelled, BackendError, Completion
+from ebook_processor.pipeline import Cancelled
 from ebook_processor.runner import run_book
 from ebook_processor.web import server as web
 from tests.helpers import SHORT, state_of
@@ -101,6 +103,27 @@ def test_what_the_tries_of_a_call_given_up_cost_is_saved_with_the_run_it_stops(t
     assert state_of(tmp_path / "out")["usage"]["failed"] == {"calls": 3, "cost_usd": 0.75, "input_tokens": 120, "output_tokens": 6}
     report = run_book(FIXTURE, tmp_path / "out", SHORT, backend=script.backend())       # continued: the cost is in its report
     assert report["usage"]["failed"]["calls"] == 3 and report["usage"]["calls"] == 3
+
+
+@pytest.mark.parametrize("when", ["during the second try", "before the second try"])
+def test_a_run_stopped_between_two_tries_of_a_part_keeps_what_the_first_cost(tmp_path, when):
+    """The first reply of the part cannot be used, and the run is stopped as the part is asked again. The first
+    call was paid for: it is in the run's totals, though the part is drafted again when the run goes on."""
+    cancel = threading.Event()
+
+    def reply(role, system, prompt, schema):
+        if "PROBLEMS WITH YOUR EARLIER REPLY" in prompt:
+            cancel.set()
+            raise BackendCancelled("the run was stopped")
+        if when == "before the second try":
+            cancel.set()
+        return {"ranges": []}
+    backend = ScriptedBackend(reply)
+    with pytest.raises(Cancelled):
+        run_book(FIXTURE, tmp_path / "out", SHORT, backend=backend, cancel=cancel)
+    usage = state_of(tmp_path / "out")["usage"]
+    assert len(backend.calls) == (2 if when == "during the second try" else 1)
+    assert usage["calls"] == usage["by_role"]["draft"]["calls"] == 1
 
 
 def test_a_failed_try_is_counted_in_one_way_in_a_run_and_in_the_library(tmp_path):

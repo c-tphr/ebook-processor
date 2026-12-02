@@ -628,19 +628,20 @@ class Run:
         self.progress({"time": now(), "stage": stage, "message": message, "done": done, "total": total})
 
     def call(self, role: str, system: str, message: str, schema: dict[str, Any]) -> Completion:
-        if self.cancel.is_set():
-            raise Cancelled()
         model = self.settings.checker_model if role in ("check", "exclusions") else None
         try:
+            if self.cancel.is_set():
+                raise BackendCancelled("the run was stopped")
             completion = self.backend.complete(role=role, system=system, prompt=message, schema=schema,
                                                model=model or self.settings.model, read_dir=self.read_dir)
-        except BackendCancelled:  # stopped while the call was running or waiting for the network
-            raise Cancelled() from None
         except BackendError as exc:
-            if exc.failed:  # given up: what its tries cost is still the run's, which stops here
-                with self.lock:
-                    count_failed(self.state["usage"], exc.failed)
-                self.save()
+            # the run stops here, and keeps what it has paid for: the failed tries of this call, and the calls of
+            # the step under way, which a continue makes again
+            with self.lock:
+                count_failed(self.state["usage"], exc.failed)
+            self.save()
+            if isinstance(exc, BackendCancelled):
+                raise Cancelled() from None
             raise
         with self.lock:
             count_call(self.state["usage"], role, completion)

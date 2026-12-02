@@ -335,6 +335,19 @@ def test_a_move_through_the_map_while_a_checkpoint_is_open_leaves_the_checkpoint
     assert "active_checkpoint" not in reader.saved()            # and the checkpoint does not come back with the page
 
 
+def test_a_checkpoint_stays_on_show_when_the_foot_turns_back_to_another_chapter(reader: Reader, page: Page):
+    reader.open("2:0", "page")
+    asked = reader.read_to_checkpoint()
+    assert reader.state()["label"].startswith("page 1 ")
+    page.get_by_role("button", name="Previous page").click()   # from the first page: the chapter before
+    page.wait_for_function("() => pos.chapter === 1")
+    expect(page.locator(".cp")).to_be_visible()
+    assert reader.state()["checkpoint"] == asked
+    reader.answer("skip")
+    reader.answer("skip")
+    assert reader.state()["checkpoint"] is None and reader.state()["chapter"] == 2   # back where the checkpoint was met
+
+
 def test_the_count_of_practice_takes_in_a_checkpoint_whose_save_is_slow(reader: Reader, page: Page):
     reader.open("2:0", "page")
     reader.read_to_checkpoint()

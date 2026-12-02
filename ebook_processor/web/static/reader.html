@@ -418,10 +418,9 @@ function drawFoot() {
 async function setMode(m) {
   if (view && view.stop) view.stop();
   mode = m; if (!reread && !revisit) S.position = { ...pos, mode };
-  if (qc) qc.resume = { ...qc.resume, mode: m };          // a question that is open stays open, over the new view
+  if (qc) qc.resume = { ...qc.resume, mode: m };          // a question that is open goes back to the new view
   if (cp) cp.resume = { ...cp.resume, mode: m };
   await render(); save();
-  if (qc) drawCheck(); else if (cp) drawCp();
 }
 // Going somewhere else ends a look back at a passage: the question it belonged to is done with.
 function endRevisit() {
@@ -448,6 +447,7 @@ async function render() {
   hideTip(); stage.querySelector(".offer")?.remove();
   view = { page: pageView, scroll: scrollView, rsvp: rsvpView }[mode]();
   paint(); drawFoot();
+  if (qc) drawCheck(); else if (cp) drawCp();   // a question that is open stays open over the new view
 }
 // A checkpoint is completed once every question of it has a grade. A completed one never opens by itself again;
 // one with questions skipped opens when its section is read through again, and then asks the skipped ones.

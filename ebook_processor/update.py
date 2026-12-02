@@ -1,20 +1,7 @@
-"""``ebook-processor update``: stop the running app, take the latest ``main``, install it, start the app again.
-
-The tool is installed from a git checkout (``pip install -e .``), so updating is a fast-forward of that checkout
-followed by ``pip install -e`` for anything the new version needs.
-
-Finding the running app: ``ebook-processor serve`` writes a small record while it runs, one file per port, in
-``~/.ebook-processor/servers/`` (``$EBOOK_PROCESSOR_HOME`` overrides the folder). The record holds the process id,
-the address, the data folder and a one-time token. The app is stopped by asking it, with that token, to stop
-itself; only if it does not answer is the process signalled.
-
-``ebook-processor beta`` does the same with the development branch in place of ``main``: the checkout is switched
-to that branch and brought up to date. ``ebook-processor update`` switches it back to ``main``.
-
-What it will not do: touch a checkout that has uncommitted changes to tracked files, leave a branch that holds
-commits found on no branch of the remote (work of your own, which a switch would hide), or stop the app while it
-is processing a book (unless told to with ``--force``; the run can be continued afterwards).
-"""
+"""``ebook-processor update`` and ``beta``: stop the running app, bring the git checkout the tool is installed from
+(``pip install -e``) to the latest ``main``, or to the development branch for ``beta``, install it, and start the
+app again. The app is found by its record (``running.servers``) and asked to stop itself with the record's token;
+only an app that does not stop is signalled."""
 
 from __future__ import annotations
 
@@ -37,10 +24,6 @@ BETA_BRANCH = "beta"  # where work goes before it reaches main; ``beta --branch`
 
 class UpdateError(UserError):
     """The update cannot go on; the message says why and what to do."""
-
-
-# --------------------------------------------------------------------------
-# The running app (its record: ``running.py``)
 
 
 def _call(record: dict[str, Any], method: str, path: str, headers: dict[str, str] | None = None) -> Any:
@@ -79,10 +62,6 @@ def stop(record: dict[str, Any], timeout: float = 20.0) -> bool:
             signalled = True
         time.sleep(0.2)
     return False
-
-
-# --------------------------------------------------------------------------
-# The checkout
 
 
 def repo_root() -> Path:

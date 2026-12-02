@@ -106,7 +106,7 @@ _stop: Any = None
 
 
 def hold() -> None:
-    """One more run is processing: the system is asked to stay awake when it is the first."""
+    """One more run waits or is processing: the system is asked to stay awake when it is the first."""
     global _count, _stop
     with _lock:
         _count += 1

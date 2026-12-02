@@ -835,7 +835,7 @@ def test_a_closed_terminal_ends_the_model_call_and_holds_the_book(signal_name, t
         os.kill(child.pid, getattr(signal, signal_name))
         out, err = child.communicate(timeout=30)
         assert gone(tool, within=5), "the model's tool went on after the terminal was closed"
-        assert child.returncode == 3 and "The terminal was closed" in err
+        assert child.returncode == 3 and "The command was stopped. What was done is saved." in err
         entry = json.loads(next(data.glob("*/job.json")).read_text(encoding="utf-8"))
         assert entry["status"] == "stopped" and entry["held"] is True
     finally:

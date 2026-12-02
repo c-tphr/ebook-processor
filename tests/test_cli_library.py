@@ -820,6 +820,67 @@ def test_ctrl_c_stops_the_book_and_it_can_be_continued(with_app, tmp_path, monke
     assert run("continue", book["id"], data=data) == 0 and books(data)[0]["status"] == "done"
 
 
+@pytest.mark.parametrize("with_app", [False, True], ids=["alone", "app"])
+def test_a_command_told_to_end_says_who_goes_on_with_its_books(with_app, tmp_path, monkeypatch, make_web_app, capsys):
+    """SIGHUP or SIGTERM (running.Ended) while the command follows its books: its own server holds them back for
+    'continue', and an app goes on with them."""
+    gated = Gated()
+    data = library_with(gated, with_app, tmp_path, monkeypatch, make_web_app)
+
+    class Clock:
+        """The clock of the command: the first wait after the model was asked is where the signal comes."""
+        monotonic = staticmethod(time.monotonic)
+        told = False
+
+        @classmethod
+        def sleep(cls, seconds):
+            if gated.called.is_set() and not cls.told:
+                cls.told = True
+                raise running.Ended
+            time.sleep(seconds)
+
+    monkeypatch.setattr(cli_library, "time", Clock)
+    threading.Timer(2.0, gated.go.set).start()
+    assert run(FIXTURE, *SHORT, data=data) == 3
+    said = capsys.readouterr().err
+    assert "The terminal was closed" not in said
+    if not with_app:
+        assert "The command was stopped. What was done is saved. 'ebook-processor continue' goes on with it." in said
+        assert books(data)[0]["status"] == "stopped"
+        return
+    assert "The command was stopped. The app goes on with the book; 'ebook-processor library' shows how far it is." in said
+    finished(gated, data, 1)                                                # nothing stopped it, and nobody continued it
+    essay = tmp_path / "essay.md"
+    essay.write_text(MARKDOWN + "\n\n" + body(600), encoding="utf-8")
+    gated.go.clear()
+    gated.called.clear()
+    Clock.told = False
+    assert run(FIXTURE, essay, *SHORT, "--again", data=data) == 3
+    assert "The app goes on with the books; 'ebook-processor library' shows how far they are." in capsys.readouterr().err
+    finished(gated, data, 3)
+
+
+def test_a_command_told_to_end_while_another_command_processes_the_book_names_that_command(capsys):
+    """``continue BOOK`` follows a book that a command in another terminal processes at that command's server."""
+    class Elsewhere:
+        how = "terminal"
+
+        def call(self, method, path, json_body=None):
+            raise running.Ended
+    assert cli_library.Follower(Elsewhere(), ["a"], ask=False).run() == 3
+    assert ("The command was stopped. The command that works in this library goes on with the book; 'ebook-processor "
+            "library' shows how far it is.") in capsys.readouterr().err
+
+
+def finished(gated: Gated, data: Path, count: int) -> None:
+    """Lets the model answer, and waits until the app has finished the library's ``count`` books."""
+    gated.go.set()
+    until = time.monotonic() + 30
+    while [b["status"] for b in books(data)] != ["done"] * count:
+        assert time.monotonic() < until, books(data)
+        time.sleep(0.1)
+
+
 # --------------------------------------------------------------------------
 # Two things of the book's page that are one command each
 

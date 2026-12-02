@@ -234,9 +234,15 @@ class Follower:
                 if pending:
                     time.sleep(self.POLL)
         # SIGHUP or SIGTERM: the command's own server then stops its runs as the app does at its end (held back), and
-        # a running app goes on with the books it was given
+        # a running app, or another command's server, goes on with the books it was given
         except running.Ended:
-            note("\nThe terminal was closed. What was done is saved. 'ebook-processor continue' goes on with it.")
+            if self.library.how == "own":
+                note("\nThe command was stopped. What was done is saved. 'ebook-processor continue' goes on with it.")
+            else:
+                several = len(pending) > 1
+                note("\nThe command was stopped. " + ("The app" if self.library.how == "app" else "The command that works in this library")
+                     + f" goes on with the book{'s' if several else ''}; 'ebook-processor library' shows how far "
+                     + ("they are." if several else "it is."))
             return EXIT_STOPPED
         except KeyboardInterrupt:
             for job_id in pending:

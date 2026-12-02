@@ -318,8 +318,8 @@ def test_the_app_processes_reads_practises_and_notes_the_forms(app):
     choice, cloze = asked[1], asked[3]
     state = {"format": "rsvp-state", "version": 1, "position": {"chapter": 4, "word": 0, "mode": "page"}, "x_furthest": {"chapter": 4, "word": 0},
              "grades": {choice["id"]: {"first": "incorrect", "at": stamp}, cloze["id"]: {"first": "correct", "at": stamp}},
-             "x_attempts": [{"id": choice["id"], "at": stamp, "grade": "incorrect", "text": choice["choices"][0], "where": "read"},
-                            {"id": cloze["id"], "at": stamp, "grade": "correct", "text": "d03-p002", "where": "read", "overruled": True}]}
+             "x_attempts": [{"id": choice["id"], "at": stamp, "grade": "incorrect", "text": choice["choices"][0]},
+                            {"id": cloze["id"], "at": stamp, "grade": "correct", "text": "d03-p002", "overruled": True}]}
     current = app("GET", f"/jobs/{job_id}/reading")[1]
     assert app("PUT", f"/jobs/{job_id}/reading", json_body={**current, **state})[0] == 200
     card = app("GET", "/practice")[1]["card"]

@@ -98,7 +98,7 @@ def test_saved_state_keeps_what_is_well_formed_and_never_replaces_a_first_grade(
         "overrides": {"wpm": 300, "words_per_update": 9}, "position": {"chapter": 2, "word": 40, "mode": "rsvp"},
         "grades": {"c0001-p1": {"first": "incorrect", "at": "2026-12-01T10:00:00"}, "c9-p9": {"first": "correct", "at": "x"},
                    "c0001-p2": {"first": "maybe", "at": "x"}},
-        "x_attempts": [{"id": "c0001-p1", "at": "t", "grade": "incorrect", "text": "my words", "where": "read"},
+        "x_attempts": [{"id": "c0001-p1", "at": "t", "grade": "incorrect", "text": "my words"},
                        {"id": "c0001-p1", "at": "t", "grade": "great"}, "junk"],
         "x_stats": {"seconds": {"page": 12, "rsvp": -5}, "words": {"page": 100}, "last_read": "2026-12-01T10:00:00"},
         "active_checkpoint": {"id": "c0001", "prompt_index": 1, "resume": {"chapter": 2, "word": 233, "mode": "page"},
@@ -128,7 +128,7 @@ def test_results_tag_the_cards_and_choose_which_are_exported(tmp_path):
     out = tmp_path / "out"
     state = reading.new_state("x")
     state["grades"] = {"c0001-p1": {"first": "correct", "at": "t"}, "c0002-p1": {"first": "incorrect", "at": "t"}}
-    state["x_attempts"] = [{"id": "c0003-p1", "at": "t", "grade": "skipped", "text": "", "where": "read"}]
+    state["x_attempts"] = [{"id": "c0003-p1", "at": "t", "grade": "skipped", "text": ""}]
     (out / reading.STATE_FILE).write_text(json.dumps(state), encoding="utf-8")
     report = rebuild(out, cards="missed")
     doc = json.loads((out / "fixture.questions.json").read_text(encoding="utf-8"))
@@ -326,7 +326,7 @@ def test_the_tab_that_read_last_wins_across_two_zones():
 
 def test_answers_are_merged_so_that_a_page_cannot_take_away_what_another_saved():
     def attempt(pid, minute, grade="correct", **more):
-        return {"id": pid, "at": f"2026-12-01T10:{minute:02d}:00", "grade": grade, "text": "", "where": "read", **more}
+        return {"id": pid, "at": f"2026-12-01T10:{minute:02d}:00", "grade": grade, "text": "", **more}
     old = reading.new_state("ab" * 32)
     old.update(x_attempts=[attempt("a", 0), attempt("gone", 1), attempt("b", 2, "incorrect")], x_furthest={"chapter": 3, "word": 50})
     old["x_stats"] = {"seconds": {"page": 1800, "scroll": 0, "rsvp": 0}, "words": {"page": 9000, "scroll": 0, "rsvp": 0},
@@ -357,7 +357,7 @@ def test_a_second_page_of_a_book_does_not_remove_the_answers_of_the_first(app):
     jid = app("POST", "/api/books/import?name=fixture.prepared.epub", PREPARED.read_bytes())[1]["id"]
     early = app("GET", f"/api/jobs/{jid}/reading")[1]   # a tab that is opened and left
     later = app("GET", f"/api/jobs/{jid}/reading")[1]
-    later["x_attempts"] = [{"id": "c0001-p1", "at": "2026-12-01T10:00:00", "grade": "correct", "text": "typed", "where": "read"}]
+    later["x_attempts"] = [{"id": "c0001-p1", "at": "2026-12-01T10:00:00", "grade": "correct", "text": "typed"}]
     later["grades"] = {"c0001-p1": {"first": "correct", "at": "2026-12-01T10:00:00"}}
     later["x_stats"]["seconds"]["page"] = 1800
     assert app("PUT", f"/api/jobs/{jid}/reading", json_body=later)[0] == 200
@@ -375,7 +375,7 @@ def test_the_reading_speed_is_kept_within_its_range():
 
 def seven(pid: str = "c0001-p1") -> list[dict]:
     return [{"id": pid, "at": f"2026-12-0{n}T10:00:00", "grade": "incorrect" if n % 2 else "correct",
-             "text": f"answer {n}", "where": "read"} for n in range(1, 8)]
+             "text": f"answer {n}"} for n in range(1, 8)]
 
 
 def test_seven_answers_keep_seven_results_and_three_texts():

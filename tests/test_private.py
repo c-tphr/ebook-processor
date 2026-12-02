@@ -44,7 +44,7 @@ def worked_on(app) -> str:
     assert jobs.edit_question(jid, pid, {"answer": "An answer of my own."})["status"] == "edited"
     jobs.notes_do(jid, lambda st, bk: notes.add_highlight(st, bk, section["chapter"], section["start"] + 1, section["start"] + 4))
     state = jobs.reading_state(jid)
-    state["x_attempts"] = [{"id": pid, "at": "2026-12-01T10:00:00", "grade": "incorrect", "text": "", "where": "read"}]
+    state["x_attempts"] = [{"id": pid, "at": "2026-12-01T10:00:00", "grade": "incorrect", "text": ""}]
     state["grades"] = {pid: {"first": "incorrect", "at": "2026-12-01T10:00:00"}}
     jobs.save_reading(jid, state)
     card = jobs.practice()["card"]

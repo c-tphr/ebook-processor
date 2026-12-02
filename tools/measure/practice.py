@@ -68,7 +68,7 @@ def main() -> int:
             rng = random.Random(n)
             days = {pid: rng.randrange(40) for pid in asked}  # each book's cards on days of their own
             state["x_attempts"] = [{"id": pid, "at": (dt.date(2026, 1, 1) + dt.timedelta(days=days[pid])).isoformat() + "T10:00:00",
-                                    "grade": "correct", "text": "", "where": "read"} for pid in asked]
+                                    "grade": "correct", "text": ""} for pid in asked]
             state["grades"] = {a["id"]: {"first": "correct", "at": a["at"]} for a in state["x_attempts"]}
             state["position"] = {"chapter": sections[-1]["chapter"], "word": sections[-1]["end"], "mode": "page"}
             state["x_furthest"] = {"chapter": sections[-1]["chapter"], "word": sections[-1]["end"]}

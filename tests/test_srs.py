@@ -148,9 +148,9 @@ def test_practice_follows_the_reader_and_the_calendar(app):
     assert empty["card"] is None and empty["counts"]["cards"] == 0
     state = call("GET", f"/api/jobs/{jid}/reading")[1]
     state.update(position={"chapter": 2, "word": 233, "mode": "page"}, x_attempts=[
-        {"id": "c0001-p1", "at": "2026-12-01T10:00:00", "grade": "correct", "text": "", "where": "read"},
-        {"id": "c0002-p1", "at": "2026-12-01T10:05:00", "grade": "incorrect", "text": "", "where": "read"},
-        {"id": "c0002-p2", "at": "2026-12-01T10:06:00", "grade": "skipped", "text": "", "where": "read"}],
+        {"id": "c0001-p1", "at": "2026-12-01T10:00:00", "grade": "correct", "text": ""},
+        {"id": "c0002-p1", "at": "2026-12-01T10:05:00", "grade": "incorrect", "text": ""},
+        {"id": "c0002-p2", "at": "2026-12-01T10:06:00", "grade": "skipped", "text": ""}],
         grades={"c0001-p1": {"first": "correct", "at": "2026-12-01T10:00:00"}, "c0002-p1": {"first": "incorrect", "at": "2026-12-01T10:05:00"}})
     call("PUT", f"/api/jobs/{jid}/reading", json_body=state)
     listed = call("GET", "/api/jobs")[1]["jobs"][0]["practice"]
@@ -186,7 +186,7 @@ def test_practice_settings_and_the_daily_limit(app):
     jid = call("POST", "/api/books/import?name=fixture.prepared.epub", PREPARED.read_bytes())[1]["id"]
     state = call("GET", f"/api/jobs/{jid}/reading")[1]
     state.update(position={"chapter": 2, "word": 1, "mode": "page"}, x_attempts=[
-        {"id": pid, "at": "2026-12-01T10:00:00", "grade": "skipped", "text": "", "where": "read"} for pid in ("c0001-p1", "c0002-p1", "c0002-p2")])
+        {"id": pid, "at": "2026-12-01T10:00:00", "grade": "skipped", "text": ""} for pid in ("c0001-p1", "c0002-p1", "c0002-p2")])
     call("PUT", f"/api/jobs/{jid}/reading", json_body=state)
     assert call("GET", "/api/practice")[1]["counts"]["new"] == 3
     saved = call("PUT", "/api/practice/settings", json_body={"new_per_day": 1, "remember_multiplier": 3, "max_interval": None})[1]
@@ -250,7 +250,7 @@ def met_at_its_checkpoint(call, jid: str, qid: str, day: dt.date, grade: str = "
     at = f"{day.isoformat()}T09:00:00"
     state = call("GET", f"/api/jobs/{jid}/reading")[1]
     state.update(position={"chapter": 3, "word": 0, "mode": "page"}, x_furthest={"chapter": 3, "word": 0},
-                 x_attempts=state.get("x_attempts", []) + [{"id": qid, "at": at, "grade": grade, "text": "", "where": "read"}],
+                 x_attempts=state.get("x_attempts", []) + [{"id": qid, "at": at, "grade": grade, "text": ""}],
                  grades={**state.get("grades", {}), qid: {"first": grade, "at": at}})
     assert call("PUT", f"/api/jobs/{jid}/reading", json_body=state)[0] == 200
 
@@ -400,7 +400,7 @@ def many_new(call, jid: str, n: int) -> None:
     state = call("GET", f"/api/jobs/{jid}/reading")[1]
     at = f"{D.isoformat()}T09:00:00"
     state.update(position={"chapter": 4, "word": 0, "mode": "page"}, x_furthest={"chapter": 4, "word": 0},
-                 x_attempts=[{"id": i, "at": at, "grade": "skipped", "text": "", "where": "read"} for i in ids])
+                 x_attempts=[{"id": i, "at": at, "grade": "skipped", "text": ""} for i in ids])
     assert call("PUT", f"/api/jobs/{jid}/reading", json_body=state)[0] == 200
 
 

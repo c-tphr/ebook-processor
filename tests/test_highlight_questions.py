@@ -217,7 +217,7 @@ def test_a_question_is_written_in_the_background_reviewed_and_asked_at_the_check
     read = jobs.reading_state(jid)
     read.update(position={"chapter": section["chapter"], "word": section["end"], "mode": "page"},
                 grades={q["id"]: {"first": "correct", "at": "2026-12-01T10:00:00"}},
-                x_attempts=[{"id": q["id"], "at": "2026-12-01T10:00:00", "grade": "correct", "text": "the point", "where": "read"}])
+                x_attempts=[{"id": q["id"], "at": "2026-12-01T10:00:00", "grade": "correct", "text": "the point"}])
     assert jobs.save_reading(jid, read)["grades"][q["id"]]["first"] == "correct"
     assert q["id"] in jobs.cards(jid)["cards"]
     shown = next(i for c in jobs.notebook(jid)["chapters"] for s in c["sections"] for i in s["items"] if i["type"] == "highlight")

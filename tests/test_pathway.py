@@ -325,8 +325,8 @@ def test_the_app_gives_the_reader_the_pathway_and_practice_only_the_practice_que
             "x_checks": {"s0001-e1": {"at": "2026-11-23T10:00:00", "outcome": "skipped"}},
             "x_helped": {REACTIONS: "2026-11-23T10:05:00"},
             "grades": {REACTIONS: {"first": "correct", "at": "2026-11-23T10:06:00"}},
-            "x_attempts": [{"id": REACTIONS, "at": "2026-11-23T10:06:00", "grade": "correct", "text": "", "where": "read"},
-                           {"id": "s0001-e1", "at": "2026-11-23T10:00:00", "grade": "correct", "text": "", "where": "read"}]}
+            "x_attempts": [{"id": REACTIONS, "at": "2026-11-23T10:06:00", "grade": "correct", "text": ""},
+                           {"id": "s0001-e1", "at": "2026-11-23T10:00:00", "grade": "correct", "text": ""}]}
     assert app.call("PUT", f"/api/jobs/{jid}/reading", json=sent).status == 200
     stored = app.call("GET", f"/api/jobs/{jid}/reading").data
     assert stored["x_checks"] == sent["x_checks"] and stored["x_helped"] == sent["x_helped"]

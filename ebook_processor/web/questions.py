@@ -105,9 +105,7 @@ class Questions:
             manifest = self.book(job_id).manifest()
             section = next((s for s in manifest["sections"] if s["id"] == made["section"]), None)
             if section is not None and hq.passed(reading.load_state(self.folder(job_id)), manifest, section):
-                cards = self.cards(job_id)
-                cards["cards"].setdefault(made["id"], srs.new_card())
-                write_json(self.folder(job_id) / srs.FILE, cards, sync=True)
+                self._new_card(job_id, made["id"])
         return self.book_question(job_id, made["id"])
 
     def _forget_answers(self, job_id: str, qid: str, deleted: bool = False) -> None:
@@ -131,6 +129,13 @@ class Questions:
                 state["x_attempts"] = [a for a in state.get("x_attempts", []) if a.get("id") != qid]
             reading.save_state(folder, state)
 
+    def _new_card(self, job_id: str, qid: str) -> None:
+        """A question is a card in Practice from now on (the caller holds the lock). A card it has stays."""
+        cards = self.cards(job_id)
+        if qid not in cards["cards"]:
+            cards["cards"][qid] = srs.new_card()
+            write_json(self.folder(job_id) / srs.FILE, cards, sync=True)
+
     def delete_question(self, job_id: str, qid: str) -> dict[str, Any]:
         with self.booked(job_id):
             self._editor(job_id).delete(qid)
@@ -150,9 +155,7 @@ class Questions:
                 # a question made of a quick check is not asked at a checkpoint: it is a card wherever the reader is
                 if shown["kept"] and section is not None and (
                         shown.get("promoted_from") or hq.passed(reading.load_state(self.folder(job_id)), manifest, section)):
-                    cards = self.cards(job_id)
-                    cards["cards"][qid] = srs.new_card()
-                    write_json(self.folder(job_id) / srs.FILE, cards, sync=True)
+                    self._new_card(job_id, qid)
         return self.book_question(job_id, qid)
 
     def check_question(self, job_id: str, qid: str) -> dict[str, Any]:
@@ -177,9 +180,7 @@ class Questions:
         with self.booked(job_id):
             made = self._editor(job_id).promote(eid, raw)
             with self.lock:
-                cards = self.cards(job_id)
-                cards["cards"].setdefault(made["id"], srs.new_card())
-                write_json(self.folder(job_id) / srs.FILE, cards, sync=True)
+                self._new_card(job_id, made["id"])
         return self.book_question(job_id, made["id"])
 
     # ---- questions from highlights (see highlight_questions.py)
@@ -333,10 +334,7 @@ class Questions:
         gets its card now; one for a checkpoint gets it when it is answered there."""
         q = hq.accept(store, self.book(job_id).manifest(), reading.load_state(self.folder(job_id)), qid)
         if q["ask"] == "practice":
-            cards = self.cards(job_id)
-            if q["id"] not in cards["cards"]:
-                cards["cards"][q["id"]] = srs.new_card()
-                write_json(self.folder(job_id) / srs.FILE, cards, sync=True)
+            self._new_card(job_id, q["id"])
         self._exports_stale(job_id)
         return q
 

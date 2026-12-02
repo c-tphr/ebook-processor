@@ -102,3 +102,11 @@ def test_every_member_a_page_reads_is_sent(route, answers):
     assert READ[route], f"no member of {route} was found in the page's function: the name that holds it changed"
     missing = READ[route] - sent(rows) - set(SOMETIMES.get(route, {}))
     assert not missing, f"the page reads {sorted(missing)} of {route}, which the server does not send"
+
+
+@pytest.mark.parametrize("route", list(SOMETIMES))
+def test_what_is_sent_only_sometimes_is_still_read(route):
+    """The kept library's finished books do not show these members, so no test of the library sees the page stop
+    drawing them: a cue, a question kept from a quick check, the earlier reading a question draws on, what a
+    Practice answer did, the day Practice counts from, the results on a book's map."""
+    assert set(SOMETIMES[route]) <= READ[route], "a member listed as sent only sometimes is no longer read: remove it"

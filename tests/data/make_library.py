@@ -45,7 +45,7 @@ TODAY = dt.date(2026, 11, 20)      # the day the library was made; the test open
 NOTE_TEXT = "A rule removes the daily decision."
 
 SETTINGS = {  # every name of the Add form, and the other saved settings
-    "add_density": "short", "add_max_questions": 6, "add_kind": "mixed", "add_content": "balanced", "add_rounds": 2,
+    "add_density": "short", "add_max_questions": 6, "add_kind": "narrative", "add_content": "text", "add_rounds": 2,
     "add_model": "", "add_checker_model": "", "add_effort": "", "add_jobs": 2, "add_epubcheck": False,
     "add_preview": True, "add_forms": "open,choice", "add_quick_checks": "linked", "add_quick_check_forms": "open",
     "steer_about": "I keep a lighthouse on a small island.", "steer_style": "Short answers, please.",

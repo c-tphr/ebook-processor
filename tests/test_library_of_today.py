@@ -11,6 +11,7 @@ import shutil
 
 import pytest
 
+from ebook_processor import preferences
 from tests.paths import LIBRARY
 
 LATER = dt.date(2026, 12, 1)  # the library was made on 20 November 2026
@@ -92,9 +93,7 @@ def test_the_settings_come_back_as_stored(app, library):
     stored = json.loads((LIBRARY / "books" / "reader-settings.json").read_text(encoding="utf-8"))   # as kept, before the start
     shown = app.call("GET", "/api/settings").data
     assert {k: shown.get(k) for k in stored} == stored
-    assert {k for k in stored if k.startswith("add_")} == {
-        "add_density", "add_max_questions", "add_rounds", "add_model", "add_checker_model", "add_effort", "add_jobs",
-        "add_epubcheck", "add_preview", "add_forms", "add_quick_checks", "add_quick_check_forms"}
+    assert {k for k in stored if k.startswith("add_")} == {f"add_{name}" for name in preferences.RUN_KEYS}
 
 
 def test_the_kept_library_is_small():

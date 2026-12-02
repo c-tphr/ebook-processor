@@ -62,6 +62,32 @@ def test_a_mark_whose_port_another_web_server_holds_is_removed(tmp_path):
         other.server_close()
 
 
+@pytest.mark.parametrize("answer, proof", [
+    (b"SSH-2.0-OpenSSH_9.6\r\n", True),                                     # an SSH server
+    (b"x" * 70000, True),                                                    # a line longer than HTTP allows
+    (b"HTTP/2 200\r\n\r\n", True),                                          # another protocol
+    (b"HTTP/1.0 200 OK\r\nContent-Length: 100\r\n\r\n{}", True),            # a body cut short
+    (b"", False),                                                            # closed without an answer: no proof
+], ids=["ssh", "long line", "http/2", "cut body", "no answer"])
+def test_a_mark_whose_port_a_program_that_is_no_web_server_holds_is_removed(answer, proof, tmp_path):
+    """A program that answers with something other than HTTP, as an SSH server does, is not this tool's app."""
+    import socketserver
+
+    class Other(socketserver.BaseRequestHandler):
+        def handle(self):
+            self.request.recv(65536)
+            self.request.sendall(answer)
+    other = socketserver.ThreadingTCPServer(("127.0.0.1", 0), Other)
+    threading.Thread(target=other.serve_forever, daemon=True).start()
+    try:
+        data = tmp_path / "data"
+        path = mark(data, os.getpid(), other.server_address[1])
+        assert (running.lock_holder(data) is None) == proof and path.exists() != proof
+    finally:
+        other.shutdown()
+        other.server_close()
+
+
 def test_a_mark_whose_app_answers_with_an_error_of_its_own_is_kept(tmp_path):
     """An error answer of /api/info is no proof that the app is gone: a 500 of the tool's own app, busy with a fault,
     must not remove the mark of a command that still works."""

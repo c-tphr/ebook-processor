@@ -16,6 +16,7 @@ in a library by itself, and the one rule for when such a file may be removed.
 from __future__ import annotations
 
 import glob
+import http.client
 import json
 import os
 import platform
@@ -140,7 +141,7 @@ def gone(pid: Any, port: Any, data: Path, host: str = "127.0.0.1") -> bool:
         return exc.code == 404 or not str(exc.headers.get("Server") or "").startswith("ebook-processor/")
     except (urllib.error.URLError, OSError):
         return False
-    except ValueError:
+    except (ValueError, http.client.HTTPException):  # an answer that is not JSON, or not HTTP at all
         return True
     return not (isinstance(said, dict) and same_folder(said.get("data"), data))
 

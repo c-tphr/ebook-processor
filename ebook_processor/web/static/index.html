@@ -1482,15 +1482,14 @@ async function showRun(id) {
   function kindOf(job) {                // what the entry is; a wrong guess is put right here
     const sel = h("select", { class: "quiet", "aria-label": "Kind", onchange: async () => {
       try { await api(`/jobs/${job.id}/type`, { method: "POST", json: { type: sel.value } }); clearTimeout(timer); showRun(id); } catch (err) { failed(err); sel.value = job.type; }   // the page is drawn again in the entry's new words
-    } }, h("option", { value: "book" }, "Book"), h("option", { value: "article" }, "Article"));
-    sel.value = job.type || "book";
+    } }, h("option", { value: "book", selected: job.type !== "article" }, "Book"), h("option", { value: "article", selected: job.type === "article" }, "Article"));
     return sel;
   }
   function drawHead() {
     const active = job.status === "queued" || job.status === "running";
     if (job.title) titled(job.title);
     const s = job.settings || {};
-    put(head, h("div", { class: "title" },
+    putNew(head, h("div", { class: "title" },
       h("h1", {}, job.title),
       h("div", {},
         kv("Status", h("span", { class: STATUS_LAB[job.status] || "lab" }, STATUS[job.status])),

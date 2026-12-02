@@ -394,3 +394,23 @@ def test_the_keyboard_stays_on_the_librarys_buttons_while_a_run_goes_on(page: Pa
     finally:
         model.go.set()
         app.close()
+
+
+def test_the_keyboard_stays_on_stop_and_the_kind_list_stays_open_while_a_run_goes_on(page: Page, tmp_path):
+    """The head of a book's page was drawn anew at every look of the run, every 1.5 seconds: the keyboard on Stop went
+    back to the page itself, and the list of kinds closed under the pointer."""
+    app, model, job = running(tmp_path)
+    try:
+        page.goto(f"{app.url}/#/run/{job}")
+        stop = page.get_by_role("button", name="Stop", exact=True)
+        expect(stop).to_be_visible()
+        stop.focus()
+        kind = page.locator(".title select[aria-label=Kind]").element_handle()
+        with page.expect_response(lambda r: r.url.endswith(f"/api/jobs/{job}")):
+            pass                                                       # the next look of the run
+        page.wait_for_timeout(200)
+        assert page.evaluate("() => document.activeElement.textContent") == "Stop"
+        assert kind.evaluate("(k) => k.isConnected")
+    finally:
+        model.go.set()
+        app.close()

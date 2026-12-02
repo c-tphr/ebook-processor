@@ -165,7 +165,7 @@ const blocks = (embeds, opts) => {
         if (ref.name === "FencedCode" || ref.name === "CodeBlock") return false;
         if (ref.name === "WikiLink" && state.sliceDoc(ref.from, ref.from + 1) === "!") {
           const link = wikiAt(state, ref.from);
-          if (link) decos.push(Decoration.widget({ widget: new EmbedBlock(link, embeds.get(link.target, link.anchor), opts.onOpen), block: true, side: 1 }).range(state.doc.lineAt(ref.to).to));
+          if (link) decos.push(Decoration.widget({ widget: new EmbedBlock(link, embeds.now(link.target, link.anchor), opts.onOpen), block: true, side: 1 }).range(state.doc.lineAt(ref.to).to));
           return false;
         }
         return undefined;
@@ -276,8 +276,8 @@ function format(view, links) {
           const marks = node.getChildren("WikiMark"), target = node.getChild("WikiTarget"), anchor = node.getChild("WikiAnchor"), shown = node.getChild("WikiShown");
           if (marks.length < 2) return false;
           const live = !inSel(ref.from, ref.to), to = text(target).trim(), part = text(anchor).slice(1).trim();
-          const known = links.state(to, part);
-          const cls = "cm-wikilink" + (live ? " cm-live" : "") + (known === false ? " cm-broken" : "");
+          const known = links.now(to, part);
+          const cls = "cm-wikilink" + (live ? " cm-live" : "") + (known && !known.found ? " cm-broken" : "");
           mark(cls, marks[0].to, marks[1].from, { "data-target": to, "data-anchor": part });
           if (!live) { mark("cm-mute", marks[0].from, marks[0].to); mark("cm-mute", marks[1].from, marks[1].to); return false; }
           hide(marks[0].from, marks[0].to); hide(marks[1].from, marks[1].to);
@@ -310,42 +310,21 @@ const formatting = (links) => ViewPlugin.fromClass(class {
 
 /* ---------- what a link leads to: asked of the page once, then remembered ---------- */
 
-function linkBook(view, peek) {
+// get() gives what the page said of a link, or a promise while it is being asked; now() gives null in that time.
+// A link the page could not answer for is asked again the next time.
+function asked(view, ask) {
   const known = new Map();
-  const key = (target, anchor) => target.toLowerCase() + "#" + anchor.toLowerCase();
-  const ask = (target, anchor) => {
-    const k = key(target, anchor);
+  const get = (target, anchor) => {
+    const k = target.toLowerCase() + "#" + anchor.toLowerCase();
     if (!known.has(k)) {
-      known.set(k, Promise.resolve(peek({ target, anchor })).then(
+      known.set(k, Promise.resolve(ask({ target, anchor })).then(
         (got) => { known.set(k, got || { found: false }); if (view.current) view.current.dispatch({ effects: redraw.of(null) }); return known.get(k); },
         () => { known.delete(k); return null; }));
     }
     return known.get(k);
   };
-  return {
-    ask,
-    state(target, anchor) {             // true, false, or undefined while it is not known
-      const got = ask(target, anchor);
-      return got && typeof got.then !== "function" ? !!got.found : undefined;
-    },
-    forget() { known.clear(); if (view.current) view.current.dispatch({ effects: redraw.of(null) }); },
-  };
-}
-
-function embedBook(view, embed) {       // the text of each embed, asked of the page once
-  const known = new Map();
-  return {
-    get(target, anchor) {
-      const k = target.toLowerCase() + "#" + anchor.toLowerCase();
-      if (!known.has(k)) {
-        known.set(k, null);
-        Promise.resolve(embed({ target, anchor })).then((got) => { known.set(k, got || { found: false }); if (view.current) view.current.dispatch({ effects: redraw.of(null) }); },
-          () => { known.delete(k); });
-      }
-      return known.get(k);
-    },
-    forget() { known.clear(); },
-  };
+  const now = (target, anchor) => { const got = get(target, anchor); return got && typeof got.then !== "function" ? got : null; };
+  return { get, now, forget: () => known.clear() };
 }
 
 function wikiAt(state, pos) {
@@ -384,7 +363,7 @@ const hover = (links) => hoverTooltip(async (view, pos) => {
   }
   const link = wikiAt(view.state, pos);
   if (!link) return null;
-  const got = await links.ask(link.target, link.anchor);
+  const got = await links.get(link.target, link.anchor);
   if (!got) return null;
   return {
     pos: link.from, end: link.to, above: true,
@@ -535,7 +514,7 @@ function create(parent, options = {}) {
   const opts = { complete: async () => [], anchors: async () => ({ link: "", headings: [], blocks: [] }), peek: async () => null, ...options };
   if (!opts.embed) opts.embed = opts.peek;
   const holder = { current: null };
-  const links = linkBook(holder, opts.peek), embeds = embedBook(holder, opts.embed);
+  const links = asked(holder, opts.peek), embeds = asked(holder, opts.embed);
   const view = new EditorView({
     parent,
     state: EditorState.create({
@@ -608,7 +587,7 @@ function create(parent, options = {}) {
       view.focus();
     },
     hasFocus: () => view.hasFocus,
-    forgetLinks: () => { embeds.forget(); links.forget(); },  // notes were made, renamed or removed: ask again what links lead to
+    forgetLinks: () => { embeds.forget(); links.forget(); if (holder.current) holder.current.dispatch({ effects: redraw.of(null) }); },  // notes were made, renamed or removed: ask again what links lead to
     destroy() { holder.current = null; view.destroy(); },
   };
 }

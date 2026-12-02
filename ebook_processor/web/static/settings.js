@@ -108,7 +108,7 @@ function processing(inf, initial, onchange) {
   const name = "st-density-" + (++serial);
   const fire = (key) => { if (onchange) onchange(key, read()[key]); };
   const select = (key, options, value) => {
-    const s = el("select", { onchange: () => { if (key === "model" || key === "checker_model") sync(true); fire(key); } },
+    const s = el("select", { onchange: () => fire(key) },
       options.map(([val, t]) => el("option", { value: val }, t)));
     s.value = String(value); if (s.selectedIndex < 0) s.selectedIndex = 0;
     return s;

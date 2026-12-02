@@ -147,14 +147,19 @@ def _earlier(book: Book, q: dict[str, Any]) -> list[dict[str, str]]:
     return out
 
 
+def _kept_as(state: dict[str, Any], c: dict[str, Any]) -> str | None:
+    """The practice question a quick check was kept as, while that question is kept: one taken out of the book
+    leaves the quick check free to be kept again."""
+    return c["promoted"] if any(q["id"] == c["promoted"] and kept(q) for q in state["questions"]) else None
+
+
 def quick_check_view(book: Book, state: dict[str, Any], eid: str) -> dict[str, Any]:
     """A quick check as the window that promotes it shows it. ``practice_forms`` are the forms the book's
     practice questions take, so that the window can tell whether the question is of one of them."""
     c = find_quick_check(state, eid)
     section = section_of(state, c["section"])
-    promoted = c.get("promoted") if any(q["id"] == c.get("promoted") and kept(q) for q in state["questions"]) else None
     return {"id": c["id"], "section": {"id": section["id"], "label": section["label"]}, **qforms.as_question(c),
-            "supporting_paragraphs": c["supporting_paragraphs"], "promoted": promoted,
+            "supporting_paragraphs": c["supporting_paragraphs"], "promoted": _kept_as(state, c),
             "practice_forms": list(Settings.from_json(state["settings"]).forms),
             "paragraphs": paragraphs(book, state, section["id"], c["supporting_paragraphs"])}
 
@@ -253,7 +258,7 @@ def delete(state: dict[str, Any], qid: str) -> dict[str, Any]:
         raise EditError("Only a question you added can be deleted. Take this one out of the book instead.")
     state["questions"].remove(q)
     for c in state["quick_checks"]:
-        if c.get("promoted") == qid:
+        if c["promoted"] == qid:
             c["promoted"] = None
     return q
 
@@ -265,7 +270,7 @@ def promote(state: dict[str, Any], book: Book, eid: Any, raw: Any = None) -> dic
     check's: the reader may keep it in one of the forms of the book's practice questions (see ``rewrite``). The
     quick check itself stays what it is, with ``promoted`` naming the new question."""
     c = find_quick_check(state, eid)
-    if any(q["id"] == c.get("promoted") and kept(q) for q in state["questions"]):
+    if _kept_as(state, c):
         raise EditError("This question is already kept for Practice.")
     section = section_of(state, c["section"])
     blocks = _item(book, section)["blocks"]

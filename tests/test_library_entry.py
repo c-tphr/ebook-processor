@@ -203,6 +203,29 @@ def test_a_question_accepted_in_the_app_while_a_command_builds_the_book_is_not_l
     assert "Lit the lamp." in download.read_text(encoding="utf-8")
 
 
+def test_a_book_the_app_deletes_while_a_command_builds_it_does_not_come_back(tmp_path, monkeypatch):
+    """The command wrote the book's entry after its build into the folder the app had deleted meanwhile: the next
+    start listed a book that is done and has no files."""
+    from ebook_processor.web import runs
+    from tests.webapp import wait_for_run
+    data = tmp_path / "data"
+    command = web.Jobs(data, backend_factory=lambda s: Script().backend())
+    job_id = command.create("fixture.epub", FIXTURE.read_bytes(), from_options(density="short"))["id"]
+    assert wait_for_run(command, job_id)["status"] == "done"
+    app = web.Jobs(data, backend_factory=lambda s: Script().backend())
+    real = runs.rebuild
+
+    def built_then_deleted(*args, **kwargs):
+        report = real(*args, **kwargs)
+        delete = threading.Thread(target=app.delete, args=(job_id,))
+        delete.start(), delete.join()
+        return report
+    monkeypatch.setattr(runs, "rebuild", built_then_deleted)
+    command.rebuild(job_id, None)
+    assert not (data / job_id).exists()
+    assert job_id not in web.Jobs(data, backend_factory=lambda s: Script().backend()).jobs
+
+
 def test_a_book_deleted_while_its_page_is_read_is_no_fault(jobs, monkeypatch):
     """A book deleted by another request after its page took a copy of its entry: the page looked the book up again
     by its id and answered 500 (KeyError)."""

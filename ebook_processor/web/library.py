@@ -103,8 +103,11 @@ class Library:
         """Change some members of a book's entry as its file holds it now, and keep it. A command in a terminal and an
         app can both write the entry of a book that is done (an edit, a question from a highlight): each changes
         only its own members, so that neither writes back what the other changed with an older copy."""
+        path = self.folder(job_id) / "job.json"
         with self.lock:
-            job = self._read_entry(self.folder(job_id) / "job.json") or self.jobs[job_id]
+            if not path.is_file():  # the other one deleted the book: written now, it would come back with no files
+                return
+            job = self._read_entry(path) or self.jobs[job_id]
             change(job)
             self._store(job)
             self.jobs[job_id] = job

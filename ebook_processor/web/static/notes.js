@@ -74,7 +74,7 @@ const linkWords = (to, part, shown) => (shown || to).trim() + (part && !shown &&
 function gatheredOf(text) {             // the links under "Gathered", as written, and what each leads to
   const lines = text.split("\n"), part = sectionOf(lines, "Gathered");
   return part ? [...lines.slice(part.start, part.end).join("\n").matchAll(LINK)].map((m) => ({ raw: m[0].replace(/^!/, ""),
-    shown: linkWords(m[1], m[2], m[3]), target: m[1], anchor: (m[2] || "").split("#")[1] || "" })) : [];
+    shown: linkWords(m[1], m[2], m[3]), target: m[1], anchor: (m[2] || "").slice(1) })) : [];
 }
 const blockEnd = (items, n) => { let m = n + 1; while (m < items.length && items[m].depth > items[n].depth) m++; return m; };
 const asWords = (text) => text.replace(LINK, (_m, to, part, shown) => linkWords(to, part, shown));

@@ -3,10 +3,12 @@
 from __future__ import annotations
 
 from pathlib import Path
+from urllib.parse import parse_qs, urlparse
 
 import pytest
 from playwright.sync_api import Page, expect
 
+from ebook_processor import notetext
 from tests.browser.helpers import SELECT, App, Reader
 
 BOOK = "The Lighthouse Keeper's Almanac"   # the session's book; a test elsewhere may add a second of the same title, filed as "... 2"
@@ -1156,3 +1158,14 @@ def test_a_title_changed_with_enter_is_sent_once(page: Page, book: App, vault: P
     saved(page)                                                         # a second save would follow the first at once
     assert [s.get("title") for s in sent] == ["New name"]
     assert (vault / "New name.md").is_file()
+
+
+def test_a_gathered_link_whose_anchor_holds_a_hash_is_followed_as_the_app_reads_it(page: Page, book: App, vault: Path):
+    link = "[[Target#Part one#two]]"
+    make(book, title="Target", body="## Part one#two\n\nText.")
+    project = make(book, title="A plan", kind="project", body=f"## Gathered\n\n- {link}\n\n## Outline\n")
+    page.goto(f"{book.url}/#/notes/{project['id']}")
+    page.wait_for_selector(".cm-content")
+    with page.expect_request(lambda r: "/vault/peek?" in r.url and parse_qs(urlparse(r.url).query).get("target") == ["Target"]) as asked:
+        page.locator(".nt-gathered a", has_text="Target").click()
+    assert parse_qs(urlparse(asked.value.url).query)["anchor"] == [notetext.LINK_RE.fullmatch(link).group(3)] == ["Part one#two"]

@@ -29,7 +29,7 @@ from ..steer import Steer, SteerError
 from ..store import now, write_bytes
 from ..errors import UserError
 from . import library_entry
-from .common import DISK_FULL, EVENTS_KEPT, ApiError, _is_epub, disk_full, fault, _looked, _plain_name, _safe_name, _split_how, _text, _whole
+from .common import DISK_FULL, EVENTS_KEPT, ApiError, _is_epub, disk_full, fault, _looked, _plain_name, safe_name, _split_how, _text, _whole
 
 # The locks, as in every part of ``Jobs``: a book's lock (``self.booked(id)``) is taken first, the library's lock
 # (``self.lock``) second and for moments only, never across a call to a model or while a book's files are built. The
@@ -295,7 +295,7 @@ class Runs:
         """What the Add form shows of an EPUB before anything is run: its length and its chapters, and when the
         same file was added before."""
         try:
-            book = load_book_bytes(data, _safe_name(name))
+            book = load_book_bytes(data, safe_name(name))
         except EpubError as exc:
             raise ApiError(HTTPStatus.BAD_REQUEST, f"This file cannot be read as an EPUB: {exc}") from exc
         return {**_looked(book, book.title or stem_of(name)), "type": "book", "seen_before": self.added_before(data)}
@@ -358,7 +358,7 @@ class Runs:
 
         ``told``: a list the sentences on the language of an EPUB are added to (``sources.language``), from the
         book read here, so that a command need not read the whole book itself to say them."""
-        name = _safe_name(name)
+        name = safe_name(name)
         if made is not None:
             book = made.book
         else:

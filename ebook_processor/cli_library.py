@@ -19,7 +19,7 @@ from . import client, preferences, running
 from . import steer as steering
 from .client import Library, LibraryError
 from .web import library_entry
-from .web.common import _safe_name
+from .web.common import safe_name
 from .web.runs import reader_texts
 from .prompts import CRITERIA_WORDS
 from .pipeline import PipelineError
@@ -457,7 +457,7 @@ def add_one(library: Library, name: str, options: dict[str, Any], plan: dict[str
         return library.call("POST", "/jobs/url", {"url": name, "settings": options, "plan": plan})
     path = named_file(name)
     again = [j for j in library.call("GET", "/jobs")["jobs"]
-             if j["file"] == _safe_name(path.name) and j["status"] != "done" and not args.again]
+             if j["file"] == safe_name(path.name) and j["status"] != "done" and not args.again]
     if again:
         raise PipelineError(f"{path.name} is in the library already and not finished ({again[0]['id']}: {again[0]['status']}). "
                             f"'ebook-processor continue {again[0]['id']}' goes on with it; --again adds it a second time.")

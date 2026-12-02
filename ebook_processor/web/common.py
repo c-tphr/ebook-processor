@@ -131,7 +131,7 @@ def _plain_name(name: str) -> str:
     return (safe_stem(name[:len(name) - len(ending)] if ending else name) or "original") + ending
 
 
-def _safe_name(name: str) -> str:
+def safe_name(name: str) -> str:
     """The name an EPUB is kept under: as ``_plain_name``, ending in .epub."""
     name = Path(name.replace("\\", "/")).name
     name = re.sub(r"[^\w .,()'&+-]", "_", name).strip(" .") or "book.epub"

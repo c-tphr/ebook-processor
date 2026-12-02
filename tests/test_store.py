@@ -18,7 +18,7 @@ def test_a_file_is_written_whole_and_leaves_nothing_behind(tmp_path):
     path = tmp_path / "deep" / "state.json"
     store.write_json(path, {"a": "é", "n": [1, 2]}, sync=True)
     assert json.loads(path.read_text(encoding="utf-8")) == {"a": "é", "n": [1, 2]} and path.read_bytes().endswith(b"\n")
-    store.write_text(tmp_path / "cards.tsv", "a\tb\r\nc\td\r\n", newline="")
+    store.write_text(tmp_path / "cards.tsv", "a\tb\r\nc\td\r\n")
     assert (tmp_path / "cards.tsv").read_bytes() == b"a\tb\r\nc\td\r\n"   # as given: the text has its own line ends
     store.write_text(tmp_path / "report.md", "one\ntwo\n")
     assert (tmp_path / "report.md").read_bytes() == b"one\ntwo\n"

@@ -62,10 +62,9 @@ def private(path: str | Path) -> None:
         os.chmod(path, 0o600)
 
 
-def private_tree(folder: Path, but: Path | None = None) -> None:
-    """Make every file under ``folder`` private, and every folder under it ``0700``, except what is under ``but``.
-    Links are left as they are, and so is a file that is gone by the time it is reached (another process's
-    temporary file)."""
+def private_tree(folder: Path) -> None:
+    """Make every file under ``folder`` private, and every folder under it ``0700``. Links are left as they are, and
+    so is a file that is gone by the time it is reached (another process's temporary file)."""
     if os.name == "nt":
         return
 
@@ -75,9 +74,6 @@ def private_tree(folder: Path, but: Path | None = None) -> None:
         except FileNotFoundError:
             pass
     for top, dirs, files in os.walk(folder):
-        if but is not None and Path(top).resolve() == but.resolve():
-            dirs[:] = []
-            continue
         chmod(top, 0o700)
         for name in files:
             if not os.path.islink(os.path.join(top, name)):
@@ -119,10 +115,10 @@ def copy_file(source: Path, path: Path) -> None:
         raise
 
 
-def remove_old_temporary(folder: Path, days: float = 1.0) -> int:
-    """Remove the temporary files under ``folder`` older than ``days``: what a write cut off by a stop left. A
-    younger one may belong to a write under way. Gives how many were removed."""
-    until, gone = time.time() - days * 86400, 0
+def remove_old_temporary(folder: Path) -> int:
+    """Remove the temporary files under ``folder`` older than a day: what a write cut off by a stop left. A younger
+    one may belong to a write under way. Gives how many were removed."""
+    until, gone = time.time() - 86400, 0
     for top, _, files in os.walk(folder):  # a folder removed during the walk is passed by (rglob raised before 3.12)
         for name in files:
             path = Path(top) / name
@@ -135,10 +131,9 @@ def remove_old_temporary(folder: Path, days: float = 1.0) -> int:
     return gone
 
 
-def write_text(path: Path, text: str, newline: str = "\n") -> None:
-    """Write a text file through a temporary file. ``newline`` is what a line feed in ``text`` becomes ("" leaves
-    the text as it is)."""
-    write_bytes(path, (text if newline in ("", "\n") else text.replace("\n", newline)).encode("utf-8"))
+def write_text(path: Path, text: str) -> None:
+    """Write a text file through a temporary file, in UTF-8, with its line ends as they are in ``text``."""
+    write_bytes(path, text.encode("utf-8"))
 
 
 def write_json(path: Path, data: Any, sync: bool = False) -> None:

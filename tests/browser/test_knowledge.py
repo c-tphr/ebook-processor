@@ -928,3 +928,19 @@ def test_put_back_and_add_its_words_pressed_twice_send_once(page: Page, book: Ap
     page.wait_for_timeout(500)
     assert sent == ["vault/trash/restore", "process/add"]
     expect(page.locator(".notice.bad")).to_have_count(0)
+
+
+def test_set_aside_and_idea_note_pressed_twice_send_once(page: Page, book: App, vault: Path):
+    """A double click on Set aside, and on Idea note, in Process sends one request."""
+    for start, end in ((3, 14), (61, 80)):
+        book.call("POST", f"/jobs/{book.id}/notes/highlight", json_body={"chapter": 2, "start": start, "end": end})
+    sent: list[str] = []
+    page.on("request", lambda r: sent.append(r.url.split("/api/")[-1]) if r.url.endswith(("/process/aside", "/vault/cite")) else None)
+    page.goto(book.url + "/#/notes/process")
+    page.locator(".pz-item").first.get_by_role("button", name="Set aside").dblclick()
+    expect(page.locator(".pz-item")).to_have_count(1)
+    page.locator(".pz-item").first.click()
+    page.locator("#pz-idea").dblclick()
+    page.locator(".pz-pane .cm-content").wait_for()
+    page.wait_for_timeout(500)
+    assert sent == ["process/aside", "vault/cite"]

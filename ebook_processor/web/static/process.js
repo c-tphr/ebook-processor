@@ -2,7 +2,7 @@
 
    A part of the library page (index.html), in a file of its own. It is an ordinary script that shares the page's
    names: h, api, put, $, fmt, kv and the rest are defined in index.html, and the page calls showProcess(params). */
-/* global $, h, api, put, fmt, kv, notesAt, openPlace, notesReload:writable, noteView:writable */
+/* global $, h, api, put, fmt, kv, notesAt, openPlace, pressing, notesReload:writable, noteView:writable */
 "use strict";
 // Everything marked in a book, and every quick note, ends in one of three ways: an idea note is written from it,
 // it is added to a note that exists, or it is set aside. The list is on the left; the item chosen, and then the
@@ -57,8 +57,8 @@ async function showProcess(params) {
       h("span", { class: "meta" }, where ? h("span", {}, where) : null,
         i.kind === "highlight" ? null : h("span", {}, { quick: "Quick note", note: "Your note on a paragraph", "section-note": "Your note on the section", "chapter-note": "Your note on the chapter", "book-note": "Your note on the book" }[i.kind]),
         i.notes.map((n) => h("a", { href: "#/notes/" + encodeURIComponent(n.id), style: "color:var(--blue);text-transform:none" }, n.untitled ? "a note without a title" : n.title)),
-        i.state === "waiting" ? h("button", { class: "text", type: "button", onclick: () => aside([i], true) }, "Set aside") : null,
-        i.state === "aside" ? h("button", { class: "text", type: "button", onclick: () => aside([i], false) }, "Bring back") : null));
+        i.state === "waiting" ? h("button", { class: "text", type: "button", onclick: pressing(() => aside([i], true)) }, "Set aside") : null,
+        i.state === "aside" ? h("button", { class: "text", type: "button", onclick: pressing(() => aside([i], false)) }, "Bring back") : null));
   }
   function draw() {
     drawn++;                              // a list still being filled in is given up
@@ -70,9 +70,9 @@ async function showProcess(params) {
     put(bar, h("span", { class: "filters", role: "group", "aria-label": "Show", style: "margin:0" }, tab("waiting", "Waiting"), tab("done", "Processed"), tab("aside", "Set aside")), order,
       state.book ? h("a", { class: "m", href: "#/notes/process" }, "Every book") : null);
     const all = shown(), word = state.show === "aside" ? "Bring back" : "Set aside", can = state.show !== "done";
-    const group = (items, on) => (can && items.length > 1 ? h("button", { class: "text", type: "button", onclick: () => {
-      if (items.length < 8 || confirm(`${word} ${items.length} items?`)) aside(items, on);
-    } }, `${word} all ${items.length}`) : null);
+    const group = (items, on) => (can && items.length > 1 ? h("button", { class: "text", type: "button", onclick: pressing(async () => {
+      if (items.length < 8 || confirm(`${word} ${items.length} items?`)) await aside(items, on);
+    }) }, `${word} all ${items.length}`) : null);
     if (!all.length) {
       return put(list, h("p", { class: "empty", style: "padding-top:26px" }, state.show === "waiting" ? (n.done + n.aside ? "Nothing waits. Everything you marked has become a note or was set aside."
         : "Nothing to process yet. Highlight something while you read, or write a quick note with Ctrl + . on any page.") : state.show === "done" ? "Nothing processed yet." : "Nothing is set aside."));
@@ -128,10 +128,9 @@ async function showProcess(params) {
     try { cited = await Notes.cite(i.job, i.block); } catch (e) { return App.notice(e.message, { bad: true }); }
     write({ draft: { kind: "idea", body: `${i.words ? i.words.trim() : ""}\n\nSource: ${cited.link}\n`, sources: [cited.link], cited: [cited] } });
   }
-  async function addTo(pressed, i, note, open) {   // the pressed button waits: a second press would be refused
-    pressed.disabled = true;
+  async function addTo(i, note, open) {
     const got = await post("/process/add", i.kind === "quick" ? { note: note.id, quick: i.id } : { note: note.id, job: i.job, block: i.block });
-    if (!got) { pressed.disabled = false; return; }
+    if (!got) return;
     Notes.toast(i.kind === "quick" ? `Its words were added to “${got.title}”. The quick note is in the trash.` : `Added to “${got.title}” as a source.`);
     if (open) { write({ id: got.id }); load(); }
     else { chosen = ordered().find((x) => x !== i && x.id !== i.id) || null; state.item = chosen ? chosen.id : ""; keep(); await load(); }
@@ -141,8 +140,8 @@ async function showProcess(params) {
     if (!i) return put(pane, h("p", { class: "empty" }, "Choose something on the left. Each item ends in one of three ways: you write an idea note from it, you add it to a note you have, or you set it aside."));
     const targets = h("div", { id: "pz-targets" }), find = h("input", { type: "text", "aria-label": "Find a note to add this to", placeholder: "Find a note by its title", autocomplete: "off" });
     const target = (n, why) => h("div", { class: "pz-to" }, h("b", {}, n.title), h("span", { class: "row" },
-      h("button", { class: "text", type: "button", onclick: (e) => addTo(e.currentTarget, i, n, false) }, i.kind === "quick" ? "Add its words" : "Add as a source"),
-      h("button", { class: "text", type: "button", onclick: (e) => addTo(e.currentTarget, i, n, true) }, "Open and write")), why ? h("small", {}, why) : null);
+      h("button", { class: "text", type: "button", onclick: pressing(() => addTo(i, n, false)) }, i.kind === "quick" ? "Add its words" : "Add as a source"),
+      h("button", { class: "text", type: "button", onclick: pressing(() => addTo(i, n, true)) }, "Open and write")), why ? h("small", {}, why) : null);
     const shares = (n) => (n.shares && n.shares.length ? "shares: " + n.shares.join(", ") : n.tags && n.tags.length ? "shares a tag" : "");
     let asked = 0;
     async function offer() {            // related notes while the box is empty; notes by title while something is typed in it
@@ -165,9 +164,9 @@ async function showProcess(params) {
       i.notes.length ? [h("h5", {}, "Cited by"), i.notes.map((n) => h("div", { class: "pz-to" }, h("b", {}, n.untitled ? "A note without a title" : n.title),
         h("span", { class: "row" }, h("button", { class: "text", type: "button", onclick: () => write({ id: n.id }) }, "Open"))))] : null,
       h("div", { class: "actions", style: "margin-top:20px" },
-        h("button", { class: "primary", type: "button", id: "pz-idea", onclick: () => idea(i) }, i.kind === "quick" ? "Make it an idea note" : i.notes.length ? "Another idea note" : "Idea note"),
-        i.state === "waiting" ? h("button", { type: "button", onclick: () => aside([i], true) }, "Set aside") : null,
-        i.state === "aside" ? h("button", { type: "button", onclick: () => aside([i], false) }, "Bring back") : null),
+        h("button", { class: "primary", type: "button", id: "pz-idea", onclick: pressing(() => idea(i)) }, i.kind === "quick" ? "Make it an idea note" : i.notes.length ? "Another idea note" : "Idea note"),
+        i.state === "waiting" ? h("button", { type: "button", onclick: pressing(() => aside([i], true)) }, "Set aside") : null,
+        i.state === "aside" ? h("button", { type: "button", onclick: pressing(() => aside([i], false)) }, "Bring back") : null),
       h("h5", {}, "Or add it to a note you have"), h("div", { style: "margin:10px 0 4px" }, find), targets);
     offer();
   }

@@ -361,6 +361,8 @@ function putNew(el, ...kids) {
 // tab back in view) then go on as one.
 const later = (look, ms) => { clearTimeout(timer); timer = setTimeout(look, ms); };
 // A plain click on a link the page follows itself; with a modifier key the browser follows its address.
+// A press that sends: its button waits for the answer, so that a second press is not sent with the first.
+const pressing = (send) => async (e) => { const button = e.currentTarget; button.disabled = true; try { await send(e); } finally { button.disabled = false; } };
 const plainClick = (e) => { if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button > 0) return false; e.preventDefault(); return true; };
 const fmt = (n) => Number(n).toLocaleString("en");
 const kv = (key, value) => h("div", { class: "kv" }, h("span", {}, key), h("i"), h("b", {}, value));
@@ -1242,12 +1244,10 @@ async function showTrash() {
     try { ({ notes: rows } = await api("/vault/trash")); } catch (e) { return put(list, h("p", { class: "msg err" }, e.message)); }
     put(list, rows.length ? h("div", { class: "nz-list", style: "margin-top:26px" }, rows.map((n) => h("div", { class: "nz-row" },
       h("b", {}, noteName(n)),
-      h("span", { class: "when" }, h("button", { type: "button", onclick: async (e) => {
-        const pressed = e.currentTarget;
-        pressed.disabled = true;          // a second press would be refused: the note is back already
+      h("span", { class: "when" }, h("button", { type: "button", onclick: pressing(async () => {
         try { const back = await api("/vault/trash/restore", { method: "POST", json: { name: n.name } }); location.hash = "#/notes/" + encodeURIComponent(back.id); }
-        catch (err) { pressed.disabled = false; failed(err); }
-      } }, "Put back")),
+        catch (e) { failed(e); }
+      }) }, "Put back")),
       h("span", { class: "sub" }, (Notes.KINDS[n.kind] || n.kind) + (n.untitled ? "" : n.excerpt ? " / " + n.excerpt.slice(0, 160) : "")))))
       : h("p", { class: "empty" }, "The trash is empty."));
   }
@@ -1576,8 +1576,8 @@ async function showRun(id) {
       h("div", { class: "want" },
         h("p", { class: "lede" }, worded(job.report ? "Why you read this book. Questions you ask for on a highlight follow it from now on. The book's own questions stay as they were written." : "Why you read this book. Questions you ask for on a highlight follow it.")),
         w.box,
-        h("div", { class: "row", style: "margin-top:10px" }, h("button", { type: "button", id: "save-purpose", onclick: async () => {
-          try { job = await api(`/jobs/${id}/steer`, { method: "PUT", json: w.read() }); saved.textContent = "Saved"; setTimeout(() => { saved.textContent = ""; }, 2000); } catch (e) { failed(e); } } }, "Save"), saved,
+        h("div", { class: "row", style: "margin-top:10px" }, h("button", { type: "button", id: "save-purpose", onclick: pressing(async () => {
+          try { job = await api(`/jobs/${id}/steer`, { method: "PUT", json: w.read() }); saved.textContent = "Saved"; setTimeout(() => { saved.textContent = ""; }, 2000); } catch (e) { failed(e); } }) }, "Save"), saved,
           h("button", { class: "text", type: "button", onclick: () => AppSettings.open("questions") }, "About me and how I like questions")),
         c ? h("details", { class: "adv" }, h("summary", {}, "How your wishes were read for this book's questions"),
           c.focus ? fieldOf("What the questions favour", h("p", { style: "margin:0;white-space:pre-wrap;max-width:80ch" }, c.focus)) : null,

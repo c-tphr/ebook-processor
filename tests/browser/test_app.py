@@ -473,3 +473,15 @@ def test_a_run_s_buttons_pressed_twice_send_once_and_say_no_error(page: Page, tm
         web.wait(stopped)
     finally:
         web.close()
+
+
+def test_save_of_what_you_want_pressed_twice_sends_once(page: Page, book: App):
+    """A double click on Save under What you want sends one request."""
+    sent: list[str] = []
+    page.on("request", lambda r: sent.append(r.method) if r.url.endswith("/steer") else None)
+    page.goto(f"{book.url}/#/run/{book.id}")
+    page.locator(".files .file").first.wait_for()
+    page.locator("#save-purpose").dblclick()
+    expect(page.locator("#app")).to_contain_text("Saved")
+    page.wait_for_timeout(300)
+    assert sent == ["PUT"]

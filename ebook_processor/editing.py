@@ -230,7 +230,7 @@ def add(state: dict[str, Any], book: Book, sid: Any, raw: dict[str, Any]) -> dic
     if not inside:
         raise EditError("This section has no text a question could rest on.")
     members = raw.get("form") if isinstance(raw.get("form"), dict) else {}
-    if members and members.get("form") not in qforms.GRADED:
+    if members and members.get("form") not in qforms.FORMS:
         raise EditError("the kinds of question are: " + ", ".join(qforms.NAMES.values()))
     made = _wording(raw, {b.ref for b in blocks}, _passage(raw.get("supporting_paragraphs"), inside, inside))
     if section["checkpoint"] is None:  # a section that had no questions gets its checkpoint now

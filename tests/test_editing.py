@@ -203,6 +203,13 @@ def test_a_question_of_the_readers_own_joins_its_section(out):
         change_run(out, lambda book, state: editing.add(state, book, "s0099", {"question": "Why?", "answer": "x"}))
 
 
+def test_a_question_of_the_readers_own_may_name_its_kind_open(out):
+    """A rewrite gives an open question's kind as {"form": "open"}; a question added with it is an open question."""
+    added = change_run(out, lambda book, state: editing.add(state, book, "s0002", {
+        "question": "Why were there so many steps?", "answer": "The tower was tall.", "form": {"form": "open"}}))
+    assert added["id"] == "c0002-p2" and "form" not in added and shown(out, "c0002-p2")["kept"] is True
+
+
 def test_a_section_without_questions_gets_its_checkpoint_with_the_first_one_added(tmp_path):
     def none(reply, prompt):
         for r in reply["ranges"][:2]:

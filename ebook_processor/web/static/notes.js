@@ -83,14 +83,14 @@ const day = (iso) => (iso ? new Date(iso).toLocaleDateString("en", { year: "nume
 
 const CSS = `
 dialog.nt-capture { width: min(560px, calc(100vw - 24px)); padding: 0; border: 1px solid var(--ink); border-radius: 0; background: var(--paper); color: var(--ink); }
-dialog.nt-capture::backdrop { background: color-mix(in srgb, var(--ink) 45%, transparent); }
+dialog.nt-capture::backdrop, dialog.nt-near::backdrop { background: color-mix(in srgb, var(--ink) 45%, transparent); }
 .nt-capture header { display: flex; justify-content: space-between; align-items: center; padding: 10px 10px 10px 16px; border-bottom: 1px solid var(--ink); }
-.nt-capture header b { font: 500 18px/1.2 var(--grot); letter-spacing: -0.02em; }
+.nt-capture header b, .nt-near header b { font: 500 18px/1.2 var(--grot); letter-spacing: -0.02em; }
 .nt-capture .in { padding: 14px 16px 16px; }
 .nt-capture textarea { display: block; width: 100%; min-height: 130px; font: 17px/1.5 Georgia, "Iowan Old Style", serif; color: var(--ink); background: var(--sheet); border: 1px solid var(--ink); border-radius: 0; padding: 10px 12px; resize: vertical; }
 .nt-capture .acts { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; margin-top: 12px; }
 .nt-capture small, .nt small { color: var(--mute); font-size: 13px; line-height: 1.35; }
-.nt-capture button, .nt button { font: 12px/1 var(--mono); letter-spacing: 0.06em; text-transform: uppercase; border: 1px solid var(--ink); border-radius: 0; background: transparent; color: var(--ink); padding: 10px 13px; cursor: pointer; }
+.nt-capture button, .nt button, .nt-near header button { font: 12px/1 var(--mono); letter-spacing: 0.06em; text-transform: uppercase; border: 1px solid var(--ink); border-radius: 0; background: transparent; color: var(--ink); padding: 10px 13px; cursor: pointer; }
 .nt-capture button:hover, .nt button:hover { background: var(--ink); color: var(--paper); }
 .nt-capture button.primary, .nt button.primary { background: var(--ink); color: var(--paper); }
 .nt-capture button.primary:hover, .nt button.primary:hover { background: var(--blue); border-color: var(--blue); color: var(--on-blue); }
@@ -99,10 +99,7 @@ dialog.nt-capture::backdrop { background: color-mix(in srgb, var(--ink) 45%, tra
 .nt button:disabled, .nt-capture button:disabled { opacity: 0.45; cursor: not-allowed; }
 .nt kbd { font: 11px/1 var(--mono); border: 1px solid currentColor; padding: 2px 4px; margin-left: 6px; opacity: 0.7; }
 dialog.nt-near { width: min(1000px, calc(100vw - 24px)); padding: 0; border: 1px solid var(--ink); border-radius: 0; background: var(--paper); color: var(--ink); }
-dialog.nt-near::backdrop { background: color-mix(in srgb, var(--ink) 45%, transparent); }
 .nt-near header { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 10px 10px 10px 16px; border-bottom: 1px solid var(--ink); }
-.nt-near header b { font: 500 18px/1.2 var(--grot); letter-spacing: -0.02em; }
-.nt-near header button { font: 12px/1 var(--mono); letter-spacing: 0.06em; text-transform: uppercase; border: 1px solid var(--ink); border-radius: 0; background: transparent; color: var(--ink); padding: 10px 13px; cursor: pointer; }
 .nt-near svg { display: block; width: 100%; height: auto; max-height: calc(100vh - 190px); }
 .nt-near line { stroke: var(--ghost); stroke-width: 1; } .nt-near line.near { stroke: var(--mute); }
 .nt-near .pt circle, .nt-near .pt rect { fill: var(--ink); } .nt-near .pt.s0 circle, .nt-near .pt.s0 rect { fill: var(--blue); }

@@ -316,7 +316,7 @@ function linkBook(view, peek) {
   const ask = (target, anchor) => {
     const k = key(target, anchor);
     if (!known.has(k)) {
-      known.set(k, Promise.resolve(peek({ target, anchor: anchor ? (anchor.startsWith("^") ? anchor : anchor) : "" })).then(
+      known.set(k, Promise.resolve(peek({ target, anchor })).then(
         (got) => { known.set(k, got || { found: false }); if (view.current) view.current.dispatch({ effects: redraw.of(null) }); return known.get(k); },
         () => { known.delete(k); return null; }));
     }

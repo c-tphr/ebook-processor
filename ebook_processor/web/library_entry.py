@@ -28,8 +28,7 @@ The members, with what each holds:
     trial           None, or {"doc", "state": "wanted" or "done", "sections", "questions"}
     without_ereader True when the reader chose to go on without the e-reader edition (pipeline.too_large)
     sha256          the SHA-256 of the EPUB as it was added (for a prepared book added as it is, of that file): the
-                    Add form says when the same file was added before. Filled once for older entries at a start
-                    (Library.fingerprint_once)
+                    Add form says when the same file was added before
     exports_stale   a count that rises when a question from a highlight changes after the files were built;
                     absent when they are fresh
 

@@ -36,7 +36,7 @@ Each book of the library has a folder named by its id (`20261118-101500-almanac`
 
 | File | What it holds | Written by | Version |
 | --- | --- | --- | --- |
-| `job.json` | The entry of the book in the library: its title, file, status, settings, the reader's wishes and their reading, the events of its run, its counts, the SHA-256 of its file (`sha256`). Every member is described in `ebook_processor/web/library_entry.py` | The app (`Library._store`) | None: one object. The pages and the commands read its members. An entry made before `sha256` gets it once at a start, from its run's state (`Library.fingerprint_once`) |
+| `job.json` | The entry of the book in the library: its title, file, status, settings, the reader's wishes and their reading, the events of its run, its counts, the SHA-256 of its file (`sha256`). Every member is described in `ebook_processor/web/library_entry.py` | The app (`Library._store`) | None: one object. The pages and the commands read its members |
 | `input/<file>` | The file the book was made from, as it was added | The app | |
 | `work/state.json` | The run: its settings, its sections, its questions with every check and revision, the usage of the models. Everything else of the book is built from it. While the book is drafted it also keeps what each part's draft gave (`parts`), until the sections and questions are made from them | The engine (`pipeline.py`), and every change of a question (`runner.change_run`) | `format: "ebook-processor-state"`, `version: 1` |
 | `work/source.epub`, `work/source.json`, `work/structure.json`, `work/draft.json`, `work/validation.json`, `work/text/` | What the run read and sent, and the last checks of the e-reader book | The engine | |

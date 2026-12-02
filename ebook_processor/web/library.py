@@ -115,41 +115,6 @@ class Library:
         with self.lock:
             return max((j["created"] for j in self.jobs.values() if j.get("sha256") == mine), default=None)
 
-    def fingerprint_once(self) -> None:
-        """An entry made before entries kept the SHA-256 of their file gets it once: from its run's state, where it
-        was kept all along, or for a prepared book added as it is, from that file. Run in a thread of its own at a
-        start, outside the library's lock; a book a command is processing is left alone."""
-        with self.lock:
-            wanting = [j["id"] for j in self.jobs.values() if not j.get("sha256")]
-        for job_id in wanting:
-            if self.stopping.is_set():
-                return
-            with self.lock:
-                if job_id in self.elsewhere or job_id not in self.jobs:
-                    continue
-                job = self.jobs[job_id]
-            folder = self.folder(job_id)
-            try:
-                if self.imported(job):
-                    path = self.prepared(job_id)
-                    found = hashlib.sha256(path.read_bytes()).hexdigest() if path.is_file() else None
-                else:
-                    state = load_state(work_dir(folder))
-                    found = (state or {}).get("source", {}).get("sha256")
-            except (OSError, ValueError, PipelineError):
-                continue  # its files cannot be read: the entry says so on its page, and has no fingerprint
-            if not isinstance(found, str):
-                continue
-            with self.booked(job_id), self.lock:
-                job = self.jobs.get(job_id)
-                if job is None or job.get("sha256") or job_id in self.elsewhere or self.stopping.is_set():
-                    continue
-                job["sha256"] = found
-                try:
-                    self._store(job)
-                except OSError:
-                    continue  # the book is gone meanwhile, or its folder cannot be written: tried at the next start
-
     def _reserve(self, stem: str) -> Path:
         """A new entry's folder, made under the library's lock: the folder holds its id while the slow work of an
         add (writing an upload, copying a folder, reading a book) is done without the lock."""

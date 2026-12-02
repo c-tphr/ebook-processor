@@ -328,68 +328,6 @@ def test_a_command_that_read_the_library_while_an_app_wrote_its_record_hands_its
         stop_app(serving)
 
 
-def test_a_command_that_gives_way_after_its_reading_writes_nothing_after(tmp_path, monkeypatch, make_web_app):
-    """What the command's reading began goes on in a thread (the SHA-256 of an entry that has none): once the
-    command uses the app, it must not write its own old copy of an entry over the app's change. Held open here:
-    that thread waits until the app has changed the entry."""
-    from ebook_processor.web import library as web_library
-    from ebook_processor.web import server
-
-    data = tmp_path / "data"
-    earlier = make_web_app(data)
-    book = earlier.add_fixture(density="short")
-    earlier.wait(book)
-    earlier.close()
-    entry = data / book / "job.json"
-    job = json.loads(entry.read_text(encoding="utf-8"))
-    job.pop("sha256", None)                                     # an entry of a library made before entries kept it
-    entry.write_text(json.dumps(job), encoding="utf-8")
-    other = "book" if job.get("type") == "article" else "article"
-    reached, changed = threading.Event(), threading.Event()
-    real_load = web_library.load_state
-    blocked: list[threading.Thread] = []
-
-    def load(folder):  # the first look, by the command's reading, waits until the app has changed the entry
-        if not reached.is_set():
-            blocked.append(threading.current_thread())
-            reached.set()
-            assert changed.wait(60)
-        return real_load(folder)
-    monkeypatch.setattr(web_library, "load_state", load)
-    read, go_on = threading.Event(), threading.Event()
-    real_make = server.make_server
-
-    def held(*args, **kwargs):  # the command waits after its reading; the app's own reading, which comes second, does not
-        made = real_make(*args, **kwargs)
-        if not read.is_set():
-            read.set()
-            assert go_on.wait(60)
-        return made
-    monkeypatch.setattr(server, "make_server", held)
-    opened: dict[str, str] = {}
-    command = threading.Thread(target=lambda: opened.update(how=client.open_library(data, own=True).how), daemon=True)
-    command.start()
-    assert read.wait(20) and reached.wait(20)
-    serving = app_in_a_thread(monkeypatch, data)
-    try:
-        until = time.monotonic() + 20
-        while not list((running.home() / "servers").glob("*.json")):
-            assert time.monotonic() < until
-            time.sleep(0.05)
-        go_on.set()
-        command.join(30)
-        assert opened == {"how": "app"}
-        with client.open_library(data) as library:              # the person changes the book on the app's page
-            library.call("POST", f"/jobs/{book}/type", {"type": other})
-        changed.set()
-        blocked[0].join(20)
-        assert json.loads(entry.read_text(encoding="utf-8"))["type"] == other
-    finally:
-        go_on.set()
-        changed.set()
-        stop_app(serving)
-
-
 def test_a_command_takes_the_mark_before_it_builds_the_library(tmp_path, monkeypatch):
     """A command takes the mark before it builds the library with the passes of a start (the entries read, the old
     temporary files removed), so two commands started in the same instant do not run them at once in one folder. A

@@ -326,32 +326,31 @@ def _with_retries(tool: str, role: str, retries: int, backoff: tuple[float, ...]
     counting as one of the ``retries``.
     """
     attempt, failed = 0, []  # failed: what the tries that failed cost, as far as the tool said (``exc.spent``)
-    while True:
-        if cancel is not None and cancel.is_set():
-            raise BackendCancelled("the run was stopped")
-        try:
-            done = once()
-            if failed:
-                done.failed = failed + done.failed
-            return done
-        except (UsageLimitError, BackendUnavailable, BackendCancelled):
-            raise
-        except BackendError as exc:
-            if exc.spent is not None:
-                failed.append(exc.spent)
-            if not exc.transient:
-                exc.failed = tuple(failed)
-                raise
-            last, most = str(exc), exc.most if exc.most is not None else retries
-        if link is not None and link.down():
-            link.wait(cancel, sleep)
-            continue
-        attempt += 1
-        if attempt > min(retries, most):
-            gave_up = BackendError(f"{tool} did not answer the {role} request after {attempt} attempts: {last}")
-            gave_up.failed = tuple(failed)
-            raise gave_up
-        _pause(backoff[min(attempt - 1, len(backoff) - 1)], cancel, sleep)
+    try:
+        while True:
+            if cancel is not None and cancel.is_set():
+                raise BackendCancelled("the run was stopped")
+            try:
+                done = once()
+                if failed:
+                    done.failed = failed + done.failed
+                return done
+            except BackendError as exc:
+                if exc.spent is not None:
+                    failed.append(exc.spent)
+                if not exc.transient:  # a limit, a missing tool and a stop among them
+                    raise
+                last, most = str(exc), exc.most if exc.most is not None else retries
+            if link is not None and link.down():
+                link.wait(cancel, sleep)
+                continue
+            attempt += 1
+            if attempt > min(retries, most):
+                raise BackendError(f"{tool} did not answer the {role} request after {attempt} attempts: {last}")
+            _pause(backoff[min(attempt - 1, len(backoff) - 1)], cancel, sleep)
+    except BackendError as exc:  # however the call ends, what its failed tries cost goes with it
+        exc.failed = tuple(failed)
+        raise
 
 
 _LIMIT_RE = re.compile(r"usage limit|hit your limit|limit reached|out of extra usage|quota", re.I)

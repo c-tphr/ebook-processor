@@ -156,6 +156,33 @@ def test_a_run_whose_totals_have_no_failed_tries_continues_and_is_taken_over_as_
     assert state_of(tmp_path / "book")["carried"] == ["d03"]
 
 
+@pytest.mark.parametrize("end", ["a usage limit", "a missing tool", "a stop in the pause"])
+def test_the_tries_that_failed_before_a_call_ends_go_with_the_error_that_ends_it(end):
+    """A try fails and is paid for; then the call ends without another try. What that try cost is in the error,
+    for the run and usage.json to count, with the cost of the last try when the tool said one."""
+    first = Completion(data={}, cost_usd=0.5, input_tokens=100, output_tokens=7)
+    last = Completion(data={}, cost_usd=0.25, input_tokens=40, output_tokens=2)
+    cancel = threading.Event()
+
+    def once():
+        if once.made:
+            exc = llm.UsageLimitError("limit") if end == "a usage limit" else llm.BackendUnavailable("not signed in")
+            exc.spent = last
+            raise exc
+        once.made = True
+        exc = BackendError("overloaded")
+        exc.transient, exc.spent = True, first
+        raise exc
+    once.made = False
+
+    def pause(seconds):
+        if end == "a stop in the pause":
+            cancel.set()
+    with pytest.raises(BackendError) as ended:
+        llm._with_retries("Claude Code", "draft", 3, (0.0,), pause, once, None, cancel)
+    assert [t.cost_usd for t in ended.value.failed] == ([0.5] if end == "a stop in the pause" else [0.5, 0.25])
+
+
 def test_a_failed_try_is_counted_in_one_way_in_a_run_and_in_the_library(tmp_path):
     """The totals are the calls that gave an answer; the failed tries are apart, in the run's state and in
     the library's usage.json alike."""

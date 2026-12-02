@@ -182,7 +182,6 @@ function loadEditor() {
 function toast(text, label, action) { App.notice(text, { at: "notes", label, action, ms: label ? 9000 : 4000 }); }
 const listeners = new Set();           // told when a note was made, saved, renamed or removed: fn(what, note)
 const tell = (what, note) => { for (const fn of listeners) fn(what, note); };
-const openNote = (id) => { if (Notes.open) Notes.open(id); else location.href = "/#/notes/" + encodeURIComponent(id); };
 const cite = (job, block) => call("/vault/cite", { method: "POST", json: { job, block } });
 
 /* ---------- the neighbourhood of a note ---------- */
@@ -251,7 +250,7 @@ function capture(where) {
       area.value = "";
       box.close();
       tell("made", made);
-      toast("Quick note saved to the inbox.", "Open", () => openNote(made.id));
+      toast("Quick note saved to the inbox.", "Open", () => Notes.open(made.id));
     } catch (e) { error.hidden = false; error.textContent = e.message; button.disabled = false; }
   }
   area.addEventListener("keydown", (e) => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); e.stopPropagation(); save(); } });
@@ -331,7 +330,7 @@ function mount(root, options) {
       note && note.of ? noteLink(note.of.id, { class: "tag" }, "Project: " + note.of.title) : null,
       ...(note && note.gathered_for ? note.gathered_for.filter((g) => !note.of || g.id !== note.of.id).map((g) => noteLink(g.id, { class: "tag", title: "This note was gathered for the project" }, "In " + g.title)) : []),
       note && note.inbox ? el("span", { class: "mute" }, "In the inbox") : null,
-      ...tags.map((t) => el("a", { class: "tag", href: "/#/notes?" + new URLSearchParams({ tag: t }), onclick: (e) => { if (opts.onTag && plain(e)) leave().then(() => opts.onTag(t)); } }, "#" + t)),
+      ...tags.map((t) => el("a", { class: "tag", href: "/#/notes?" + new URLSearchParams({ tag: t }), onclick: (e) => { if (plain(e)) leave().then(() => opts.onTag(t)); } }, "#" + t)),
       note && note.created ? el("span", { class: "mute" }, "Made " + day(note.created)) : null,
       book && !note.in_library ? el("span", { class: "mute" }, "No longer in your library") : null].filter(Boolean));
   }
@@ -391,13 +390,13 @@ function mount(root, options) {
       parts.push(el("section", { class: "nt-sources" }, el("h3", {}, sources.length === 1 ? "Source" : "Sources"), sources.map((s) => el("div", { class: "src" },
         s.found === false ? el("p", { class: "none" }, "This passage is no longer in the book's file.") : el("blockquote", {}, s.text),
         el("div", { class: "by" }, el("span", {}, s.title),
-          s.job && s.go ? el("a", { href: `/read/${s.job}?go=${s.go.chapter}:${s.go.word}`, onclick: (e) => { if (opts.onPlace) opts.onPlace(s, e); } }, "Open in the book")
+          s.job && s.go ? el("a", { href: `/read/${s.job}?go=${s.go.chapter}:${s.go.word}`, onclick: (e) => opts.onPlace(s, e) }, "Open in the book")
             : s.in_library === false ? el("span", {}, "No longer in your library") : null)))));
     }
     if (note && note.written) {
       const w = note.written;
       parts.push(el("section", { class: "nt-written" }, el("h3", {}, "Written while reading"), el("div", { class: "src" }, el("div", { class: "by", style: "margin-top:0" }, el("span", {}, w.title),
-        w.job && w.go ? el("a", { href: `/read/${w.job}?go=${w.go.chapter}:${w.go.word}`, onclick: (e) => { if (opts.onPlace) opts.onPlace(w, e); } }, "Open the place")
+        w.job && w.go ? el("a", { href: `/read/${w.job}?go=${w.go.chapter}:${w.go.word}`, onclick: (e) => opts.onPlace(w, e) }, "Open the place")
           : w.in_library === false ? el("span", {}, "No longer in your library") : null))));
     }
     if (note && note.kind === "project" && editor) parts.unshift(...projectParts());
@@ -418,7 +417,7 @@ function mount(root, options) {
         related.passages.map((r) => el("div", { class: "rel passage" }, el("blockquote", {}, r.text),
           el("div", { class: "by" }, el("span", {}, r.book + (r.heading ? " / " + r.heading : "")),
             el("button", { type: "button", class: "quiet", title: "Cite this passage where the cursor is", onclick: () => editor && editor.insert(`[[${r.book}#^${r.block}]]`) }, "Cite"),
-            r.job && r.go ? el("a", { href: `/read/${r.job}?go=${r.go.chapter}:${r.go.word}`, onclick: (e) => { if (opts.onPlace) opts.onPlace(r, e); } }, "Open in the book") : null)))));
+            r.job && r.go ? el("a", { href: `/read/${r.job}?go=${r.go.chapter}:${r.go.word}`, onclick: (e) => opts.onPlace(r, e) }, "Open in the book") : null)))));
     }
     if (note && !readOnly() && note.kind !== "project") parts.push(connectionsPart(), questionsPart());
     more.replaceChildren(...parts);
@@ -428,7 +427,7 @@ function mount(root, options) {
   // is sent is told first. A proposal is a link to make in your own words: nothing is written into the note.
   function connectionsPart() {
     const row = (c) => el("div", { class: "rel conn" },
-      c.kind !== "note" && c.job && c.go && opts.onPlace
+      c.kind !== "note" && c.job && c.go
         ? el("a", { class: "back", href: `/read/${c.job}?go=${c.go.chapter}:${c.go.word}`, onclick: (e) => { if (plain(e)) opts.onPlace(c, null); } },
           el("b", {}, c.title + " ¶"), el("span", { class: "why" }, c.reason), c.mine ? el("span", {}, "Here: “" + c.mine + "”") : null, c.theirs ? el("span", {}, "The passage: “" + c.theirs + "”") : null)
         : noteLink(c.id, { class: "back" },
@@ -622,7 +621,7 @@ function mount(root, options) {
       onChange: () => { dirty.body = true; say("Not saved yet"); schedule(); if (note && note.kind === "project") { clearTimeout(outlineTimer); outlineTimer = setTimeout(() => { if (!closed) drawAside(); }, 400); } },
       onSave: () => save(),
       onOpen: follow,
-      onTag: (tag) => opts.onTag && leave().then(() => opts.onTag(tag)),
+      onTag: (tag) => leave().then(() => opts.onTag(tag)),
       complete: ({ q }) => call("/vault/complete?" + query({ q })).then((r) => r.notes),
       anchors: ({ target }) => call("/vault/anchors?" + query({ target })),
       peek: ({ target, anchor }) => call("/vault/peek?" + query({ target, anchor, from: note ? note.id : "" })),
@@ -740,11 +739,11 @@ function mount(root, options) {
     clearTimeout(timer); dirty.body = dirty.props = false;
     try { const gone = await call("/vault/notes/" + encodeURIComponent(note.id), { method: "DELETE" }); tell("removed", gone); }
     catch (e) { return fail(e.message); }
-    if (opts.onGone) opts.onGone(note);
+    opts.onGone(note);
   }
 
   /* -- going elsewhere -- */
-  async function go(id) { await leave(); if (opts.onOpen) opts.onOpen(id); else openNote(id); }
+  async function go(id) { await leave(); opts.onOpen(id); }
   // A link the keyboard reaches: it has the note's address, and a plain click opens the note here (after a save).
   function noteLink(id, attrs, ...kids) { return el("a", { ...attrs, href: "/#/notes/" + encodeURIComponent(id), onclick: (e) => { if (plain(e)) go(id); } }, ...kids); }
   async function follow(link) {
@@ -752,8 +751,7 @@ function mount(root, options) {
     try { to = await call("/vault/peek?" + query({ target: link.target, anchor: link.anchor, from: note ? note.id : "" })); } catch (e) { return toast(e.message); }
     if (to.id && isSource(to.kind) && to.job && to.go) {
       await leave();
-      if (opts.onPlace) return opts.onPlace({ ...to, job: to.job, go: to.go }, null);
-      return void (location.href = `/read/${to.job}?go=${to.go.chapter}:${to.go.word}`);
+      return opts.onPlace(to, null);
     }
     if (to.id) return note && to.id === note.id ? null : go(to.id);
     if (!link.target) return null;

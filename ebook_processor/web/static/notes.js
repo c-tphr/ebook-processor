@@ -294,6 +294,7 @@ function mount(root, options) {
   let quest = null, writing = false;                          // the note's questions; a call under way
   let wording = null;                                         // the open form: { which: the question's id, or "new" for one's own, form }
   let keeping = false, offered = null;                        // each change also goes to the browser's storage; kept text not yet put back or discarded
+  let owned = false;                                          // the stored text is this view's: it wrote it, or offered it
   let picking = null;                                         // the project picker of "Add to a project", while it is shown
   const buttons = el("span", { class: "row" });
   const shell = el("div", { class: "nt" + (opts.compact ? " compact" : "") },
@@ -638,6 +639,7 @@ function mount(root, options) {
     if (note && note.kind === "project") drawAside();
     if (note && !readOnly()) {
       try { offered = localStorage.getItem(KEPT + note.id); } catch (e) { /* no storage */ }
+      owned = offered !== null;
       if (offered === note.body) { offered = null; dropText(); } else drawNotice();
     }
     say(note ? "Saved" : "");
@@ -704,12 +706,13 @@ function mount(root, options) {
   // until a save works or the person discards it: leaving the note or closing the tab then loses nothing.
   function keepText() {
     if (!note || !editor || !dirty.body) return;
-    keeping = true;
+    keeping = owned = true;
     try { localStorage.setItem(KEPT + note.id, editor.getText()); } catch (e) { /* no storage: the text lives in the page only */ }
   }
   function dropText() {
     keeping = false;
-    if (note && offered === null) try { localStorage.removeItem(KEPT + note.id); } catch (e) { /* no storage */ }
+    // another view of the note (a tab, the reader's pane) may have kept text of its own under the same key
+    if (note && offered === null && owned) try { localStorage.removeItem(KEPT + note.id); owned = false; } catch (e) { /* no storage */ }
   }
   async function leave() { if (unsaved() && !asked) await save(); }
 

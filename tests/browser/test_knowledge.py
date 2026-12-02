@@ -1190,3 +1190,25 @@ def test_a_gathered_link_whose_anchor_holds_a_hash_is_followed_as_the_app_reads_
     with page.expect_request(lambda r: "/vault/peek?" in r.url and parse_qs(urlparse(r.url).query).get("target") == ["Target"]) as asked:
         page.locator(".nt-gathered a", has_text="Target").click()
     assert parse_qs(urlparse(asked.value.url).query)["anchor"] == [notetext.LINK_RE.fullmatch(link).group(3)] == ["Part one#two"]
+
+
+def test_text_kept_by_one_tab_outlives_a_save_of_the_same_note_in_another_tab(page: Page, book: App, vault: Path):
+    note = make(book, title="Open twice", body="As first written.")
+    other = page.context.new_page()
+    other.goto(f"{book.url}/#/notes/{note['id']}")
+    other.wait_for_selector(".cm-content")
+    saved(other)
+    page.goto(f"{book.url}/#/notes/{note['id']}")
+    page.wait_for_selector(".cm-content")
+    saved(page)
+    page.route("**/api/vault/notes/*", lambda route: route.abort() if route.request.method == "PUT" else route.continue_())
+    write(page, " Typed in this tab.")
+    expect(page.locator(".nt-status")).to_have_text("Not saved")
+    page.evaluate("() => { location.hash = '#/notes'; }")
+    kept(page, note["id"], "Typed in this tab.")
+    page.unroute("**/api/vault/notes/*")
+    write(other, " Typed in the other tab.")
+    saved(other)                                                        # a good save of the same note, in a view that kept nothing
+    other.close()
+    put_back(page, book, note["id"])
+    assert "Typed in this tab." in (vault / "Open twice.md").read_text(encoding="utf-8")

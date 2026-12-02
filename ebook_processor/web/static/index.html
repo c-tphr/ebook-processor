@@ -526,7 +526,7 @@ function showAdd() {
       src ? h("div", { class: "grid2" }, field("Title", titleIn), field("Author", authorIn)) : null,
       h("div", { class: "row", style: "gap:18px;align-items:flex-end;flex-wrap:wrap" }, field("Kind", kindSel),
         src ? h("p", { class: "m mute", style: "margin:0 0 8px", id: "seen-what" }, `${SOURCE_NAMES[looked.origin.format] || "File"}${looked.origin.site ? " / " + looked.origin.site : ""}${looked.origin.published ? " / " + looked.origin.published : ""} / ${fmt(looked.words)} words`) : null),
-      src ? h("p", { id: "seen-found", style: "margin:12px 0 0" }, how || (splitHow === "none" ? `One piece of ${fmt(looked.words)} words.` : looked.format === "text" || looked.origin.format === "text" ? `No chapter headings were found. It will be read as one piece of ${fmt(looked.words)} words.` : `One piece of ${fmt(looked.words)} words.`)) : null,
+      src ? h("p", { id: "seen-found", style: "margin:12px 0 0" }, how || (splitHow === "none" ? `One piece of ${fmt(looked.words)} words.` : looked.origin.format === "text" ? `No chapter headings were found. It will be read as one piece of ${fmt(looked.words)} words.` : `One piece of ${fmt(looked.words)} words.`)) : null,
       src && (f || splitHow === "none") ? h("label", { class: "check", style: "margin-top:8px" }, one, h("span", {}, "Treat it as one piece, without chapters")) : null,
       src && pg && pg.page ? h("label", { class: "check", style: "margin-top:8px" }, all, h("span", { id: "seen-page" }, pg.lost ? "The whole page is taken"
         : pg.whole ? "The whole page is taken. Untick to take only the article in it" : "Only the article was taken. Tick to take the whole page")) : null,

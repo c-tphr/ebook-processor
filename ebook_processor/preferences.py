@@ -2,7 +2,9 @@
 take, in one table.
 
 The settings window (``web/static/settings.js``) has the same names and defaults; ``tests/test_preferences.py``
-holds the two together. ``Library.ui_settings`` judges each changed name alone against the table and refuses a
+holds the two together. The options of a run (``RUN_KEYS``) are the fields of the page's form, which only a browser
+can read: the browser test ``test_the_fields_of_a_run_are_the_options_the_app_keeps_as_defaults`` holds them to the
+table. ``Library.ui_settings`` judges each changed name alone against the table and refuses a
 wrong value with a sentence. A wrong value that is already stored is ignored where it is read, and never stops
 another change. A name the table does not know is refused when it is sent, and left out when the file is read.
 

@@ -353,3 +353,27 @@ def test_the_books_page_left_while_it_looks_at_the_run_names_and_asks_nothing_mo
     finally:
         model.go.set()
         app.close()
+
+
+def test_the_notebook_left_while_it_loads_leaves_the_next_page_alone(page: Page, book: App):
+    """A load of the notebook that came back to the library scrolled it to the notebook's place and named its tab
+    after the book."""
+    book.call("POST", f"/jobs/{book.id}/notes/highlight", json_body={"chapter": 2, "start": 3, "end": 14, "note": "A note. " * 40})
+    page.goto(f"{book.url}/#/notebook/{book.id}")
+    page.locator(".nb .quote").first.wait_for()
+    page.evaluate("() => window.scrollTo(0, 600)")
+    held: list = []
+    page.route(f"**/api/jobs/{book.id}/notebook", lambda route: held.append(route))
+    page.evaluate("() => { nbReload(); }")
+    for _ in range(100):
+        if held:
+            break
+        page.wait_for_timeout(50)
+    page.get_by_role("link", name="← Book page").click()
+    page.get_by_role("link", name="← Library").click()
+    expect(page.locator("#app .run")).to_have_count(1)
+    held[0].continue_()
+    page.unroute(f"**/api/jobs/{book.id}/notebook")
+    page.wait_for_timeout(500)
+    assert page.evaluate("() => window.scrollY") == 0
+    assert page.title() == "Library / ebook-processor"

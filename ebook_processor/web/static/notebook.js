@@ -3,7 +3,7 @@
    A part of the library page (index.html), in a file of its own. It is an ordinary script that shares the page's
    names: h, api, put, $, md and the rest are defined in index.html, and the page calls showNotebook(id). The reader
    beside the notebook (sideOpen and the rest) stays in index.html: route() and the settings listener use it. */
-/* global $, h, api, put, fmt, kv, day, band, md, lost, found, failed, info, timer:writable, nbReload:writable, nbShow:writable, nbTidy:writable, sideTell, sideFits, sideOpen, titled */
+/* global $, h, api, put, fmt, kv, day, band, md, lost, found, later, failed, info, timer, nbReload:writable, nbShow:writable, nbTidy:writable, sideTell, sideFits, sideOpen, titled */
 "use strict";
 async function showNotebook(id) {
   const app = $("app"), body = h("div", { class: "nb" });
@@ -24,11 +24,13 @@ async function showNotebook(id) {
     // them was in neither, and the page stopped looking for it.
     try { data = await api(`/jobs/${id}/notebook`); asks = data.asking; }
     catch (e) {
+      if (!body.isConnected) return;
       if (!data) return put(body, h("p", { class: "msg err" }, e.message));   // nothing drawn yet
-      if (lost(e, body)) timer = setTimeout(load, 5000);   // what is drawn stays, and its open forms with it
+      if (lost(e, body)) later(load, 5000);   // what is drawn stays, and its open forms with it
       else Notes.toast(e.message);
       return;
     }
+    if (!body.isConnected) return;      // the notebook was left while it loaded
     found();
     keepForms(draw); window.scrollTo(0, y);
     if (wanted) show(wanted);
@@ -61,9 +63,7 @@ async function showNotebook(id) {
   }
   const errLine = () => h("p", { class: "msg err", role: "alert", hidden: true });
   function watch() {                    // while questions are being written, look again; open forms are kept over the draw
-    clearTimeout(timer);
-    if (!asks.pending.length && !(asks.batch && asks.batch.running)) return;
-    timer = setTimeout(load, 1500);
+    if (asks.pending.length || (asks.batch && asks.batch.running)) later(load, 1500); else clearTimeout(timer);
   }
   function show(itemId) {               // the reader beside asks for an entry: bring it into view and light it
     const entry = document.getElementById("nb-" + itemId);

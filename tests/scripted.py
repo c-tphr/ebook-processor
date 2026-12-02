@@ -8,6 +8,7 @@ href names a title page, passes every question, and can be told to misbehave in 
 from __future__ import annotations
 
 import re
+import threading
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Callable
@@ -96,14 +97,22 @@ class Script:
     questions: int = 0
     readings: int = 0
     sections_drafted: int = 0
-    schema: dict[str, Any] = field(default_factory=dict)
-    system: str = ""
+    call: Any = field(default_factory=threading.local, repr=False)  # the schema and the system of a call, by thread
+
+    @property
+    def schema(self) -> dict[str, Any]:
+        """The reply schema of the call this thread answers. A run makes calls side by side, each with its own."""
+        return self.call.schema
+
+    @property
+    def system(self) -> str:
+        return self.call.system
 
     def backend(self) -> ScriptedBackend:
         return ScriptedBackend(self.reply)
 
     def reply(self, role: str, system: str, prompt: str, schema: dict[str, Any]) -> dict[str, Any]:
-        self.schema, self.system = schema, system
+        self.call.schema, self.call.system = schema, system
         need = schema.get("required", [])
         if "connections" in need:
             return self.connections(prompt)

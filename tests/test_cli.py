@@ -255,6 +255,18 @@ def test_another_source_given_the_folder_of_a_run_changes_nothing_in_it(tmp_path
         assert "holds a run of another book" in capsys.readouterr().err and files(folder) == before
 
 
+@pytest.mark.parametrize("damaged", ["{", '{"format": "ebook-processor-state", "version": 2}'])
+@pytest.mark.parametrize("trial", [True, False])
+def test_a_source_given_a_folder_whose_trial_cannot_be_read_is_processed(tmp_path: Path, damaged, trial) -> None:
+    """The trial is replaced by the next trial and passed over by the whole book, as it is for an EPUB."""
+    essay, out = tmp_path / "essay.md", tmp_path / "out"
+    essay.write_text(MARKDOWN + "\n\n" + body(600), encoding="utf-8")
+    (out / "trial" / "work").mkdir(parents=True)
+    (out / "trial" / "work" / "state.json").write_text(damaged, encoding="utf-8")
+    assert cli.main([str(essay), "-o", str(out), "--yes", "--no-reading", *(["--try-chapter", "1"] if trial else [])]) == 0
+    assert (out / "trial" / "work" / "state.json").read_text(encoding="utf-8").startswith('{\n  "format"') == trial
+
+
 # --------------------------------------------------------------------------
 # A console that cannot write every character
 

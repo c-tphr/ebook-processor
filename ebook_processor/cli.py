@@ -415,8 +415,13 @@ def keep_source(out_dir: Path, made: sources.Made, url: str, page: sources.Page 
     """Write the EPUB made from a file or a page into the run's folder, with the page when it was fetched now, and
     give the EPUB's path. A folder that holds a run of another book is refused first: its EPUB and its page stay
     as they are."""
-    for work in (work_dir(out_dir), work_dir(trial_dir(out_dir))):
-        refuse_another_book(work, load_state(work), hashlib.sha256(made.epub).hexdigest())
+    sha256 = hashlib.sha256(made.epub).hexdigest()
+    refuse_another_book(work_dir(out_dir), load_state(work_dir(out_dir)), sha256)
+    try:
+        trial = load_state(work_dir(trial_dir(out_dir)))
+    except PipelineError:  # replaced by the next trial, and passed over by the whole book
+        trial = None
+    refuse_another_book(work_dir(trial_dir(out_dir)), trial, sha256)
     out_dir.mkdir(parents=True, exist_ok=True, mode=0o700)
     if page is not None:
         try:

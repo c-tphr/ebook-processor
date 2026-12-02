@@ -365,6 +365,13 @@ function lost(e, el) {
   return true;
 }
 const found = () => { const line = $("lost"); if (line) line.remove(); };
+// The children in place of the element's own, where they differ: a child that shows the same as the one drawn stays.
+// A part drawn anew at every look of a run would take the keyboard from a button in it.
+function putNew(el, ...kids) {
+  const now = kids.flat(Infinity).filter((k) => k != null && k !== false).map((k) => (k.nodeType ? k : document.createTextNode(String(k))));
+  if (now.length !== el.childNodes.length) return el.replaceChildren(...now);
+  now.forEach((k, i) => { if (!k.isEqualNode(el.childNodes[i])) el.childNodes[i].replaceWith(k); });
+}
 // The next look of the view on show, in place of any other: two looks on their way at once (a new order, a press, the
 // tab back in view) then go on as one.
 const later = (look, ms) => { clearTimeout(timer); timer = setTimeout(look, ms); };
@@ -850,7 +857,7 @@ function showLibrary() {
     const last = jobs.filter((j) => j.reading).sort((a, b) => readTime(b) - readTime(a) || 0)[0];
     if (last) {
       const r = last.reading;
-      put(hero,
+      putNew(hero,
         h("div", {}, h("span", { class: "m" }, r.progress >= 0.995 ? "Last read" : "Continue reading"), h("h1", { class: "book" }, last.title)),
         h("div", {},
           kv("Read", `${Math.round(100 * r.progress)}%`),
@@ -860,7 +867,7 @@ function showLibrary() {
           h("div", { class: "actions" }, h("a", { class: "btn primary", href: "/read/" + last.id }, r.in_checkpoint ? "Back to the question" : "Continue"),
             h("a", { class: "btn", href: "#/run/" + last.id }, "Book page"))));
     } else {
-      put(hero, h("h1", {}, "Read.", h("br"), "Stop.", h("br"), "Recall."),
+      putNew(hero, h("h1", {}, "Read.", h("br"), "Stop.", h("br"), "Recall."),
         h("div", {},
           h("p", {}, "Books come back with checkpoints: at the end of each section you stop and recall what you just read, before going on. The questions are also yours as an Anki deck."),
           strip, h("div", { class: "legend m" }, h("span", {}, "Section"), h("span", { class: "cp" }, "Checkpoint")),
@@ -872,12 +879,12 @@ function showLibrary() {
     const mixed = jobs.some((j) => j.type === "article") && jobs.some((j) => j.type !== "article");
     if (!mixed) only = "";
     const choose = (kind) => { only = kind; try { localStorage.setItem("library-kind", kind); } catch (e) { /* not kept */ } clearTimeout(timer); refresh(); };
-    put(tools, mixed ? h("div", { class: "kinds", role: "group", "aria-label": "Show" }, [["", "All"], ["book", "Books"], ["article", "Articles"]].map(([kind, label]) =>
+    putNew(tools, mixed ? h("div", { class: "kinds", role: "group", "aria-label": "Show" }, [["", "All"], ["book", "Books"], ["article", "Articles"]].map(([kind, label]) =>
         h("button", { type: "button", "aria-pressed": String(only === kind), onclick: () => choose(kind) }, label))) : null,
       cards ? h("a", { class: "btn" + (waiting ? " primary" : ""), href: "#/practice" }, waiting ? `Practice ${waiting}` : "Practice") : null,
       h("a", { class: "btn", href: "#/add" }, "Add book or article"));
     const held = jobs.filter((j) => j.held);
-    put(heldBox, held.length > 1 ? h("div", { class: "msg", id: "held", style: "display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap;margin-bottom:14px" },
+    putNew(heldBox, held.length > 1 ? h("div", { class: "msg", id: "held", style: "display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap;margin-bottom:14px" },
       h("span", {}, `${held.length} books were held back and wait to go on. Each says why.`),
       h("button", { type: "button", id: "continue-held", onclick: async (e) => {
         e.currentTarget.disabled = true;

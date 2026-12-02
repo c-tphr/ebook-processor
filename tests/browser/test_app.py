@@ -377,3 +377,20 @@ def test_the_notebook_left_while_it_loads_leaves_the_next_page_alone(page: Page,
     page.wait_for_timeout(500)
     assert page.evaluate("() => window.scrollY") == 0
     assert page.title() == "Library / ebook-processor"
+
+
+def test_the_keyboard_stays_on_the_librarys_buttons_while_a_run_goes_on(page: Page, tmp_path):
+    """At every look of the list during a run, the buttons above it were drawn anew: the keyboard on "Add book or
+    article" was put back on the page itself every 2.5 seconds."""
+    app, model, job = running(tmp_path)
+    try:
+        page.goto(app.url + "/#/")
+        expect(page.locator("#app .run")).to_have_count(1)
+        page.get_by_role("link", name="Add book or article").focus()
+        with page.expect_response(lambda r: r.url.endswith("/api/jobs")):
+            pass                                                       # the next look of the list, 2.5 seconds on
+        page.wait_for_timeout(200)
+        assert page.evaluate("() => document.activeElement.textContent") == "Add book or article"
+    finally:
+        model.go.set()
+        app.close()

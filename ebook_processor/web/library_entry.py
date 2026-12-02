@@ -1,8 +1,8 @@
 """An entry of the library: ``job.json`` on disk, ``Jobs.jobs[id]`` in memory, and most of ``GET /api/jobs/<id>``.
 
 Its statuses and their groups, the three makers of an entry, and the list of its members are here, in one place.
-A member added to an entry gets its line in the list below: ``tests/test_library_entry.py`` reads the names there
-and fails on a member an entry holds that the list does not name.
+``tests/test_library_entry.py`` reads the names of the list below and holds them equal to the members the makers
+and the runs write.
 
 The members, with what each holds:
 
@@ -33,8 +33,9 @@ The members, with what each holds:
     exports_stale   a count that rises when a question from a highlight changes after the files were built;
                     absent when they are fresh
 
-``report``, ``can_read``, ``reading``, ``practice``, ``notes``, ``results``, ``waiting``, ``estimate``, ``tried``
-and ``elsewhere`` are not stored: ``Library.summary`` and ``Library.detail`` add them for a page.
+``report``, ``can_read``, ``reading``, ``practice``, ``notes``, ``results``, ``waiting``, ``estimate``, ``tried``,
+``elsewhere`` and ``unreadable`` are not stored: ``Library.summary`` and ``Library.detail`` add them for a page, and
+``Library.listing`` adds ``cannot_be_read`` for an entry whose files cannot be read.
 """
 
 from __future__ import annotations

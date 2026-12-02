@@ -43,6 +43,23 @@ def test_every_member_each_maker_writes_is_described(web_app, tmp_path):
     assert made["status"] in library_entry.STATUSES
 
 
+def test_every_member_the_list_names_is_still_in_the_code():
+    """The other way: a member no code writes or reads any more, left in the list. Many members come late in an
+    entry's life (held, again, a trial), so the names are looked for in the code of the app's parts, as a text or
+    as the name of an argument."""
+    import ast
+    from pathlib import Path
+
+    named: set[str] = set()
+    for path in Path(library_entry.__file__).parent.glob("*.py"):
+        tree = ast.parse(path.read_text(encoding="utf-8"))
+        docstring = ast.get_docstring(tree, clean=False)
+        named |= {n.value for n in ast.walk(tree) if isinstance(n, ast.Constant) and isinstance(n.value, str)
+                  and n.value != docstring}
+        named |= {n.arg for n in ast.walk(tree) if isinstance(n, ast.keyword) and n.arg}
+    assert described() - named == set()
+
+
 def test_the_groups_of_statuses_are_the_names_the_code_used():
     assert library_entry.GOING == ("queued", "running")
     assert library_entry.WAITING == ("asking", "tried") and library_entry.CONTINUABLE == ("stopped", "failed")

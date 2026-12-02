@@ -60,10 +60,10 @@ CSRF_HEADER = "X-Ebook-Processor"  # a page of another site cannot send this hea
 
 class Jobs(Library, Runs, Study, Questions, NotesFolder):
     """The library as the routes use it. The class is put together from five parts, each in a file of its own: the
-    entries of the library and the locks
-    (``library.py``), adding a book and running it (``runs.py``), the reader's work on a book (``study.py``), a book's
-    questions (``questions.py``) and the notes folder (``notes_folder.py``). The parts call each other through
-    ``self``. What they share is made here, in ``__init__``, and here is the rule for the two kinds of lock."""
+    entries of the library and the locks (``library.py``), adding a book and running it (``runs.py``), the reader's
+    work on a book (``study.py``), a book's questions (``questions.py``) and the notes folder (``notes_folder.py``).
+    The parts call each other through ``self``. What they share is made here, in ``__init__``, and here is the rule
+    for the two kinds of lock."""
 
     def __init__(self, data: Path, backend_factory: Any = None):
         self.data = data

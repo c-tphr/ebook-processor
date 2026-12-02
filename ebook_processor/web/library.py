@@ -121,7 +121,8 @@ class Library:
         stamp, slug = _dt.datetime.now().strftime("%Y%m%d-%H%M%S"), _slug(stem)
         with self.lock:
             job_id, n = f"{stamp}-{slug}", 1
-            while job_id in self.jobs or self.folder(job_id).exists():  # an id that no entry has: a counter when both are taken
+            # the time to the second and the name, with a number when an entry or a folder has that id already
+            while job_id in self.jobs or self.folder(job_id).exists():
                 n += 1
                 job_id = f"{stamp}-{slug[:40 - len(str(n)) - 1].rstrip('-')}-{n}"
             folder = self.folder(job_id)

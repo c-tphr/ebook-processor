@@ -44,9 +44,9 @@ def _cost(done: Completion) -> dict[str, Any]:
 
 
 class Unlocked:
-    """A backend that refuses to be asked while the calling thread holds the library's lock: the second half of the
-    lock rule (no model under the library's lock), held as ``booked`` holds the first. Everything else is the
-    backend's."""
+    """A backend that refuses to be asked while the calling thread holds the library's lock. A call to a model takes
+    seconds or minutes, and every request of every page waits for that lock meanwhile: the app would stop answering.
+    Everything else is the backend's."""
 
     def __init__(self, backend: Any, lock: Any):
         self.backend, self.lock = backend, lock
@@ -215,9 +215,8 @@ class Runs:
     def _convert(self, entry: dict[str, Any], split_how: str, title: str | None = None, author: str | None = None,
                  whole: bool | None = None, web: bool | None = None) -> sources.Made:
         """``entry`` is a file that is no EPUB, as ``_source`` or ``_page`` makes it. Its pictures are fetched once,
-        however often it is converted. Its pictures on
-        the web are fetched only for a page added by its address, or when ``web`` says so: opening a file must not
-        tell its author that it was opened."""
+        however often it is converted. Its pictures on the web are fetched only for a page added by its address, or
+        when ``web`` says so: opening a file must not tell its author that it was opened."""
         cache = entry["pictures"]
         web = entry.get("fetched") is not None if web is None else web
 

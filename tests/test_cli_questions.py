@@ -627,6 +627,13 @@ def test_a_question_of_another_kind_than_the_practice_kinds_keeps_its_kind_unles
     assert qforms.form_of(made) == "open" and made["answer"].endswith("(as asked: the lie at the gate)")
 
 
+def test_the_help_of_keep_says_what_decides_the_kind(capsys):
+    with pytest.raises(SystemExit):
+        command("question", "keep", "--help")
+    said = " ".join(capsys.readouterr().out.split())
+    assert "Settings" not in said and "it keeps its kind unless --in-practice-kind is given" in said
+
+
 def test_a_question_that_is_of_a_practice_kind_keeps_it_whatever_is_asked(make_kit, capsys):
     kit = letter(make_kit, "folder", **LETTER)
     assert kit.q("keep", "s0001-e1", "--as-written", "--in-practice-kind") == 0

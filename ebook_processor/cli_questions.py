@@ -1090,12 +1090,12 @@ def add_commands(sub: Any) -> None:
 
     p = action("keep", "keep a quick check for Practice",
                "Make a practice question of a quick check. Without options it opens in your editor as it is written; save and close "
-               "to keep it. When its kind is not one of the book's practice kinds, your Settings decide whether it keeps its kind.",
+               "to keep it. When its kind is not one of the book's practice kinds, it keeps its kind unless --in-practice-kind is given.",
                "the quick check's id (s0004-e1), as 'questions --quick-checks' lists it")
     how = p.add_mutually_exclusive_group()
     how.add_argument("--as-written", action="store_true", help="keep it as it is written, without the editor")
     how.add_argument("--wish", metavar="TEXT", help="what you want to remember: the model rewrites the question first")
     p.add_argument("--in-practice-kind", action="store_true",
-                   help="have the model rewrite it in one of the book's practice kinds, whatever your Settings say")
+                   help="have the model rewrite it in one of the book's practice kinds")
     _common(p)
     p.set_defaults(func=cmd_keep)

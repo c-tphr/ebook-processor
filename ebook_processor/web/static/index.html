@@ -1662,6 +1662,13 @@ async function showRun(id) {
     return map;
   }
   let wanting = null;                   // the band of what you want, made once: what is typed in it outlives the draws
+  // The files built again with what is asked for changed; the page then takes the book as it now is.
+  async function rebuild(asked) { job = await api(`/jobs/${id}/rebuild`, { method: "POST", json: asked }); drawHead(); await loadReview(); }
+  const choice = (key, now, values) => h("div", { class: "filters", role: "group", style: "margin:0" }, values.map(([v, t]) =>
+    h("button", { type: "button", "aria-pressed": String(now === v), onclick: async (e) => {
+      e.target.disabled = true;
+      try { await rebuild({ [key]: v }); } catch (err) { e.target.disabled = false; failed(err); }
+    } }, t)));
   function drawDone() {
     const r = job.report, c = r.counts;
     const all = review.sections.flatMap((s) => s.questions);
@@ -1682,17 +1689,9 @@ async function showRun(id) {
         r.files.prepared && !r.firmware_format_ok ? h("div", { class: "msg", style: "margin:0 0 16px" }, "The firmware-format book did not pass all its structure checks. The report says which.") : null,
         notes.length ? h("div", { class: "msg", style: "margin:0 0 16px" }, notes.map((n) => h("div", {}, n))) : null,
         job.reading ? h("div", { class: "row", style: "margin-bottom:16px" }, h("span", { class: "m" }, "Cards in the deck and the text file"),
-          h("div", { class: "filters", role: "group", style: "margin:0" }, [["all", "All"], ["missed", "Missed on the first try"], ["reached", "Met while reading"]].map(([k, t]) =>
-            h("button", { type: "button", "aria-pressed": String(r.cards === k), onclick: async (e) => {
-              e.target.disabled = true;
-              try { job = await api(`/jobs/${id}/rebuild`, { method: "POST", json: { cards: k } }); drawHead(); await loadReview(); } catch (err) { e.target.disabled = false; failed(err); }
-            } }, t)))) : null,
+          choice("cards", r.cards, [["all", "All"], ["missed", "Missed on the first try"], ["reached", "Met while reading"]])) : null,
         h("div", { class: "row", style: "margin-bottom:16px" }, h("span", { class: "m" }, "A page of questions before each section, in the book with visible checkpoints"),
-          h("div", { class: "filters", role: "group", style: "margin:0" }, [[false, "Off"], [true, "On"]].map(([v, t]) =>
-            h("button", { type: "button", "aria-pressed": String(!!r.preview === v), onclick: async (e) => {
-              e.target.disabled = true;
-              try { job = await api(`/jobs/${id}/rebuild`, { method: "POST", json: { preview: v } }); drawHead(); await loadReview(); } catch (err) { e.target.disabled = false; failed(err); }
-            } }, t)))),
+          choice("preview", !!r.preview, [[false, "Off"], [true, "On"]])),
         h("div", { class: "files" }, FILES.map(([key, title, what]) => {
           const name = r.files[key];
           return h("div", { class: "file" }, h("b", {}, title), h("small", {}, name ? what : "Not written. The report says why."),
@@ -1798,8 +1797,7 @@ async function showRun(id) {
     $("sticky-reset").onclick = () => { view.removed = new Set(view.saved); drawDone(); };
     $("sticky-go").onclick = async () => {
       $("sticky-go").disabled = true; $("sticky-go").textContent = "Rebuilding";
-      try { job = await api(`/jobs/${id}/rebuild`, { method: "POST", json: { removed: [...view.removed] } }); view.saved = new Set(view.removed); keepTicks(); drawHead(); await loadReview(); }
-      catch (e) { failed(e); }
+      try { await rebuild({ removed: [...view.removed] }); } catch (e) { failed(e); }
       $("sticky-go").disabled = false; $("sticky-go").textContent = "Rebuild files";
     };
   }

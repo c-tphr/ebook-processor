@@ -118,12 +118,13 @@ function processing(inf, initial, onchange) {
   const v = { ...unset };
   for (const [k, x] of Object.entries(initial || {})) if (x != null && k in v) v[k] = x;
   // without /info the tool's own defaults are not known: a field that stands for one is not sent until it is set
-  const unknown = new Set(Object.keys(v).filter((k) => v[k] === undefined));
+  // Such a field shows it too: a first choice says that the tool's own default applies, and is what it sends (nothing).
+  const unknown = new Set(Object.keys(v).filter((k) => v[k] === undefined)), unknowable = new Set(unknown);
   const name = "st-density-" + (++serial);
-  const fire = (key) => { unknown.delete(key); onchange(key, read()[key]); };
+  const fire = (key) => { if (unknowable.has(key) && c[key].value === "") unknown.add(key); else unknown.delete(key); onchange(key, read()[key]); };
   const select = (key, options, value) => {
     const s = el("select", { onchange: () => fire(key) },
-      options.map(([val, t]) => el("option", { value: val }, t)));
+      [...(value === undefined ? [["", "The tool's own default"]] : []), ...options].map(([val, t]) => el("option", { value: val }, t)));
     s.value = String(value); if (s.selectedIndex < 0) s.selectedIndex = 0;
     return s;
   };

@@ -222,3 +222,18 @@ def test_the_add_form_leaves_the_tools_own_defaults_alone_when_it_cannot_learn_t
     rounds = page.locator("#app form label.st-field").filter(has=page.get_by_text("Independent check", exact=True)).locator("select")
     rounds.select_option(label="Up to 2 checks")
     assert page.evaluate("() => addForm.read().rounds") == 2
+
+
+def test_the_add_form_shows_that_the_tools_own_default_applies_when_it_cannot_learn_it(page: Page, book: App):
+    """What the form shows is what the book gets: without /info, the tool's own default, said as such."""
+    page.route("**/api/info", lambda route: route.abort())
+    page.goto(book.url + "/#/add")
+    page.locator("#app form").wait_for()
+    page.locator("#app form details.adv summary").click()
+    field = lambda label: page.locator("#app form label.st-field").filter(has=page.get_by_text(label, exact=True)).locator("select")  # noqa: E731
+    for label in ("Maximum questions per checkpoint", "Kind of book", "Tables, code, formulas, figures", "Independent check", "Calls at the same time"):
+        expect(field(label).locator("option:checked")).to_have_text("The tool's own default")
+    field("Independent check").select_option(label="Up to 2 checks")
+    assert page.evaluate("() => addForm.read().rounds") == 2
+    field("Independent check").select_option(label="The tool's own default")
+    assert "rounds" not in page.evaluate("() => addForm.read()")

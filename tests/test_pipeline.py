@@ -222,7 +222,8 @@ def test_a_long_document_is_drafted_in_parts_that_continue_each_other(tmp_path):
     assert "Every paragraph listed must be in exactly one range." in drafts[-1]
     book = load_book(epub)
     state = state_of(tmp_path)
-    covered = [b.ref for s in state["sections"] for b in pipeline.BookIndex(book).blocks(s)]
+    index = pipeline.BookIndex(book)
+    covered = [b.ref for s in state["sections"] for sd, first, last in [index.span(s)] for b in sd.blocks[first : last + 1]]
     assert covered == [b.ref for b in book.spine[0].blocks]  # every block once, in order
     assert report["firmware_format_ok"]
 

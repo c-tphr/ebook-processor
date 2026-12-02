@@ -92,8 +92,6 @@ def one_line(value: Any) -> str:
 
 class BookIndex:
     def __init__(self, book: Book):
-        self.book = book
-        self.by_href = {sd.href: sd for sd in book.spine}
         self.where: dict[str, tuple[SpineDoc, int]] = {}
         for sd in book.spine:
             for i, b in enumerate(sd.blocks):
@@ -103,10 +101,6 @@ class BookIndex:
         sd, first = self.where[entry["first_paragraph"]]
         _, last = self.where[entry["last_paragraph"]]
         return sd, first, last
-
-    def blocks(self, entry: dict[str, Any]) -> list[Block]:
-        sd, first, last = self.span(entry)
-        return sd.blocks[first : last + 1]
 
     def order(self, entry: dict[str, Any]) -> tuple[int, int]:
         sd, first, _ = self.span(entry)

@@ -400,7 +400,9 @@ let info = null, timer = null, view = { removed: new Set(), saved: new Set(), fi
 // Each view names itself in the tab's title; a book or a note puts its own title there once it has it.
 const TITLE = "ebook-processor";
 const titled = (name) => { document.title = name ? `${name} / ${TITLE}` : TITLE; };
-const VIEWS = { graph: "Graph", ask: "Ask", revisit: "Revisit", timeline: "Timeline", trash: "Trash", process: "Process", new: "New note" };
+// The views of the notes folder by the part of the address after #/notes/, each with its name; any other part is a note.
+const NOTE_VIEWS = new Map([["graph", ["Graph", showGraph]], ["ask", ["Ask", showAsk]], ["revisit", ["Revisit", showRevisit]], ["timeline", ["Timeline", showTimeline]],
+  ["trash", ["Trash", showTrash]], ["process", ["Process", showProcess]], ["new", ["New note", (params) => showNote(null, params)]]]);
 // A view that shows a state which can change elsewhere (a command, another tab) looks again when its tab comes
 // back into view: at most once in two seconds, and never while something is being typed in it.
 let viewRefresh = null, refreshedAt = 0;
@@ -421,12 +423,9 @@ function route(e) {
   const notes = location.hash.match(/^#\/notes(?:\/([^?]*))?(?:\?(.*))?$/);
   if (notes) {
     const part = decodeURIComponent(notes[1] || ""), params = new URLSearchParams(notes[2] || "");
-    titled(VIEWS[part] || (part ? "Note" : "Notes"));
-    if (part === "graph") return showGraph(params);
-    if (part === "ask") return showAsk(params);
-    if (part === "revisit") return showRevisit();
-    if (part === "timeline") return showTimeline();
-    return part === "trash" ? showTrash() : part === "process" ? showProcess(params) : part === "new" ? showNote(null, params) : part ? showNote(part, params) : showNotes(params);
+    const [name, show] = NOTE_VIEWS.get(part) || (part ? ["Note", (p) => showNote(part, p)] : ["Notes", showNotes]);
+    titled(name);
+    return show(params);
   }
   const m = location.hash.match(/^#\/run\/([0-9a-z-]+)$/);
   const p = location.hash.match(/^#\/practice(?:\/([0-9a-z-]+))?$/), nb = location.hash.match(/^#\/notebook\/([0-9a-z-]+)$/);

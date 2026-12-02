@@ -95,7 +95,9 @@ def steer_texts(args: argparse.Namespace, saved: dict[str, Any], text: Any) -> d
 
 
 def steered(plan: dict[str, Any], saved: dict[str, Any]) -> bool:
-    about = plan.get("about", saved.get("steer_about") or "") if plan.get("interests") is not False else ""
+    """Whether a run of this plan is steered by what the reader wants. As in the app, words given for this book
+    count also where the saved interests do not apply."""
+    about = plan["about"] if "about" in plan else (saved.get("steer_about") or "") if plan.get("interests") is not False else ""
     return bool(plan.get("purpose") or about or plan.get("style", saved.get("steer_style") or ""))
 
 
@@ -619,12 +621,3 @@ def rebuild_in_library(args: argparse.Namespace) -> int:
 def chapter_lines(chapters: list[dict[str, Any]], suggested: int | None) -> list[str]:
     return [f"  {c['index']:>3}  {c['words']:>7,} words  {c['title']}" + ("   <- a good one to try" if c["index"] == suggested else "")
             for c in chapters]
-
-
-def estimate_steered(args: argparse.Namespace, saved: dict[str, Any], text: Any) -> bool:
-    """Whether a run of this command would be steered by what the reader wants: the estimate counts it."""
-    plan = {"purpose": text(getattr(args, "purpose", None))}
-    for name, key in (("about_me", "about"), ("question_style", "style")):
-        if getattr(args, name, None) is not None:
-            plan[key] = text(getattr(args, name))
-    return steered(plan, saved)

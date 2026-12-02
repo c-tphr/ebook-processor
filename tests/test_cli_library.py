@@ -605,6 +605,16 @@ def test_the_estimate_counts_what_the_reader_wants_and_suggests_a_chapter(tmp_pa
     assert "Together: " in both and "Chapters of On Keeping Lamps" in both
 
 
+def test_the_estimate_leaves_the_saved_interests_out_as_the_run_does(tmp_path, capsys):
+    data = tmp_path / "data"
+    hint = "With a statement of what you want"
+    assert run("defaults", "about-me=I keep a lighthouse.", data=data) == 0
+    capsys.readouterr()
+    assert run("estimate", FIXTURE, "--no-interests", data=data) == 0 and hint in capsys.readouterr().out
+    assert run("estimate", FIXTURE, "--no-interests", "--about-me", "Lamps.", data=data) == 0    # what the command says counts
+    assert hint not in capsys.readouterr().out
+
+
 # --------------------------------------------------------------------------
 # Two writers never meet
 

@@ -1,12 +1,12 @@
 # The Forged Letter: checkpoint report
 
-2 questions at 2 checkpoints, in 2 sections (652 of the book's 652 words). 2 passed the independent check. Inside the sections, the app's reader asks 1 ephemeral question. 1 of the questions at checkpoints ask for reasoning.
+2 questions at 2 checkpoints, in 2 sections (652 of the book's 652 words). 2 passed the independent check. Inside the sections, the app's reader asks 1 quick check. 1 of the questions at checkpoints ask for reasoning.
 
 ## Files
 
 | File | What it is |
 | --- | --- |
-| The Forged Letter.prepared.epub | For the Picco firmware and readers built for this format: invisible markers and a checkpoint data file; the text is untouched. |
+| The Forged Letter.prepared.epub | For the custom CrossPoint fork firmware and readers built for this format: invisible markers and a checkpoint data file; the text is untouched. |
 | The Forged Letter.checkpoints.epub | For any other reading app: each question on its own page, its answer on the next. |
 | The Forged Letter.questions.json | The questions as structured data. |
 | The Forged Letter.anki.apkg | Anki deck: one card per question, with the supporting passage on the back. |
@@ -39,13 +39,16 @@
 | What you wanted from the book | as you confirmed it; see below |
 | Tables, code, formulas, figures | shown as text; figures by caption only |
 | Kind of book | auto |
-| Ephemeral questions | to build toward practice questions explicitly |
+| Quick checks | to build toward practice questions explicitly |
 | Checks per question | up to 3 |
 | Question previews | none |
 | Instructions version | 2.3 |
 | Models | check: scripted, draft: scripted, reading: scripted |
 | Calls to the models | 3 (0 tokens in, 0 out; list-price equivalent $0.00; 0 minutes of model time) |
-| Tool | ebook-processor 0.1.0, run 66f0a3e9540a586e, 2026-11-29T17:45:29Z |
+| Asked again after a reply that could not be used | never |
+| The longest call | 0 seconds |
+| Tries that failed and were made again | none |
+| Tool | ebook-processor 0.1.0, run 66f0a3e9540a586e, 2026-12-02T05:24:21Z |
 
 
 ## What the questions were written for

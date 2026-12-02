@@ -39,10 +39,27 @@ def test_no_page_message_or_name_of_the_tool_holds_the_old_word():
     assert found == []
 
 
+OLD_NAMES = {new: old for old, new in conversions.RENAMES.items()}
+
+
+def before_the_rename(value):
+    """A stored value with the names it had before the rename."""
+    if isinstance(value, dict):
+        return {OLD_NAMES.get(k, k): before_the_rename(v) for k, v in value.items()}
+    if isinstance(value, list):
+        return [before_the_rename(v) for v in value]
+    return value
+
+
 @pytest.fixture
 def library(tmp_path) -> Path:
+    """The kept library as a library of before the rename."""
     shutil.copytree(LIBRARY, tmp_path / "library")
-    return tmp_path / "library" / "books"
+    books = tmp_path / "library" / "books"
+    for path in [books / "reader-settings.json", *books.glob("*/job.json"), *books.glob("*/work/state.json"),
+                 *books.glob("*/pathway.json"), *books.glob("*/*.report.json")]:
+        path.write_text(json.dumps(before_the_rename(json.loads(path.read_text(encoding="utf-8"))), indent=2), encoding="utf-8")
+    return books
 
 
 def files(books: Path) -> dict[str, bytes]:

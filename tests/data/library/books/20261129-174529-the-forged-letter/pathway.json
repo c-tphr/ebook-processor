@@ -15,7 +15,7 @@
       ]
     }
   },
-  "ephemeral": [
+  "quick_checks": [
     {
       "id": "s0001-e1",
       "section": "s0001",

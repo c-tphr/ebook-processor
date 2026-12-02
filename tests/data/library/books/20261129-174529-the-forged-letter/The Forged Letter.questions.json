@@ -1,7 +1,7 @@
 {
   "format": "ebook-processor-questions",
   "version": 1,
-  "generated": "2026-11-29T17:45:29Z",
+  "generated": "2026-12-02T05:24:21Z",
   "tool": {
     "name": "ebook-processor",
     "version": "0.1.0",
@@ -35,8 +35,8 @@
       "open",
       "choice"
     ],
-    "ephemeral": "linked",
-    "ephemeral_forms": [
+    "quick_checks": "linked",
+    "quick_check_forms": [
       "open"
     ]
   },

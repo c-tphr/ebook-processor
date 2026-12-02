@@ -15,7 +15,6 @@ import sys
 
 import pytest
 
-from ebook_processor import conversions
 from tests.paths import LIBRARY
 
 LATER = dt.date(2026, 12, 1)  # the library was made on 20 November 2026
@@ -95,16 +94,11 @@ def test_the_notes_folder_and_its_question_are_there(app):
 
 def test_the_settings_come_back_as_stored(app, library):
     stored = json.loads((LIBRARY / "books" / "reader-settings.json").read_text(encoding="utf-8"))   # as kept, before the start
-    assert {"add_ephemeral", "add_ephemeral_forms"} <= set(stored)        # the kept library is of before the rename to quick checks
-    stored = conversions.renamed(stored)[0]                               # the start converted the two names once
     shown = app.call("GET", "/api/settings").data
-    # the kept file holds two values no control of the pages has ("mixed", "balanced"), and a name that is a setting
-    # no more (promote_kind): a page is not sent those
-    assert {k for k in stored if k not in shown} == {"add_kind", "add_content", "promote_kind"}
-    assert {k: v for k, v in stored.items() if k in shown} == {k: shown[k] for k in shown if k in stored}
+    assert {k: shown.get(k) for k in stored} == stored
     assert {k for k in stored if k.startswith("add_")} == {
-        "add_density", "add_max_questions", "add_kind", "add_content", "add_rounds", "add_model", "add_checker_model",
-        "add_effort", "add_jobs", "add_epubcheck", "add_preview", "add_forms", "add_quick_checks", "add_quick_check_forms"}
+        "add_density", "add_max_questions", "add_rounds", "add_model", "add_checker_model", "add_effort", "add_jobs",
+        "add_epubcheck", "add_preview", "add_forms", "add_quick_checks", "add_quick_check_forms"}
 
 
 def test_the_kept_library_is_small():
@@ -147,5 +141,4 @@ def test_every_file_of_the_library_is_made_the_owners_only_at_the_first_start(li
         if thread.name == "fingerprints":
             thread.join(30)
     assert {str(p) for p in books.rglob("*") if p.is_file() and stat.S_IMODE(p.stat().st_mode) != 0o600} == set()
-    kept = {k: v for k, v in conversions.renamed(settings)[0].items() if k != "promote_kind"}   # a name that is a setting no more
-    assert json.loads((books / "reader-settings.json").read_text(encoding="utf-8")) == {**kept, "private": 2}
+    assert json.loads((books / "reader-settings.json").read_text(encoding="utf-8")) == {**settings, "private": 2}

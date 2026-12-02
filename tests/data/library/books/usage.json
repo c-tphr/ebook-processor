@@ -1,0 +1,33 @@
+{
+  "version": 2,
+  "days": {
+    "2026-11-29": {
+      "draft": {
+        "calls": 1,
+        "cost_usd": 0.0,
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "seconds": 0.0,
+        "failed": {
+          "calls": 0,
+          "cost_usd": 0.0,
+          "input_tokens": 0,
+          "output_tokens": 0
+        }
+      },
+      "check": {
+        "calls": 1,
+        "cost_usd": 0.0,
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "seconds": 0.0,
+        "failed": {
+          "calls": 0,
+          "cost_usd": 0.0,
+          "input_tokens": 0,
+          "output_tokens": 0
+        }
+      }
+    }
+  }
+}

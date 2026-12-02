@@ -36,6 +36,14 @@ def test_the_same_epub_dropped_again_says_when_it_was_added(web_app):
     assert entry["sha256"] == hashlib.sha256(data).hexdigest()
 
 
+def without_fingerprints(books) -> None:
+    """The entries as they were before they kept the SHA-256 of their file."""
+    for path in books.glob("*/job.json"):
+        entry = json.loads(path.read_text(encoding="utf-8"))
+        entry.pop("sha256", None)
+        path.write_text(json.dumps(entry, indent=2), encoding="utf-8")
+
+
 def wait_for(check, seconds: float = 10.0) -> None:
     end = time.monotonic() + seconds
     while time.monotonic() < end:
@@ -49,8 +57,9 @@ def test_older_entries_get_their_fingerprint_once_from_their_runs_state(tmp_path
     data = tmp_path / "library"
     shutil.copytree(LIBRARY, data)
     books = data / "books"
+    without_fingerprints(books)
     before = {p.parent.name: json.loads(p.read_text(encoding="utf-8")) for p in books.glob("*/job.json")}
-    assert before and not any("sha256" in j for j in before.values())     # the kept library is of before the fingerprints
+    assert before and not any("sha256" in j for j in before.values())
     jobs = web.Jobs(books, backend_factory=lambda s: Script().backend())
     wait_for(lambda: all("sha256" in j for j in jobs.jobs.values()))
     for job_id, job in jobs.jobs.items():
@@ -70,6 +79,7 @@ def test_the_fill_does_not_hold_up_the_library_and_leaves_a_commands_book_alone(
     data = tmp_path / "library"
     shutil.copytree(LIBRARY, data)
     books = data / "books"
+    without_fingerprints(books)
     reading_state, listed = threading.Event(), threading.Event()
     real = library_module.load_state
 

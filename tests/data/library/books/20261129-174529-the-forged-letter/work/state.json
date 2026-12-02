@@ -32,8 +32,8 @@
       "open",
       "choice"
     ],
-    "ephemeral": "linked",
-    "ephemeral_forms": [
+    "quick_checks": "linked",
+    "quick_check_forms": [
       "open"
     ]
   },
@@ -50,71 +50,7 @@
   "only": null,
   "carried": [],
   "stage": "done",
-  "parts": {
-    "d01": [
-      {
-        "chapter_href": "d001.xhtml",
-        "first_paragraph": "d01-p001",
-        "last_paragraph": "d01-p010",
-        "kind": "section",
-        "label": "The Council Road",
-        "prompts": [
-          {
-            "prompt": "Why do Councillors Varga and Oduya react so differently to the way the steward's letter was delivered?",
-            "answer": "Both look at the same facts. Varga takes the unbroken seal after three days on the slow road as proof that nobody tampered with the letter. Oduya takes the fresh wax and the slow road with a single rider as signs that someone wanted the letter to arrive late or unseen.",
-            "supporting_paragraphs": [
-              "d01-p008",
-              "d01-p009"
-            ],
-            "reasoning": "explain",
-            "earlier_paragraphs": [],
-            "accounts_for": [
-              "The letter came by the slow river road, with one rider, and took three days.",
-              "Its seal arrived unbroken.",
-              "The wax of the seal was unusually bright and fresh."
-            ],
-            "cue": null,
-            "key": "d01-p001#1"
-          }
-        ],
-        "checks": [
-          {
-            "prompt": "Who knows that the letter Tomas carries was forged?",
-            "answer": "Only the steward Maren, who ordered it, and the scribe Ilse, who wrote it.",
-            "supporting_paragraphs": [
-              "d01-p005"
-            ],
-            "after": "d01-p005",
-            "supports": [
-              "d01-p001#1"
-            ]
-          }
-        ]
-      },
-      {
-        "chapter_href": "d001.xhtml",
-        "first_paragraph": "d01-p011",
-        "last_paragraph": "d01-p013",
-        "kind": "section",
-        "label": "The Afternoon Vote",
-        "prompts": [
-          {
-            "prompt": "How did the council vote on the wardship of the Arl valley?",
-            "answer": "It granted the wardship to the steward by nine votes to one, Oduya alone voting against.",
-            "supporting_paragraphs": [
-              "d01-p013"
-            ],
-            "reasoning": "",
-            "earlier_paragraphs": [],
-            "accounts_for": [],
-            "cue": null,
-            "key": "d01-p011#1"
-          }
-        ],
-        "checks": []
-      }
-    ]
-  },
+  "parts": {},
   "excluded": [],
   "sections": [
     {
@@ -211,7 +147,7 @@
       "removed": false
     }
   ],
-  "ephemeral": [
+  "quick_checks": [
     {
       "id": "s0001-e1",
       "section": "s0001",
@@ -286,6 +222,18 @@
       "reading": "scripted",
       "draft": "scripted",
       "check": "scripted"
+    },
+    "again": [],
+    "longest_seconds": 0.0,
+    "failed": {
+      "calls": 0,
+      "cost_usd": 0.0,
+      "input_tokens": 0,
+      "output_tokens": 0
+    },
+    "instructions": {
+      "2.3": 2
     }
-  }
+  },
+  "without_cue": []
 }

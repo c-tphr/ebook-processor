@@ -29,8 +29,8 @@
     "forms": [
       "open"
     ],
-    "ephemeral": "none",
-    "ephemeral_forms": [
+    "quick_checks": "none",
+    "quick_check_forms": [
       "open"
     ]
   },
@@ -91,12 +91,12 @@
     "failed": 0,
     "withdrawn": 0,
     "removed": 0,
-    "from_highlights": 0,
+    "from_highlights": 1,
     "words_in_sections": 1356,
     "words": 1434,
-    "ephemeral": 0,
-    "ephemeral_left_out": 0,
-    "ephemeral_promoted": 0,
+    "quick_checks": 0,
+    "quick_checks_left_out": 0,
+    "quick_checks_promoted": 0,
     "higher_order": 0
   },
   "steer": {
@@ -136,6 +136,6 @@
   "spent": [],
   "reading_state": "none",
   "trial": null,
-  "updated": "2026-11-29T17:45:30Z",
-  "exports_stale": 2
+  "sha256": "9b35113fe38d8374524edd01a5ef06e20f3035e1fdb4232eb0ed58e0a16ca92c",
+  "updated": "2026-11-29T17:45:30Z"
 }

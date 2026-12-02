@@ -1,7 +1,7 @@
 {
   "format": "ebook-processor-report",
   "version": 1,
-  "generated": "2026-11-29T17:45:30Z",
+  "generated": "2026-12-02T05:24:21Z",
   "tool_version": "0.1.0",
   "complete": true,
   "book": {
@@ -33,8 +33,8 @@
     "forms": [
       "open"
     ],
-    "ephemeral": "none",
-    "ephemeral_forms": [
+    "quick_checks": "none",
+    "quick_check_forms": [
       "open"
     ]
   },
@@ -58,12 +58,12 @@
     "failed": 0,
     "withdrawn": 0,
     "removed": 0,
-    "from_highlights": 0,
+    "from_highlights": 1,
     "words_in_sections": 1356,
     "words": 1434,
-    "ephemeral": 0,
-    "ephemeral_left_out": 0,
-    "ephemeral_promoted": 0,
+    "quick_checks": 0,
+    "quick_checks_left_out": 0,
+    "quick_checks_promoted": 0,
     "higher_order": 0
   },
   "files": {
@@ -164,6 +164,8 @@
     }
   ],
   "left_out": [],
+  "without_cue": [],
+  "dropped": [],
   "minor_notes": [],
   "unchecked": [],
   "doubted_breaks": [],
@@ -213,6 +215,17 @@
       "draft": "scripted",
       "exclusions": "scripted",
       "check": "scripted"
+    },
+    "again": [],
+    "longest_seconds": 0.0,
+    "failed": {
+      "calls": 0,
+      "cost_usd": 0.0,
+      "input_tokens": 0,
+      "output_tokens": 0
+    },
+    "instructions": {
+      "2.3": 3
     }
   },
   "section_labels": {

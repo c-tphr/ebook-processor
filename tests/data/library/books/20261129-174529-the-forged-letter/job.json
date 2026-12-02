@@ -30,8 +30,8 @@
       "open",
       "choice"
     ],
-    "ephemeral": "linked",
-    "ephemeral_forms": [
+    "quick_checks": "linked",
+    "quick_check_forms": [
       "open"
     ]
   },
@@ -102,9 +102,9 @@
     "from_highlights": 0,
     "words_in_sections": 652,
     "words": 652,
-    "ephemeral": 1,
-    "ephemeral_left_out": 0,
-    "ephemeral_promoted": 0,
+    "quick_checks": 1,
+    "quick_checks_left_out": 0,
+    "quick_checks_promoted": 0,
     "higher_order": 1
   },
   "steer": {
@@ -139,6 +139,7 @@
   "spent": [],
   "reading_state": "confirmed",
   "trial": null,
+  "sha256": "d549c14d375fb83af9c125204ea40c6e28e1540f154eb4da4ba46d2c4ece7322",
   "updated": "2026-11-29T17:45:29Z",
   "confirmed_for": "d9ec68e1d3e34439"
 }

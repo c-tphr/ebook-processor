@@ -6,7 +6,7 @@
 
 | File | What it is |
 | --- | --- |
-| fixture.prepared.epub | For the Picco firmware and readers built for this format: invisible markers and a checkpoint data file; the text is untouched. |
+| fixture.prepared.epub | For the custom CrossPoint fork firmware and readers built for this format: invisible markers and a checkpoint data file; the text is untouched. |
 | fixture.checkpoints.epub | For any other reading app: each question on its own page, its answer on the next. |
 | fixture.questions.json | The questions as structured data. |
 | fixture.anki.apkg | Anki deck: one card per question, with the supporting passage on the back. |
@@ -45,13 +45,16 @@
 | What you wanted from the book | in your own words; see below |
 | Tables, code, formulas, figures | shown as text; figures by caption only |
 | Kind of book | auto |
-| Ephemeral questions | none: questions at the end of each section only |
+| Quick checks | none: questions at the end of each section only |
 | Checks per question | up to 3 |
 | Question previews | none |
 | Instructions version | 2.3 |
 | Models | check: scripted, draft: scripted, exclusions: scripted |
 | Calls to the models | 3 (0 tokens in, 0 out; list-price equivalent $0.00; 0 minutes of model time) |
-| Tool | ebook-processor 0.1.0, run 5027989e43765325, 2026-11-29T17:45:30Z |
+| Asked again after a reply that could not be used | never |
+| The longest call | 0 seconds |
+| Tries that failed and were made again | none |
+| Tool | ebook-processor 0.1.0, run 5027989e43765325, 2026-12-02T05:24:21Z |
 
 
 ## What the questions were written for

@@ -21,32 +21,27 @@
       "id": "c0001-p1",
       "at": "2026-11-18T10:00:00",
       "grade": "incorrect",
-      "text": "The mail boat.",
-      "where": "read"
+      "text": "The mail boat."
     },
     {
       "id": "c0001-p1",
       "at": "2026-11-18T10:02:00",
       "grade": "correct",
-      "text": "The supply boat.",
-      "where": "read"
+      "text": "The supply boat."
     },
     {
       "id": "c0002-p1",
       "at": "2026-11-18T10:05:00",
       "grade": "correct",
-      "text": "",
-      "where": "read"
+      "text": ""
     },
     {
       "id": "c0003-p1",
       "at": "2026-11-18T10:09:00",
       "grade": "skipped",
-      "text": "",
-      "where": "read"
+      "text": ""
     }
   ],
-  "x_cleared": {},
   "x_previewed": {},
   "x_checks": {},
   "x_helped": {},

@@ -31,8 +31,8 @@
     "forms": [
       "open"
     ],
-    "ephemeral": "none",
-    "ephemeral_forms": [
+    "quick_checks": "none",
+    "quick_check_forms": [
       "open"
     ]
   },
@@ -49,90 +49,7 @@
   "only": null,
   "carried": [],
   "stage": "done",
-  "parts": {
-    "d01": [
-      {
-        "chapter_href": "d001.xhtml",
-        "first_paragraph": "d01-p001",
-        "last_paragraph": "d01-p004",
-        "kind": "section",
-        "label": "Section at d01-p001",
-        "prompts": [
-          {
-            "prompt": "What does the passage starting at d01-p002 of d001.xhtml say?",
-            "answer": "What d01-p002 says.",
-            "supporting_paragraphs": [
-              "d01-p002"
-            ]
-          }
-        ]
-      },
-      {
-        "chapter_href": "d001.xhtml",
-        "first_paragraph": "d01-p005",
-        "last_paragraph": "d01-p008",
-        "kind": "section",
-        "label": "Section at d01-p005",
-        "prompts": [
-          {
-            "prompt": "What does the passage starting at d01-p005 of d001.xhtml say?",
-            "answer": "What d01-p005 says.",
-            "supporting_paragraphs": [
-              "d01-p005"
-            ]
-          }
-        ]
-      },
-      {
-        "chapter_href": "d001.xhtml",
-        "first_paragraph": "d01-p009",
-        "last_paragraph": "d01-p012",
-        "kind": "section",
-        "label": "Section at d01-p009",
-        "prompts": [
-          {
-            "prompt": "What does the passage starting at d01-p009 of d001.xhtml say?",
-            "answer": "What d01-p009 says.",
-            "supporting_paragraphs": [
-              "d01-p009"
-            ]
-          }
-        ]
-      },
-      {
-        "chapter_href": "d001.xhtml",
-        "first_paragraph": "d01-p013",
-        "last_paragraph": "d01-p016",
-        "kind": "section",
-        "label": "Section at d01-p013",
-        "prompts": [
-          {
-            "prompt": "What does the passage starting at d01-p013 of d001.xhtml say?",
-            "answer": "What d01-p013 says.",
-            "supporting_paragraphs": [
-              "d01-p013"
-            ]
-          }
-        ]
-      },
-      {
-        "chapter_href": "d001.xhtml",
-        "first_paragraph": "d01-p017",
-        "last_paragraph": "d01-p018",
-        "kind": "section",
-        "label": "Section at d01-p017",
-        "prompts": [
-          {
-            "prompt": "What does the passage starting at d01-p017 of d001.xhtml say?",
-            "answer": "What d01-p017 says.",
-            "supporting_paragraphs": [
-              "d01-p017"
-            ]
-          }
-        ]
-      }
-    ]
-  },
+  "parts": {},
   "excluded": [],
   "sections": [
     {
@@ -328,7 +245,7 @@
       "removed": false
     }
   ],
-  "ephemeral": [],
+  "quick_checks": [],
   "next": {
     "section": 6,
     "checkpoint": 6
@@ -368,6 +285,17 @@
       "reading": "scripted",
       "draft": "scripted",
       "check": "scripted"
+    },
+    "again": [],
+    "longest_seconds": 0.0,
+    "failed": {
+      "calls": 0,
+      "cost_usd": 0.0,
+      "input_tokens": 0,
+      "output_tokens": 0
+    },
+    "instructions": {
+      "2.3": 2
     }
   }
 }

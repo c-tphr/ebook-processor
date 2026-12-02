@@ -1,9 +1,4 @@
 {
-  "remember_multiplier": 1.8,
-  "forget_multiplier": 0.5,
-  "first_interval": 1.0,
-  "max_interval": null,
   "new_per_day": 15,
-  "fuzz": false,
-  "same_day_first_review": true
+  "fuzz": false
 }

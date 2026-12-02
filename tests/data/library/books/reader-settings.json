@@ -1,8 +1,6 @@
 {
   "add_density": "short",
   "add_max_questions": 6,
-  "add_kind": "mixed",
-  "add_content": "balanced",
   "add_rounds": 2,
   "add_model": "",
   "add_checker_model": "",
@@ -11,13 +9,12 @@
   "add_epubcheck": false,
   "add_preview": true,
   "add_forms": "open,choice",
-  "add_ephemeral": "linked",
-  "add_ephemeral_forms": "open",
+  "add_quick_checks": "linked",
+  "add_quick_check_forms": "open",
   "steer_about": "I keep a lighthouse on a small island.",
   "steer_style": "Short answers, please.",
   "steer_confirm": true,
   "own_passage": "model_review",
-  "promote_kind": "ask",
   "theme": "light",
   "process_order": "book"
 }

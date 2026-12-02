@@ -2,9 +2,8 @@
 
    A part of the library page (index.html), in a file of its own. It is an ordinary script that shares the page's
    names: h, api, put, $, fmt, kv and the rest are defined in index.html, and the page calls showProcess(params). */
-/* global $, h, api, put, fmt, kv, notesAt, openPlace, notesReload:writable, noteView:writable */
+/* global $, h, api, put, fmt, kv, notesAt, openPlace, pressing, notesReload:writable, noteView:writable */
 "use strict";
-/* ---------- notes: processing what was marked ---------- */
 // Everything marked in a book, and every quick note, ends in one of three ways: an idea note is written from it,
 // it is added to a note that exists, or it is set aside. The list is on the left; the item chosen, and then the
 // note being written, on the right. What is shown is kept in the address, so that Back returns to it.
@@ -14,21 +13,24 @@ async function showProcess(params) {
   const counts = h("div"), bar = h("div", { class: "pz-bar" }), list = h("div", { class: "pz-list" }), pane = h("div", { class: "pz-pane" });
   put(app, h("a", { class: "back m", href: state.book ? "#/run/" + state.book : "#/notes" }, state.book ? "← Book page" : "← Notes"),
     h("div", { class: "title" }, h("h1", {}, "Process"), counts), bar, h("div", { class: "pz-cols" }, list, pane));
-  let data = null, chosen = null, writing = false, turn = 0, drawn = 0;
+  let data = null, every = [], chosen = null, writing = false, turn = 0, drawn = 0;
   const clip = (text, n) => (text.length > n ? text.slice(0, n).replace(/\s+\S*$/, "") + " …" : text);
   const keep = () => history.replaceState(null, "", "#/notes/process?" + new URLSearchParams(Object.entries(state).filter(([k, v]) => v && !(k === "show" && v === "waiting") && !(k === "order" && v === "book"))));
-  const every = () => [...data.quick, ...data.books.flatMap((b) => b.items.map((i) => Object.assign(i, { book: b })))];
-  const shown = () => every().filter((i) => i.state === state.show);
-  const ordered = () => (state.order === "oldest" ? shown().slice().sort((a, b) => (a.created || "").localeCompare(b.created || "")) : shown());
+  const take = (got) => { data = got; every = [...data.quick, ...data.books.flatMap((b) => b.items.map((i) => Object.assign(i, { book: b })))]; };
+  const shown = () => every.filter((i) => i.state === state.show);
+  const ordered = () => (state.order === "oldest" ? shown().sort((a, b) => (a.created || "").localeCompare(b.created || "")) : shown());
   const post = async (path, json) => { try { return await api(path, { method: "POST", json }); } catch (e) { App.notice(e.message, { bad: true }); return null; } };
   function stop() { if (noteView) { noteView.destroy(); noteView = null; } writing = false; }
-  async function load() {
+  // keep: a note is being written in the pane; its item stays chosen, and a failure leaves the list as it is
+  async function load(keep) {
     const mine = ++turn;
-    try { data = await api("/process" + (state.book ? "?job=" + encodeURIComponent(state.book) : "")); }
-    catch (e) { return put(list, h("p", { class: "msg err" }, e.message)); }
-    if (mine !== turn) return;
-    if (chosen) chosen = every().find((i) => i.id === chosen.id) || null;
-    else if (state.item) chosen = every().find((i) => i.id === state.item) || null;
+    let got;
+    try { got = await api("/process" + (state.book ? "?job=" + encodeURIComponent(state.book) : "")); }
+    catch (e) { if (mine === turn && !keep) put(list, h("p", { class: "msg err" }, e.message)); return; }
+    if (mine !== turn) return;          // a newer look was asked for meanwhile: its answer is the one kept
+    take(got);
+    if (chosen) chosen = every.find((i) => i.id === chosen.id) || (keep ? chosen : null);
+    else if (state.item) chosen = every.find((i) => i.id === state.item) || null;
     draw();
     if (!writing) drawPane();
   }
@@ -41,8 +43,8 @@ async function showProcess(params) {
     if (!writing) chosen = next;
     await load();
   }
-  // Choosing an item changes two rows of the list. The list itself is not drawn again: with thousands of items
-  // that took seconds for each click.
+  // Choosing an item changes two rows of the list. The list itself is not drawn again: with thousands of items that
+  // would take seconds for each click.
   const mark = (item, on) => { const at = item && $("pz-" + item.id); if (at) at.setAttribute("aria-current", String(on)); };
   function choose(item) { stop(); mark(chosen, false); chosen = item; mark(chosen, true); state.item = item ? item.id : ""; keep(); drawPane(); }
   function row(i, where) {
@@ -55,8 +57,8 @@ async function showProcess(params) {
       h("span", { class: "meta" }, where ? h("span", {}, where) : null,
         i.kind === "highlight" ? null : h("span", {}, { quick: "Quick note", note: "Your note on a paragraph", "section-note": "Your note on the section", "chapter-note": "Your note on the chapter", "book-note": "Your note on the book" }[i.kind]),
         i.notes.map((n) => h("a", { href: "#/notes/" + encodeURIComponent(n.id), style: "color:var(--blue);text-transform:none" }, n.untitled ? "a note without a title" : n.title)),
-        i.state === "waiting" ? h("button", { class: "text", type: "button", onclick: () => aside([i], true) }, "Set aside") : null,
-        i.state === "aside" ? h("button", { class: "text", type: "button", onclick: () => aside([i], false) }, "Bring back") : null));
+        i.state === "waiting" ? h("button", { class: "text", type: "button", onclick: pressing(() => aside([i], true)) }, "Set aside") : null,
+        i.state === "aside" ? h("button", { class: "text", type: "button", onclick: pressing(() => aside([i], false)) }, "Bring back") : null));
   }
   function draw() {
     drawn++;                              // a list still being filled in is given up
@@ -68,9 +70,9 @@ async function showProcess(params) {
     put(bar, h("span", { class: "filters", role: "group", "aria-label": "Show", style: "margin:0" }, tab("waiting", "Waiting"), tab("done", "Processed"), tab("aside", "Set aside")), order,
       state.book ? h("a", { class: "m", href: "#/notes/process" }, "Every book") : null);
     const all = shown(), word = state.show === "aside" ? "Bring back" : "Set aside", can = state.show !== "done";
-    const group = (items, on) => (can && items.length > 1 ? h("button", { class: "text", type: "button", onclick: () => {
-      if (items.length < 8 || confirm(`${word} ${items.length} items?`)) aside(items, on);
-    } }, `${word} all ${items.length}`) : null);
+    const group = (items, on) => (can && items.length > 1 ? h("button", { class: "text", type: "button", onclick: pressing(async () => {
+      if (items.length < 8 || confirm(`${word} ${items.length} items?`)) await aside(items, on);
+    }) }, `${word} all ${items.length}`) : null);
     if (!all.length) {
       return put(list, h("p", { class: "empty", style: "padding-top:26px" }, state.show === "waiting" ? (n.done + n.aside ? "Nothing waits. Everything you marked has become a note or was set aside."
         : "Nothing to process yet. Highlight something while you read, or write a quick note with Ctrl + . on any page.") : state.show === "done" ? "Nothing processed yet." : "Nothing is set aside."));
@@ -138,8 +140,8 @@ async function showProcess(params) {
     if (!i) return put(pane, h("p", { class: "empty" }, "Choose something on the left. Each item ends in one of three ways: you write an idea note from it, you add it to a note you have, or you set it aside."));
     const targets = h("div", { id: "pz-targets" }), find = h("input", { type: "text", "aria-label": "Find a note to add this to", placeholder: "Find a note by its title", autocomplete: "off" });
     const target = (n, why) => h("div", { class: "pz-to" }, h("b", {}, n.title), h("span", { class: "row" },
-      h("button", { class: "text", type: "button", onclick: () => addTo(i, n, false) }, i.kind === "quick" ? "Add its words" : "Add as a source"),
-      h("button", { class: "text", type: "button", onclick: () => addTo(i, n, true) }, "Open and write")), why ? h("small", {}, why) : null);
+      h("button", { class: "text", type: "button", onclick: pressing(() => addTo(i, n, false)) }, i.kind === "quick" ? "Add its words" : "Add as a source"),
+      h("button", { class: "text", type: "button", onclick: pressing(() => addTo(i, n, true)) }, "Open and write")), why ? h("small", {}, why) : null);
     const shares = (n) => (n.shares && n.shares.length ? "shares: " + n.shares.join(", ") : n.tags && n.tags.length ? "shares a tag" : "");
     let asked = 0;
     async function offer() {            // related notes while the box is empty; notes by title while something is typed in it
@@ -162,12 +164,12 @@ async function showProcess(params) {
       i.notes.length ? [h("h5", {}, "Cited by"), i.notes.map((n) => h("div", { class: "pz-to" }, h("b", {}, n.untitled ? "A note without a title" : n.title),
         h("span", { class: "row" }, h("button", { class: "text", type: "button", onclick: () => write({ id: n.id }) }, "Open"))))] : null,
       h("div", { class: "actions", style: "margin-top:20px" },
-        h("button", { class: "primary", type: "button", id: "pz-idea", onclick: () => idea(i) }, i.kind === "quick" ? "Make it an idea note" : i.notes.length ? "Another idea note" : "Idea note"),
-        i.state === "waiting" ? h("button", { type: "button", onclick: () => aside([i], true) }, "Set aside") : null,
-        i.state === "aside" ? h("button", { type: "button", onclick: () => aside([i], false) }, "Bring back") : null),
+        h("button", { class: "primary", type: "button", id: "pz-idea", onclick: pressing(() => idea(i)) }, i.kind === "quick" ? "Make it an idea note" : i.notes.length ? "Another idea note" : "Idea note"),
+        i.state === "waiting" ? h("button", { type: "button", onclick: pressing(() => aside([i], true)) }, "Set aside") : null,
+        i.state === "aside" ? h("button", { type: "button", onclick: pressing(() => aside([i], false)) }, "Bring back") : null),
       h("h5", {}, "Or add it to a note you have"), h("div", { style: "margin:10px 0 4px" }, find), targets);
     offer();
   }
-  notesReload = () => { if (!writing) load(); else api("/process" + (state.book ? "?job=" + encodeURIComponent(state.book) : "")).then((d) => { data = d; if (chosen) chosen = every().find((i) => i.id === chosen.id) || chosen; draw(); }, () => {}); };
+  notesReload = () => load(writing);
   load();
 }

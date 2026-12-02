@@ -68,7 +68,7 @@ def test_the_page_declares_the_names_of_both_forms():
 
 def test_graph_and_process_say_what_they_take():
     assert "viewStop" in taken("graph.js") and "notesReload" in taken("process.js") and "noteView" in taken("process.js")
-    assert {"timer", "info", "nbReload", "nbShow", "nbTidy", "md"} <= set(taken("notebook.js"))
+    assert {"timer", "info", "nbReload", "nbShow", "nbTidy"} <= set(taken("notebook.js"))
 
 
 def test_every_script_is_served():

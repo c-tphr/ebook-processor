@@ -5,7 +5,6 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>ebook-processor</title>
 <style>
-/* Grey paper, black ink, one blue. A blue square always means the same thing: a question that is in the book. */
 #app:focus { outline: 0; }   /* the view's top takes the keyboard after a change of view; it is not a control */
 :root {
   --paper: #ebebeb; --sheet: #f6f6f6; --ink: #121212; --ghost: #d6d6d6; --mute: #686868; --blue: #2b36f5; --on-blue: #ffffff;
@@ -24,7 +23,6 @@ body { margin: 0; color: var(--ink); background: var(--paper); font: 16px/1.5 va
 a { color: inherit; }
 :focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
 
-/* mono metadata */
 .m { font: 12px/1.5 var(--mono); letter-spacing: 0.04em; text-transform: uppercase; }
 .mute { color: var(--mute); }
 .raw { text-transform: none; }
@@ -38,20 +36,17 @@ a { color: inherit; }
 .lab.blue { background: var(--blue); border-color: var(--blue); color: var(--on-blue); }
 .lab.quiet { border-color: var(--ghost); color: var(--mute); text-transform: none; }
 
-/* registration marks: a crosshair on two opposite corners */
 .reg { position: relative; }
 .reg::before, .reg::after { content: ""; position: absolute; width: 21px; height: 21px; pointer-events: none;
   background: linear-gradient(var(--ink), var(--ink)) center / 1px 100% no-repeat, linear-gradient(var(--ink), var(--ink)) center / 100% 1px no-repeat; }
 .reg::before { top: -11px; left: -11px; } .reg::after { bottom: -11px; right: -11px; }
 
-/* top strip */
-/* It stays in view while the page scrolls, so that Settings is always at hand. */
+/* The top strip stays in view while the page scrolls, so that Settings is always at hand. */
 .top { display: flex; justify-content: space-between; align-items: center; gap: 16px; flex-wrap: wrap; padding: 18px 0; border-bottom: 1px solid var(--ink); position: sticky; top: 0; z-index: 4; background: var(--paper); }
 .brand { display: inline-flex; align-items: center; gap: 12px; text-decoration: none; font: 500 17px/1 var(--grot); letter-spacing: -0.02em; }
 .mark { display: inline-flex; gap: 3px; align-items: stretch; height: 16px; }
 .mark i { background: var(--ink); width: 14px; } .mark i:nth-child(2) { width: 8px; } .mark i:last-child { width: 16px; background: var(--blue); }
 
-/* hero */
 .hero { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 32px var(--gut); align-items: end; padding: clamp(32px, 6vw, 72px) 0 clamp(28px, 4vw, 48px); border-bottom: 1px solid var(--ghost); }
 .hero h1 { font: 500 clamp(52px, 10.5vw, 128px)/0.9 var(--grot); letter-spacing: -0.055em; margin: 0 0 0 -0.05em; }
 .hero p { max-width: 46ch; margin: 0 0 20px; font-size: 17px; line-height: 1.45; }
@@ -60,26 +55,23 @@ a { color: inherit; }
 .legend span.cp::before { background: var(--blue); }
 .legend span.out::before { background: transparent; box-shadow: inset 0 0 0 1.5px var(--ink); }
 
-/* a titled band: black square, title on the left, content on the right */
 .band { display: grid; grid-template-columns: 210px minmax(0, 1fr); gap: 20px var(--gut); padding: 36px 0; border-bottom: 1px solid var(--ghost); }
 .band > h2 { font: 500 26px/1.1 var(--grot); letter-spacing: -0.035em; margin: 0; display: flex; gap: 10px; align-items: baseline; align-self: start; }
 .band > h2::before { content: ""; width: 11px; height: 11px; background: var(--ink); flex: none; transform: translateY(-1px); }
-.band > h2 small { display: block; }
-.band .side { grid-column: 1; }
 .lede { max-width: 60ch; margin: 0 0 18px; }
 
-/* controls */
 button, .btn { font: 12px/1 var(--mono); letter-spacing: 0.06em; text-transform: uppercase; border: 1px solid var(--ink); border-radius: 0;
   background: transparent; color: var(--ink); padding: 11px 14px; cursor: pointer; text-decoration: none; display: inline-block; }
 button:hover, .btn:hover { background: var(--ink); color: var(--paper); }
-button.primary { background: var(--ink); color: var(--paper); padding: 15px 22px; font-size: 13px; }
-button.primary:hover { background: var(--blue); border-color: var(--blue); color: var(--on-blue); }
+button.primary, .btn.primary { background: var(--ink); color: var(--paper); padding: 15px 22px; font-size: 13px; }
+button.primary:hover, .btn.primary:hover { background: var(--blue); border-color: var(--blue); color: var(--on-blue); }
 button.text { border-color: transparent; text-decoration: underline; text-underline-offset: 3px; padding: 11px 4px; }
 button.text:hover { background: transparent; color: var(--blue); }
 button:disabled { opacity: 0.45; cursor: not-allowed; }
 input[type=text], select { font: 15px/1.2 var(--grot); color: var(--ink); background: var(--sheet); border: 1px solid var(--ink); border-radius: 0;
   padding: 10px 11px; width: 100%; }
 input::placeholder { color: var(--mute); }
+#lib-filter { font: 15px/1.2 var(--grot); color: var(--ink); background: var(--sheet); border: 1px solid var(--ink); border-radius: 0; padding: 10px 11px; }
 .field { display: block; }
 .field > .m { display: block; margin-bottom: 6px; }
 .field > small { display: block; color: var(--mute); margin-top: 6px; font-size: 13px; line-height: 1.35; }
@@ -96,8 +88,8 @@ input::placeholder { color: var(--mute); }
 .batch-list li small { grid-column: 1 / -1; color: var(--mute); font-size: 13px; } .batch-list li small.bad { color: var(--ink); }
 .batch-list li.bad .t { color: var(--mute); text-decoration: line-through; text-decoration-thickness: 1px; }
 .seen { margin-top: 18px; padding: 16px 18px; background: var(--sheet); border: 1px solid var(--ghost); }
-.seen .grid2 { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 0 18px; }
-.seen .field { margin-top: 0; } .seen .grid2 { margin-bottom: 12px; } .seen .check { display: flex; gap: 8px; align-items: center; }
+.seen .grid2 { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 0 18px; margin-bottom: 12px; }
+.seen .field { margin-top: 0; } .seen .check { display: flex; gap: 8px; align-items: center; }
 .seen ol.chapters { margin: 8px 0 0; padding-left: 22px; max-height: 220px; overflow: auto; font-size: 14px; }
 .kinds { display: flex; gap: 6px; margin: 0 auto 0 0; }
 .kinds button { font: 12px/1 var(--mono); letter-spacing: 0.04em; text-transform: uppercase; padding: 7px 9px; background: none; border: 1px solid var(--ghost); color: var(--mute); cursor: pointer; }
@@ -122,17 +114,14 @@ details.adv > summary { cursor: pointer; font: 12px/1.5 var(--mono); letter-spac
 .est b { font-weight: 600; font-variant-numeric: tabular-nums; } .est small { display: block; color: var(--mute); margin-top: 4px; font-size: 13px; line-height: 1.35; }
 .q.plain { grid-template-columns: minmax(0, 1fr); }
 
-/* list of books */
 .runs { border-top: 1px solid var(--ink); }
 .run { display: grid; grid-template-columns: 92px minmax(0, 1fr) auto; gap: 4px 18px; align-items: baseline; padding: 14px 0; border-bottom: 1px solid var(--ghost); }
 .run .t { font: 500 21px/1.2 var(--grot); letter-spacing: -0.025em; text-decoration: none; }
 .run .t:hover { color: var(--blue); }
-.run .added { grid-column: 2; font-size: 12px; letter-spacing: 0.02em; } .run[hidden] { display: none; }
+.run .added { grid-column: 2; font-size: 12px; letter-spacing: 0.02em; }
 .run .sub { grid-column: 2; color: var(--mute); font-size: 14px; }
 .run .btn, .run .lab { grid-row: 1 / span 2; grid-column: 3; align-self: center; }
 .run .prog { grid-column: 2 / -1; height: 4px; margin-top: 6px; background: linear-gradient(to right, var(--ink) calc(var(--p) * 100%), var(--ghost) 0); }
-.btn.primary { background: var(--ink); color: var(--paper); padding: 15px 22px; font-size: 13px; }
-.btn.primary:hover { background: var(--blue); border-color: var(--blue); color: var(--on-blue); }
 .pr { max-width: 900px; margin: 0 auto; padding: 34px 0 10px; }
 .pr .head { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; border-bottom: 1px solid var(--ink); padding-bottom: 8px; margin-bottom: 28px; }
 .pr h1 { font: 500 clamp(26px, 3.6vw, 44px)/1.12 var(--grot); letter-spacing: -0.035em; margin: 0 0 26px; text-wrap: balance; }
@@ -170,7 +159,6 @@ mark { background: color-mix(in srgb, var(--blue) 24%, transparent); color: inhe
 .nb .flash { animation: flash 2.4s ease-out; }
 @keyframes flash { from { background: color-mix(in srgb, var(--blue) 22%, transparent); } to { background: transparent; } }
 .nb .ans .row { margin: 10px 0 4px; }
-/* The reader beside the notebook: a fixed column on one side, the notebook in the rest of the window. */
 .side { position: fixed; top: 0; bottom: 0; left: 0; width: var(--side); background: var(--paper); border-right: 1px solid var(--ink); z-index: 5; }
 .side iframe { display: block; width: 100%; height: 100%; border: 0; }
 .side .grip { position: absolute; top: 0; bottom: 0; right: -5px; width: 9px; cursor: col-resize; z-index: 1; touch-action: none; }
@@ -188,14 +176,12 @@ body.dragging { cursor: col-resize; user-select: none; } body.dragging .side ifr
 .map .col > i.no { background: var(--ink); }
 .map .col > i.todo { background: transparent; box-shadow: inset 0 0 0 1.5px var(--blue); }
 .legend span.no::before { background: var(--ink); } .legend span.todo::before { background: transparent; box-shadow: inset 0 0 0 1.5px var(--blue); }
-.legend span.cp::before { background: var(--blue); }
 .empty { color: var(--mute); padding: 18px 0; margin: 0; }
 
-/* one run */
 .back { display: inline-block; margin: 22px 0 0; }
 .title { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(260px, 1fr); gap: 24px var(--gut); align-items: end; padding: 26px 0 30px; border-bottom: 1px solid var(--ink); }
 .title h1 { font: 500 clamp(36px, 6.2vw, 76px)/0.95 var(--grot); letter-spacing: -0.05em; margin: 0 0 0 -0.04em; text-wrap: balance; overflow-wrap: anywhere; }
-.steps { display: grid; grid-template-columns: repeat(4, 1fr); gap: 3px; margin-bottom: 14px; }
+.steps { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 3px; margin-bottom: 14px; }
 .steps span { border-top: 10px solid var(--ghost); padding-top: 7px; color: var(--mute); }
 .steps span.past { border-color: var(--ink); color: var(--ink); } .steps span.on { border-color: var(--blue); color: var(--ink); }
 .cells { display: grid; grid-template-columns: repeat(32, 1fr); gap: 2px; height: 22px; margin: 4px 0 14px; }
@@ -250,7 +236,6 @@ body.dragging { cursor: col-resize; user-select: none; } body.dragging .side ifr
 .sticky button:hover { background: var(--paper); color: var(--ink); }
 .sticky button.go { background: var(--blue); border-color: var(--blue); color: var(--on-blue); }
 
-/* notes: the front page of the notes folder, search, the trash (a note's own page is drawn by notes.js) */
 .nz-find { display: flex; gap: 10px; flex-wrap: wrap; align-items: stretch; }
 .nz-find input { flex: 1 1 260px; font: 17px/1.2 var(--grot); color: var(--ink); background: var(--sheet); border: 1px solid var(--ink); border-radius: 0; padding: 12px 13px; min-width: 0; }
 .nz-filters { display: flex; gap: 10px 14px; flex-wrap: wrap; align-items: center; padding: 14px 0; border-bottom: 1px solid var(--ghost); }
@@ -352,8 +337,8 @@ body.dragging { cursor: col-resize; user-select: none; } body.dragging .side ifr
 /* global showGraph, showProcess, showNotebook */
 "use strict";
 const $ = (id) => document.getElementById(id);
-const { h, api, put } = App;           // base.js
-const failed = (e) => App.notice(e.message, { bad: true });   // a refusal or a failure, in place of an alert
+const { h, api, put } = App;
+const failed = (e) => App.notice(e.message, { bad: true });
 // A request the app did not answer at all (it is being started again, or the computer woke up): a line says so above
 // `el`, what is drawn stays, and the caller asks again. An answer that is an error is the caller's to show.
 function lost(e, el) {
@@ -365,7 +350,26 @@ function lost(e, el) {
   return true;
 }
 const found = () => { const line = $("lost"); if (line) line.remove(); };
+// The children in place of the element's own, where they differ: a child that shows the same as the one drawn stays.
+// A part drawn anew at every look of a run would take the keyboard from a button in it.
+function putNew(el, ...kids) {
+  const now = kids.flat(Infinity).filter((k) => k != null && k !== false).map((k) => (k.nodeType ? k : document.createTextNode(String(k))));
+  if (now.length !== el.childNodes.length) return el.replaceChildren(...now);
+  now.forEach((k, i) => { if (!k.isEqualNode(el.childNodes[i])) el.childNodes[i].replaceWith(k); });
+}
+// The next look of the view on show, in place of any other: two looks on their way at once (a new order, a press, the
+// tab back in view) then go on as one.
+const later = (look, ms) => { clearTimeout(timer); timer = setTimeout(look, ms); };
 // A plain click on a link the page follows itself; with a modifier key the browser follows its address.
+// A press that sends: while its request, and the page's look after it, are on their way, another press of the same
+// button does nothing (the app would refuse it, or do it twice). The button is not disabled: it would lose the keyboard.
+const sending = new WeakSet();
+const pressing = (send) => async (e) => {
+  const button = e.currentTarget;
+  if (sending.has(button)) return;
+  sending.add(button);
+  try { await send(e); } finally { sending.delete(button); }
+};
 const plainClick = (e) => { if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button > 0) return false; e.preventDefault(); return true; };
 const fmt = (n) => Number(n).toLocaleString("en");
 const kv = (key, value) => h("div", { class: "kv" }, h("span", {}, key), h("i"), h("b", {}, value));
@@ -374,8 +378,9 @@ const day = (iso) => { const d = new Date(iso); return [d.getFullYear(), String(
 // 09:30 in London. A time without a zone is local, as it was written; a book never read comes last.
 const readTime = (j) => { const t = Date.parse((j.reading && j.reading.last_read) || ""); return Number.isNaN(t) ? -Infinity : t; };
 const band = (title, ...kids) => h("section", { class: "band" }, h("h2", {}, title), h("div", {}, kids));
-const STATUS = { queued: "Waiting", running: "Working", done: "Finished", failed: "Failed", stopped: "Stopped", asking: "Waiting for you", tried: "Waiting for you" };
-const STATUS_LAB = { queued: "lab", running: "lab blue", done: "lab inv", failed: "lab", stopped: "lab", asking: "lab blue", tried: "lab blue" };
+const STATUS = { queued: ["Waiting", "lab"], running: ["Working", "lab blue"], done: ["Finished", "lab inv"], failed: ["Failed", "lab"],
+  stopped: ["Stopped", "lab"], asking: ["Waiting for you", "lab blue"], tried: ["Waiting for you", "lab blue"] };
+const statusLab = (status) => { const [word, look] = STATUS[status] || [status, "lab"]; return h("span", { class: look }, word); };
 const STAGES = [["draft", "Draft"], ["check", "Check"], ["revise", "Revise"], ["build", "Build"]];
 const FILES = [
   ["visible", "Book with visible checkpoints", "For any reading app: each question on its own page, its answer on the next."],
@@ -385,14 +390,16 @@ const FILES = [
   ["questions", "Questions as data", "Structured JSON: sections, questions, answers, passages, check results."],
   ["report", "Report", "What was made, what was left out and why."],
 ];
-let info = null, timer = null, view = { removed: new Set(), saved: new Set(), filter: "all" };
+let info = null, timer = null;
 
-// Each view names itself in the tab's title; a book or a note puts its own title there once it has it.
 const TITLE = "ebook-processor";
 const titled = (name) => { document.title = name ? `${name} / ${TITLE}` : TITLE; };
-const VIEWS = { graph: "Graph", ask: "Ask", revisit: "Revisit", timeline: "Timeline", trash: "Trash", process: "Process", new: "New note" };
+// The views of the notes folder by the part of the address after #/notes/, each with its name; any other part is a note.
+const NOTE_VIEWS = new Map([["graph", ["Graph", showGraph]], ["ask", ["Ask", showAsk]], ["revisit", ["Revisit", showRevisit]], ["timeline", ["Timeline", showTimeline]],
+  ["trash", ["Trash", showTrash]], ["process", ["Process", showProcess]], ["new", ["New note", (params) => showNote(null, params)]]]);
 // A view that shows a state which can change elsewhere (a command, another tab) looks again when its tab comes
-// back into view: at most once in two seconds, and never while something is being typed in it.
+// back into view: at most once in two seconds, and never while it holds a text area or an open form, or a text field
+// has the keyboard.
 let viewRefresh = null, refreshedAt = 0;
 function refreshView() {
   if (!viewRefresh || document.visibilityState === "hidden" || Date.now() - refreshedAt < 2000) return;
@@ -407,16 +414,13 @@ function route(e) {
   clearTimeout(timer); viewRefresh = null; $("sticky").classList.remove("on"); sideClose(); addForm = nbReload = practiceReload = notesReload = null; window.scrollTo(0, 0);
   if (noteView) { noteView.destroy(); noteView = null; }
   if (viewStop) { viewStop(); viewStop = null; }
-  document.querySelector('.notice[data-at="practice"]')?.remove();   // what an answer did, with Undo: of Practice only
+  document.querySelector('.notice[data-at="practice"]')?.remove();   // its Undo takes back an answer of Practice
   const notes = location.hash.match(/^#\/notes(?:\/([^?]*))?(?:\?(.*))?$/);
   if (notes) {
     const part = decodeURIComponent(notes[1] || ""), params = new URLSearchParams(notes[2] || "");
-    titled(VIEWS[part] || (part ? "Note" : "Notes"));
-    if (part === "graph") return showGraph(params);
-    if (part === "ask") return showAsk(params);
-    if (part === "revisit") return showRevisit();
-    if (part === "timeline") return showTimeline();
-    return part === "trash" ? showTrash() : part === "process" ? showProcess(params) : part === "new" ? showNote(null, params) : part ? showNote(part, params) : showNotes(params);
+    const [name, show] = NOTE_VIEWS.get(part) || (part ? ["Note", (p) => showNote(part, p)] : ["Notes", showNotes]);
+    titled(name);
+    return show(params);
   }
   const m = location.hash.match(/^#\/run\/([0-9a-z-]+)$/);
   const p = location.hash.match(/^#\/practice(?:\/([0-9a-z-]+))?$/), nb = location.hash.match(/^#\/notebook\/([0-9a-z-]+)$/);
@@ -426,7 +430,6 @@ function route(e) {
 }
 window.addEventListener("hashchange", route);
 
-// The settings window opens on the tab of the page it was called from.
 $("b-settings").onclick = () => AppSettings.open(location.hash.startsWith("#/notebook") ? "notebook" : location.hash.startsWith("#/notes") ? "notes"
   : location.hash.startsWith("#/practice") ? "practice" : location.hash === "#/add" ? "add" : "general");
 let addForm = null, nbReload = null, practiceReload = null;   // what the open page offers a changed setting
@@ -445,7 +448,6 @@ async function init() {
   await AppSettings.ready;
   try { info = await AppSettings.info(); }
   catch (e) { info = { claude: { ok: false, error: String(e) }, codex: { ok: false, installed: false }, densities: {}, defaults: {}, version: "", data: "" }; }
-  // Codex is optional: it is named here only when it is installed.
   const pill = $("claude"), codex = info.codex || {};
   const tool = (name, s, version) => (s.ok ? `${name} ${version} / ready` : `${name} / not ready`);
   pill.textContent = [tool("Claude Code", info.claude, (info.claude.version || "").replace(/\s*\(.*/, "")),
@@ -454,7 +456,6 @@ async function init() {
   route();
 }
 
-/* ---------- what a run will give, and a book's chapters ---------- */
 function estimateText(e) {              // e: what /api/estimate gives
   if (!e) return null;
   const span = ([a, b]) => (a === b ? fmt(a) : `${fmt(a)} to ${fmt(b)}`);
@@ -478,10 +479,9 @@ const ACCEPTED_FILES = ".epub,.md,.markdown,.txt,.text,.html,.htm,.xhtml,.docx,.
 const SOURCE_NAMES = { markdown: "Markdown file", text: "Text file", html: "HTML file", docx: "Word file", saved: "Saved page", web: "Web page", epub: "EPUB" };
 // What is typed in the Add form's field: a web address ("example.org/essay" counts), or else a path on this computer.
 const isAddress = (text) => /^https?:\/\//i.test(text) || (/^[\w-]+(\.[\w-]+)*\.[a-z]{2,}(\/|$)/i.test(text) && !/\.(epub|md|markdown|txt|text|html?|xhtml|docx|mhtml?)$/i.test(text));
-const BATCH_MAX = 50;                   // the most files of one batch (web/common.py has the same number)
+const BATCH_MAX = 50;
 const PURPOSE_HINT = "For example: I am reading this to decide how to price our product. I want to come away able to explain the main models and when each one fails.";
 
-/* ---------- home ---------- */
 function showAdd() {
   const app = $("app");
   let file = null, looked = null, lookedOf = null;   // looked: what the app knows of the chosen book (words, chapters)
@@ -500,33 +500,34 @@ function showAdd() {
   let splitHow = "auto", wholeHow = null;   // wholeHow: all of a page (true), only its article (false), or as the app guesses
   function noun() {                     // the form speaks of what was chosen
     const word = kindSel.value;
-    if (!$("go").disabled) $("go").textContent = "Process " + word;
-    $("want-label").textContent = `What do you want from this ${word}?`;
+    if (!goButton.disabled) goButton.textContent = "Process " + word;
+    wantLabel.textContent = `What do you want from this ${word}?`;
     return word;
   }
   function drawSeen() {
     seen.hidden = !looked;
     if (!looked) return;
-    const src = !!looked.held, f = looked.found, n = looked.chapters.length;
+    const o = looked.origin, f = looked.found, n = looked.chapters.length, pg = looked.page, pictures = looked.pictures;
     const how = !f ? null : f.rule === "headings" ? `${n} chapters, cut at its headings.`
       : `${n} chapters, found by ${{ named: "lines like", capitals: "lines in capitals like", numerals: "numbers on a line of their own like", marks: "headings like" }[f.rule] || "lines like"} “${f.example}”.`;
     const one = h("input", { type: "checkbox", id: "one-piece", checked: splitHow === "none", onchange: () => { splitHow = one.checked ? "none" : "auto"; look(true); } });
-    const pg = looked.page, all = h("input", { type: "checkbox", id: "whole-page", checked: !!(pg && pg.whole), disabled: !!(pg && pg.lost), onchange: () => { wholeHow = all.checked; look(true); } });
-    put(seen,
-      src ? h("div", { class: "grid2" }, field("Title", titleIn), field("Author", authorIn)) : null,
-      h("div", { class: "row", style: "gap:18px;align-items:flex-end;flex-wrap:wrap" }, field("Kind", kindSel),
-        src ? h("p", { class: "m mute", style: "margin:0 0 8px", id: "seen-what" }, `${SOURCE_NAMES[looked.origin.format] || "File"}${looked.origin.site ? " / " + looked.origin.site : ""}${looked.origin.published ? " / " + looked.origin.published : ""} / ${fmt(looked.words)} words`) : null),
-      src ? h("p", { id: "seen-found", style: "margin:12px 0 0" }, how || (splitHow === "none" ? `One piece of ${fmt(looked.words)} words.` : looked.format === "text" || looked.origin.format === "text" ? `No chapter headings were found. It will be read as one piece of ${fmt(looked.words)} words.` : `One piece of ${fmt(looked.words)} words.`)) : null,
-      src && (f || splitHow === "none") ? h("label", { class: "check", style: "margin-top:8px" }, one, h("span", {}, "Treat it as one piece, without chapters")) : null,
-      src && pg && pg.page ? h("label", { class: "check", style: "margin-top:8px" }, all, h("span", { id: "seen-page" }, pg.lost ? "The whole page is taken"
+    const all = h("input", { type: "checkbox", id: "whole-page", checked: !!(pg && pg.whole), disabled: !!(pg && pg.lost), onchange: () => { wholeHow = all.checked; look(true); } });
+    const held = looked.held && [   // a file that is no EPUB: how it was read, and what of it the reader may change
+      h("p", { id: "seen-found", style: "margin:12px 0 0" }, how || (splitHow !== "none" && o.format === "text" ? `No chapter headings were found. It will be read as one piece of ${fmt(looked.words)} words.` : `One piece of ${fmt(looked.words)} words.`)),
+      f || splitHow === "none" ? h("label", { class: "check", style: "margin-top:8px" }, one, h("span", {}, "Treat it as one piece, without chapters")) : null,
+      pg && pg.page ? h("label", { class: "check", style: "margin-top:8px" }, all, h("span", { id: "seen-page" }, pg.lost ? "The whole page is taken"
         : pg.whole ? "The whole page is taken. Untick to take only the article in it" : "Only the article was taken. Tick to take the whole page")) : null,
-      src && f ? h("details", { class: "adv", style: "margin-top:8px" }, h("summary", {}, "The chapters"), h("ol", { class: "chapters" }, looked.chapters.map((c) => h("li", {}, c.title, h("span", { class: "m mute" }, ` / ${fmt(c.words)} words`))))) : null,
-      src && looked.pictures.kept ? h("p", { class: "m mute", style: "margin:10px 0 0" }, `${looked.pictures.kept} picture${looked.pictures.kept === 1 ? "" : "s"} kept.`) : null,
+      f ? h("details", { class: "adv", style: "margin-top:8px" }, h("summary", {}, "The chapters"), h("ol", { class: "chapters" }, looked.chapters.map((c) => h("li", {}, c.title, h("span", { class: "m mute" }, ` / ${fmt(c.words)} words`))))) : null,
+      pictures.kept ? h("p", { class: "m mute", style: "margin:10px 0 0" }, `${pictures.kept} picture${pictures.kept === 1 ? "" : "s"} kept.`) : null,
       // pictures on the web are fetched only when asked: opening a file must not tell its author (off for each file)
-      src && looked.pictures.web ? h("label", { class: "check", id: "web-pictures", style: "margin-top:8px" }, webPictures,
-        h("span", {}, `Fetch the ${looked.pictures.web} picture${looked.pictures.web === 1 ? "" : "s"} from the web`)) : null,
-      src && looked.pictures.web ? h("small", { style: "display:block;margin-top:4px" }, "Without them the book holds each picture's description in its place.") : null,
-      ...(looked.warnings || []).map((w) => h("p", { class: "msg", style: "margin:10px 0 0" }, w)),
+      pictures.web ? [h("label", { class: "check", id: "web-pictures", style: "margin-top:8px" }, webPictures, h("span", {}, `Fetch the ${pictures.web} picture${pictures.web === 1 ? "" : "s"} from the web`)),
+        h("small", { style: "display:block;margin-top:4px" }, "Without them the book holds each picture's description in its place.")] : null];
+    put(seen,
+      held ? h("div", { class: "grid2" }, field("Title", titleIn), field("Author", authorIn)) : null,
+      h("div", { class: "row", style: "gap:18px;align-items:flex-end;flex-wrap:wrap" }, field("Kind", kindSel),
+        held ? h("p", { class: "m mute", style: "margin:0 0 8px", id: "seen-what" }, `${SOURCE_NAMES[o.format] || "File"}${o.site ? " / " + o.site : ""}${o.published ? " / " + o.published : ""} / ${fmt(looked.words)} words`) : null),
+      held,
+      ...looked.warnings.map((w) => h("p", { class: "msg", style: "margin:10px 0 0" }, w)),
       looked.seen_before ? h("p", { class: "msg", id: "seen-before", style: "margin:10px 0 0" }, `You added this on ${dayMonth(looked.seen_before)}. Adding it again makes a second entry.`) : null);
   }
   function choose(files) {              // one file is the book of this form; several are a batch
@@ -559,7 +560,7 @@ function showAdd() {
     if (!batch.length) { file = null; pathInput.value = ""; looked = lookedOf = null; name.textContent = "No file chosen"; name.classList.add("mute"); drawSeen(); }
     let left = 0;
     for (const f of files) {
-      if (batch.some((b) => b.file.name === f.name && b.file.size === f.size)) continue;   // the same file, given twice
+      if (batch.some((b) => b.file.name === f.name && b.file.size === f.size)) continue;
       if (batch.length >= BATCH_MAX) { left++; continue; }
       const epub = /\.epub$/i.test(f.name);
       const entry = { file: f, state: epub ? "looking" : "bad", note: epub ? "" : "Not an EPUB. Add it by itself: the form then shows how it was read, and you can correct that." };
@@ -571,7 +572,7 @@ function showAdd() {
     drawBatch();
   }
   async function lookAt(entry) {
-    if (!batch.includes(entry)) return;
+    if (!batch.includes(entry) || !form.isConnected) return;
     try {
       const got = await api(`/look?name=${encodeURIComponent(entry.file.name)}&split=auto`, { method: "POST", body: entry.file, headers: { "Content-Type": "application/octet-stream" } });
       Object.assign(entry, got.held ? { state: "bad", note: "This file is not an EPUB inside. Add it by itself." }
@@ -584,9 +585,8 @@ function showAdd() {
     const on = batch.length > 0, ok = ready(), looking = batch.some((b) => b.state === "looking");
     batchBox.hidden = batchNote.hidden = batchTooLarge.hidden = !on;
     pathField.hidden = want.hidden = on;
-    if (on) { seen.hidden = true; $("try").hidden = true; }
-    const go = $("go");
-    if (go && !adding) { go.disabled = on && (!ok.length || looking); go.textContent = on ? `Process ${ok.length} book${ok.length === 1 ? "" : "s"}` : "Process " + kindSel.value; }
+    if (on) seen.hidden = tryRow.hidden = true;
+    if (!adding) { goButton.disabled = on && (!ok.length || looking); goButton.textContent = on ? `Process ${ok.length} book${ok.length === 1 ? "" : "s"}` : "Process " + kindSel.value; }
     if (!on) return next();
     const words = ok.reduce((n, b) => n + b.words, 0);
     put(batchBox,
@@ -613,7 +613,7 @@ function showAdd() {
   }
 
   const field = (label, control, hint) => h("label", { class: "field" }, h("span", { class: "m" }, label), control, hint ? h("small", {}, hint) : null);
-  const options = addForm = AppSettings.processing(info, AppSettings.runDefaults(), () => estimate());   // starts from the defaults in Settings
+  const options = addForm = AppSettings.processing(info, AppSettings.runDefaults(), () => estimate());
 
   // What you want from this book. Settings holds what is true of every book: who you are, and how you like questions.
   const purpose = h("textarea", { id: "purpose", maxlength: (info.limits || {}).text || 2000, placeholder: PURPOSE_HINT, oninput: () => { estimate(); next(); } });
@@ -640,12 +640,11 @@ function showAdd() {
       : "First the model shows how it reads what you want, with a look at the book's chapters. Nothing else runs until you confirm.";
   }
 
-  // The chosen book's length and chapters: for the estimate, and for trying one chapter.
   const est = h("div", { class: "est", hidden: true, id: "estimate", "aria-live": "polite" }), chapterBox = h("span");
   let chapter = null, estTimer = null, estCall = 0;
   // What a look draws comes above the buttons: Process waits while a look is under way, so that it does not move
   // between a press and its release (a batch waits the same way, in drawBatch).
-  const waitLook = (on) => { const go = $("go"); if (go && !adding && !batch.length) go.disabled = on; };
+  const waitLook = (on) => { if (!adding && !batch.length) goButton.disabled = on; };
   async function look(again) {          // again: the same file, with another choice for its chapters
     const path = pathInput.value.trim(), key = file || path;
     if (!key) { looked = lookedOf = null; waitLook(false); drawSeen(); return estimate(); }
@@ -661,16 +660,16 @@ function showAdd() {
     try {
       let got;
       try { got = held ? await api("/look/held", { method: "POST", json: { held, split: splitHow, whole: wholeHow } }) : await fresh(); }
-      catch (err) { if (!held || err.status !== 410) throw err; got = await fresh(); }   // the app was started again since
-      if (lookedOf !== key) return;
+      catch (err) { if (!held || err.status !== 410) throw err; got = await fresh(); }   // the app no longer holds it: started again, or too long ago
+      if (lookedOf !== key || !form.isConnected) return;
       if (!again) { titleIn.value = got.title || ""; authorIn.value = got.author || ""; kindSel.value = got.type || "book"; }
       looked = got;
-    } catch (err) { if (lookedOf !== key) return; looked = lookedOf = null; error.textContent = err.message; error.hidden = false; }
+    } catch (err) { if (lookedOf !== key || !form.isConnected) return; looked = lookedOf = null; error.textContent = err.message; error.hidden = false; }
     waitLook(false); drawSeen(); noun();
     // a trial is of one chapter among several: a piece that is one document has nothing to try it on
     chapter = looked && looked.chapters.filter((c) => c.words >= 100).length > (looked.held ? 1 : 0) ? chapterSelect(looked.chapters, looked.suggested) : null;
     put(chapterBox, chapter);
-    $("try").hidden = !chapter;
+    tryRow.hidden = !chapter;
     estimate();
   }
   function estimate() {                 // follows the options as they change; for a batch, all of its books together
@@ -695,7 +694,7 @@ function showAdd() {
     put(tooLarge, h("p", { style: "margin:0 0 10px" }, data.error),
       helps ? null : h("p", { style: "margin:0 0 10px" }, "No section length helps with this book."),
       h("span", { class: "row" },
-        h("button", { class: "primary", type: "button", id: "go-without", onclick: () => { withoutEreader = true; tooLarge.hidden = true; form.requestSubmit($("go")); } }, "Go on without the e-reader edition"),
+        h("button", { class: "primary", type: "button", id: "go-without", onclick: () => { withoutEreader = true; tooLarge.hidden = true; form.requestSubmit(goButton); } }, "Go on without the e-reader edition"),
         helps ? h("button", { type: "button", id: "change-length", onclick: () => {
           tooLarge.hidden = true; const adv = form.querySelector("details.adv"); if (adv) adv.open = true;
           (form.querySelector('[aria-label="Section length"] input:checked') || form.querySelector('[aria-label="Section length"] input'))?.focus();
@@ -703,9 +702,13 @@ function showAdd() {
     tooLarge.hidden = false;
   }
   const pathField = h("div", { style: "margin-top:18px" }, field("Or a web address, or the path of a file on this computer", pathInput));
+  const wantLabel = h("span", { class: "m", id: "want-label" }, "What do you want from this book?");
   const want = h("div", { class: "want", style: "margin-top:26px;border-top:1px solid var(--ghost);padding-top:18px" },
-    h("label", { class: "field" }, h("span", { class: "m", id: "want-label" }, "What do you want from this book?"), purpose, h("small", {}, "Why you are reading it and what you want to keep from it. The questions favour what bears on this, and the parts of the book that do may get more of them. Every answer still comes from the book. Leave it empty for questions on each section's own main ideas.")),
+    h("label", { class: "field" }, wantLabel, purpose, h("small", {}, "Why you are reading it and what you want to keep from it. The questions favour what bears on this, and the parts of the book that do may get more of them. Every answer still comes from the book. Leave it empty for questions on each section's own main ideas.")),
     about);
+  const goButton = h("button", { class: "primary", type: "submit", id: "go", onclick: () => { trial = false; } }, "Process book");
+  const tryButton = h("button", { type: "submit", id: "go-try", onclick: () => { trial = true; } }, "Try on a chapter");
+  const tryRow = h("span", { class: "row want", id: "try", hidden: true }, tryButton, chapterBox);
   const form = h("form", { onsubmit: submit },
     drop,
     batchBox,
@@ -716,8 +719,7 @@ function showAdd() {
     want, batchNote,
     error, tooLarge,
     batchTooLarge,
-    h("div", { class: "actions" }, h("button", { class: "primary", type: "submit", id: "go", onclick: () => { trial = false; } }, "Process book"),
-      h("span", { class: "row want", id: "try", hidden: true }, h("button", { type: "submit", id: "go-try", onclick: () => { trial = true; } }, "Try on a chapter"), chapterBox),
+    h("div", { class: "actions" }, goButton, tryRow,
       h("button", { class: "text", type: "button", style: "margin-left:auto", onclick: () => AppSettings.open("add") }, "Change what this form starts with")),
     // The estimate comes when the app has answered, and changes with every option: under the buttons it moves none
     // of them between a press and its release.
@@ -729,11 +731,11 @@ function showAdd() {
   async function submitBatch(settings) {
     const todo = ready();
     if (!todo.length) return;
-    adding = true; $("go").disabled = true; drawBatch();
+    adding = true; goButton.disabled = true; drawBatch();
     const plan = encodeURIComponent(JSON.stringify({ batch: true, ...(batchTooLarge.querySelector("input").checked ? { without_ereader: true } : {}) })), sent = encodeURIComponent(JSON.stringify(settings));
     let failed = 0;
     for (const [n, b] of todo.entries()) {
-      $("go").textContent = `Adding ${n + 1} of ${todo.length}`;
+      goButton.textContent = `Adding ${n + 1} of ${todo.length}`;
       try {
         await api(`/jobs?name=${encodeURIComponent(b.file.name)}&settings=${sent}&plan=${plan}`, { method: "POST", body: b.file, headers: { "Content-Type": "application/octet-stream" } });
         b.state = "added"; b.note = "";
@@ -741,11 +743,12 @@ function showAdd() {
       drawBatch();
     }
     adding = false;
+    if (!form.isConnected) return;      // the page was left: the books are added all the same
     if (!failed) { location.hash = "#/"; return; }
     const added = todo.length - failed;
     error.textContent = `${failed} of ${todo.length} could not be added; the list says why. ` + (added ? `${added} ${added === 1 ? "is" : "are"} in your library and will run.` : "");
     error.hidden = false;
-    batch = batch.filter((b) => b.state !== "added");   // what is left is what was not added
+    batch = batch.filter((b) => b.state !== "added");
     drawBatch();
   }
   async function submit(e) {
@@ -762,7 +765,7 @@ function showAdd() {
     const held = looked && looked.held;
     if (held) Object.assign(plan, { title: titleIn.value.trim(), author: authorIn.value.trim(), split: splitHow, whole: wholeHow,
       ...(webPictures.checked ? { web_pictures: true } : {}) });
-    $("go").disabled = $("go-try").disabled = true; $("go").textContent = "Reading the " + kindSel.value;
+    goButton.disabled = tryButton.disabled = true; goButton.textContent = "Reading the " + kindSel.value;
     const whole = () => (path && !file
       ? api(isAddress(path) ? "/jobs/url" : "/jobs/local", { method: "POST", json: { path, url: path, settings, plan } })
       : api(`/jobs?name=${encodeURIComponent(file.name)}&settings=${encodeURIComponent(JSON.stringify(settings))}&plan=${encodeURIComponent(JSON.stringify(plan))}`,
@@ -771,9 +774,9 @@ function showAdd() {
       let job;
       try { job = held ? await api("/jobs/held", { method: "POST", json: { held, settings, plan } }) : await whole(); }
       catch (err) { if (!held || err.status !== 410) throw err; job = await whole(); }   // no longer held: send the file itself
-      location.hash = "#/run/" + job.id;
+      if (form.isConnected) location.hash = "#/run/" + job.id;
     } catch (err) {
-      $("go").disabled = $("go-try").disabled = false; noun();
+      goButton.disabled = tryButton.disabled = false; noun();
       if (err.data && err.data.code === "too_large") return askTooLarge(err.data);
       error.textContent = err.message; error.hidden = false;
     }
@@ -802,7 +805,6 @@ function showAdd() {
       importInput, h("button", { type: "button", onclick: () => importInput.click() }, "Choose a prepared EPUB"), importError));
 }
 
-/* ---------- library ---------- */
 const dur = (seconds) => { const m = Math.round(seconds / 60); return m >= 60 ? `${Math.floor(m / 60)} h ${m % 60} min` : `${m} min`; };
 function showLibrary() {
   const app = $("app");
@@ -810,7 +812,6 @@ function showLibrary() {
   const tools = h("div", { class: "row", style: "justify-content:flex-end;margin-bottom:16px" }, h("a", { class: "btn", href: "#/add" }, "Add book or article"));
   let only = "";                        // the library narrowed to books or to articles
   try { only = localStorage.getItem("library-kind") || ""; } catch (e) { /* no storage: every entry is shown */ }
-  // A filter by title or author (shown for more than eight entries) and an order, kept in this browser.
   let order = "added";
   try { order = localStorage.getItem("ep-library-order") || "added"; } catch (e) { /* no storage: newest first */ }
   if (!["added", "read", "title"].includes(order)) order = "added";
@@ -818,31 +819,30 @@ function showLibrary() {
   const orderBy = h("select", { id: "lib-order", "aria-label": "Order" }, [["added", "Added"], ["read", "Last read"], ["title", "Title"]].map(([v, t]) => h("option", { value: v }, t)));
   orderBy.value = order;
   const narrow = h("div", { class: "row", id: "lib-controls", style: "margin-bottom:14px" }, filter, h("label", { class: "m mute" }, "Order ", orderBy));
-  const sift = () => {                  // hide the rows whose title and author do not hold every typed word
+  const sift = (rows = runs.querySelectorAll(".run")) => {
     const words = filter.value.toLowerCase().split(/\s+/).filter(Boolean);
-    for (const row of runs.querySelectorAll(".run")) row.hidden = words.length > 0 && !words.every((w) => row.dataset.find.includes(w));
+    for (const row of rows) row.hidden = words.length > 0 && !words.every((w) => row.dataset.find.includes(w));
   };
-  filter.addEventListener("input", sift);
+  filter.addEventListener("input", () => sift());
   filter.addEventListener("keydown", (e) => { if (e.key === "Escape" && filter.value) { e.preventDefault(); filter.value = ""; sift(); } });
   orderBy.addEventListener("change", () => { order = orderBy.value; try { localStorage.setItem("ep-library-order", order); } catch (e) { /* not kept */ } clearTimeout(timer); refresh(); });
   put(app, hero, band("Library",
     tools, heldBox, narrow,
     runs, info.data ? h("div", { style: "margin-top:14px" }, kv("Kept in", info.data)) : null));
-  // Without a book in progress, the hero's picture is the product: stretches of text, and a stop after each.
-  const widths = [9, 15, 7, 12, 18, 8, 13];
-  const strip = h("div", { class: "map big", role: "img", "aria-label": "A book as a row of sections, with a checkpoint at the end of each" },
-    widths.map((w) => h("div", { class: "col", style: `--w:${w}` }, h("span", { class: "sec" }), h("i"))));
   async function refresh() {
     let jobs, ofNotes, offered;
     try { ({ jobs, notes_practice: ofNotes, practice_offered: offered } = await api("/jobs")); } catch (e) {
+      if (!runs.isConnected) return;
       if (!lost(e, runs)) return put(runs, h("p", { class: "msg err" }, e.message));
-      timer = setTimeout(refresh, 5000); return;   // the app did not answer: what is drawn stays, and the page asks again
+      return later(refresh, 5000);        // the app did not answer: what is drawn stays, and the page asks again
     }
+    if (!runs.isConnected) return;
     found();
-    const last = jobs.filter((j) => j.reading).sort((a, b) => readTime(b) - readTime(a) || 0)[0];
+    const byRead = jobs.slice().sort((a, b) => readTime(b) - readTime(a) || 0);   // never read: last, in their order
+    const last = byRead.find((j) => j.reading);
     if (last) {
       const r = last.reading;
-      put(hero,
+      putNew(hero,
         h("div", {}, h("span", { class: "m" }, r.progress >= 0.995 ? "Last read" : "Continue reading"), h("h1", { class: "book" }, last.title)),
         h("div", {},
           kv("Read", `${Math.round(100 * r.progress)}%`),
@@ -852,10 +852,13 @@ function showLibrary() {
           h("div", { class: "actions" }, h("a", { class: "btn primary", href: "/read/" + last.id }, r.in_checkpoint ? "Back to the question" : "Continue"),
             h("a", { class: "btn", href: "#/run/" + last.id }, "Book page"))));
     } else {
-      put(hero, h("h1", {}, "Read.", h("br"), "Stop.", h("br"), "Recall."),
+      putNew(hero, h("h1", {}, "Read.", h("br"), "Stop.", h("br"), "Recall."),
         h("div", {},
           h("p", {}, "Books come back with checkpoints: at the end of each section you stop and recall what you just read, before going on. The questions are also yours as an Anki deck."),
-          strip, h("div", { class: "legend m" }, h("span", {}, "Section"), h("span", { class: "cp" }, "Checkpoint")),
+          // before any book is read, the hero's picture is the product: stretches of text, and a stop after each
+          h("div", { class: "map big", role: "img", "aria-label": "A book as a row of sections, with a checkpoint at the end of each" },
+            [9, 15, 7, 12, 18, 8, 13].map((w) => h("div", { class: "col", style: `--w:${w}` }, h("span", { class: "sec" }), h("i")))),
+          h("div", { class: "legend m" }, h("span", {}, "Section"), h("span", { class: "cp" }, "Checkpoint")),
           jobs.length ? null : h("div", { class: "actions" }, h("a", { class: "btn primary", href: "#/add" }, "Add your first book"))));
     }
     // the cards made from notes are practised with those of the books
@@ -864,12 +867,12 @@ function showLibrary() {
     const mixed = jobs.some((j) => j.type === "article") && jobs.some((j) => j.type !== "article");
     if (!mixed) only = "";
     const choose = (kind) => { only = kind; try { localStorage.setItem("library-kind", kind); } catch (e) { /* not kept */ } clearTimeout(timer); refresh(); };
-    put(tools, mixed ? h("div", { class: "kinds", role: "group", "aria-label": "Show" }, [["", "All"], ["book", "Books"], ["article", "Articles"]].map(([kind, label]) =>
+    putNew(tools, mixed ? h("div", { class: "kinds", role: "group", "aria-label": "Show" }, [["", "All"], ["book", "Books"], ["article", "Articles"]].map(([kind, label]) =>
         h("button", { type: "button", "aria-pressed": String(only === kind), onclick: () => choose(kind) }, label))) : null,
       cards ? h("a", { class: "btn" + (waiting ? " primary" : ""), href: "#/practice" }, waiting ? `Practice ${waiting}` : "Practice") : null,
       h("a", { class: "btn", href: "#/add" }, "Add book or article"));
     const held = jobs.filter((j) => j.held);
-    put(heldBox, held.length > 1 ? h("div", { class: "msg", id: "held", style: "display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap;margin-bottom:14px" },
+    putNew(heldBox, held.length > 1 ? h("div", { class: "msg", id: "held", style: "display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap;margin-bottom:14px" },
       h("span", {}, `${held.length} books were held back and wait to go on. Each says why.`),
       h("button", { type: "button", id: "continue-held", onclick: async (e) => {
         e.currentTarget.disabled = true;
@@ -878,31 +881,25 @@ function showLibrary() {
       } }, `Continue all ${held.length}`)) : null);
     narrow.querySelector("label").hidden = jobs.length < 2;
     const ordered = order === "title" ? jobs.slice().sort((a, b) => (a.title || "").localeCompare(b.title || ""))
-      : order === "read" ? jobs.slice().sort((a, b) => readTime(b) - readTime(a) || 0)   // never read: last, in their order
-        : jobs;                         // as the app gives them: newest first
+      : order === "read" ? byRead : jobs;   // as the app gives them: newest first
     const titles = new Map();
     for (const j of jobs) titles.set(j.title, (titles.get(j.title) || 0) + 1);
     const shown = ordered.filter((j) => !only || j.type === only);
-    // While a run goes on the list is asked for every 2.5 seconds. Only the rows whose data changed are replaced:
-    // a row that has the keyboard's place keeps it.
-    const rows = shown.map((j) => ({ key: j.id, sig: JSON.stringify([j, mixed, titles.get(j.title) > 1]), make: () => runRow(j, mixed, titles.get(j.title) > 1) }));
-    const old = [...runs.children].filter((el) => el.dataset.key);
-    if (rows.length && old.length === rows.length && old.length === runs.children.length && rows.every((r, i) => old[i].dataset.key === r.key)) {
-      rows.forEach((r, i) => { if (old[i].dataset.sig !== r.sig) old[i].replaceWith(keyed(r)); });
-    } else put(runs, rows.length ? rows.map(keyed) : h("p", { class: "empty" }, "No books yet."));
-    sift();
-    if (jobs.some((j) => j.status === "queued" || j.status === "running")) timer = setTimeout(refresh, 2500);
+    // While a run goes on the list is asked for every 2.5 seconds: a row that shows the same stays, with the keyboard's
+    // place in it. Rows are sifted before they are put, so that a row hidden by the filter is the same as well.
+    const rows = shown.map((j) => runRow(j, mixed, titles.get(j.title) > 1));
+    sift(rows);
+    putNew(runs, rows.length ? rows : h("p", { class: "empty" }, "No books yet."));
+    if (jobs.some((j) => j.status === "queued" || j.status === "running")) later(refresh, 2500);
   }
-  window.libraryLook = refresh;           // for the tests: one more look at the list, as the page takes during a run
   viewRefresh = refresh;
   refresh();
 }
 const fromOf = (o) => (!o ? "" : o.site || (o.url ? new URL(o.url).hostname : SOURCE_NAMES[o.format] || ""));   // where an article came from, in a word or two
-const keyed = (r) => { const el = r.make(); el.dataset.key = r.key; el.dataset.sig = r.sig; return el; };   // a row of the library that knows what it shows
 // "29 November, 09:16" in the local time: under a title the library holds more than once, it tells the entries apart.
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 const dayMonth = (iso) => { const d = new Date(iso); return `${d.getDate()} ${MONTHS[d.getMonth()]}`; };   // "12 November", local
-const added = (iso) => { const d = new Date(iso); return `added ${d.getDate()} ${MONTHS[d.getMonth()]}, ${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`; };
+const added = (iso) => { const d = new Date(iso); return `added ${dayMonth(iso)}, ${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`; };
 function runRow(j, labelled, repeated) {
   const r = j.reading, c = j.counts;
   const share = j.status === "running" && j.total ? ` (${Math.round(100 * (j.done || 0) / j.total)}%)` : "";
@@ -915,44 +912,11 @@ function runRow(j, labelled, repeated) {
   const author = (j.origin && j.origin.author) || "";   // an article says who wrote it; a book has no author in its entry
   return h("div", { class: "run", "data-find": `${j.title || ""} ${author}`.toLowerCase() },
     h("span", { class: "m mute d" }, day(j.created)), h("a", { class: "t", href: "#/run/" + j.id }, j.title), repeated ? h("span", { class: "m mute added" }, added(j.created)) : null,
-    j.can_read ? h("a", { class: "btn", href: "/read/" + j.id }, r ? "Continue" : "Read") : h("span", { class: STATUS_LAB[j.status] || "lab" }, STATUS[j.status] || j.status),
+    j.can_read ? h("a", { class: "btn", href: "/read/" + j.id }, r ? "Continue" : "Read") : statusLab(j.status),
     h("span", { class: "sub" }, sub), r ? h("div", { class: "prog", style: `--p:${r.progress}` }) : null);
 }
 
-/* ---------- notebook: highlights, notes and checkpoint answers of one book ---------- */
-function mdInline(text) {
-  const out = [], re = /(`[^`]+`)|(\*\*[^*]+\*\*)|(\*[^*\s][^*]*\*)|(\b_[^_\s][^_]*_\b)|(\[[^\]]+\]\((https?:\/\/[^)\s]+)\))/g;
-  let last = 0, m;
-  while ((m = re.exec(text))) {
-    if (m.index > last) out.push(text.slice(last, m.index));
-    const t = m[0];
-    if (m[1]) out.push(h("code", {}, t.slice(1, -1)));
-    else if (m[2]) out.push(h("strong", {}, mdInline(t.slice(2, -2))));
-    else if (m[3] || m[4]) out.push(h("em", {}, mdInline(t.slice(1, -1))));
-    else out.push(h("a", { href: m[6], target: "_blank", rel: "noopener noreferrer" }, t.slice(1, t.indexOf("](") )));
-    last = m.index + t.length;
-  }
-  if (last < text.length) out.push(text.slice(last));
-  return out;
-}
-function md(text) {                     // a small, safe Markdown: paragraphs, lists, quotes, code, emphasis, links
-  const root = h("div", { class: "md" }), lines = text.split("\n"), item = /^\s*([-*+]|\d+[.)])\s+/, special = /^(#{1,4}\s|>|```|\s*([-*+]|\d+[.)])\s)/;
-  for (let i = 0; i < lines.length;) {
-    const line = lines[i];
-    if (!line.trim()) { i++; continue; }
-    if (line.startsWith("```")) { const buf = []; i++; while (i < lines.length && !lines[i].startsWith("```")) buf.push(lines[i++]); i++; root.append(h("pre", {}, buf.join("\n"))); continue; }
-    const head = line.match(/^(#{1,4})\s+(.*)$/);
-    if (head) { root.append(h("h" + Math.min(6, head[1].length + 3), {}, mdInline(head[2]))); i++; continue; }
-    if (line.startsWith(">")) { const buf = []; while (i < lines.length && lines[i].startsWith(">")) buf.push(lines[i++].replace(/^>\s?/, "")); root.append(h("blockquote", {}, md(buf.join("\n")))); continue; }
-    if (item.test(line)) { const list = h(/^\s*\d/.test(line) ? "ol" : "ul"); while (i < lines.length && item.test(lines[i])) list.append(h("li", {}, mdInline(lines[i++].replace(item, "")))); root.append(list); continue; }
-    const para = h("p");
-    for (let n = 0; i < lines.length && lines[i].trim() && (n === 0 || !special.test(lines[i])); n++, i++) { if (n) para.append(h("br")); para.append(...mdInline(lines[i])); }
-    root.append(para);
-  }
-  return root;
-}
-/* ---------- the reader beside the notebook ---------- */
-// One frame holding the reader page in its lookup form (see PANE in reader.html), fixed to one side of the window.
+// The reader beside the notebook: one frame holding the reader page in its lookup form (see PANE in reader.html), fixed to one side of the window.
 // The two pages talk by messages: this one sends the place to show and "notes changed"; the reader sends "notes
 // changed", the entry to show, and the wishes to close or to go to the full reader.
 let nbShow = null, nbTidy = null;
@@ -1018,10 +982,6 @@ addEventListener("message", (e) => {
 });
 addEventListener("resize", () => { if (side.el) { if (window.innerWidth < SIDE_MIN_WINDOW) sideClose(); else sideLayout(); } });
 
-/* ---------- notes: the notes folder ---------- */
-// The front page shows the inbox, the notes worked on last, the tags and the books. With something in the search
-// box or a filter chosen, it shows what was found instead: notes first, then passages of books. What is asked
-// for is kept in the address (#/notes?q=...), so that Back returns to it.
 Notes.install({ button: $("b-capture") });
 Notes.open = (id) => { location.hash = "#/notes/" + encodeURIComponent(id); };
 Notes.onChange(() => { if (notesReload) notesReload(); });
@@ -1034,20 +994,22 @@ function openPlace(source, event) {
   if (event) event.preventDefault();
   sideOpen(source.job, source.go.chapter, source.go.word);
 }
-function lit(text, words) {             // a text with the words that were searched for marked
+function lit(text, words) {
   const found = words.filter(Boolean).map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
   if (!found.length) return [text];
   return text.split(new RegExp("(" + found.join("|") + ")", "gi")).map((part, i) => (i % 2 ? h("mark", {}, part) : part));
 }
-function noteRow(n, words) {
-  const name = n.untitled ? (n.excerpt ? n.excerpt.split(/\s+/).slice(0, 12).join(" ") : "An empty note") : n.title;
+const noteName = (n) => (n.untitled ? (n.excerpt ? n.excerpt.split(/\s+/).slice(0, 12).join(" ") : "An empty note") : n.title);
+function noteRow(n, words = []) {
   const sub = n.snippet != null ? n.snippet : n.untitled ? "" : n.excerpt;
   return h("a", { class: "nz-row", href: "#/notes/" + encodeURIComponent(n.id) },
-    h("b", {}, lit(name, words || [])),
+    h("b", {}, lit(noteName(n), words)),
     h("span", { class: "when m mute" }, n.kind !== "idea" ? h("span", { class: "lab quiet", style: "margin-right:10px" }, Notes.KINDS[n.kind] || n.kind) : null, day(n.modified)),
-    sub ? h("span", { class: "sub" }, lit(sub, words || [])) : null,
+    sub ? h("span", { class: "sub" }, lit(sub, words)) : null,
     n.tags.length ? h("span", { class: "tags" }, n.tags.map((t) => "#" + t).join("  ")) : null);
 }
+// The front page of the notes folder, or what a search or a filter found. What is asked for is kept in the address
+// (#/notes?q=...), so that Back returns to it.
 async function showNotes(params) {
   const app = $("app");
   const state = { q: params.get("q") || "", kind: params.get("kind") || "", tag: params.get("tag") || "", book: params.get("book") || "" };
@@ -1080,15 +1042,21 @@ async function showNotes(params) {
   }
   let finishedToo = false;
   const part = (title, count, ...kids) => h("section", { class: "nz-part" }, h("h2", {}, title, count != null ? h("small", {}, String(count)) : null), kids);
-  function projectsPart() {             // the active projects, a way to start one, and the finished ones on request
+  // The name of a new project is made once for the page: a name being typed outlives the page's draws (Finished, a
+  // quick note saved).
+  const name = h("input", { type: "text", "aria-label": "Name of a new project", placeholder: "Name of a new project", maxlength: "120", style: "flex:1 1 220px;min-width:0" });
+  let making = false;                   // a second Enter or click while the project is made makes no second one
+  const make = async () => {
+    if (making) return;
+    if (!name.value.trim()) return name.focus();
+    making = true;
+    try { const made = await api("/vault/notes", { method: "POST", json: { kind: "project", title: name.value.trim() } }); location.hash = "#/notes/" + encodeURIComponent(made.id); }
+    catch (e) { failed(e); }
+    making = false;
+  };
+  name.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); make(); } });
+  function projectsPart() {
     const active = home.projects.filter((p) => p.status === "active"), finished = home.projects.filter((p) => p.status !== "active");
-    const name = h("input", { type: "text", "aria-label": "Name of a new project", placeholder: "Name of a new project", maxlength: "120", style: "flex:1 1 220px;min-width:0" });
-    const make = async () => {
-      if (!name.value.trim()) return name.focus();
-      try { const made = await api("/vault/notes", { method: "POST", json: { kind: "project", title: name.value.trim() } }); location.hash = "#/notes/" + encodeURIComponent(made.id); }
-      catch (e) { failed(e); }
-    };
-    name.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); make(); } });
     const row = (p) => h("a", { class: "nz-row", href: "#/notes/" + encodeURIComponent(p.id) }, h("b", {}, p.title),
       h("span", { class: "when m mute" }, p.status === "active" ? null : h("span", { class: "lab quiet", style: "margin-right:10px" }, "Finished"), day(p.modified)),
       h("span", { class: "sub" }, `${fmt(p.gathered)} gathered / ${fmt(p.outline)} in the outline / ${fmt(p.project_notes)} project note${p.project_notes === 1 ? "" : "s"}`));
@@ -1151,9 +1119,10 @@ async function showNotes(params) {
   async function load() {
     const mine = ++turn;
     try {
-      if (!home || !searching()) home = await api("/vault");
+      const got = !home || !searching() ? await api("/vault") : home;
       const found = searching() ? await api("/vault/search?" + new URLSearchParams(Object.entries(state).filter(([, v]) => v))) : null;
-      if (mine !== turn) return;        // something newer was asked for meanwhile
+      if (mine !== turn) return;        // something newer was asked for meanwhile: its answer is the one kept
+      home = got;
       drawFilters();
       if (found) drawFound(found); else drawHome();
     } catch (e) { if (mine === turn) put(body, h("p", { class: "msg err" }, e.message, " ", h("button", { class: "text", type: "button", onclick: () => AppSettings.open("notes") }, "The notes folder"))); }
@@ -1161,8 +1130,7 @@ async function showNotes(params) {
   notesReload = () => { home = null; load(); };
   load();
 }
-/* ---------- notes: a question answered from your own notes ---------- */
-// The question, and the notes and highlighted passages that share most with it, go to a model, which answers from
+// A question answered from your own notes. The question, and the notes and highlighted passages that share most with it, go to a model, which answers from
 // them alone and names its source after each statement. A source that was not sent is not accepted as one. The
 // answer is kept only when asked for, as a quick note that says who wrote it.
 let askNow = false;   // set by the Ask button of the Notes page for the one visit it opens
@@ -1181,6 +1149,7 @@ async function showAsk(params) {
     h("div", { class: "by" }, h("span", {}, s.kind === "note" ? "Your note" : "A passage you highlighted"))));
   async function ask() {
     const question = box.value.trim();
+    if (button.disabled) return;        // Enter in the box while a question is answered: the model is asked once
     if (!question) return box.focus();
     history.replaceState(null, "", "#/notes/ask?" + new URLSearchParams({ q: question }));
     button.disabled = true;
@@ -1212,9 +1181,6 @@ async function showAsk(params) {
   if (pressed && box.value.trim()) ask(); else box.focus();
 }
 
-/* The graph of the notes is in graph.js, and the Process view in process.js. */
-
-/* ---------- notes: coming back to what was left, and the timeline ---------- */
 async function showRevisit() {
   const app = $("app"), body = h("div");
   put(app, h("a", { class: "back m", href: "#/notes" }, "← Notes"), h("div", { class: "title" }, h("h1", {}, "Revisit"),
@@ -1230,7 +1196,7 @@ async function showTimeline() {
   const app = $("app"), body = h("div"), more = h("div", { class: "actions" });
   put(app, h("a", { class: "back m", href: "#/notes" }, "← Notes"), h("div", { class: "title" }, h("h1", {}, "Timeline"),
     h("p", { style: "margin:0;max-width:46ch" }, "What you wrote and what you marked, day by day. A note shows on the day it was made, and again on the day of its last change.")), body, more);
-  const note = (n) => h("a", { class: "n", href: "#/notes/" + encodeURIComponent(n.id) }, n.untitled ? (n.excerpt.split(/\s+/).slice(0, 12).join(" ") || "An empty note") : n.title);
+  const note = (n) => h("a", { class: "n", href: "#/notes/" + encodeURIComponent(n.id) }, noteName(n));
   const group = (label, rows, count) => (rows.length ? h("div", { class: "tl-group" }, h("span", { class: "m" }, `${label} ${count}`), rows.map(note),
     count > rows.length ? h("span", { class: "m mute" }, `and ${fmt(count - rows.length)} more`) : null) : null);   // a day shows 200 of a kind at most
   const dayOf = (d) => { const at = new Date(d.day + "T12:00:00"); return h("h3", {}, at.toLocaleDateString("en", { day: "numeric", month: "long", year: "numeric" }), h("small", {}, at.toLocaleDateString("en", { weekday: "long" }))); };
@@ -1243,7 +1209,7 @@ async function showTimeline() {
       d.books.map((b) => h("div", { class: "tl-group" }, h("span", { class: "m" }, `${b.counts.highlights} highlight${b.counts.highlights === 1 ? "" : "s"}, ${b.counts.notes} note${b.counts.notes === 1 ? "" : "s"} in`),
         h("a", { class: "n", href: "#/notebook/" + b.job }, b.title), [...b.highlights, ...b.notes].slice(0, 3).map((x) => h("q", {}, x.text)),
         b.counts.highlights + b.counts.notes > 3 ? h("span", { class: "m mute" }, `and ${b.counts.highlights + b.counts.notes - 3} more`) : null))))));
-    put(more, got.more ? h("button", { type: "button", onclick: () => load(got.days[got.days.length - 1].day) }, "Earlier") : null);
+    put(more, got.more ? h("button", { type: "button", onclick: (e) => { e.currentTarget.disabled = true; load(got.days[got.days.length - 1].day); } }, "Earlier") : null);
   }
   load(null);
 }
@@ -1284,18 +1250,17 @@ async function showTrash() {
     let rows;
     try { ({ notes: rows } = await api("/vault/trash")); } catch (e) { return put(list, h("p", { class: "msg err" }, e.message)); }
     put(list, rows.length ? h("div", { class: "nz-list", style: "margin-top:26px" }, rows.map((n) => h("div", { class: "nz-row" },
-      h("b", {}, n.untitled ? (n.excerpt.split(/\s+/).slice(0, 12).join(" ") || "An empty note") : n.title),
-      h("span", { class: "when" }, h("button", { type: "button", onclick: async () => {
+      h("b", {}, noteName(n)),
+      h("span", { class: "when" }, h("button", { type: "button", onclick: pressing(async () => {
         try { const back = await api("/vault/trash/restore", { method: "POST", json: { name: n.name } }); location.hash = "#/notes/" + encodeURIComponent(back.id); }
         catch (e) { failed(e); }
-      } }, "Put back")),
+      }) }, "Put back")),
       h("span", { class: "sub" }, (Notes.KINDS[n.kind] || n.kind) + (n.untitled ? "" : n.excerpt ? " / " + n.excerpt.slice(0, 160) : "")))))
       : h("p", { class: "empty" }, "The trash is empty."));
   }
   load();
 }
 
-/* ---------- practice: spaced repetition ---------- */
 async function showPractice(only) {
   const app = $("app");
   const box = h("div", { class: "pr" }), tail = h("div");
@@ -1317,14 +1282,13 @@ async function showPractice(only) {
     busy = false; revealed = false; text = ""; given = null; order = null; draw();
     if (data.settings && data.settings.notice && data.did) told(data.did);
   }
-  // Undo: the last answer is taken back, and its card is shown again as it was
   async function undo() {
     if (busy) return; busy = true;
     try { data = await api("/practice/undo", { method: "POST", json: { only } }); }
     catch (e) { busy = false; return failed(e); }
     busy = false; revealed = false; text = ""; given = null; order = null; draw();
   }
-  function told(did) {               // what the answer did, for five seconds, with Undo
+  function told(did) {
     const said = did.remembered ? (did.again ? "Remembered: it comes back today." : `Remembered: next in ${Math.round(did.interval)} day${Math.round(did.interval) === 1 ? "" : "s"}.`)
       : did.again ? "Forgot: it comes back today." : `Forgot: next in ${Math.round(did.interval)} days.`;
     App.notice(said, { at: "practice", label: "Undo", action: undo, ms: 5000 });
@@ -1339,7 +1303,6 @@ async function showPractice(only) {
     if (change.restarted || change.deleted || !data.card || data.card.id !== same) { revealed = false; text = ""; given = null; order = null; }
     draw();
   } }) }, "Edit question") : null);
-  // where a card comes from, to go back to: its section in the book, or the note it was made from
   const source = (c) => (c.note ? h("a", { class: "btn", href: "#/notes/" + encodeURIComponent(c.note) }, "Open the note")
     : h("a", { class: "btn", href: `/read/${c.job}?go=${encodeURIComponent(c.go)}` }, "Reread the section"));
   function draw() {
@@ -1355,8 +1318,6 @@ async function showPractice(only) {
           ? (n.next_due ? `Next: ${n.next_count} card${n.next_count === 1 ? "" : "s"} ${when(n.next_due)}.` : "Every card is waiting to be met again in a book.")
           : "A question becomes a card when you meet it at its checkpoint in the reader. Read a section, answer its questions, and they come back here on a schedule.")));
     }
-    const area = h("textarea", { placeholder: "Type what you recall, if you like.", "aria-label": "Your recall", oninput: () => { text = area.value; } });
-    area.value = text;
     const head = h("div", { class: "head" }, h("span", { class: "m" }, [c.book, c.chapter, c.section !== c.chapter ? c.section : null].filter(Boolean).join(" / ")),
       h("span", { class: "m" }, tally, data.undo ? h("button", { class: "text", id: "pr-undo", type: "button", style: "margin-left:12px", onclick: undo }, "Undo last answer", h("kbd", {}, "u")) : null));
     if (rewording === c.id) {           // the form of the notebook; the card's grade, interval and due day stay
@@ -1395,20 +1356,20 @@ async function showPractice(only) {
       box.querySelector("#pr-next").focus();
       return;
     }
+    const area = h("textarea", { placeholder: "Type what you recall, if you like.", "aria-label": "Your recall", value: text, oninput: () => { text = area.value; } });
     put(box,
       head,
       h("h1", {}, c.question),
-      !revealed ? [area, h("div", { class: "acts" }, h("button", { class: "primary", onclick: () => { revealed = true; draw(); } }, "Reveal answer", h("kbd", {}, "ctrl ↵")),
-          h("span", { class: "m mute" }, c.state === "new" ? "New card" : c.again ? "Forgotten earlier today" : c.first ? "Learned today" : `Interval ${c.interval} days`))]
+      !revealed ? [area, h("div", { class: "acts" }, h("button", { class: "primary", onclick: () => { revealed = true; draw(); } }, "Reveal answer", h("kbd", {}, "ctrl ↵")), standing)]
       : [h("div", { class: "two" }, h("div", {}, h("span", { class: "m" }, "Your recall"), h("p", {}, text || "Nothing typed.")), h("div", {}, QForms.reference(c))),
         QForms.several(c),
-        c.passage.length ? h("details", {}, h("summary", { class: "m", style: "margin-top:16px;cursor:pointer" }, c.note ? "From your note" : "From the book"), h("div", { class: "passage" }, c.passage.map((runs) => h("p", {}, runs.flatMap((r, n) => [n ? " " : null, r.h ? h("mark", {}, r.t) : r.t]))))) : null,
+        passage,
         h("div", { class: "acts" },
           h("div", { class: "ans" },
             h("button", { onclick: () => answer(false) }, "Forgot", h("kbd", {}, "1 or x"), h("small", {}, c.preview.forgot)),
             h("button", { class: "primary", onclick: () => answer(true) }, "Remembered", h("kbd", {}, "2 or c"), h("small", {}, c.preview.remembered))),
           h("span", { class: "row" }, editCard(c), source(c)))]);
-    (box.querySelector("textarea") || box.querySelector("button.primary"))?.focus();
+    (revealed ? box.querySelector("button.primary") : area).focus();
   }
   practiceKeys = (e) => {
     if (!data || !data.card) return;
@@ -1431,7 +1392,6 @@ addEventListener("keydown", (e) => {
   if (practiceKeys && location.hash.startsWith("#/practice") && !AppSettings.isOpen) practiceKeys(e);
 });
 
-/* ---------- one run ---------- */
 async function showRun(id) {
   const app = $("app");
   put(app, h("p", { class: "empty" }, "Loading"));
@@ -1440,15 +1400,17 @@ async function showRun(id) {
   const worded = (text) => (job.type === "article" ? text.replace(/\bbook\b/g, "article") : text);   // an article is not called a book where it shows
   put(app, h("a", { class: "back m", href: "#/" }, "← Library"), head, kept, body);
   // a file of the reader's work that could not be read: it was copied aside before anything was written over it
-  const drawKept = () => put(kept, ...(job.unreadable || []).map((k) => h("p", { class: "msg err kept-aside" },
+  const drawKept = () => put(kept, ...job.unreadable.map((k) => h("p", { class: "msg err kept-aside" },
     `Some of this book's ${k.what} could not be read. A copy of the file is kept as ${k.copy} in the book's folder.`)));
 
   async function poll() {
     try { job = await api("/jobs/" + id); }
     catch (e) {
+      if (!head.isConnected) return;
       if (!lost(e, head)) return put(head, h("p", { class: "msg err" }, e.message));
-      timer = setTimeout(poll, 5000); return;      // a run goes on while the app is out of reach for a moment
+      return later(poll, 5000);           // a run goes on while the app is out of reach for a moment
     }
+    if (!head.isConnected) return;
     found();
     drawHead();
     drawKept();
@@ -1457,26 +1419,31 @@ async function showRun(id) {
     else if (job.status === "tried") { if (lastStatus !== "tried") drawTried(); }
     else if (job.status !== "done") drawProgress();
     lastStatus = job.status;
-    if (job.status === "queued" || job.status === "running") timer = setTimeout(poll, 1500);
+    if (job.status === "queued" || job.status === "running") later(poll, 1500);
   }
-  function act(path, method = "POST") {
-    return async () => { try { await api(`/jobs/${id}${path}`, { method }); } catch (e) { failed(e); } clearTimeout(timer); poll(); };
-  }
+  // A press on the run's state: sent once, then the page looks at the run again.
+  const tell = (path, body, method = "POST") => pressing(async () => {
+    try {
+      await api(`/jobs/${id}${path}`, { method, json: body });
+      try { sessionStorage.removeItem("reading:" + id); } catch (e) { /* no storage */ }   // what was typed there is sent
+      lastStatus = null;
+    } catch (e) { failed(e); }
+    clearTimeout(timer); await poll();
+  });
   function kindOf(job) {                // what the entry is; a wrong guess is put right here
     const sel = h("select", { class: "quiet", "aria-label": "Kind", onchange: async () => {
       try { await api(`/jobs/${job.id}/type`, { method: "POST", json: { type: sel.value } }); clearTimeout(timer); showRun(id); } catch (err) { failed(err); sel.value = job.type; }   // the page is drawn again in the entry's new words
-    } }, h("option", { value: "book" }, "Book"), h("option", { value: "article" }, "Article"));
-    sel.value = job.type || "book";
+    } }, h("option", { value: "book", selected: job.type !== "article" }, "Book"), h("option", { value: "article", selected: job.type === "article" }, "Article"));
     return sel;
   }
   function drawHead() {
     const active = job.status === "queued" || job.status === "running";
     if (job.title) titled(job.title);
     const s = job.settings || {};
-    put(head, h("div", { class: "title" },
+    putNew(head, h("div", { class: "title" },
       h("h1", {}, job.title),
       h("div", {},
-        kv("Status", h("span", { class: STATUS_LAB[job.status] || "lab" }, STATUS[job.status])),
+        kv("Status", statusLab(job.status)),
         kv("Kind", kindOf(job)),
         job.origin && job.origin.url ? kv("From", h("a", { href: job.origin.url, target: "_blank", rel: "noopener noreferrer", title: "Open the original" }, fromOf(job.origin))) : null,
         job.origin && job.origin.fetched ? kv("Fetched", day(job.origin.fetched)) : null,
@@ -1497,19 +1464,19 @@ async function showRun(id) {
             (() => { const n = job.practice.offered || 0; return n ? `Practice ${n}` : "Practice"; })()) : null,
           job.status === "asking" || job.status === "tried" ? h("span", { class: "m" }, job.status === "asking" ? "Look at how your wishes were read, below." : "Look at the chapter you tried, below.") : null,
           job.elsewhere ? h("span", { class: "m", id: "elsewhere" }, "A command in a terminal is processing this book. It can be stopped and changed here when that command has finished.") : null,
-          active && !job.elsewhere ? h("button", { onclick: act("/cancel") }, "Stop") : null,
-          job.status === "stopped" || job.status === "failed" ? h("button", { onclick: act("/continue") }, "Continue") : null,
-          !active && !job.elsewhere ? h("button", { class: "text", onclick: async () => {
+          active && !job.elsewhere ? h("button", { onclick: tell("/cancel") }, "Stop") : null,
+          job.status === "stopped" || job.status === "failed" ? h("button", { onclick: tell("/continue") }, "Continue") : null,
+          !active && !job.elsewhere ? h("button", { class: "text", onclick: pressing(async () => {
             if (!confirm(`Remove “${job.title}” from the library, with all its files? This cannot be undone.`)) return;
-            try { await api("/jobs/" + id, { method: "DELETE" }); location.hash = "#/"; } catch (e) { failed(e); } } }, "Remove book") : null))));
+            try { await api("/jobs/" + id, { method: "DELETE" }); location.hash = "#/"; } catch (e) { failed(e); } }) }, "Remove book") : null))));
   }
   function drawProgress() {
     const active = job.status === "queued" || job.status === "running";
     const share = job.total ? Math.min(1, (job.done || 0) / job.total) : null;
-    const stages = [...(job.reading_state && job.reading_state !== "none" ? [["reading", "Read wishes"]] : []), ...STAGES];
+    const stages = [...(job.reading_state !== "none" ? [["reading", "Read wishes"]] : []), ...STAGES];
     const at = stages.findIndex(([k]) => k === job.stage);
     const cells = Array.from({ length: 32 }, (_, n) => h("i", { class: share != null && n < Math.round(share * 32) ? "f" : "", style: `--n:${n}` }));
-    put(body, band("Progress",
+    putNew(body, band("Progress",
       job.trial && job.trial.state === "wanted" ? h("p", { class: "lede" }, "Trying one chapter: its questions are written and checked as the whole book's would be.") : null,
       h("div", { class: "steps m" }, stages.map(([k, t], n) => h("span", { class: n < at ? "past" : n === at ? "on" : "" }, t))),
       active ? h("div", { class: "cells" + (share == null ? " wait" : ""), role: "progressbar", "aria-valuemin": 0, "aria-valuemax": 100,
@@ -1518,13 +1485,6 @@ async function showRun(id) {
       h("ul", { class: "log", "aria-label": "Activity" }, (job.events || []).slice().reverse().map((e) =>
         h("li", { class: e.stage === "warning" ? "w" : "" }, `${new Date(e.time).toLocaleTimeString()}  ${e.stage.toUpperCase()}  ${e.message}`)))));
   }
-  // ---- waiting for you: the reading of your wishes, and the chapter you tried
-  const go = async (path, body, method = "POST") => {
-    try { await api(`/jobs/${id}${path}`, { method, json: body }); }
-    catch (e) { failed(e); return; }
-    try { sessionStorage.removeItem("reading:" + id); } catch (e) { /* no storage */ }   // what was typed there is sent
-    clearTimeout(timer); lastStatus = null; poll();
-  };
   const fieldOf = (label, control, hint) => h("div", { class: "field" }, h("span", { class: "m" }, label), control, hint ? h("small", {}, hint) : null);
   function trialPick(label, send, another) {   // a chapter to try, and the button that tries it
     const chapters = (job.chapters || []).filter((c) => c.words >= 100);
@@ -1533,7 +1493,7 @@ async function showRun(id) {
     const tried = (job.trial || {}).doc, at = chapters.findIndex((c) => c.index === tried);
     const sel = chapterSelect(chapters, another && at >= 0 ? chapters[(at + 1) % chapters.length].index : tried);
     sel.style.maxWidth = "32ch";
-    return h("span", { class: "row", style: "flex-wrap:nowrap" }, h("button", { type: "button", style: "white-space:nowrap", onclick: () => send(+sel.value) }, label), sel);
+    return h("span", { class: "row", style: "flex-wrap:nowrap" }, h("button", { type: "button", style: "white-space:nowrap", onclick: (e) => send(+sel.value)(e) }, label), sel);
   }
   function drawAsking() {
     const r = job.read_as || { focus: "", style: "", chapters: [], questions: [] };
@@ -1543,7 +1503,7 @@ async function showRun(id) {
     const answers = r.questions.map((q) => h("input", { type: "text", "aria-label": q, placeholder: "Your answer, or leave it" }));
     const feedback = h("textarea", { "aria-label": "What should change", style: "min-height:72px", placeholder: "Anything it got wrong or left out. For example: I care about the method, not the history; do not favour chapter 2." });
     const mine = () => ({ focus: focus.value, style: style.value, chapters: ticks.filter(([, box]) => box.checked).map(([doc]) => doc), answers: answers.map((a) => a.value) });
-    const confirm_ = (next, doc) => go("/reading", { action: "confirm", ...mine(), next, doc });
+    const confirm_ = (next, doc) => tell("/reading", { action: "confirm", ...mine(), next, doc });
     // What is typed here is kept for this tab until it is sent, so that a reload does not lose it; it belongs to
     // this reading of the wishes only.
     const KEPT = "reading:" + id, as = [r.focus, r.style];
@@ -1570,18 +1530,18 @@ async function showRun(id) {
         r.questions.length ? fieldOf("The model asks", h("div", {}, r.questions.map((q, n) => h("div", { style: "margin-top:10px" }, h("div", {}, q), answers[n]))),
           "Answer any you like. An answer you confirm with is added to the reading in your words; with Read again it is worked in.") : null,
         fieldOf("Tell the model what to change", feedback),
-        h("div", { class: "row", style: "margin-top:10px" }, h("button", { type: "button", id: "read-again", onclick: () => go("/reading", { action: "again", feedback: feedback.value, ...mine() }) }, "Read again")),
+        h("div", { class: "row", style: "margin-top:10px" }, h("button", { type: "button", id: "read-again", onclick: (e) => tell("/reading", { action: "again", feedback: feedback.value, ...mine() })(e) }, "Read again")),
         job.estimate ? h("div", { class: "est" }, estimateText(job.estimate)) : null,
         h("div", { class: "actions" },
-          h("button", { class: "primary", type: "button", id: "confirm-whole", onclick: () => confirm_("whole") }, "Confirm and process the book"),
+          h("button", { class: "primary", type: "button", id: "confirm-whole", onclick: (e) => confirm_("whole")(e) }, "Confirm and process the book"),
           trialPick("Confirm and try a chapter", (doc) => confirm_("trial", doc)),
-          h("button", { class: "text", type: "button", style: "margin-left:auto", onclick: () => { if (confirm("Process without your wishes? The questions will be on each section's own main ideas.")) go("/reading", { action: "without" }); } }, "Go on without them")))));
+          h("button", { class: "text", type: "button", style: "margin-left:auto", onclick: (e) => { if (confirm("Process without your wishes? The questions will be on each section's own main ideas.")) tell("/reading", { action: "without" })(e); } }, "Go on without them")))));
   }
   function wants(extra) {               // the box for why you read this book, as it is kept with the book
-    const st = job.steer || {};
+    const st = job.steer;
     const text = h("textarea", { id: "purpose", "aria-label": "What you want from this book", placeholder: PURPOSE_HINT, maxlength: (info.limits || {}).text || 2000 });
-    text.value = st.purpose || "";
-    const use = h("input", { type: "checkbox", checked: st.interests !== false });
+    text.value = st.purpose;
+    const use = h("input", { type: "checkbox", checked: st.interests });
     return { text, use, read: () => ({ purpose: text.value, interests: use.checked, ...extra }),
       box: h("div", {}, text, AppSettings.values.steer_about ? h("label", { class: "tick" }, use, h("span", {}, "Also use what Settings says about me and my work")) : null) };
   }
@@ -1598,19 +1558,19 @@ async function showRun(id) {
         h("p", { class: "lede" }, `“${chapter.title}”, ${fmt(chapter.words)} words, written and checked as the whole book would be. Nothing else has been processed.`
           + (whole ? ` At this rate the whole book would get about ${fmt(whole)} questions.` : "")),
         h("div", { id: "tried" }, t.sections.map((s) => h("section", { class: "section" },
-          h("header", {}, h("b", {}, s.label), h("span", { class: "m mute raw" }, `${fmt(s.words || 0)} words`)),
+          h("header", {}, h("b", {}, s.label), h("span", { class: "m mute raw" }, `${fmt(s.words)} words`)),
           s.questions.length ? s.questions.map((q) => h("div", { class: "q plain" + (q.kept ? "" : " off") }, h("div", {},
             h("div", { class: "qt", style: "cursor:auto" }, QForms.plain(q).question), QForms.choices(q), h("div", { class: "at" }, q.answer),
             !q.kept ? h("p", { class: "note" }, "Left out: it failed its check. " + (q.problem || "")) : q.minor_note ? h("p", { class: "note" }, "Checker's remark: " + q.minor_note) : null)))
             : h("p", { class: "note" }, "No questions for this section."))))),
       band("What next",
         h("div", { class: "want" },
-          h("div", { class: "row" }, h("button", { class: "primary", type: "button", id: "go-whole", onclick: () => go("/next", { next: "whole" }) }, "Process the whole book"),
+          h("div", { class: "row" }, h("button", { class: "primary", type: "button", id: "go-whole", onclick: tell("/next", { next: "whole" }) }, "Process the whole book"),
             h("span", { class: "mute", style: "font-size:14px" }, "This chapter is kept as it is.")),
-          h("div", { style: "margin-top:26px" }, trialPick("Try another chapter", (doc) => go("/next", { next: "trial", doc }), true)),
+          h("div", { style: "margin-top:26px" }, trialPick("Try another chapter", (doc) => tell("/next", { next: "trial", doc }), true)),
           h("div", { style: "margin-top:26px" }, fieldOf("Or change what you want from this book", w.box,
             "The chapter is then written again with the new wishes" + (AppSettings.values.steer_confirm === false ? "." : ", after you have confirmed how they were read.") + " To change how you like questions for every book, use Settings first.")),
-          h("div", { class: "row", style: "margin-top:10px" }, h("button", { type: "button", id: "retry", onclick: () => go("/steer", w.read(), "PUT") }, "Try this chapter again")))));
+          h("div", { class: "row", style: "margin-top:10px" }, h("button", { type: "button", id: "retry", onclick: (e) => tell("/steer", w.read(), "PUT")(e) }, "Try this chapter again")))));
   }
   function wantsBand() {                // on a finished book: guides the questions asked for on highlights
     const w = wants({}), saved = h("span", { class: "m mute" });
@@ -1619,8 +1579,8 @@ async function showRun(id) {
       h("div", { class: "want" },
         h("p", { class: "lede" }, worded(job.report ? "Why you read this book. Questions you ask for on a highlight follow it from now on. The book's own questions stay as they were written." : "Why you read this book. Questions you ask for on a highlight follow it.")),
         w.box,
-        h("div", { class: "row", style: "margin-top:10px" }, h("button", { type: "button", id: "save-purpose", onclick: async () => {
-          try { job = await api(`/jobs/${id}/steer`, { method: "PUT", json: w.read() }); saved.textContent = "Saved"; setTimeout(() => { saved.textContent = ""; }, 2000); } catch (e) { failed(e); } } }, "Save"), saved,
+        h("div", { class: "row", style: "margin-top:10px" }, h("button", { type: "button", id: "save-purpose", onclick: pressing(async () => {
+          try { job = await api(`/jobs/${id}/steer`, { method: "PUT", json: w.read() }); saved.textContent = "Saved"; setTimeout(() => { saved.textContent = ""; }, 2000); } catch (e) { failed(e); } }) }, "Save"), saved,
           h("button", { class: "text", type: "button", onclick: () => AppSettings.open("questions") }, "About me and how I like questions")),
         c ? h("details", { class: "adv" }, h("summary", {}, "How your wishes were read for this book's questions"),
           c.focus ? fieldOf("What the questions favour", h("p", { style: "margin:0;white-space:pre-wrap;max-width:80ch" }, c.focus)) : null,
@@ -1636,28 +1596,32 @@ async function showRun(id) {
           h("a", { class: "btn", href: `/api/jobs/${id}/files/${encodeURIComponent(name)}`, download: name }, "Download")))),
       wantsBand());
   }
-  async function loadReview() {
-    try { review = await api(`/jobs/${id}/review`); }
-    catch (e) { put(body, h("p", { class: "msg err" }, e.message)); return; }
-    view.saved = new Set(review.sections.flatMap((s) => s.questions.filter((q) => q.removed).map((q) => q.id)));
-    view.removed = new Set(view.saved); view.filter = "all";
-    takeTicks(new Set(review.sections.flatMap((s) => s.questions.map((q) => q.id))));
-    drawDone();
-  }
-  // Ticks not yet in the files are kept for this tab (sessionStorage), so that they are still there, with the bar,
-  // when you come back to the book's page. A rebuild and "Undo changes" end them.
-  const TICKS = "removed:" + id;
+  // The questions removed in the files (saved) and as ticked here (removed), and the filter of the list. Ticks not yet
+  // in the files are kept for this tab (sessionStorage), so that they are still there, with the bar, when you come
+  // back to the book's page. A rebuild and "Undo changes" end them.
+  const view = { removed: new Set(), saved: new Set(), filter: "all" }, TICKS = "removed:" + id;
+  const ticked = () => ({ out: [...view.removed].filter((x) => !view.saved.has(x)), back: [...view.saved].filter((x) => !view.removed.has(x)) });
   function keepTicks() {
-    const out = [...view.removed].filter((x) => !view.saved.has(x)), back = [...view.saved].filter((x) => !view.removed.has(x));
+    const { out, back } = ticked();
     try { if (out.length || back.length) sessionStorage.setItem(TICKS, JSON.stringify({ out, back })); else sessionStorage.removeItem(TICKS); }
     catch (e) { /* no storage: the ticks last as long as the page */ }
   }
-  function takeTicks(known) {
-    let kept = null;
-    try { kept = JSON.parse(sessionStorage.getItem(TICKS) || "null"); } catch (e) { return; }
-    if (!kept) return;
-    for (const x of kept.out || []) if (known.has(x)) view.removed.add(x);
-    for (const x of kept.back || []) if (known.has(x)) view.removed.delete(x);
+  function takeReview(list, { out = [], back = [] }) {   // the questions as they now are, with the ticks put back on them
+    review = list;
+    view.saved = new Set(review.sections.flatMap((s) => s.questions.filter((q) => q.removed).map((q) => q.id)));
+    view.removed = new Set(view.saved);
+    const known = new Set(review.sections.flatMap((s) => s.questions.map((q) => q.id)));
+    for (const x of out) if (known.has(x)) view.removed.add(x);
+    for (const x of back) view.removed.delete(x);
+  }
+  async function loadReview() {
+    let list, kept = null;
+    try { list = await api(`/jobs/${id}/review`); }
+    catch (e) { put(body, h("p", { class: "msg err" }, e.message)); return; }
+    try { kept = JSON.parse(sessionStorage.getItem(TICKS) || "null"); } catch (e) { /* no storage, or nothing that can be read */ }
+    takeReview(list, kept || {});
+    view.filter = "all";
+    drawDone();
   }
   function bookMap() {
     const map = h("div", { class: "map", role: "img", "aria-label": "The book: each block is a section, each square a question" });
@@ -1666,8 +1630,8 @@ async function showRun(id) {
     for (const s of review.sections) {
       if (chapter !== null && s.chapter !== chapter) map.append(h("i", { class: "gap" }));
       chapter = s.chapter;
-      map.append(h("div", { class: "col", style: `--w:${Math.max(1, s.words || 1)}` }, h("a", { class: "sec" + (s.questions.length ? "" : " bare"), href: "#",
-        title: `${s.label} / ${fmt(s.words || 0)} words / ${s.questions.length} question${s.questions.length === 1 ? "" : "s"}`,
+      map.append(h("div", { class: "col", style: `--w:${Math.max(1, s.words)}` }, h("a", { class: "sec" + (s.questions.length ? "" : " bare"), href: "#",
+        title: `${s.label} / ${fmt(s.words)} words / ${s.questions.length} question${s.questions.length === 1 ? "" : "s"}`,
         "aria-label": s.label,
         onclick: (e) => { e.preventDefault(); if (view.filter !== "all") { view.filter = "all"; drawDone(); }
           document.getElementById("sec-" + s.id)?.scrollIntoView({ behavior: "smooth", block: "start" }); } }),
@@ -1675,13 +1639,21 @@ async function showRun(id) {
     }
     return map;
   }
+  let wanting = null;                   // the band of what you want, made once: what is typed in it outlives the draws
+  async function rebuild(asked) { job = await api(`/jobs/${id}/rebuild`, { method: "POST", json: asked }); drawHead(); await loadReview(); }
+  const choice = (key, now, values) => h("div", { class: "filters", role: "group", style: "margin:0" }, values.map(([v, t]) =>
+    h("button", { type: "button", "aria-pressed": String(now === v), onclick: async (e) => {
+      e.target.disabled = true;
+      try { await rebuild({ [key]: v }); } catch (err) { e.target.disabled = false; failed(err); }
+    } }, t)));
   function drawDone() {
     const r = job.report, c = r.counts;
     const all = review.sections.flatMap((s) => s.questions);
-    const notes = [...(r.notes || []), ...(r.warnings || [])];
+    const notes = [...r.notes, ...r.warnings];
     const list = h("div");
     const filters = [["all", `All ${all.length}`], ["out", `Left out ${all.filter((q) => !q.can_keep).length}`],
-      ["remarks", `With remarks ${all.filter((q) => q.minor_note).length}`]];
+      ["remarks", `With remarks ${all.filter((q) => q.minor_note).length}`]].map(([k, t]) =>
+      [k, h("button", { type: "button", "aria-pressed": String(view.filter === k), onclick: () => { view.filter = k; drawList(); } }, t)]);
     put(body,
       h("div", { class: "stats" },
         [[c.questions, "Questions"], [c.checkpoints, "Checkpoints"], [c.sections, "Sections"], [c.left_out, "Left out"]].map(([n, t]) =>
@@ -1694,42 +1666,38 @@ async function showRun(id) {
         r.files.prepared && !r.firmware_format_ok ? h("div", { class: "msg", style: "margin:0 0 16px" }, "The firmware-format book did not pass all its structure checks. The report says which.") : null,
         notes.length ? h("div", { class: "msg", style: "margin:0 0 16px" }, notes.map((n) => h("div", {}, n))) : null,
         job.reading ? h("div", { class: "row", style: "margin-bottom:16px" }, h("span", { class: "m" }, "Cards in the deck and the text file"),
-          h("div", { class: "filters", role: "group", style: "margin:0" }, [["all", "All"], ["missed", "Missed on the first try"], ["reached", "Met while reading"]].map(([k, t]) =>
-            h("button", { type: "button", "aria-pressed": String((r.cards || "all") === k), onclick: async (e) => {
-              e.target.disabled = true;
-              try { job = await api(`/jobs/${id}/rebuild`, { method: "POST", json: { cards: k } }); drawHead(); await loadReview(); } catch (err) { failed(err); }
-            } }, t)))) : null,
+          choice("cards", r.cards, [["all", "All"], ["missed", "Missed on the first try"], ["reached", "Met while reading"]])) : null,
         h("div", { class: "row", style: "margin-bottom:16px" }, h("span", { class: "m" }, "A page of questions before each section, in the book with visible checkpoints"),
-          h("div", { class: "filters", role: "group", style: "margin:0" }, [[false, "Off"], [true, "On"]].map(([v, t]) =>
-            h("button", { type: "button", "aria-pressed": String(!!r.preview === v), onclick: async (e) => {
-              e.target.disabled = true;
-              try { job = await api(`/jobs/${id}/rebuild`, { method: "POST", json: { preview: v } }); drawHead(); await loadReview(); } catch (err) { failed(err); }
-            } }, t)))),
+          choice("preview", !!r.preview, [[false, "Off"], [true, "On"]])),
         h("div", { class: "files" }, FILES.map(([key, title, what]) => {
           const name = r.files[key];
           return h("div", { class: "file" }, h("b", {}, title), h("small", {}, name ? what : "Not written. The report says why."),
             name ? h("a", { class: "btn", href: `/api/jobs/${id}/files/${encodeURIComponent(name)}`, download: name }, "Download") : null);
         }))),
-      wantsBand(),
+      wanting = wanting || wantsBand(),
       band("Questions",
         h("p", { class: "lede" }, "Untick any question you do not want, then rebuild. Rebuilding takes seconds and does not call a model. Edit changes a question's wording, its answer key or its passage, and Add a question writes one of your own for a section; both apply at once, here and in the reader, Practice and the files."),
-        h("div", { class: "filters", role: "group", "aria-label": "Show" }, filters.map(([k, t]) =>
-          h("button", { type: "button", "aria-pressed": String(view.filter === k), onclick: () => { view.filter = k; drawDone(); } }, t))),
+        h("div", { class: "filters", role: "group", "aria-label": "Show" }, filters.map(([, button]) => button)),
         list));
-    let chapter = null;
-    for (const s of review.sections) {
-      const qs = s.questions.filter((q) => view.filter === "all" || (view.filter === "out" ? !q.can_keep : !!q.minor_note));
-      if (!qs.length && view.filter !== "all") continue;
-      if (s.chapter !== chapter) { chapter = s.chapter; list.append(h("div", { class: "chap m" }, chapter)); }
-      list.append(h("section", { class: "section", id: "sec-" + s.id },
-        h("header", {}, h("b", {}, s.label), h("span", { class: "row" },
-          h("span", { class: "m mute raw" }, `${s.id} / ${s.first_paragraph}–${s.last_paragraph.split("-")[1]} / ${fmt(s.words || 0)} words`),
-          h("button", { class: "text", type: "button", style: "padding:0", "aria-label": "Add a question to " + s.label, onclick: () => QForms.openAdder({ job: id, section: s.id, onChange: changed }) }, "Add a question"))),
-        s.natural_boundary === false ? h("p", { class: "note" }, "The checker doubted this section's break: " + s.boundary_note) : null,
-        qs.length ? qs.map(question) : h("p", { class: "note" }, "No questions for this section."),
-        view.filter === "all" || view.filter === "out" ? quick_checks(s) : null));
+    function drawList() {               // a filter draws the questions alone: the keyboard stays on its button
+      for (const [k, button] of filters) button.setAttribute("aria-pressed", String(view.filter === k));
+      put(list);
+      let chapter = null;
+      for (const s of review.sections) {
+        const qs = s.questions.filter((q) => view.filter === "all" || (view.filter === "out" ? !q.can_keep : !!q.minor_note));
+        if (!qs.length && view.filter !== "all") continue;
+        if (s.chapter !== chapter) { chapter = s.chapter; list.append(h("div", { class: "chap m" }, chapter)); }
+        list.append(h("section", { class: "section", id: "sec-" + s.id },
+          h("header", {}, h("b", {}, s.label), h("span", { class: "row" },
+            h("span", { class: "m mute raw" }, `${s.id} / ${s.first_paragraph}–${s.last_paragraph.split("-")[1]} / ${fmt(s.words)} words`),
+            h("button", { class: "text", type: "button", style: "padding:0", "aria-label": "Add a question to " + s.label, onclick: () => QForms.openAdder({ job: id, section: s.id, onChange: changed }) }, "Add a question"))),
+          s.natural_boundary === false ? h("p", { class: "note" }, "The checker doubted this section's break: " + s.boundary_note) : null,
+          qs.length ? qs.map(question) : h("p", { class: "note" }, "No questions for this section."),
+          view.filter === "all" || view.filter === "out" ? quick_checks(s) : null));
+      }
+      if (!list.children.length) list.append(h("p", { class: "empty" }, "Nothing to show here."));
     }
-    if (!list.children.length) list.append(h("p", { class: "empty" }, "Nothing to show here."));
+    drawList();
     drawSticky();
   }
   // The graduated pathway: the questions the reader meets inside this section. They are not graded and not kept,
@@ -1785,34 +1753,28 @@ async function showRun(id) {
   // A question was edited, added, deleted or started over: the page takes the book as it now is, and keeps the
   // ticks that are not yet in the files.
   async function changed() {
-    const mine = ++changes;
-    const out = [...view.removed].filter((x) => !view.saved.has(x)), back = [...view.saved].filter((x) => !view.removed.has(x));
+    const mine = ++changes, ticks = ticked();
     let now, list;
     try { now = await api("/jobs/" + id); list = await api(`/jobs/${id}/review`); } catch (e) { return; }
     if (mine !== changes) return;       // a later change is on its way, and draws what is newest
     // the editor window gave the keyboard back to the button that opened it: it goes to that button as drawn anew
     const at = document.activeElement && document.activeElement.getAttribute("aria-label");
-    job = now; review = list;
+    job = now;
     drawHead();
-    view.saved = new Set(review.sections.flatMap((s) => s.questions.filter((q) => q.removed).map((q) => q.id)));
-    view.removed = new Set(view.saved);
-    const known = new Set(review.sections.flatMap((s) => s.questions.map((q) => q.id)));
-    for (const x of out) if (known.has(x)) view.removed.add(x);
-    for (const x of back) view.removed.delete(x);
+    takeReview(list, ticks);
     drawDone();
     if (at) document.querySelector(`#app [aria-label="${CSS.escape(at)}"]`)?.focus();
   }
   let changes = 0;
   function drawSticky() {
-    const changed = [...view.removed].filter((x) => !view.saved.has(x)).length + [...view.saved].filter((x) => !view.removed.has(x)).length;
+    const { out, back } = ticked(), changed = out.length + back.length;
     $("sticky").classList.toggle("on", changed > 0);
     keepTicks();
     $("sticky-text").textContent = `${changed} change${changed === 1 ? "" : "s"} not yet in the files / ${view.removed.size} question${view.removed.size === 1 ? "" : "s"} removed`;
     $("sticky-reset").onclick = () => { view.removed = new Set(view.saved); drawDone(); };
     $("sticky-go").onclick = async () => {
       $("sticky-go").disabled = true; $("sticky-go").textContent = "Rebuilding";
-      try { job = await api(`/jobs/${id}/rebuild`, { method: "POST", json: { removed: [...view.removed] } }); view.saved = new Set(view.removed); keepTicks(); drawHead(); await loadReview(); }
-      catch (e) { failed(e); }
+      try { await rebuild({ removed: [...view.removed] }); } catch (e) { failed(e); }
       $("sticky-go").disabled = false; $("sticky-go").textContent = "Rebuild files";
     };
   }

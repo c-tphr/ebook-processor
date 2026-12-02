@@ -6,8 +6,35 @@ import json
 
 from playwright.sync_api import Page, expect
 
+from ebook_processor.llm import UsageLimitError
 from tests.browser.helpers import App, Reader, setting_saved
+from tests.helpers import Limited
 from tests.paths import FIXTURE
+from tests.webapp import start_web_app
+
+
+def running(tmp_path):
+    """An app of its own whose one book is being processed: the run waits at its first call to the model, for at most
+    20 seconds, until the test lets it go (``model.go``)."""
+    model = Limited(UsageLimitError("Claude's usage limit is reached."))
+    model.back = True
+    app = start_web_app(tmp_path / "data", model=model, claude={"ok": True, "version": "0.0.0 (test)"})
+    return app, model, app.add_fixture(density="short")
+
+
+def held_while(page: Page, pattern: str, happens) -> None:
+    """Hold the next look (GET) whose address matches ``pattern`` until ``happens()`` is done, then let it go on."""
+    held: list = []
+    page.route(pattern, lambda route: held.append(route) if route.request.method == "GET" else route.continue_())
+    for _ in range(100):
+        if held:
+            break
+        page.wait_for_timeout(50)
+    assert held, f"nothing asked for {pattern}"
+    happens()
+    for route in held:
+        route.continue_()
+    page.unroute(pattern)
 
 
 def test_the_library_lists_the_book_and_the_settings_window_opens_on_the_tab_of_the_page(page: Page, book: App):
@@ -105,20 +132,20 @@ def test_the_library_asks_again_when_the_app_did_not_answer(page: Page, book: Ap
 
 
 def test_the_library_replaces_only_the_rows_that_changed(page: Page, book: App):
-    """A look at the library while a run goes on drew every row anew, and the row with the keyboard's place lost it."""
+    """A look of the list during a run replaces only the rows that changed: a row with the keyboard's place keeps it."""
     page.goto(book.url + "/")
     expect(page.locator(".run .t").first).to_have_text("The Lighthouse Keeper's Almanac")
-    mine = f"#app [data-key='{book.id}']"
-    page.evaluate("(sel) => { document.querySelector(sel).dataset.same = '1'; document.querySelector(sel + ' a').focus(); }", mine)
-    page.evaluate("() => libraryLook()")                          # nothing changed: the row stays, and so does the focus
-    assert page.evaluate("(sel) => [document.querySelector(sel).dataset.same, document.querySelector(sel).contains(document.activeElement)]", mine) == ["1", True]
+    row = page.locator("#app .run").filter(has=page.locator(f"a.t[href='#/run/{book.id}']"))
+    row.evaluate("(r) => { window.kept = r; r.querySelector('a').focus(); }")   # the element itself, held by the page
+    page.evaluate("() => viewRefresh()")                          # nothing changed: the row stays, and so does the focus
+    assert row.evaluate("(r) => [r === window.kept, r.contains(document.activeElement)]") == [True, True]
     place = {"chapter": 3, "word": 300}                           # how far is worked out from the furthest place
     book.call("PUT", f"/jobs/{book.id}/reading", json_body={**book.reading(), "position": {**place, "mode": "page"},
                                                             "x_furthest": place})
     saved = book.reading()
-    page.evaluate("() => libraryLook()")                          # this book changed: its row is a new one
-    expect(page.locator(mine)).to_contain_text(f"{round(100 * saved['x_progress'])}% read")
-    assert page.evaluate("(sel) => document.querySelector(sel).dataset.same", mine) is None
+    page.evaluate("() => viewRefresh()")                          # this book changed: its row is a new one
+    expect(row).to_contain_text(f"{round(100 * saved['x_progress'])}% read")
+    assert row.evaluate("(r) => r === window.kept") is False
 
 
 def test_a_file_of_the_readers_work_that_could_not_be_read_is_said_on_the_books_page_and_in_settings(page: Page, book: App):
@@ -253,3 +280,259 @@ def test_the_form_says_when_a_book_is_not_in_english(page: Page, book: App, tmp_
     page.goto(book.url + "/#/add")
     page.locator("#app form input[type=file]").set_input_files(str(epub))
     expect(page.locator("#app form .msg", has_text="This book is in German.")).to_be_visible()
+
+
+
+def test_a_new_order_while_the_list_is_asked_for_leaves_one_look_going(page: Page, tmp_path):
+    """An order chosen while a look of the list is on its way leaves one look every 2.5 seconds, not two; a look on its
+    way as the library is left is its last."""
+    app, model, job = running(tmp_path)
+    try:
+        app.add_fixture(density="short")                               # a second book waits in line: the order is offered
+        # The tab counts as hidden, so that a focus event of the window (a browser may send one to a new page) starts
+        # no look of its own: only the looks of the timers are counted.
+        page.add_init_script("Object.defineProperty(document, 'visibilityState', { get: () => 'hidden' });")
+        page.clock.install()
+        page.goto(app.url + "/#/")
+        expect(page.locator("#app .run")).to_have_count(2)
+        page.clock.pause_at(page.evaluate("() => Date.now()") + 10)
+        asked: list[str] = []
+        page.on("request", lambda r: asked.append(r.url) if r.url.endswith("/api/jobs") else None)
+        held: list = []
+        page.route("**/api/jobs", lambda route: held.append(route))
+        page.clock.run_for(2500)                                       # the next look goes out, and waits
+        page.locator("#lib-order").select_option("title")              # a look of its own, meanwhile
+        for _ in range(100):
+            if len(held) == 2:
+                break
+            page.wait_for_timeout(50)
+        for route in held:
+            route.continue_()
+        page.unroute("**/api/jobs")
+        page.wait_for_timeout(300)
+        asked.clear()
+        page.clock.run_for(2500)
+        page.wait_for_timeout(300)
+        assert len(asked) == 1
+        # the library left while a look is on its way: that look is the last
+        page.route("**/api/jobs", lambda route: held.append(route))
+        held.clear()
+        page.clock.run_for(2500)
+        for _ in range(100):
+            if held:
+                break
+            page.wait_for_timeout(50)
+        page.locator("a", has_text="Add book or article").first.click()
+        page.locator("#app form").wait_for()
+        held[0].continue_()
+        page.unroute("**/api/jobs")
+        page.wait_for_timeout(300)
+        asked.clear()
+        page.clock.run_for(5000)
+        page.wait_for_timeout(300)
+        assert asked == []
+    finally:
+        model.go.set()
+        app.close()
+
+
+def test_the_books_page_left_while_it_looks_at_the_run_names_and_asks_nothing_more(page: Page, tmp_path):
+    """A look of the run that comes back after the book's page is left names no tab and asks for nothing more."""
+    app, model, job = running(tmp_path)
+    try:
+        page.goto(f"{app.url}/#/run/{job}")
+        expect(page.get_by_role("button", name="Stop", exact=True)).to_be_visible()
+        asked: list[str] = []
+        page.on("request", lambda r: asked.append(r.url) if r.url.endswith(f"/api/jobs/{job}") else None)
+
+        def leave() -> None:
+            page.get_by_role("link", name="← Library").click()
+            expect(page.locator("#app .run")).to_have_count(1)
+            asked.clear()
+        held_while(page, f"**/api/jobs/{job}", leave)
+        page.wait_for_timeout(3500)
+        assert page.title() == "Library / ebook-processor"
+        assert asked == []
+    finally:
+        model.go.set()
+        app.close()
+
+
+def test_the_notebook_left_while_it_loads_leaves_the_next_page_alone(page: Page, book: App):
+    """A load of the notebook that comes back after the notebook is left neither scrolls nor names the next page."""
+    book.call("POST", f"/jobs/{book.id}/notes/highlight", json_body={"chapter": 2, "start": 3, "end": 14, "note": "A note. " * 40})
+    page.goto(f"{book.url}/#/notebook/{book.id}")
+    page.locator(".nb .quote").first.wait_for()
+    page.evaluate("() => window.scrollTo(0, 600)")
+    held: list = []
+    page.route(f"**/api/jobs/{book.id}/notebook", lambda route: held.append(route))
+    page.evaluate("() => { nbReload(); }")
+    for _ in range(100):
+        if held:
+            break
+        page.wait_for_timeout(50)
+    page.get_by_role("link", name="← Book page").click()
+    page.get_by_role("link", name="← Library").click()
+    page.locator("#app .run").first.wait_for()
+    held[0].continue_()
+    page.unroute(f"**/api/jobs/{book.id}/notebook")
+    page.wait_for_timeout(500)
+    assert page.evaluate("() => window.scrollY") == 0
+    assert page.title() == "Library / ebook-processor"
+
+
+def test_the_keyboard_stays_on_the_librarys_buttons_while_a_run_goes_on(page: Page, tmp_path):
+    """The buttons above the list keep the keyboard through the looks of the list during a run."""
+    app, model, job = running(tmp_path)
+    try:
+        page.goto(app.url + "/#/")
+        expect(page.locator("#app .run")).to_have_count(1)
+        page.get_by_role("link", name="Add book or article").focus()
+        with page.expect_response(lambda r: r.url.endswith("/api/jobs")):
+            pass                                                       # the next look of the list, 2.5 seconds on
+        page.wait_for_timeout(200)
+        assert page.evaluate("() => document.activeElement.textContent") == "Add book or article"
+    finally:
+        model.go.set()
+        app.close()
+
+
+def test_the_keyboard_stays_on_stop_and_the_kind_list_stays_open_while_a_run_goes_on(page: Page, tmp_path):
+    """The head of a book's page keeps the keyboard on Stop, and its list of kinds, through the looks of the run."""
+    app, model, job = running(tmp_path)
+    try:
+        page.goto(f"{app.url}/#/run/{job}")
+        stop = page.get_by_role("button", name="Stop", exact=True)
+        expect(stop).to_be_visible()
+        stop.focus()
+        kind = page.locator(".title select[aria-label=Kind]").element_handle()
+        with page.expect_response(lambda r: r.url.endswith(f"/api/jobs/{job}")):
+            pass                                                       # the next look of the run
+        page.wait_for_timeout(200)
+        assert page.evaluate("() => document.activeElement.textContent") == "Stop"
+        assert kind.evaluate("(k) => k.isConnected")
+    finally:
+        model.go.set()
+        app.close()
+
+
+def test_what_is_typed_on_a_books_page_outlives_a_filter_undo_and_a_rebuild(page: Page, book: App):
+    """Text typed under What you want and not yet saved stays through a filter, Undo changes and a rebuild; a filter
+    chosen with the keyboard keeps the keyboard."""
+    page.goto(f"{book.url}/#/run/{book.id}")
+    page.locator(".files .file").first.wait_for()
+    typed = page.locator("#purpose")
+    typed.fill("Typed and not yet saved.")
+    page.get_by_role("button", name="Left out", exact=False).focus()
+    page.keyboard.press("Enter")
+    expect(page.get_by_role("button", name="Left out", exact=False)).to_have_attribute("aria-pressed", "true")
+    assert page.evaluate("() => document.activeElement.textContent").startswith("Left out")
+    page.get_by_role("button", name="All", exact=False).first.focus()
+    page.keyboard.press("Enter")
+    page.locator(".q input[type=checkbox]:not([disabled])").first.uncheck()
+    page.locator("#sticky-reset").click()
+    page.locator(".q input[type=checkbox]:not([disabled])").first.uncheck()
+    try:
+        with page.expect_response("**/api/jobs/*/review"):
+            page.locator("#sticky-go").click()
+        expect(page.locator("#sticky")).not_to_have_class("sticky on")
+        expect(typed).to_have_value("Typed and not yet saved.")
+    finally:
+        book.call("POST", f"/jobs/{book.id}/rebuild", json_body={"removed": []})   # the book is shared with the other tests
+
+
+def test_a_refused_rebuild_gives_its_button_back(page: Page, book: App):
+    """A choice of the files (the cards, the page of questions) that the app refuses can be pressed again."""
+    page.goto(f"{book.url}/#/run/{book.id}")
+    page.locator(".files .file").first.wait_for()
+    page.route("**/api/jobs/*/rebuild", lambda route: route.fulfill(status=409, content_type="application/json",
+                                                                   body=json.dumps({"error": "The run is busy."})))
+    on = page.get_by_role("button", name="On", exact=True)
+    on.click()
+    expect(page.locator(".notice")).to_contain_text("The run is busy.")
+    expect(on).to_be_enabled()
+
+
+def test_a_run_s_buttons_pressed_twice_send_once_and_say_no_error(page: Page, tmp_path):
+    """A double click on "Confirm and process the book", and on "Continue" of a stopped run, sends one request: the
+    second would be refused, in a notice."""
+    web = start_web_app(tmp_path / "data", claude={"ok": True, "version": "0.0.0 (test)"})
+    try:
+        sent: list[str] = []
+        page.on("request", lambda r: sent.append(r.url.split("/")[-1]) if r.method == "POST" and "/api/jobs/" in r.url else None)
+        job = web.add_fixture(plan={"purpose": "To learn how a keeper works."}, density="short")
+        web.wait(job)
+        page.goto(f"{web.url}/#/run/{job}")
+        page.locator("#confirm-whole").dblclick()
+        page.locator(".stats").wait_for(timeout=60000)
+        stopped = web.add_fixture(density="short")
+        web.call("POST", f"/api/jobs/{stopped}/cancel")
+        web.wait(stopped)
+        page.goto(f"{web.url}/#/run/{stopped}")
+        page.get_by_role("button", name="Continue", exact=True).dblclick()
+        page.wait_for_timeout(800)
+        assert sent == ["reading", "continue"]
+        expect(page.locator(".notice")).to_have_count(0)
+        web.wait(stopped)
+    finally:
+        web.close()
+
+
+def test_save_of_what_you_want_pressed_twice_sends_once(page: Page, book: App):
+    """Save under What you want, pressed twice with the keyboard, sends one request and keeps the keyboard."""
+    sent: list[str] = []
+    page.on("request", lambda r: sent.append(r.method) if r.url.endswith("/steer") else None)
+    page.goto(f"{book.url}/#/run/{book.id}")
+    page.locator(".files .file").first.wait_for()
+    page.locator("#save-purpose").focus()
+    page.keyboard.press("Enter")
+    page.keyboard.press("Enter")
+    expect(page.locator("#app")).to_contain_text("Saved")
+    page.wait_for_timeout(300)
+    assert sent == ["PUT"]
+    assert page.evaluate("() => document.activeElement.id") == "save-purpose"   # the keyboard stays on Save
+
+
+def test_the_progress_of_a_run_is_kept_over_a_look_that_changes_nothing(page: Page, tmp_path):
+    """While a run waits at one step, a look at it changes nothing on the page: the Progress band stays, so that its
+    waiting cells go on marching and a scrolled activity log stays where it was put."""
+    app, model, job = running(tmp_path)
+    try:
+        page.goto(f"{app.url}/#/run/{job}")
+        expect(page.get_by_role("button", name="Stop", exact=True)).to_be_visible()
+        page.evaluate("() => { window.kept = document.querySelector('.steps').closest('.band'); }")
+        with page.expect_response(lambda r: r.url.endswith(f"/api/jobs/{job}")):
+            pass                                                       # the next look of the run
+        page.wait_for_timeout(200)
+        assert page.evaluate("() => document.querySelector('.steps').closest('.band') === window.kept")
+    finally:
+        model.go.set()
+        app.close()
+
+
+def test_the_steps_of_a_run_that_reads_wishes_are_one_row(page: Page, tmp_path):
+    """A run that reads the reader's wishes first has five steps; they stand in one row, as four do."""
+    model = Limited(UsageLimitError("Claude's usage limit is reached."))
+    model.back = True
+    app = start_web_app(tmp_path / "data", model=model, claude={"ok": True, "version": "0.0.0 (test)"})
+    try:
+        job = app.add_fixture(plan={"purpose": "To learn how a keeper works."}, density="short")
+        page.goto(f"{app.url}/#/run/{job}")
+        steps = page.locator(".steps span")
+        expect(steps).to_have_text(["Read wishes", "Draft", "Check", "Revise", "Build"], ignore_case=True)
+        assert len(set(steps.evaluate_all("(all) => all.map((s) => s.getBoundingClientRect().top)"))) == 1
+    finally:
+        model.go.set()
+        app.close()
+
+
+def test_the_keyboard_stays_on_add_your_first_book_over_a_look(page: Page, tmp_path):
+    """An empty library looked at again (as when its tab comes back) keeps its hero, and the keyboard in it."""
+    app = start_web_app(tmp_path / "data", model=None, claude={"ok": True, "version": "0.0.0 (test)"})
+    try:
+        page.goto(app.url + "/#/")
+        page.get_by_role("link", name="Add your first book").focus()
+        page.evaluate("() => viewRefresh()")
+        assert page.evaluate("() => document.activeElement.textContent") == "Add your first book"
+    finally:
+        app.close()

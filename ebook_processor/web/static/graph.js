@@ -4,7 +4,6 @@
    names: h, api, put, $, fmt, kv and the rest are defined in index.html, and the page calls showGraph(params). */
 /* global $, h, api, put, fmt, viewStop:writable */
 "use strict";
-/* ---------- notes: the graph ---------- */
 // Every note and every book is a point; two are joined when one links to or cites the other. The layout is a
 // small force simulation written for this page: joined points pull together, all points push apart, and the
 // whole settles in a second or two. It is drawn on a canvas; the list under it holds the same notes as links.
@@ -61,7 +60,7 @@ async function showGraph(params) {
     // A join pulls its two ends together. A note with many joins is pulled by all of them at once, so each pull on
     // it is divided by the root of their number; and no point moves more than 40 pixels in one turn. Without these
     // a note with about a hundred joins jumps past its place, further each turn, until the numbers are too large
-    // for the loop above to end: the page then hung for good.
+    // for the loop above to end, and the page hangs.
     for (const [a, b] of edges) {
       const dx = b.x - a.x, dy = b.y - a.y, d = Math.sqrt(dx * dx + dy * dy) || 1, f = (d - 120) * 0.012;
       const fa = f / Math.sqrt(a.near.length || 1), fb = f / Math.sqrt(b.near.length || 1);
@@ -78,10 +77,10 @@ async function showGraph(params) {
     }
     heat *= 0.985;
   }
-  const colour = (v) => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
   function draw() {
     const ratio = window.devicePixelRatio || 1, w = canvas.clientWidth, hgt = canvas.clientHeight;
     if (canvas.width !== Math.round(w * ratio) || canvas.height !== Math.round(hgt * ratio)) { canvas.width = Math.round(w * ratio); canvas.height = Math.round(hgt * ratio); }
+    const css = getComputedStyle(document.documentElement), colour = (v) => css.getPropertyValue(v).trim();
     const c = canvas.getContext("2d"), ink = colour("--ink"), ghost = colour("--ghost"), blue = colour("--blue"), mute = colour("--mute"), paper = colour("--sheet");
     c.setTransform(ratio, 0, 0, ratio, 0, 0); c.clearRect(0, 0, w, hgt);
     c.translate(w / 2 + view.x, hgt / 2 + view.y); c.scale(view.s, view.s);

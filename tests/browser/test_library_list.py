@@ -95,3 +95,11 @@ def test_the_book_read_last_and_the_order_by_reading_compare_instants_across_two
     page.wait_for_function("() => document.querySelector('#app .run .t').textContent === 'Book E of the sea'")
     assert titles(page)[:2] == ["Book E of the sea", "Book B of the sea"]
     page.evaluate("() => localStorage.removeItem('ep-library-order')")
+
+
+def test_the_filter_has_the_look_of_the_other_fields(page: Page, book: App):
+    """The filter has the app's own look, as the order beside it: not the browser's white box, also in the dark."""
+    page.emulate_media(color_scheme="dark")
+    library(page, book)
+    look = "(el) => { const s = getComputedStyle(el); return [s.backgroundColor, s.color, s.fontFamily, s.borderTopColor, s.borderTopLeftRadius]; }"
+    assert page.locator("#lib-filter").evaluate(look) == page.locator("#lib-order").evaluate(look)

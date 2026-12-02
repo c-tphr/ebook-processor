@@ -751,3 +751,215 @@ def test_a_long_process_list_is_drawn_in_parts_and_a_choice_does_not_draw_it_aga
     page.locator(".pz-item").nth(20).click()
     expect(page.locator(".pz-item[aria-current=true]")).to_have_count(1)
     assert page.evaluate("() => document.querySelector('.pz-item').dataset.same") == "1"       # the same rows: not drawn again
+
+
+def test_an_older_answer_of_the_process_list_that_comes_late_is_not_kept(page: Page, book: App, vault: Path):
+    """Of two looks at the list on their way at once, the newest one's answer is kept, also when the older one comes
+    last."""
+    first = book.call("POST", f"/jobs/{book.id}/notes/highlight", json_body={"chapter": 2, "start": 3, "end": 14})["made"]
+    book.call("POST", f"/jobs/{book.id}/notes/highlight", json_body={"chapter": 2, "start": 61, "end": 80})
+    page.goto(book.url + "/#/notes/process")
+    expect(page.locator(".pz-item")).to_have_count(2)
+    held: list = []
+
+    def answer(route) -> None:
+        if held:
+            return route.continue_()
+        held.append((route, route.fetch()))          # the list as it is now, given only later
+    page.route("**/api/process?*", answer)
+    page.route("**/api/process", answer)
+    page.evaluate("() => { notesReload(); }")
+    for _ in range(100):
+        if held:
+            break
+        page.wait_for_timeout(50)
+    book.call("POST", "/process/aside", json_body={"job": book.id, "ids": [first], "aside": True})
+    page.evaluate("() => { notesReload(); }")
+    expect(page.locator(".pz-item")).to_have_count(1)
+    route, old = held[0]
+    route.fulfill(response=old)
+    page.wait_for_timeout(300)
+    page.locator(".pz-bar .filters button").nth(2).click()                     # Set aside: the list drawn from what the page holds
+    expect(page.locator(".pz-bar .filters button")).to_have_text(["Waiting 1", "Processed 0", "Set aside 1"])
+    expect(page.locator(".pz-item")).to_have_count(1)
+
+
+def test_enter_pressed_again_while_a_question_is_answered_asks_the_model_once(page: Page, book: App, vault: Path):
+    """Ask's button waits while the model answers; Enter in the question box waits as well."""
+    make(book, title="A duty is kept by rule", body="The keeper lights the lamp whatever the weather.\n")
+    asked: list[str] = []
+    held: list = []
+    page.route("**/api/assist/answer", lambda route: (asked.append(route.request.url), held.append(route)))
+    page.goto(book.url + "/#/notes/ask")
+    page.locator("#az-q").fill("Why does the keeper light the lamp whatever the weather?")
+    page.locator("#az-q").press("Enter")
+    expect(page.locator("#az-busy")).to_be_visible()
+    page.locator("#az-q").press("Enter")
+    page.wait_for_timeout(300)
+    for route in held:
+        route.continue_()
+    page.unroute("**/api/assist/answer")
+    expect(page.locator("#az-answer")).to_be_visible()
+    assert len(asked) == 1
+
+
+def test_a_project_is_made_once_for_two_presses(page: Page, book: App, vault: Path):
+    """Enter in the name of a new project, pressed again before the app has answered, makes one project."""
+    made: list = []
+    page.route("**/api/vault/notes", lambda route: made.append(route) if route.request.method == "POST" else route.continue_())
+    page.goto(book.url + "/#/notes")
+    name = page.get_by_label("Name of a new project")
+    name.fill("A talk on lamps")
+    name.press("Enter")
+    name.press("Enter")
+    page.get_by_role("button", name="New project").click()
+    page.wait_for_timeout(300)
+    for route in made:
+        route.continue_()
+    page.unroute("**/api/vault/notes")
+    page.wait_for_function("() => /^#\\/notes\\/n[0-9a-f]+$/.test(location.hash)")
+    assert len(made) == 1
+    assert [p.name for p in vault.rglob("*.md") if "A talk on lamps" in p.name] == ["A talk on lamps.md"]
+
+
+def test_earlier_pressed_twice_on_the_timeline_shows_each_day_once(page: Page, book: App, vault: Path):
+    """A double click on Earlier asks for the earlier days once."""
+    vault.mkdir(parents=True, exist_ok=True)
+    for n in range(36):
+        day = f"2026-{10 if n < 30 else 9}-{n % 30 + 1:02d}"
+        (vault / f"Day {n:02d}.md").write_text(f"---\nkind: idea\ncreated: {day}T10:00:00Z\n---\nA thought of day {n}.\n", encoding="utf-8")
+    page.goto(book.url + "/#/notes/timeline")
+    earlier = page.get_by_role("button", name="Earlier")
+    earlier.wait_for()
+    held: list = []
+    page.route("**/api/timeline?*", lambda route: held.append(route))
+    earlier.dblclick()
+    page.wait_for_timeout(300)
+    asked = len(held)
+    for route in held:
+        route.continue_()
+    page.unroute("**/api/timeline?*")
+    page.wait_for_timeout(500)
+    days = page.locator(".tl-day").evaluate_all("(days) => days.map((d) => d.id)")
+    assert asked == 1
+    assert len(days) == len(set(days))
+
+
+def test_an_older_answer_of_the_notes_front_page_that_comes_late_is_not_kept(page: Page, book: App, vault: Path):
+    """Of two looks at the front page on their way at once, the newest one's answer is kept, also when the older one
+    comes last: a search made afterwards offers the newest folder's tags."""
+    make(book, title="Oil", body="On oil. #oil\n")
+    page.goto(book.url + "/#/notes")
+    page.locator(".nz-cols").wait_for()
+    held: list = []
+
+    def answer(route) -> None:
+        if held or route.request.method != "GET":
+            return route.continue_()
+        held.append((route, route.fetch()))          # the folder as it is now, given only later
+    page.route("**/api/vault", answer)
+    page.evaluate("() => { notesReload(); }")
+    for _ in range(100):
+        if held:
+            break
+        page.wait_for_timeout(50)
+    make(book, kind="quick", body="Lamps need wicks. #lamps")
+    page.evaluate("() => { notesReload(); }")
+    expect(page.locator("#nz-inbox")).to_contain_text("Lamps need wicks")
+    route, old = held[0]
+    route.fulfill(response=old)
+    page.unroute("**/api/vault")
+    page.wait_for_timeout(300)
+    page.locator("#nz-q").fill("thought")
+    expect(page.locator(".nz-filters button", has_text="Clear")).to_be_visible()   # the filters drawn for the search
+    expect(page.locator("select[aria-label=Tag] option")).to_have_text(["Any tag", "#lamps (1)", "#oil (1)"])
+
+
+def test_an_older_answer_of_the_process_list_is_not_kept_while_a_note_is_written(page: Page, book: App, vault: Path):
+    """While an idea note is written in the pane, every save of it looks at the list again; of two looks on their way
+    at once, the newest one's answer is kept, also when the older one comes last."""
+    first = book.call("POST", f"/jobs/{book.id}/notes/highlight", json_body={"chapter": 2, "start": 3, "end": 14})["made"]
+    book.call("POST", f"/jobs/{book.id}/notes/highlight", json_body={"chapter": 2, "start": 61, "end": 80})
+    page.goto(book.url + "/#/notes/process")
+    page.locator(".pz-item").nth(1).click()
+    page.locator("#pz-idea").click()
+    page.locator(".pz-pane .cm-content").wait_for()
+    held: list = []
+
+    def answer(route) -> None:
+        if held:
+            return route.continue_()
+        held.append((route, route.fetch()))          # the list as it is now, given only later
+    page.route("**/api/process*", answer)
+    page.evaluate("() => { notesReload(); }")
+    for _ in range(100):
+        if held:
+            break
+        page.wait_for_timeout(50)
+    book.call("POST", "/process/aside", json_body={"job": book.id, "ids": [first], "aside": True})
+    page.evaluate("() => { notesReload(); }")
+    tabs = page.locator(".pz-bar .filters button")
+    expect(tabs).to_have_text(["Waiting 1", "Processed 0", "Set aside 1"])
+    route, old = held[0]
+    route.fulfill(response=old)
+    page.unroute("**/api/process*")
+    page.wait_for_timeout(500)
+    expect(tabs).to_have_text(["Waiting 1", "Processed 0", "Set aside 1"])
+    expect(page.locator(f"#pz-{first}")).to_have_count(0)
+
+
+def test_put_back_and_add_its_words_pressed_twice_send_once(page: Page, book: App, vault: Path):
+    """A double click on Put back in the trash, and on Add its words in Process, sends one request: the second would be
+    refused, in a notice."""
+    sent: list[str] = []
+    page.on("request", lambda r: sent.append(r.url.split("/api/")[-1]) if r.url.endswith(("/trash/restore", "/process/add")) else None)
+    gone = make(book, title="Gone for now", body="Text.\n")
+    book.call("DELETE", f"/vault/notes/{gone['id']}")
+    page.goto(book.url + "/#/notes/trash")
+    page.get_by_role("button", name="Put back").dblclick()
+    expect(page.get_by_label("Title")).to_have_value("Gone for now")
+    make(book, title="Target note", body="The start.\n")
+    make(book, kind="quick", body="Wicks are trimmed at dawn.")
+    page.goto(book.url + "/#/notes/process")
+    page.locator(".pz-item", has_text="Wicks").first.click()
+    page.get_by_label("Find a note to add this to").fill("Target")
+    page.get_by_role("button", name="Add its words").first.dblclick()
+    expect(page.locator(".notice[data-at=notes]")).to_contain_text("Its words were added")
+    page.wait_for_timeout(500)
+    assert sent == ["vault/trash/restore", "process/add"]
+    expect(page.locator(".notice.bad")).to_have_count(0)
+
+
+def test_set_aside_and_idea_note_pressed_twice_send_once(page: Page, book: App, vault: Path):
+    """A double click on Set aside, and on Idea note, in Process sends one request."""
+    for start, end in ((3, 14), (61, 80)):
+        book.call("POST", f"/jobs/{book.id}/notes/highlight", json_body={"chapter": 2, "start": start, "end": end})
+    sent: list[str] = []
+    page.on("request", lambda r: sent.append(r.url.split("/api/")[-1]) if r.url.endswith(("/process/aside", "/vault/cite")) else None)
+    page.goto(book.url + "/#/notes/process")
+    page.locator(".pz-item").first.get_by_role("button", name="Set aside").dblclick()
+    expect(page.locator(".pz-item")).to_have_count(1)
+    page.locator(".pz-item").first.click()
+    page.locator("#pz-idea").dblclick()
+    page.locator(".pz-pane .cm-content").wait_for()
+    page.wait_for_timeout(500)
+    assert sent == ["process/aside", "vault/cite"]
+
+
+def test_a_project_name_being_typed_outlives_finished_and_a_quick_note(page: Page, book: App, vault: Path):
+    """The name of a new project, typed and not yet sent, stays when the front page is drawn again: by Finished, and
+    by a quick note saved from the top strip."""
+    vault.mkdir(parents=True, exist_ok=True)
+    (vault / "Old talk.md").write_text("---\nkind: project\nstatus: finished\n---\nDone.\n", encoding="utf-8")
+    page.goto(book.url + "/#/notes")
+    name = page.get_by_label("Name of a new project")
+    name.fill("A talk on fog")
+    page.get_by_role("button", name="Finished (1)").click()
+    expect(page.get_by_role("button", name="Hide the finished")).to_be_visible()
+    expect(name).to_have_value("A talk on fog")
+    page.locator("#b-capture").click()
+    box = page.get_by_role("textbox", name="Quick note")
+    box.fill("buy wicks")
+    box.press("ControlOrMeta+Enter")
+    expect(page.locator("#nz-inbox")).to_contain_text("buy wicks")
+    expect(name).to_have_value("A talk on fog")

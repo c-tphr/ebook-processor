@@ -1,10 +1,41 @@
 /* The notebook of one book: its highlights, notes and checkpoint answers, and the questions made from highlights.
 
    A part of the library page (index.html), in a file of its own. It is an ordinary script that shares the page's
-   names: h, api, put, $, md and the rest are defined in index.html, and the page calls showNotebook(id). The reader
+   names: h, api, put, $ and the rest are defined in index.html, and the page calls showNotebook(id). The reader
    beside the notebook (sideOpen and the rest) stays in index.html: route() and the settings listener use it. */
-/* global $, h, api, put, fmt, kv, day, band, md, lost, found, failed, info, timer:writable, nbReload:writable, nbShow:writable, nbTidy:writable, sideTell, sideFits, sideOpen, titled */
+/* global $, h, api, put, fmt, kv, day, band, lost, found, later, pressing, failed, info, timer, nbReload:writable, nbShow:writable, nbTidy:writable, sideTell, sideFits, sideOpen, titled */
 "use strict";
+function mdInline(text) {
+  const out = [], re = /(`[^`]+`)|(\*\*[^*]+\*\*)|(\*[^*\s][^*]*\*)|(\b_[^_\s][^_]*_\b)|(\[[^\]]+\]\((https?:\/\/[^)\s]+)\))/g;
+  let last = 0, m;
+  while ((m = re.exec(text))) {
+    if (m.index > last) out.push(text.slice(last, m.index));
+    const t = m[0];
+    if (m[1]) out.push(h("code", {}, t.slice(1, -1)));
+    else if (m[2]) out.push(h("strong", {}, mdInline(t.slice(2, -2))));
+    else if (m[3] || m[4]) out.push(h("em", {}, mdInline(t.slice(1, -1))));
+    else out.push(h("a", { href: m[6], target: "_blank", rel: "noopener noreferrer" }, t.slice(1, t.indexOf("](") )));
+    last = m.index + t.length;
+  }
+  if (last < text.length) out.push(text.slice(last));
+  return out;
+}
+function md(text) {                     // a small, safe Markdown: paragraphs, lists, quotes, code, emphasis, links
+  const root = h("div", { class: "md" }), lines = text.split("\n"), item = /^\s*([-*+]|\d+[.)])\s+/, special = /^(#{1,4}\s|>|```|\s*([-*+]|\d+[.)])\s)/;
+  for (let i = 0; i < lines.length;) {
+    const line = lines[i];
+    if (!line.trim()) { i++; continue; }
+    if (line.startsWith("```")) { const buf = []; i++; while (i < lines.length && !lines[i].startsWith("```")) buf.push(lines[i++]); i++; root.append(h("pre", {}, buf.join("\n"))); continue; }
+    const head = line.match(/^(#{1,4})\s+(.*)$/);
+    if (head) { root.append(h("h" + Math.min(6, head[1].length + 3), {}, mdInline(head[2]))); i++; continue; }
+    if (line.startsWith(">")) { const buf = []; while (i < lines.length && lines[i].startsWith(">")) buf.push(lines[i++].replace(/^>\s?/, "")); root.append(h("blockquote", {}, md(buf.join("\n")))); continue; }
+    if (item.test(line)) { const list = h(/^\s*\d/.test(line) ? "ol" : "ul"); while (i < lines.length && item.test(lines[i])) list.append(h("li", {}, mdInline(lines[i++].replace(item, "")))); root.append(list); continue; }
+    const para = h("p");
+    for (let n = 0; i < lines.length && lines[i].trim() && (n === 0 || !special.test(lines[i])); n++, i++) { if (n) para.append(h("br")); para.append(...mdInline(lines[i])); }
+    root.append(para);
+  }
+  return root;
+}
 async function showNotebook(id) {
   const app = $("app"), body = h("div", { class: "nb" });
   put(app, h("a", { class: "back m", href: "#/run/" + id }, "← Book page"), body);
@@ -16,19 +47,21 @@ async function showNotebook(id) {
   const call = async (path, options) => { const failed = await send(`/jobs/${id}/notes${path}`, options); if (failed) return failed; await load(); sideTell({ ep: "notes" }); return null; };
   // a change to the questions made from highlights: asked for, accepted, reworded, discarded
   const ask = async (path, options) => { const failed = await send(`/jobs/${id}/questions${path}`, options); if (failed) return failed; await load(); return null; };
-  const once = async (request) => { const failed = await request; if (failed) Notes.toast(failed); };   // a press with no form to keep
+  const once = (request) => pressing(async () => { const failed = await request(); if (failed) Notes.toast(failed); });   // a press with no form to keep
   async function load() {
     const y = window.scrollY;
     clearTimeout(timer);
-    // One request for the entries and for what is being written. Two could disagree: a question finished between
-    // them was in neither, and the page stopped looking for it.
+    // One request for the entries and for what is being written: with two, a question finished between them would be
+    // in neither, and the page would stop looking for it.
     try { data = await api(`/jobs/${id}/notebook`); asks = data.asking; }
     catch (e) {
+      if (!body.isConnected) return;
       if (!data) return put(body, h("p", { class: "msg err" }, e.message));   // nothing drawn yet
-      if (lost(e, body)) timer = setTimeout(load, 5000);   // what is drawn stays, and its open forms with it
+      if (lost(e, body)) later(load, 5000);   // what is drawn stays, and its open forms with it
       else Notes.toast(e.message);
       return;
     }
+    if (!body.isConnected) return;      // the notebook was left while it loaded
     found();
     keepForms(draw); window.scrollTo(0, y);
     if (wanted) show(wanted);
@@ -61,9 +94,7 @@ async function showNotebook(id) {
   }
   const errLine = () => h("p", { class: "msg err", role: "alert", hidden: true });
   function watch() {                    // while questions are being written, look again; open forms are kept over the draw
-    clearTimeout(timer);
-    if (!asks.pending.length && !(asks.batch && asks.batch.running)) return;
-    timer = setTimeout(load, 1500);
+    if (asks.pending.length || (asks.batch && asks.batch.running)) later(load, 1500); else clearTimeout(timer);
   }
   function show(itemId) {               // the reader beside asks for an entry: bring it into view and light it
     const entry = document.getElementById("nb-" + itemId);
@@ -75,7 +106,7 @@ async function showNotebook(id) {
   }
   nbReload = load; nbShow = show; nbTidy = () => { if (data) tidy(); };
   // "Open" shows the place beside the notebook when there is room and the setting asks for it; otherwise, and
-  // with a modifier key, the link goes to the full reader as before.
+  // with a modifier key, the link opens the full reader.
   const openAt = (chapter, word) => ({ href: `/read/${id}?go=${chapter}:${word}`, onclick: (e) => {
     if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || !sideFits()) return;
     e.preventDefault(); sideOpen(id, chapter, word, e.currentTarget);
@@ -112,10 +143,10 @@ async function showNotebook(id) {
       typed.map((t) => h("p", {}, h("span", { class: "hang m mute" }, "Answered"), t)), h("p", {}, h("span", { class: "hang m mute" }, "Reference"), QForms.plain(q).answer),
       q.status === "held" ? h("p", { class: "note" }, "It was to be accepted without asking you, but did not pass its check: " + q.problem) : null,
       h("div", { class: "row" },
-        q.status !== "accepted" ? h("button", { class: "text", onclick: () => once(ask("/" + q.id, { method: "PUT", json: { accept: true } })) }, "Accept") : null,
+        q.status !== "accepted" ? h("button", { class: "text", onclick: once(() => ask("/" + q.id, { method: "PUT", json: { accept: true } })) }, "Accept") : null,
         h("button", { class: "text", onclick: edit }, "Reword"),
         hid && q.status !== "accepted" ? h("button", { class: "text", disabled: asks.pending.includes(hid), onclick: () => another(hid) }, "Another") : null,
-        h("button", { class: "text", onclick: () => { if (q.status !== "accepted" || confirm("Remove this question, and its place in practice?")) once(ask("/" + q.id, { method: "DELETE" })); } }, q.status === "accepted" ? "Remove" : "Discard"),
+        h("button", { class: "text", onclick: once(() => (q.status !== "accepted" || confirm("Remove this question, and its place in practice?") ? ask("/" + q.id, { method: "DELETE" }) : null)) }, q.status === "accepted" ? "Remove" : "Discard"),
         q.status === "accepted" ? h("span", { class: "m mute" }, q.ask === "checkpoint" && !q.first ? "Asked at the end of its section" : "In practice") : null)); };
     function edit() { box.dataset.open = "1"; put(box, wording(q, (changed) => ask("/" + q.id, { method: "PUT", json: changed }), show)); }
     show();
@@ -151,7 +182,7 @@ async function showNotebook(id) {
   }
   function removeHighlight(i) {         // its accepted questions may stay without it: asked each time
     const questions = QForms.confirmRemoveHighlight(i.note, i.questions.filter((q) => q.status === "accepted").length);
-    if (questions) once(call(`/item/${i.id}?questions=${questions}`, { method: "DELETE" }));
+    return questions ? call(`/item/${i.id}?questions=${questions}`, { method: "DELETE" }) : null;
   }
   function item(i) {
     if (i.type === "question") return h("div", { id: "nb-kept-" + i.id }, h("div", { class: "quote" }, h("a", { ...openAt(i.chapter, i.word), title: "Open in the reader" }, i.text)), asked(i, null));
@@ -161,10 +192,10 @@ async function showNotebook(id) {
     const close = () => { delete own.dataset.open; put(own); };
     return h("div", { id: "nb-" + i.id }, h("div", { class: "quote" }, h("a", { ...openAt(i.chapter, i.word), title: "Open in the reader" }, i.text)),
       slot("item-" + i.id, i.note, (v) => call(`/item/${i.id}`, { method: "PUT", json: { text: v } }), "Add a note", () => [
-        h("button", { class: "text", disabled: writing, onclick: () => (i.questions.length ? another(i.id) : once(ask("/propose", { method: "POST", json: { highlight: i.id } }))) }, i.questions.length ? "Another question" : "Make a question"),
+        h("button", { class: "text", disabled: writing, onclick: i.questions.length ? () => another(i.id) : once(() => ask("/propose", { method: "POST", json: { highlight: i.id } })) }, i.questions.length ? "Another question" : "Make a question"),
         h("button", { class: "text", onclick: () => { own.dataset.open = "1"; put(own, wording(null, (written) => ask("", { method: "POST", json: { highlight: i.id, ...written } }), close)); } }, "Write my own"),
         h("button", { class: "text", title: "Start a note of your own from this highlight", onclick: () => { location.hash = "#/notes/new?" + new URLSearchParams({ job: id, block: i.id }); } }, "Idea note"),
-        h("button", { class: "text", onclick: () => removeHighlight(i) }, "Remove highlight")]),
+        h("button", { class: "text", onclick: once(() => removeHighlight(i)) }, "Remove highlight")]),
       i.questions.map((q) => asked(q, i.id)), own,
       writing ? h("p", { class: "m mute", style: "margin:10px 0 0" }, "Writing a question") : null,
       asks.failed[i.id] ? h("p", { class: "note" }, "A question could not be written: " + asks.failed[i.id]) : null);
@@ -193,7 +224,7 @@ async function showNotebook(id) {
     // highlights that have no question yet: what "propose" covers, for the book and for each chapter
     const bare = (c) => [...c.loose, ...c.sections.flatMap((s) => s.items)].filter((i) => i.type === "highlight" && !i.questions.length && !asks.pending.includes(i.id)).length;
     const all = data.chapters.reduce((sum, c) => sum + bare(c), 0), running = batch && batch.running;
-    const propose = (count, json, label) => count && !running ? h("button", { class: "text", onclick: () => once(ask("/propose", { method: "POST", json })) }, label) : null;
+    const propose = (count, json, label) => count && !running ? h("button", { class: "text", onclick: once(() => ask("/propose", { method: "POST", json })) }, label) : null;
     titled(data.title);
     put(body,
       h("div", { class: "title" }, h("h1", {}, data.title),
@@ -204,7 +235,7 @@ async function showNotebook(id) {
             h("a", { class: "btn", href: `/api/jobs/${id}/notebook.md?answers=0`, download: "" }, "Without checkpoint answers"),
             h("a", { class: "btn", href: "/read/" + id }, "Read")))),
       running ? h("div", { class: "msg", id: "nb-batch" }, `Writing questions for your highlights: ${batch.done} of ${batch.total}. `,
-        h("button", { class: "text", onclick: () => once(ask("/stop", { method: "POST" })) }, "Stop")) : null,
+        h("button", { class: "text", onclick: once(() => ask("/stop", { method: "POST" })) }, "Stop")) : null,
       batch && batch.error ? h("div", { class: "msg" }, "The questions were not all written: " + batch.error) : null,
       band("The book", target({ on: "book" }, data.note && data.note.text, "Add a note on the book"),
         propose(all, { book: true }, `Propose a question for each of the ${all} highlight${all === 1 ? "" : "s"} that has none`)),

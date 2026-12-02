@@ -102,7 +102,7 @@ function processing(inf, initial, onchange) {
   const v = { ...unset };
   for (const [k, x] of Object.entries(initial || {})) if (x != null && k in v) v[k] = x;
   const name = "st-density-" + (++serial);
-  const fire = (key) => { if (onchange) onchange(key, read()[key]); };
+  const fire = (key) => onchange(key, read()[key]);
   const select = (key, options, value) => {
     const s = el("select", { onchange: () => fire(key) },
       options.map(([val, t]) => el("option", { value: val }, t)));
@@ -162,7 +162,7 @@ function processing(inf, initial, onchange) {
     el("small", {}, "The kinds of the brief questions asked inside a section. They can differ from the kinds of the practice questions. A kind the app grades is answered on the spot, and the answer is still not kept."));
   const sayQuickChecks = () => {
     const chosen = quick_checks.querySelector("input:checked").value;
-    quickCheckSaid.textContent = (QUICK_CHECKS.find(([k]) => k === chosen) || QUICK_CHECKS[0])[2]
+    quickCheckSaid.textContent = QUICK_CHECKS.find(([k]) => k === chosen)[2]
       + " Either choice adds brief questions inside a section, close to the passage they are about and never graded, and opens each checkpoint with a question that asks for reasoning where the text rewards one."
       + (chosen === "none" ? "" : " They take the kinds you tick below.") + " You can ask for fewer, or none, while you read.";
     quickCheckKinds.hidden = chosen === "none";
@@ -201,7 +201,7 @@ function processing(inf, initial, onchange) {
     const levels = (drafting?.efforts || []).filter((e) => e in EFFORT && (checking?.efforts || []).includes(e));
     const was = c.effort.value, keep = levels.includes(was) ? was : "";
     c.effort.replaceChildren(el("option", { value: "" }, levels.length ? "Each tool's default" : "Not adjustable for this choice"),
-      ...levels.map((e) => el("option", { value: e }, EFFORT[e] || e)));
+      ...levels.map((e) => el("option", { value: e }, EFFORT[e])));
     c.effort.value = keep; c.effort.disabled = !levels.length;
     effortHint.textContent = levels.length ? "" : "At least one chosen model has no effort setting.";
     if (byUser && keep !== was) fire("effort");
@@ -348,7 +348,7 @@ const DRAW = {
       form.main, el("h4", {}, "Advanced"), form.advanced,
       el("p", { style: "margin:22px 0 0;max-width:62ch" }, "What the models are told about you and how you like questions is on its own tab: ",
         el("button", { type: "button", class: "quiet", onclick: () => show("questions") }, "Your questions"), "."),
-      el("div", { style: "margin-top:26px" }, el("button", { type: "button", class: "quiet", onclick: async () => {
+      el("div", { style: "margin-top:26px" }, el("button", { type: "button", class: "quiet", onclick: () => {
         for (const k of Object.keys(form.read())) if (values["add_" + k] != null) set("add_" + k, null);
         show("add");
       } }, "Put back the tool's own defaults"))];

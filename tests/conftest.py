@@ -37,33 +37,50 @@ def pytest_collection_modifyitems(config, items):
         items[:] = kept
 
 
-@pytest.fixture(autouse=True)
-def no_web(monkeypatch):
-    """No test fetches a page or a picture from the web: only from this computer (a server the test starts).
+@pytest.fixture(autouse=True, scope="session")
+def guards(tmp_path_factory):
+    """No test asks a real model, fetches from the web, or finds the app and the library of the person who runs the
+    tests. The guards are put in place once, under every test's own ``monkeypatch``: what a test undoes, even with
+    ``monkeypatch.undo()``, falls back to them.
 
-    This guards ``sources.fetch``. The one other thing a test could fetch is the release of EPUBCheck, and
-    ``tests/prep/prepkit.py`` allows that only where an environment variable says so."""
+    Where Claude Code or Codex is installed, a test that forgets its stand-in would start it and use the plan of
+    whoever runs the tests: starting either program fails the test, by any path, link or shell string
+    (``tests/helpers.py``: ``install_guard``; the processes a test starts put the same guard in place). A test that
+    needs such a program starts a stand-in of its own, by its path (``tests/programs.py``). Every backend the tool
+    makes is the stand-in for the model (``runner.BACKEND_FACTORY``). A page or a picture is fetched only from
+    this computer, where a test starts a server."""
+    from ebook_processor import runner
     from ebook_processor.sources import fetch
 
-    real = fetch.check
+    with pytest.MonkeyPatch.context() as patch:
+        install_guard(patch.setattr)
+        real = fetch.check
 
-    def check(url: str, public_only: bool) -> None:
-        parts = urllib.parse.urlsplit(url)
-        if parts.scheme.lower() in ("http", "https") and parts.hostname not in ("127.0.0.1", "localhost"):
-            raise fetch.FetchError("the tests do not reach the web", reason="unreachable")
-        real(url, public_only)
+        def check(url: str, public_only: bool) -> None:
+            parts = urllib.parse.urlsplit(url)
+            if parts.scheme.lower() in ("http", "https") and parts.hostname not in ("127.0.0.1", "localhost"):
+                raise fetch.FetchError("the tests do not reach the web", reason="unreachable")
+            real(url, public_only)
 
-    monkeypatch.setattr(fetch, "check", check)
+        patch.setattr(fetch, "check", check)
+        patch.setattr(runner, "BACKEND_FACTORY", lambda settings: Script().backend())
+        _new_home(patch, tmp_path_factory)
+        yield
+
+
+def _new_home(patch: pytest.MonkeyPatch, factory: pytest.TempPathFactory) -> None:
+    from ebook_processor import client
+
+    home = factory.mktemp("home")
+    patch.setenv("EBOOK_PROCESSOR_HOME", str(home / "records"))
+    patch.setattr(client, "DEFAULT_DATA", home / "library")
 
 
 @pytest.fixture(autouse=True)
-def no_real_model(monkeypatch):
-    """No test asks a real model. Where Claude Code or Codex is installed, a test that forgets its stand-in would
-    start it and use the plan of whoever runs the tests. So starting either program fails the test instead, by
-    any path, link or shell string (``tests/helpers.py``: ``install_guard``; the processes a test starts put the
-    same guard in place). A test that needs such a program starts a stand-in of its own, by its path:
-    ``tests/programs.py``. The same guard refuses a download of EPUBCheck unless the environment allows it."""
-    install_guard(monkeypatch.setattr)
+def own_home(monkeypatch, tmp_path_factory):
+    """Each test has a folder of its own where a running app leaves its record, and a library of its own for a
+    command that names none."""
+    _new_home(monkeypatch, tmp_path_factory)
 
 
 @pytest.fixture(autouse=True, scope="session")
@@ -76,19 +93,6 @@ def epubcheck_reports():
     epubcheck.REPORTS = {}
     yield epubcheck.REPORTS
     epubcheck.REPORTS = None
-
-
-@pytest.fixture(autouse=True)
-def own_home(monkeypatch, tmp_path_factory):
-    """No test finds the app of the person who runs the tests, or writes into their library: the folder where a
-    running app leaves its record, and the library a command uses when none is named, are folders of the test.
-    Every backend the tool makes is the stand-in for the model (``runner.BACKEND_FACTORY``)."""
-    from ebook_processor import client, runner
-
-    home = tmp_path_factory.mktemp("home")
-    monkeypatch.setenv("EBOOK_PROCESSOR_HOME", str(home / "records"))
-    monkeypatch.setattr(client, "DEFAULT_DATA", home / "library")
-    monkeypatch.setattr(runner, "BACKEND_FACTORY", lambda settings: Script().backend())
 
 
 @pytest.fixture(autouse=True)

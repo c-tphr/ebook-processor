@@ -69,8 +69,8 @@ def guarded(real: type, tools: set[str]) -> type:
 
 
 def install_guard(setattr: Callable[[Any, str, Any], None] = setattr, data: Path | None = None) -> None:
-    """Put the guards in place in this process: a test's (``tests/conftest.py`` gives ``monkeypatch.setattr``, so
-    that they are taken away after the test) or a process a test started (``COMMAND``, ``prep_command``).
+    """Put the guards in place in this process: the tests' (``tests/conftest.py``, for the whole session) or a
+    process a test started (``COMMAND``, ``prep_command``).
 
     Starting Claude Code or Codex fails at once. EPUBCheck is downloaded only where ``MAY_DOWNLOAD`` says so.
     ``data`` is the library a command uses when none is named."""

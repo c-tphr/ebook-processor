@@ -216,7 +216,7 @@ The tests never ask a real model, never reach the web, and never touch the user'
 
 | Stand-in or seam | Where | What it does |
 | --- | --- | --- |
-| The guard | `tests/conftest.py` (`no_web`, `no_real_model`, `own_home`), `tests/helpers.py` (`install_guard`) | A test fails when it would start Claude Code or Codex, reach the web, download EPUBCheck without leave, or keep the computer awake. Every test has a home folder of its own |
+| The guard | `tests/conftest.py` (`guards`, `own_home`), `tests/helpers.py` (`install_guard`) | A test fails when it would start Claude Code or Codex, reach the web, download EPUBCheck without leave, or keep the computer awake, also after it undoes its own changes. Every test has a home folder of its own |
 | `runner.BACKEND_FACTORY` | `ebook_processor/runner.py` | The one place where a stand-in for the model is put |
 | `Script` | `tests/scripted.py` | A stand-in for the model that answers from the task message alone, as a careful model would |
 | `make_program` | `tests/programs.py` | A small stand-in program in place of Claude Code or Codex, for the tests of `llm.py` |

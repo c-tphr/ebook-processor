@@ -13,6 +13,8 @@ from tests.helpers import child_environment, command, guarded, install_guard
 from tests.paths import FIXTURE, REPO
 from tests.programs import make_program
 
+UNGUARDED = subprocess.Popen  # as this module is imported, before any test has its guards
+
 
 @pytest.fixture
 def fake_tool(tmp_path):
@@ -48,6 +50,16 @@ def test_the_guard_refuses_a_real_tool_by_its_path_a_link_and_a_shell_string(fak
     assert started == []
     Guarded([sys.executable, "--version"])                                  # any other program starts
     assert started == [[sys.executable, "--version"]]
+
+
+def test_a_test_that_undoes_its_own_changes_keeps_the_guards(monkeypatch, tmp_path_factory):
+    from ebook_processor import client, runner, running
+
+    monkeypatch.setattr(sys, "argv", ["changed"])
+    monkeypatch.undo()
+    base = tmp_path_factory.getbasetemp().resolve()
+    assert subprocess.Popen is not UNGUARDED and "Script" in repr(runner.BACKEND_FACTORY(None))
+    assert base in running.home().resolve().parents and base in client.DEFAULT_DATA.resolve().parents
 
 
 def test_a_command_started_by_a_test_cannot_start_a_real_tool(tmp_path, monkeypatch, fake_tool):
@@ -105,7 +117,7 @@ def test_serve_takes_its_default_library_when_it_runs(monkeypatch, tmp_path):
 
 
 def test_a_run_into_a_folder_uses_the_one_stand_in_and_starts_no_program(tmp_path, monkeypatch):
-    """Nothing is patched but ``runner.BACKEND_FACTORY`` (``tests/conftest.py``: ``own_home``)."""
+    """Nothing is patched but ``runner.BACKEND_FACTORY`` (``tests/conftest.py``: ``guards``)."""
     from ebook_processor import cli, runner
 
     started: list = []

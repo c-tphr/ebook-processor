@@ -390,11 +390,11 @@ A model setting names a tool and a model:
 | Setting | Meaning |
 | --- | --- |
 | (none) or `claude` | Claude Code's own default model |
-| `opus`, `sonnet`, a full Claude model name | That model, through Claude Code |
+| A model's name as Claude Code gives it | That model, through Claude Code |
 | `codex` | Codex's own default model |
 | `codex:NAME` | That model, through Codex. A name that starts with `gpt-` goes to Codex without the prefix too |
 
-`--model` drafts and revises; `--checker-model` checks, and is the drafting model unless you name another. `--effort` is one setting for both. `ebook-processor models` lists the models your logins can use. In the app, **Another Codex model** takes a name that is not listed.
+`--model` drafts and revises; `--checker-model` checks, and is the drafting model unless you name another. `--effort` is one setting for both. `ebook-processor models` lists the models your logins can use, each with the value to give; the app's model fields list the same models. **Another Codex model**, in the app, takes a name that is not listed.
 
 A tool is needed only when a setting names it. A call to Codex is kept close to a plain question: this tool's instructions replace Codex's own, its sandbox is read-only, the working folder is an empty temporary one, and the session is not kept. Codex reports no price, so the report's price covers the Claude Code calls only.
 

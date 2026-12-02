@@ -137,7 +137,7 @@ function processing(inf, initial, onchange) {
   const ofClaude = models.filter((m) => (m.provider || "claude") === "claude"), ofCodex = models.filter((m) => m.provider === "codex");
   const defaultModel = ofClaude.find((m) => m.value === "default"), named = ofClaude.filter((m) => m.value !== "default");
   const claudeDefault = defaultModel ? `Claude Code's default (${defaultModel.description})` : "Claude Code's default";
-  const modelHint = el("span", {}, models.length ? "" : "A Claude Code model (opus, sonnet, or a full name), or a Codex one with codex: before it (codex:gpt-6.1-sol).");
+  const modelHint = el("span", {}, models.length ? "" : "A model as Claude Code names it, or a Codex model with codex: before its name. ebook-processor models lists them.");
   // `lead` options stand before the groups; `first` ones open the Claude Code group. The Codex group ends with
   // a way to name a model that is not in Codex's list (a new one, or all of them when the list could not be read).
   const OTHER = "codex:?";
@@ -148,7 +148,7 @@ function processing(inf, initial, onchange) {
     let last = "";
     const s = el("select", { onchange: () => {
       if (s.value === OTHER) {
-        const name = (prompt("The model's name as Codex knows it, for example gpt-6.1-sol:") || "").trim().replace(/^codex:/i, "");
+        const name = (prompt("The model's name as Codex knows it:") || "").trim().replace(/^codex:/i, "");
         if (!name) { s.value = last; return; }
         s.have("codex:" + name); s.value = "codex:" + name;
       }

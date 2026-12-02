@@ -64,9 +64,9 @@ def add_run_options(p: argparse.ArgumentParser) -> None:
                    help=f"how often a question may be checked; a question failing the last check is left out; "
                         f"0 switches checking off (default: {d.rounds})")
     g = p.add_argument_group("the models (Claude Code, or Codex with a 'codex:' prefix)")
-    g.add_argument("--model", help="model for drafting and revising: a Claude Code model (opus), a Codex model "
-                                   "(codex:gpt-6.1-sol), or 'codex' for Codex's own default; 'ebook-processor "
-                                   "models' lists the choices (default: Claude Code's own default)")
+    g.add_argument("--model", help="model for drafting and revising: a model as Claude Code names it, a Codex model "
+                                   "with 'codex:' before its name, or 'codex' for Codex's own default; 'ebook-processor "
+                                   "models' lists the names (default: Claude Code's own default)")
     g.add_argument("--checker-model", help="model for checking, named the same way; 'claude' is Claude Code's own "
                                            "default (default: the same as --model)")
     g.add_argument("--effort", choices=EFFORTS, help="reasoning effort, for both models (default: each tool's own)")

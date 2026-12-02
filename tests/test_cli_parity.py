@@ -119,7 +119,6 @@ def test_every_route_of_the_app_has_its_command_or_says_why_it_needs_none():
     assert not gone, f"these routes are no longer in the app: {gone}"
     unknown = sorted(set(COMMANDS.values()) - parser_commands())
     assert not unknown, f"no such command: {unknown}"
-    assert set(cli.COMMANDS) >= {name.split()[0] for name in COMMANDS.values()}     # 'ebook-processor NAME' reaches each
 
 
 def test_each_command_asks_the_route_it_is_named_for(make_web_app, tmp_path, the_web, monkeypatch, capsys):

@@ -45,8 +45,6 @@ from .run_editor import QUICK_CHECK_ID, RunEditor
 from .settings import Settings
 from .steer import Steer
 
-COMMANDS = ("questions", "question")
-
 KIND_WORDS = {"open": "an open question", "choice": "a multiple-choice question", "truefalse": "a true-or-false question",
               "cloze": "a fill-in-the-blank question"}
 PASSAGE_WORDS = {"section": "section", "model": "model", "model-review": "model_review", "model_review": "model_review"}

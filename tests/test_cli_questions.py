@@ -921,4 +921,3 @@ def test_a_book_that_cannot_be_found_or_a_folder_without_a_run_is_refused_in_pla
         command("question", "rewrite", kit.book, "c0001-p1", "--data", kit.data)                # a rewrite needs a wish
     with pytest.raises(SystemExit):
         command("question", "keep", kit.book, "s0001-e1", "--as-written", "--wish", "x", "--data", kit.data)
-    assert cli_questions.COMMANDS == ("questions", "question")

@@ -52,9 +52,6 @@ from .web.common import suggested_chapter
 from .store import write_bytes, write_text
 from .settings import CONTENT_MODES, DENSITIES, EFFORTS, QUICK_CHECKS, KINDS, MAX_QUESTIONS, Settings, SettingsError, from_options
 
-COMMANDS = ("process", "estimate", "rebuild", "serve", "models", "update", "beta", "library", "continue", "stop", "remove", "type", "add",
-            "defaults", "questions", "question")
-
 
 def add_run_options(p: argparse.ArgumentParser) -> None:
     d = Settings()
@@ -307,6 +304,7 @@ def make_parser() -> argparse.ArgumentParser:
         if branch:
             p.add_argument("--branch", default=branch, metavar="NAME", help=f"the branch to take (default: {branch})")
         p.set_defaults(func=cmd_update)
+    parser.commands = tuple(sub.choices)  # type: ignore[attr-defined]  # main: any other first word is a file to process
     return parser
 
 
@@ -673,9 +671,9 @@ def main(argv: list[str] | None = None) -> int:
     safe_output()
     running.catch_hangups()
     argv = list(sys.argv[1:] if argv is None else argv)
-    if argv and argv[0] not in COMMANDS and not argv[0].startswith("-"):
-        argv.insert(0, "process")
     parser = make_parser()
+    if argv and argv[0] not in parser.commands and not argv[0].startswith("-"):
+        argv.insert(0, "process")
     args = parser.parse_args(argv)
     try:
         return args.func(args)

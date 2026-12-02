@@ -82,7 +82,7 @@ def _order(seed: str, count: int) -> list[int]:
 def from_model(raw: dict[str, Any], prompt: str, clean: Callable[[Any], str]) -> dict[str, Any]:
     """A model's reply for one question, as the members to keep. Nothing is refused here: ``problems`` says what
     is wrong, in words the model can act on."""
-    form = raw.get("form") if raw.get("form") in FORMS else "open"
+    form = form_of(raw)
     if form == "choice":
         wrong = raw.get("wrong_choices")
         texts = [clean(raw.get("correct_choice"))] + [clean(w) for w in (wrong if isinstance(wrong, list) else [])]

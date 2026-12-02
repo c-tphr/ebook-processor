@@ -316,7 +316,7 @@ def propose(backend: Backend, book: ReadingBook, manifest: dict[str, Any], store
 
 def could_not_be_used(wrong: list[str]) -> str:
     """What is said when a model's second try at one question cannot be used either."""
-    return f"the model's question could not be used: {prompts.problem_block(wrong[0]).splitlines()[-1]}"
+    return f"the model's question could not be used: {wrong[0]}"
 
 
 def check(backend: Backend, book: ReadingBook, manifest: dict[str, Any], q: dict[str, Any], settings: Settings,

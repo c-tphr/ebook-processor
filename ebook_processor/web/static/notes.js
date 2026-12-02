@@ -463,7 +463,7 @@ function mount(root, options) {
     if (!closed) drawAside();
   }
   function questionsPart() {
-    const rows = quest ? quest.questions : [], forms = window.QForms;
+    const rows = quest ? quest.questions : [];
     const run = async (work) => { try { quest = await work(); } catch (e) { toast(e.message); } writing = false; if (!closed) drawAside(); };
     const change = (q, json) => run(() => call("/assist/questions/" + q.id, { method: "PUT", json }));
     // The form (QForms.ownForm) is made when it opens and kept until it closes: a draw of the page puts the same form
@@ -471,7 +471,7 @@ function mount(root, options) {
     const close = () => { wording = wordingFields = null; drawAside(); };
     const open = (which, q) => {
       wording = which;
-      wordingFields = forms.ownForm({ question: q, onCancel: close,
+      wordingFields = QForms.ownForm({ question: q, onCancel: close,
         css: { box: "nq-form", row: "rowline", rowStyle: "margin-top:8px", save: "primary", cancel: "quiet", error: "nt-err" },
         onSave: async (read) => {
           try { quest = await call(which === "new" ? "/assist/questions" : "/assist/questions/" + which, { method: which === "new" ? "POST" : "PUT", json: which === "new" ? { note: note.id, ...read } : read }); }
@@ -485,14 +485,14 @@ function mount(root, options) {
     const act = (label, fn, title) => el("button", { type: "button", class: "quiet", title, onclick: fn }, label);
     const row = (q) => {
       if (wording === q.id) return el("div", { class: "nq" }, form);
-      const shown = forms ? forms.plain(q) : { question: q.question, answer: q.answer };
+      const shown = QForms.plain(q);
       const state = q.status === "accepted" ? "In Practice" + (q.card && q.card.times ? `, answered ${q.card.times} time${q.card.times === 1 ? "" : "s"}` : "")
         : q.status === "held" ? "Held back by its check: " + q.problem : "Proposed by the model, and checked";
       return el("div", { class: "nq", id: "nq-" + q.id }, el("b", {}, shown.question), el("span", {}, shown.answer), el("small", {}, state),
         q.stale ? el("small", { class: "stale" }, "Made before this note was changed.") : null,
         el("div", { class: "rowline" }, q.status !== "accepted" ? act("Accept", () => change(q, { accept: true }), "Practise this question") : null,
           q.stale ? act("Check it again", () => { writing = true; drawAside(); change(q, { check: true }); }, "One short call: is the question still right for the note as it now is?") : null,
-          forms ? act("Reword", () => open(q.id, q)) : null, act(q.status === "accepted" ? "Remove" : "Discard", () => run(() => call("/assist/questions/" + q.id, { method: "DELETE" })))));
+          act("Reword", () => open(q.id, q)), act(q.status === "accepted" ? "Remove" : "Discard", () => run(() => call("/assist/questions/" + q.id, { method: "DELETE" })))));
     };
     const make = async () => {
       await leave();
@@ -504,7 +504,7 @@ function mount(root, options) {
       wording === "new" ? form : null,
       writing ? el("p", { class: "none", role: "status" }, "The model is at work")
         : wording ? null : el("div", { class: "rowline", style: "margin-top:10px" }, el("button", { type: "button", onclick: make, title: "A model writes a question about this note's idea, and it is checked against the note" }, "Make a question"),
-          forms ? el("button", { type: "button", class: "quiet", onclick: () => open("new", null) }, "Write my own") : null),
+          el("button", { type: "button", class: "quiet", onclick: () => open("new", null) }, "Write my own")),
       rows.length || writing || wording ? null : el("small", { style: "display:block;margin-top:6px" }, "To remember the idea: a question from this note joins your cards in Practice."),
       writing || wording ? null : el("small", { class: "nt-sends", style: "display:block;margin-top:6px" },
         "Make a question sends the model this note's title and text (up to 8,000 characters) and the questions it already has."));

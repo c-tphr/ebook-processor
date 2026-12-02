@@ -170,10 +170,11 @@ The pages are hand-written, with no build step and no framework, in `ebook_proce
 
 ### One writer of the library
 
-The library is a folder (`~/ebook-processor-runs` by default). One process writes it at a time:
+The library is a folder (`~/ebook-processor-runs` by default). One process writes each book at a time, and one process writes the rest of the library, but for one case:
 
 - The running app is the writer. A command finds it through the record the app leaves in `~/.ebook-processor/servers/` (`running.servers`), and sends its requests to the app's routes (`client.open_library`).
-- With no app running, a command takes the library's mark (`terminal.json`, `running.take_lock`), and starts the app's server inside its own process. An app started meanwhile leaves that command's books alone.
+- With no app running, a command takes the library's mark (`terminal.json`, `running.take_lock`), and starts the app's server inside its own process. A second command that processes books waits for it.
+- An app started while such a command works is the case of two writers: the command writes the books it processes, and the app the rest. The app refuses to change those books, and a command that names one of them sends its requests to the command that processes it (`client.find_book`). A second command that processes books still waits for the first, and then hands its books to the app; with `--detach` it hands them to the app at once. So a book of the app may run beside the command's book, each written by one process.
 - Another computer that sees the same folder refuses to start while `open-on.json` shows that the library is open elsewhere (`running.Presence`).
 
 A command never gets a second copy of the app's logic: every change goes through the same routes and `Jobs`. `tests/test_cli_parity.py` holds every route in one of three lists, so that a new route must say whether a command offers it.

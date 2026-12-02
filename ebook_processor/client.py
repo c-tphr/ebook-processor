@@ -10,7 +10,8 @@ a second copy of that logic: it sends its requests to those same routes, in one 
   its own and without a browser, and talks to that. While it does, a small file in the library's folder
   (``terminal.json``: its process id and its port) says so. A second command that only looks something up or
   changes a question uses the first one's server; a second command that wants to run books waits for the first
-  to finish. An app that is started meanwhile leaves the books of that command alone (``web/library.py``).
+  to finish, also beside an app that is started meanwhile. Such an app leaves the books of that command alone
+  (``web/library.py``).
 
 Because both ways end in the same routes, what a command does to a book is what the app does to it.
 """
@@ -127,15 +128,19 @@ def _note(text: str) -> None:
 
 
 def open_library(data: Path | None = None, own: bool = False, say: Callable[[str], None] | None = None) -> Library:
-    """Reach the library in the folder ``data``. ``own``: the command will run books, so it needs the app, or
-    the library to itself: it waits while another command works in it. ``say`` is told when it waits."""
+    """Reach the library in the folder ``data``. ``own``: the command will run books itself, not only hand them to
+    the app. It waits while another command works in the library by itself, also when an app was started meanwhile,
+    so that the books of two commands are not processed at once. When the mark is gone it looks for an app again:
+    one started meanwhile runs books, and the command must not take the library beside it. ``say`` is told when it
+    waits."""
     data = (data or DEFAULT_DATA).expanduser().resolve()
-    for record in running.servers():
-        if _same(record.get("data"), data):
-            return Library(f"http://{running._reach(str(record.get('host', '')))}:{record['port']}", data, "app")
     told = False
     while True:
         holder = running.lock_holder(data)
+        if holder is None or not own:
+            for record in running.servers():
+                if _same(record.get("data"), data):
+                    return Library(f"http://{running._reach(str(record.get('host', '')))}:{record['port']}", data, "app")
         if holder is not None and holder.get("pid") is not None and not own:
             return Library(f"http://127.0.0.1:{holder['port']}", data, "terminal")
         if holder is None:

@@ -197,6 +197,104 @@ def test_a_request_about_a_book_of_a_command_goes_to_that_command_beside_the_app
     assert entry["status"] == "stopped" and entry["type"] == "article"
 
 
+def test_a_second_command_that_runs_books_waits_for_the_first_also_beside_an_app(tmp_path, make_web_app, capsys):
+    """An app started while a command works in the library by itself leaves that command's book alone. A second
+    command that runs books waits for the first command, as it does with no app, and then hands its book to the app."""
+    data = tmp_path / "data"
+    first, gate = command(tmp_path, FIXTURE, *SHORT, "--data", data)
+    try:
+        called(gate, first)
+        app = make_web_app(data).recorded()
+        done: dict[str, int] = {}
+        second = threading.Thread(target=lambda: done.update(status=run(FIXTURE, *SHORT, "--again", data=data)))
+        second.start()
+        said, until = "", time.monotonic() + 30
+        while "Another command is working in this library" not in said:
+            assert second.is_alive() and time.monotonic() < until, said
+            said += capsys.readouterr().err
+            time.sleep(0.05)
+        assert len(app.call("GET", "/api/jobs").data["jobs"]) == 1
+        gate.touch()
+        first.communicate(timeout=90)
+        second.join(60)
+        assert first.returncode == 0 and done == {"status": 0}
+        assert "The app is running: it processes the book" in capsys.readouterr().err
+        assert len(app.call("GET", "/api/jobs").data["jobs"]) == 2
+    finally:
+        first.kill()
+        first.wait(10)
+
+
+def test_with_detach_a_second_command_hands_its_book_to_the_app_at_once_beside_a_working_command(tmp_path, make_web_app):
+    data = tmp_path / "data"
+    first, gate = command(tmp_path, FIXTURE, *SHORT, "--data", data)
+    try:
+        called(gate, first)
+        app = make_web_app(data).recorded()
+        done: dict[str, int] = {}
+        second = threading.Thread(target=lambda: done.update(status=run(FIXTURE, *SHORT, "--again", "--detach", data=data)))
+        second.start()
+        second.join(30)
+        assert done == {"status": 0}                            # it returned while the first command still works
+        assert first.poll() is None and len(app.call("GET", "/api/jobs").data["jobs"]) == 2
+        gate.touch()
+        first.communicate(timeout=90)
+        assert first.returncode == 0
+    finally:
+        first.kill()
+        first.wait(10)
+
+
+def test_a_waiting_command_hands_its_work_to_an_app_started_meanwhile_and_runs_none_of_its_books(tmp_path, make_web_app):
+    """A command that waits for another command looks for an app again when the first has finished. Had it taken the
+    library by itself, its start would have read the app's running book as cut off, and run it a second time."""
+    from tests.scripted import Script
+
+    data = tmp_path / "data"
+    (tmp_path / "one").mkdir(), (tmp_path / "two").mkdir()
+    first, gate = command(tmp_path / "one", FIXTURE, *SHORT, "--data", data)
+    go = threading.Event()
+
+    def slow(settings):
+        real = Script().backend()
+
+        class Waiting:
+            def complete(self, **asked):
+                go.wait(60)
+                return real.complete(**asked)
+
+            def __getattr__(self, name):
+                return getattr(real, name)
+        return Waiting()
+    second = None
+    try:
+        called(gate, first)
+        second, _ = command(tmp_path / "two", "continue", "--data", data)
+        said: list[str] = []
+        threading.Thread(target=lambda: said.extend(iter(second.stderr.readline, "")), daemon=True).start()
+        until = time.monotonic() + 60
+        while not any("Another command is working in this library" in line for line in said):
+            assert second.poll() is None and time.monotonic() < until, said
+            time.sleep(0.05)
+        app = make_web_app(data, model=slow).recorded()
+        mine = app.add_fixture(density="short")
+        until = time.monotonic() + 30
+        while app.call("GET", f"/api/jobs/{mine}").data["status"] != "running":
+            assert time.monotonic() < until
+            time.sleep(0.05)
+        gate.touch()                                            # the first command ends
+        first.communicate(timeout=90)
+        assert second.wait(60) == 0, said
+        assert not (tmp_path / "two" / "gate" / "called").exists(), said   # its model was never asked
+        assert app.call("GET", f"/api/jobs/{mine}").data["status"] == "running"
+    finally:
+        go.set()
+        for process in (first, second):
+            if process is not None:
+                process.kill()
+                process.wait(10)
+
+
 def test_a_record_is_removed_only_when_its_app_is_shown_to_be_gone(tmp_path, monkeypatch, make_web_app):
     monkeypatch.setenv("EBOOK_PROCESSOR_HOME", str(tmp_path / "home"))
     app = make_web_app(tmp_path / "data").recorded()

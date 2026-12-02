@@ -403,7 +403,7 @@ def process(args: argparse.Namespace) -> int:
             plan[name] = getattr(args, name)
     if saved and (options or steered(plan, saved)):
         note(f"Starting from the settings saved in {data_of(args)} (--no-settings leaves them out).")
-    with client.open_library(data_of(args), own=True, say=note) as library:
+    with client.open_library(data_of(args), own=not args.detach, say=note) as library:
         if args.detach and library.how != "app":
             raise PipelineError("--detach hands the book to the running app, and the app is not running for this library. "
                                 "Without it, this command does the work and shows it.")
@@ -494,7 +494,7 @@ def cmd_library(args: argparse.Namespace) -> int:
 
 
 def cmd_continue(args: argparse.Namespace) -> int:
-    with client.open_library(data_of(args), own=True, say=note) as library:
+    with client.open_library(data_of(args), own=not args.detach, say=note) as library:
         if args.detach and library.how != "app":
             raise PipelineError("--detach leaves the work to the running app, and the app is not running for this library.")
         if args.book:

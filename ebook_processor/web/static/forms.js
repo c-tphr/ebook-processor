@@ -369,7 +369,7 @@ async function openEditor({ job, id, onChange }) {
         shown.answered ? el("button", { type: "button", class: "quiet", id: "qf-restart", onclick: async (e) => {
           if (!confirm("Start this question over? It will count as never answered: asked again at its checkpoint, or new in Practice if you are past it.")) return;
           const fresh = await w.run(e.currentTarget, () => api(base + "/restart", { method: "POST", json: {} }));
-          if (fresh) { shown = fresh; told({ restarted: true }); draw(null, "Started over."); } } }, "Start this card over") : null,
+          if (fresh) { shown = fresh; told({ restarted: true }); draw(changed(), "Started over."); } } }, "Start this card over") : null,
         shown.added ? el("button", { type: "button", class: "quiet", id: "qf-delete", onclick: async (e) => {
           if (!confirm("Delete this question of yours?")) return;
           const gone = await w.run(e.currentTarget, () => api(base, { method: "DELETE" }));

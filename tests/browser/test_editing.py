@@ -204,3 +204,21 @@ def test_a_wish_sent_again_while_the_model_writes_asks_the_model_once(page: Page
     held[0].continue_()
     expect(window.locator(".qf-note")).to_contain_text("Save keeps it")
     assert len(held) == 1                                        # a second rewrite would be held here by now
+
+
+def test_a_change_in_the_edit_window_outlives_start_this_card_over(page: Page, edited: App):
+    state = edited.reading()
+    state.update(grades={"c0002-p1": {"first": "correct", "at": "2026-01-01T10:00:00"}})
+    edited.call("PUT", f"/jobs/{edited.id}/reading", json_body=state)
+    page.goto(f"{edited.url}/#/run/{edited.id}")
+    page.get_by_role("button", name="Edit question c0002-p1").click()
+    window = page.locator(".qf-dlg[open]")
+    window.get_by_label("Question", exact=True).fill("My better wording of the question?")
+    page.once("dialog", lambda dialog: dialog.accept())
+    window.locator("#qf-restart").click()
+    expect(window.locator(".qf-note")).to_have_text("Started over.")
+    expect(window.locator("#qf-restart")).to_have_count(0)                  # the card is new again
+    expect(window.get_by_label("Question", exact=True)).to_have_value("My better wording of the question?")
+    window.locator("#qf-save").click()
+    expect(window).to_have_count(0)
+    assert question(edited, "c0002-p1")["question"] == "My better wording of the question?"

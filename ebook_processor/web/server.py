@@ -20,7 +20,6 @@ from __future__ import annotations
 import datetime as _dt
 import ipaddress
 import json
-import mimetypes
 import os
 import threading
 import webbrowser
@@ -66,6 +65,8 @@ PAGES = {"index.html": "text/html; charset=utf-8", "reader.html": "text/html; ch
          "notebook.js": "text/javascript; charset=utf-8",
          "settings.js": "text/javascript; charset=utf-8", "forms.js": "text/javascript; charset=utf-8",
          "notes.js": "text/javascript; charset=utf-8", "editor.js": "text/javascript; charset=utf-8"}   # the app's own files, by content type
+DOWNLOADS = {".epub": "application/epub+zip", ".apkg": "application/octet-stream", ".json": "application/json; charset=utf-8",
+             ".tsv": "text/tab-separated-values; charset=utf-8", ".md": "text/markdown; charset=utf-8"}   # by ending
 LOCAL_HOSTS = {"localhost", "127.0.0.1", "[::1]", "::1"}
 CSRF_HEADER = "X-Ebook-Processor"  # a page of another site cannot send this header, so it cannot start runs
 
@@ -157,52 +158,25 @@ class Handler(BaseHTTPRequestHandler):
 
     # ---- plumbing
 
-    def send_json(self, data: Any, status: HTTPStatus = HTTPStatus.OK) -> None:
-        body = json.dumps(data, ensure_ascii=False).encode("utf-8")
+    def send(self, data: bytes, kind: str, status: HTTPStatus = HTTPStatus.OK, cache: str = "no-store",
+             headers: dict[str, str] | None = None) -> None:
         self.send_response(status)
-        self.send_header("Content-Type", "application/json; charset=utf-8")
-        self.send_header("Content-Length", str(len(body)))
-        self.send_header("Cache-Control", "no-store")
+        for name, value in {"Content-Type": kind, "Content-Length": str(len(data)), "Cache-Control": cache, **(headers or {})}.items():
+            self.send_header(name, value)
         self.end_headers()
-        self.wfile.write(body)
+        self.wfile.write(data)
+
+    def send_json(self, data: Any, status: HTTPStatus = HTTPStatus.OK) -> None:
+        self.send(json.dumps(data, ensure_ascii=False).encode("utf-8"), "application/json; charset=utf-8", status)
 
     def send_page(self, name: str, status: HTTPStatus = HTTPStatus.OK) -> None:
-        """One of the app's own pages, as it was when the app started (see ``make_server``)."""
-        data = self.pages[name]
-        self.send_response(status)
-        self.send_header("Content-Type", PAGES[name])
-        self.send_header("Content-Length", str(len(data)))
-        self.send_header("Cache-Control", "no-store")
-        # The notebook shows the reader in a frame beside it. No other site may put these pages in a frame.
-        self.send_header("Content-Security-Policy", "frame-ancestors 'self'")
-        self.end_headers()
-        self.wfile.write(data)
+        """One of the app's own pages, as it was when the app started (see ``make_server``). The notebook shows the
+        reader in a frame beside it; no other site may put these pages in a frame."""
+        self.send(self.pages[name], PAGES[name], status, headers={"Content-Security-Policy": "frame-ancestors 'self'"})
 
-    def send_file(self, path: Path, download: bool = False) -> None:
-        data = path.read_bytes()
-        kind = {".epub": "application/epub+zip", ".apkg": "application/octet-stream",
-                ".tsv": "text/tab-separated-values; charset=utf-8", ".md": "text/markdown; charset=utf-8",
-                ".json": "application/json; charset=utf-8", ".html": "text/html; charset=utf-8",
-                }.get(path.suffix) or mimetypes.guess_type(path.name)[0] or "application/octet-stream"
-        self.send_response(HTTPStatus.OK)
-        self.send_header("Content-Type", kind)
-        self.send_header("Content-Length", str(len(data)))
-        self.send_header("Cache-Control", "no-store")
-        if download:
-            self.send_header("Content-Disposition", attachment(path.name))
-        self.end_headers()
-        self.wfile.write(data)
-
-    def send_text(self, text: str, name: str, kind: str) -> None:
-        """A text as a file to keep: a download called ``name``, of the content type ``kind``."""
-        data = text.encode("utf-8")
-        self.send_response(HTTPStatus.OK)
-        self.send_header("Content-Type", kind)
-        self.send_header("Content-Length", str(len(data)))
-        self.send_header("Content-Disposition", attachment(name))
-        self.send_header("Cache-Control", "no-store")
-        self.end_headers()
-        self.wfile.write(data)
+    def send_download(self, data: bytes, name: str, kind: str) -> None:
+        """A file to keep, called ``name``."""
+        self.send(data, kind, headers={"Content-Disposition": attachment(name)})
 
     def body(self) -> bytes:
         try:
@@ -319,15 +293,6 @@ class Handler(BaseHTTPRequestHandler):
     def do_PUT(self) -> None:
         self.dispatch("PUT")
 
-    def send_nothing_here(self) -> None:
-        body = NOTHING_HERE.encode("utf-8")
-        self.send_response(HTTPStatus.NOT_FOUND)
-        self.send_header("Content-Type", "text/html; charset=utf-8")
-        self.send_header("Content-Length", str(len(body)))
-        self.send_header("Cache-Control", "no-store")
-        self.end_headers()
-        self.wfile.write(body)
-
     # ---- routes
 
     def route(self, method: str, parts: list[str], query: dict[str, list[str]]) -> None:
@@ -347,7 +312,7 @@ class Handler(BaseHTTPRequestHandler):
             return self.send_page(parts[1])
         if not parts or parts[0] != "api":
             if method == "GET" and "text/html" in (self.headers.get("Accept") or ""):
-                return self.send_nothing_here()  # an address typed or followed in a browser
+                return self.send(NOTHING_HERE.encode("utf-8"), "text/html; charset=utf-8", HTTPStatus.NOT_FOUND)  # an address typed or followed in a browser
             raise ApiError(HTTPStatus.NOT_FOUND, "not found", code="no_route")
         # The cases stand by area. No two of them take the same request, so their order decides nothing.
         match (method, parts[1:]):
@@ -452,7 +417,8 @@ class Handler(BaseHTTPRequestHandler):
                 request = self.json_body()
                 return self.send_json(jobs.rebuild(job_id, request.get("removed"), request.get("cards"), request.get("preview")))
             case ("GET", ["jobs", job_id, "files", name]):
-                return self.send_file(jobs.file_for(job_id, name), download=True)
+                path = jobs.file_for(job_id, name)
+                return self.send_download(path.read_bytes(), path.name, DOWNLOADS.get(path.suffix, "application/octet-stream"))
 
             # ---- a book's questions (the editor)
 
@@ -521,7 +487,7 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send_json(jobs.notebook(job_id))
             case ("GET", ["jobs", job_id, "notebook.md"]):
                 text = notes.markdown(jobs.notebook(job_id), (query.get("answers") or ["1"])[0] != "0")
-                return self.send_text(text, f"{stem_of(jobs.get(job_id)['file'])}.notes.md", "text/markdown; charset=utf-8")
+                return self.send_download(text.encode("utf-8"), f"{stem_of(jobs.get(job_id)['file'])}.notes.md", DOWNLOADS[".md"])
 
             # ---- reading: the book as the reader shows it, and the reader's place and grades
 
@@ -537,14 +503,8 @@ class Handler(BaseHTTPRequestHandler):
                     data, kind = jobs.book(job_id).asset((query.get("path") or [""])[0])
                 except reading.ReadingError as exc:
                     raise ApiError(HTTPStatus.NOT_FOUND, str(exc)) from exc
-                self.send_response(HTTPStatus.OK)
-                self.send_header("Content-Type", kind)
-                self.send_header("Content-Length", str(len(data)))
-                self.send_header("Content-Security-Policy", "sandbox")  # an SVG from a book never runs as a page
-                self.send_header("Cache-Control", "private, max-age=3600")
-                self.end_headers()
-                self.wfile.write(data)
-                return None
+                # an SVG from a book never runs as a page
+                return self.send(data, kind, cache="private, max-age=3600", headers={"Content-Security-Policy": "sandbox"})
             case ("GET", ["jobs", job_id, "book", "search"]):
                 return self.send_json({"results": jobs.book(job_id).search((query.get("q") or [""])[0])})
             # ``reading`` here is the reader's place and grades. (POST to the same path, under "one run", is another
@@ -622,7 +582,7 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send_json(jobs.vault_neighbourhood(note_id))
             case ("GET", ["vault", "notes", note_id, "export.md"]):
                 text, title = jobs.vault_export(note_id)
-                return self.send_text(text, f"{title}.md", "text/markdown; charset=utf-8")
+                return self.send_download(text.encode("utf-8"), f"{title}.md", DOWNLOADS[".md"])
             case ("GET", ["vault", "projects"]):
                 return self.send_json({"projects": jobs.vault().projects()})
             case ("POST", ["vault", "projects", project_id, "gather"]):

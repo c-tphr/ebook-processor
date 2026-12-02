@@ -61,9 +61,10 @@ function set(key, value) {
   take(key, value);
   if (channel) channel.postMessage({ key, value });
   // keepalive: the browser finishes the save after the page is gone, so a setting changed just before a tab is closed is kept
-  return api("/settings", { method: "PUT", keepalive: true, json: { [key]: value } }).then(() => { w.kept = value; }, (e) => {
+  return api("/settings", { method: "PUT", keepalive: true, json: { [key]: value } }).then(() => { w.kept = value; return true; }, (e) => {
     w.failed = true;
     App.notice("The setting was not saved: " + e.message, { bad: true });
+    return false;
   }).finally(() => {
     w.n -= 1;
     if (w.n) return;
@@ -74,9 +75,18 @@ function set(key, value) {
     // that an earlier change, failed too, never kept.
     take(key, w.kept);
     if (channel) channel.postMessage({ key, value: w.kept });
-    // a text field is not drawn again: what was typed stays there, to be sent again
+    // a text field is not drawn again: it keeps its words and the keyboard (`unsent` keeps the words for later)
     if (dialog && dialog.open && !tab.querySelector("textarea#st-" + key)) show(current);
   });
+}
+// The words of a text field of the window that the app has not kept, by key: the field shows them when it is drawn
+// again (another tab of the window), and they are sent again when the field is left or the window is closed.
+const unsent = {};
+function sendText(key, text) {
+  const value = text.trim() || null;
+  if (value === (values[key] || null)) return;
+  unsent[key] = text;
+  set(key, value).then((ok) => { if (ok && unsent[key] === text) delete unsent[key]; });
 }
 function tellPractice(settings) {
   for (const fn of listeners) fn("practice", settings);
@@ -365,10 +375,10 @@ const DRAW = {
     const box = (key, label, placeholder, hint) => {
       const count = el("span", { class: "st-count" });
       const area = el("textarea", { maxlength: limit, placeholder, "aria-label": label, id: "st-" + key });
-      area.value = values[key] || "";
+      area.value = key in unsent ? unsent[key] : values[key] || "";
       const tell = () => { count.textContent = area.value.length ? `${area.value.length.toLocaleString("en")} / ${limit.toLocaleString("en")}` : ""; };
       area.addEventListener("input", tell);
-      area.addEventListener("change", () => set(key, area.value.trim() || null));
+      area.addEventListener("blur", () => sendText(key, area.value));   // not on change: words not kept are sent again unchanged
       tell();
       return el("div", { class: "st-field", style: "margin-top:22px" }, el("span", { class: "m" }, label, count), area, el("small", {}, hint));
     };
@@ -484,6 +494,7 @@ function build() {
     el("div", { class: "cols" }, nav, tab));
   dialog.addEventListener("click", (e) => { if (e.target === dialog) shut(); });   // a click on the dimmed page
   dialog.addEventListener("close", release);   // closed with Escape
+  dialog.addEventListener("close", () => { for (const key of Object.keys(unsent)) sendText(key, unsent[key]); });
   nav.addEventListener("keydown", (e) => {
     const step = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[e.key];
     if (!step) return;

@@ -199,3 +199,29 @@ def test_words_in_your_questions_that_the_app_does_not_keep_stay_in_their_field(
     page.wait_for_function("() => AppSettings.values.steer_about === ''")   # taken back; the window is drawn in the same turn
     expect(about).to_have_value("I run a small bakery and want to price new bread.")
     expect(style).to_be_focused()
+
+
+def test_words_in_your_questions_that_were_not_saved_outlive_a_tab_and_are_sent_again(page: Page, book: App):
+    """Sent again when the field is next left, or when the window is closed, without a new edit."""
+    page.goto(f"{book.url}/#/")
+    page.locator("#b-settings").click()
+    page.locator("#stg-tab-questions").click()
+    about, style = page.locator("#st-steer_about"), page.locator("#st-steer_style")
+    page.route("**/api/settings", lambda route: route.abort() if route.request.method == "PUT" else route.continue_())
+    about.click()
+    page.keyboard.type("I run a small bakery.")
+    style.click()
+    page.keyboard.type("Short answers, please.")
+    page.locator("#stg-tab-reader").click()                             # leaving the field sends it: refused too
+    page.wait_for_function("() => AppSettings.values.steer_about === '' && AppSettings.values.steer_style === ''")
+    page.locator("#stg-tab-questions").click()
+    expect(about).to_have_value("I run a small bakery.")
+    expect(style).to_have_value("Short answers, please.")
+    page.unroute("**/api/settings")
+    about.click()
+    with page.expect_response(lambda r: r.request.method == "PUT" and r.url.endswith("/api/settings")):
+        page.locator(".stg h3", has_text="Your questions").click()      # the field left, nothing typed in it
+    assert book.call("GET", "/settings")["steer_about"] == "I run a small bakery."
+    with page.expect_response(lambda r: r.request.method == "PUT" and r.url.endswith("/api/settings")):
+        page.locator(".stg header").get_by_role("button", name="Close").click()
+    assert book.call("GET", "/settings")["steer_style"] == "Short answers, please."

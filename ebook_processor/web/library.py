@@ -1,9 +1,5 @@
 """The library's part of the local web app: the entries on disk and what the pages show of them, the two kinds of
-lock, a book's kept outline and its text, and what the settings window keeps.
-
-This is one of the parts the class ``Jobs`` of ``server.py`` is put together from. Its methods use the fields that
-``Jobs.__init__`` makes, and the methods of the other parts, through ``self``. It does not import ``server.py``.
-"""
+lock, a book's kept outline and its text, and what the settings window keeps."""
 
 from __future__ import annotations
 
@@ -30,10 +26,6 @@ from ..settings import Settings, SettingsError
 from ..store import UNREADABLE, copy_file, keep_aside, now, private_tree, write_bytes, write_json
 from . import library_entry
 from .common import JOB_ID_RE, ApiError, safe_name, _slug, estimate
-
-# The locks, as in every part of ``Jobs``: a book's lock (``self.booked(id)``) is taken first, the library's lock
-# (``self.lock``) second and for moments only, never across a call to a model or while a book's files are built. The
-# whole rule is in ``Jobs.__init__`` (server.py).
 
 
 def _refuse_links(path: Path) -> None:
@@ -67,9 +59,6 @@ class LibraryLock:
 
 
 class Library:
-    """What ``Jobs`` keeps of the entries of the library: the books and articles, each with its run and its files."""
-
-    # ---- the entries
 
     def folder(self, job_id: str) -> Path:
         return self.data / job_id
@@ -81,7 +70,7 @@ class Library:
 
     @staticmethod
     def type_of(job: dict[str, Any]) -> str:
-        """What an entry of the library is: a book or an article."""
+        """A book or an article. An imported book has no type of its own: it is a book."""
         return job["type"] if job.get("type") in sources.TYPES else "book"
 
     @staticmethod
@@ -140,8 +129,6 @@ class Library:
             n += 1
             job_id = f"{stamp}-{slug[:40 - len(str(n)) - 1].rstrip('-')}-{n}"
         return job_id
-
-    # ---- a command in a terminal that works in this library by itself (see running.py)
 
     def _terminal(self) -> dict[str, Any] | None:
         """The command that is working in this library by itself, when there is one and it is not this process."""
@@ -242,7 +229,7 @@ class Library:
             raise ApiError(HTTPStatus.BAD_REQUEST, f"The book of this run cannot be read: {exc}") from exc
         steer = steering.Steer.from_json(state.get("steer"))
         folder = self._reserve(stem_of(name))
-        with self._or_remove(folder):          # the copy is made without the library's lock
+        with self._or_remove(folder):
             # symlinks=True: a link made after the check above is copied as a link, never followed
             shutil.copytree(path, folder, ignore=shutil.ignore_patterns("input"), symlinks=True, dirs_exist_ok=True)
             (folder / "input").mkdir()
@@ -271,7 +258,7 @@ class Library:
         name = safe_name(name)
         stem = name[:-len(".prepared.epub")] if name.lower().endswith(".prepared.epub") else stem_of(name)
         folder = self._reserve(stem)
-        with self._or_remove(folder):          # written without the library's lock
+        with self._or_remove(folder):
             write_bytes(folder / f"{stem}.prepared.epub", data)
         job_id = folder.name
         manifest = book.manifest()
@@ -286,7 +273,6 @@ class Library:
         return job
 
     def continue_run(self, job_id: str) -> None:
-        """Start a stopped or failed run again (Continue on its page)."""
         self._ours(job_id)
         if not library_entry.can_continue(self.get(job_id)):
             raise ApiError(HTTPStatus.CONFLICT, "this run cannot be continued")
@@ -343,8 +329,6 @@ class Library:
             forget_run(self.folder(job_id))
             self._book_left(job_id)
             shutil.rmtree(self.folder(job_id), ignore_errors=True)
-
-    # ---- what the pages show of the entries
 
     def summary(self, job: dict[str, Any]) -> dict[str, Any]:
         out = {k: job.get(k) for k in ("id", "file", "title", "created", "updated", "status", "message", "stage",
@@ -450,8 +434,6 @@ class Library:
                 job["tried"] = None
         return job
 
-    # ---- a book's own lock
-
     @contextmanager
     def booked(self, job_id: str) -> Any:
         """Hold the lock of a book's run and its built files. See ``Jobs.__init__`` (server.py) for the order of the locks."""
@@ -466,8 +448,6 @@ class Library:
                 yield
             finally:
                 mine[job_id] -= 1
-
-    # ---- a book's outline, which is kept, and its text (see reading.py)
 
     def book(self, job_id: str) -> reading.Outline:
         """The run's prepared book. Its outline comes from a small file beside it, and is kept until the book changes
@@ -512,8 +492,6 @@ class Library:
             while len(self.parsed) > self.PARSED_KEPT:
                 self.parsed.pop(next(iter(self.parsed)))
         return full
-
-    # ---- what the settings window keeps
 
     def ui_settings(self, change: Any = None) -> dict[str, Any]:
         """The stored settings, after merging ``change`` into them. A value of ``None`` removes its key."""

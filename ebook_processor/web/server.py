@@ -1,19 +1,6 @@
-"""The local web app: the library, the reader, the notebook, Practice and the notes folder.
-
-It is a small HTTP server from the standard library plus its own pages (the files in ``static/``). It listens on this computer only
-(127.0.0.1) unless told otherwise, and runs one book at a time. This module holds the routes and what starts and
-stops the app. What the routes call is the class ``Jobs``, whose methods live in five files by area: ``library.py``
-(the entries and their books), ``runs.py`` (adding, running, rebuilding), ``study.py`` (reading, highlights,
-Practice), ``questions.py`` (a book's questions and those from highlights) and ``notes_folder.py``; ``common.py``
-holds what they share.
-
-Each run lives in its own folder under the data folder:
-
-    <data>/<run id>/job.json           what the page shows about the run
-    <data>/<run id>/input/Book.epub    the uploaded book
-    <data>/<run id>/Book.*             the outputs (see ebook_processor/outputs.py)
-    <data>/<run id>/work/              the run's state
-"""
+"""The local web app: a small HTTP server of the standard library and its own pages (the files in ``static/``).
+It listens on this computer only (127.0.0.1) unless told otherwise. This module holds the routes and what starts and
+stops the app; what the routes call is the class ``Jobs``."""
 
 from __future__ import annotations
 
@@ -64,17 +51,16 @@ PAGES = {"index.html": "text/html; charset=utf-8", "reader.html": "text/html; ch
          "graph.js": "text/javascript; charset=utf-8", "process.js": "text/javascript; charset=utf-8",
          "notebook.js": "text/javascript; charset=utf-8",
          "settings.js": "text/javascript; charset=utf-8", "forms.js": "text/javascript; charset=utf-8",
-         "notes.js": "text/javascript; charset=utf-8", "editor.js": "text/javascript; charset=utf-8"}   # the app's own files, by content type
+         "notes.js": "text/javascript; charset=utf-8", "editor.js": "text/javascript; charset=utf-8"}
 DOWNLOADS = {".epub": "application/epub+zip", ".apkg": "application/octet-stream", ".json": "application/json; charset=utf-8",
-             ".tsv": "text/tab-separated-values; charset=utf-8", ".md": "text/markdown; charset=utf-8"}   # by ending
+             ".tsv": "text/tab-separated-values; charset=utf-8", ".md": "text/markdown; charset=utf-8"}
 LOCAL_HOSTS = {"localhost", "127.0.0.1", "[::1]", "::1"}
-CSRF_HEADER = "X-Ebook-Processor"  # a page of another site cannot send this header, so it cannot start runs
+CSRF_HEADER = "X-Ebook-Processor"  # a page of another site cannot send this header: no change is made without it
 
 
 class Jobs(Library, Runs, Study, Questions, NotesFolder):
-    """The runs on disk, and the one worker thread that processes them in turn.
-
-    The class is put together from five parts, each in a file of its own: the entries of the library and the locks
+    """The library as the routes use it. The class is put together from five parts, each in a file of its own: the
+    entries of the library and the locks
     (``library.py``), adding a book and running it (``runs.py``), the reader's work on a book (``study.py``), a book's
     questions (``questions.py``) and the notes folder (``notes_folder.py``). The parts call each other through
     ``self``. What they share is made here, in ``__init__``, and here is the rule for the two kinds of lock."""
@@ -91,14 +77,14 @@ class Jobs(Library, Runs, Study, Questions, NotesFolder):
         # (``self.booked(id)``) guards its run and its built files: an edit, a rebuild and a download that must
         # rebuild first follow one another. THE ORDER: a book's lock is taken first, the library's lock second. A
         # thread that holds the library's lock must not ask for a book's lock; ``booked`` refuses it, so a wrong
-        # order fails at once and cannot become a deadlock that shows once a year. No model is asked under the
+        # order fails at once, where it would otherwise wait for ever on rare days. No model is asked under the
         # library's lock either: a backend of ``_backend`` refuses to be (``runs.Unlocked``). The notes folder's lock
         # (``Vault.lock``) is taken last: nothing of the library is asked for under it, and no model is asked under it.
         self.lock = LibraryLock()
         self.book_locks: dict[str, threading.RLock] = {}
         self._book_locks = threading.Lock()   # guards the dictionary above
         self._booked = threading.local()      # the book locks this thread holds
-        self.turn = Turn()  # one run is processed at a time, in the order the runs were started
+        self.turn = Turn()
         self.on_hold: dict[str, str] = {}  # runs that wait for their turn and will not take it: id -> why (see runs.py)
         self.jobs: dict[str, dict[str, Any]] = {}
         self.cancels: dict[str, threading.Event] = {}
@@ -138,7 +124,7 @@ class Jobs(Library, Runs, Study, Questions, NotesFolder):
             self.jobs[job["id"]] = job
         remove_old_temporary(self.data)  # what writes cut off by a stop left behind
 
-    # The day, as every part asks for it. It stays on this class: the tests give ``Jobs`` another day here.
+    # The day, as every part asks for it: the one place where a test of the app sets the day (tests/webapp.py).
     today = staticmethod(_dt.date.today)
 
 
@@ -155,8 +141,6 @@ class Handler(BaseHTTPRequestHandler):
 
     def log_message(self, format: str, *args: Any) -> None:  # keep the terminal quiet
         return
-
-    # ---- plumbing
 
     def send(self, data: bytes, kind: str, status: HTTPStatus = HTTPStatus.OK, cache: str = "no-store",
              headers: dict[str, str] | None = None) -> None:
@@ -175,7 +159,6 @@ class Handler(BaseHTTPRequestHandler):
         self.send(self.pages[name], PAGES[name], status, headers={"Content-Security-Policy": "frame-ancestors 'self'"})
 
     def send_download(self, data: bytes, name: str, kind: str) -> None:
-        """A file to keep, called ``name``."""
         self.send(data, kind, headers={"Content-Disposition": attachment(name)})
 
     def body(self) -> bytes:
@@ -202,7 +185,6 @@ class Handler(BaseHTTPRequestHandler):
         return ApiError(HTTPStatus.FORBIDDEN, why)
 
     def upload(self) -> bytes:
-        """The file a request carries as its body."""
         data = self.body()
         if not data:
             raise ApiError(HTTPStatus.BAD_REQUEST, "no file was sent")
@@ -218,7 +200,6 @@ class Handler(BaseHTTPRequestHandler):
         return data
 
     def local_file(self, request: dict[str, Any]) -> Path:
-        """The file on this computer that a request names by its ``path``."""
         path = home_path(str(request.get("path", "")))
         if not path.is_file():
             raise ApiError(HTTPStatus.BAD_REQUEST, f"There is no file at {path}")
@@ -293,8 +274,6 @@ class Handler(BaseHTTPRequestHandler):
     def do_PUT(self) -> None:
         self.dispatch("PUT")
 
-    # ---- routes
-
     def route(self, method: str, parts: list[str], query: dict[str, list[str]]) -> None:
         jobs = self.jobs
         if method == "GET" and not parts:
@@ -314,10 +293,8 @@ class Handler(BaseHTTPRequestHandler):
             if method == "GET" and "text/html" in (self.headers.get("Accept") or ""):
                 return self.send(NOTHING_HERE.encode("utf-8"), "text/html; charset=utf-8", HTTPStatus.NOT_FOUND)  # an address typed or followed in a browser
             raise ApiError(HTTPStatus.NOT_FOUND, "not found", code="no_route")
-        # The cases stand by area. No two of them take the same request, so their order decides nothing.
+        # No two cases take the same request, so their order decides nothing.
         match (method, parts[1:]):
-
-            # ---- the library and its runs: the list, and what the Add form sends
 
             case ("GET", ["jobs"]):
                 return self.send_json({"jobs": jobs.listing(), "notes_practice": jobs.notes_practice(),
@@ -385,8 +362,6 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send_json(estimate(request.get("words"), self.settings(request.get("settings") or {}),
                                                request.get("steered") is True, request.get("names")))
 
-            # ---- one run
-
             case ("GET", ["jobs", job_id]):
                 return self.send_json(jobs.detail(job_id))
             case ("DELETE", ["jobs", job_id]):
@@ -400,9 +375,8 @@ class Handler(BaseHTTPRequestHandler):
             case ("POST", ["jobs", job_id, "continue"]):
                 jobs.continue_run(job_id)
                 return self.send_json({"ok": True})
-            # The path ``reading`` has two meanings, and they differ. POST, here, answers the model's reading of
-            # what the reader wants from the book, while its run waits. GET and PUT, under "reading" below, are the
-            # reader's place and grades in the book. The path keeps its name: stored pages and the tests use it.
+            # POST to ``reading`` answers the model's reading of the reader's wishes while the run waits; GET and PUT
+            # to it, below, are the reader's place and grades in the book.
             case ("POST", ["jobs", job_id, "reading"]):
                 jobs.answer_reading(job_id, self.json_body())
                 return self.send_json({"ok": True})
@@ -419,8 +393,6 @@ class Handler(BaseHTTPRequestHandler):
             case ("GET", ["jobs", job_id, "files", name]):
                 path = jobs.file_for(job_id, name)
                 return self.send_download(path.read_bytes(), path.name, DOWNLOADS.get(path.suffix, "application/octet-stream"))
-
-            # ---- a book's questions (the editor)
 
             case ("GET", ["jobs", job_id, "book-questions", qid]):
                 return self.send_json(jobs.book_question(job_id, qid))
@@ -447,8 +419,6 @@ class Handler(BaseHTTPRequestHandler):
             case ("GET", ["jobs", job_id, "sections", sid, "paragraphs"]):
                 return self.send_json(jobs.section_paragraphs(job_id, sid))
 
-            # ---- questions from highlights
-
             case ("GET", ["jobs", job_id, "questions"]):
                 return self.send_json(jobs.questions_state(job_id))
             case ("POST", ["jobs", job_id, "questions", "propose"]):
@@ -462,8 +432,6 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send_json(jobs.change_question(job_id, qid, self.json_body()))
             case ("DELETE", ["jobs", job_id, "questions", qid]):
                 return self.send_json(jobs.discard_question(job_id, qid))
-
-            # ---- highlights and notes
 
             case ("GET", ["jobs", job_id, "notes"]):
                 return self.send_json(jobs.notes_do(job_id))
@@ -489,8 +457,6 @@ class Handler(BaseHTTPRequestHandler):
                 text = notes.markdown(jobs.notebook(job_id), (query.get("answers") or ["1"])[0] != "0")
                 return self.send_download(text.encode("utf-8"), f"{stem_of(jobs.get(job_id)['file'])}.notes.md", DOWNLOADS[".md"])
 
-            # ---- reading: the book as the reader shows it, and the reader's place and grades
-
             case ("GET", ["jobs", job_id, "book"]):
                 return self.send_json(jobs.manifest(job_id))
             case ("GET", ["jobs", job_id, "book", "chapter", number]):
@@ -507,8 +473,6 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send(data, kind, cache="private, max-age=3600", headers={"Content-Security-Policy": "sandbox"})
             case ("GET", ["jobs", job_id, "book", "search"]):
                 return self.send_json({"results": jobs.book(job_id).search((query.get("q") or [""])[0])})
-            # ``reading`` here is the reader's place and grades. (POST to the same path, under "one run", is another
-            # thing: the answer to the model's reading of the reader's wishes.)
             case ("GET", ["jobs", job_id, "reading"]):
                 return self.send_json(jobs.reading_state(job_id))
             case ("PUT", ["jobs", job_id, "reading"]):
@@ -518,15 +482,13 @@ class Handler(BaseHTTPRequestHandler):
                 state = jobs.set_place(job_id, self.json_body())
                 return self.send_json({"saved": True, "position": state["position"], "progress": state["x_progress"]})
 
-            # ---- practice
-
             case ("GET", ["practice"]):
                 return self.send_json(jobs.practice((query.get("job") or [None])[0]))
             case ("POST", ["practice", "answer"]):
                 request = self.json_body()
                 did = jobs.practice_answer(request.get("job"), request.get("id"), request.get("remembered"), str(request.get("text") or ""))
                 return self.send_json({**jobs.practice(request["only"] if isinstance(request.get("only"), str) else None), "did": did})
-            case ("POST", ["practice", "undo"]):  # the last answer taken back
+            case ("POST", ["practice", "undo"]):
                 request = self.json_body()
                 back = jobs.practice_undo()
                 return self.send_json(jobs.practice(request["only"] if isinstance(request.get("only"), str) else None, back))
@@ -534,8 +496,6 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send_json(jobs.srs_settings())
             case ("PUT", ["practice", "settings"]):
                 return self.send_json(jobs.save_srs_settings(self.json_body()))
-
-            # ---- the notes folder
 
             case ("GET", ["vault"]):
                 return self.send_json(jobs.vault_home())
@@ -588,16 +548,12 @@ class Handler(BaseHTTPRequestHandler):
             case ("POST", ["vault", "projects", project_id, "gather"]):
                 return self.send_json(jobs.vault_gather(project_id, self.json_body()))
 
-            # ---- processing: making something of what was marked
-
             case ("GET", ["process"]):
                 return self.send_json(jobs.process_view((query.get("job") or [None])[0]))
             case ("POST", ["process", "aside"]):
                 return self.send_json(jobs.process_aside(self.json_body()))
             case ("POST", ["process", "add"]):
                 return self.send_json(jobs.process_add(self.json_body()))
-
-            # ---- the model's help in the notes folder
 
             case ("GET", ["assist", "connections"]):
                 return self.send_json(jobs.assist_sent((query.get("note") or [""])[0]))
@@ -615,8 +571,6 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send_json(jobs.note_question_change(qid, self.json_body()))
             case ("DELETE", ["assist", "questions", qid]):
                 return self.send_json(jobs.note_question_delete(qid))
-
-            # ---- settings, and the app itself
 
             case ("GET", ["info"]):
                 defaults = Settings()
@@ -689,7 +643,6 @@ class AppServer(ThreadingHTTPServer):
 
     @property
     def jobs(self) -> "Jobs":
-        """The library this server answers for."""
         return self.RequestHandlerClass.jobs
 
     def server_bind(self) -> None:

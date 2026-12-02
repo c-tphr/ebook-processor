@@ -30,9 +30,7 @@ FORMS = ("open", "choice", "truefalse", "cloze")
 
 # name: (default, rule). A default of None is no value: the tool's own default applies.
 TABLE: dict[str, tuple[Any, tuple[Any, ...]]] = {
-    # general
     "theme": ("system", ("one of", ("system", "light", "dark"))),
-    # the reader
     "face": ("serif", ("one of", ("serif", "sans"))),
     "size": (19, ("number", 14, 30)),
     "leading": (1.6, ("number", 1, 3)),
@@ -41,7 +39,6 @@ TABLE: dict[str, tuple[Any, tuple[Any, ...]]] = {
     "read_preview": (False, ("yes or no",)),
     "hq_review": ("later", ("one of", ("later", "wait", "toast", "auto"))),
     "read_checks": ("all", ("one of", ("all", "fewer", "off"))),
-    # the notebook and its side reader
     "nb_beside": (True, ("yes or no",)),
     "nb_side": ("left", ("one of", ("left", "right"))),
     "nb_view": ("scroll", ("one of", ("scroll", "page"))),
@@ -54,10 +51,8 @@ TABLE: dict[str, tuple[Any, tuple[Any, ...]]] = {
     "own_passage": ("section", ("one of", ("section", "pick", "model_review", "model"))),
     # the computer stays awake while books are processed (awake.py)
     "keep_awake": (True, ("yes or no",)),
-    # the Notes area
     "notes_folder": (None, ("text", 400)),
     "process_order": (None, ("one of", ("book", "oldest"))),
-    # the defaults of the Add a book form
     "add_density": (None, ("one of", tuple(DENSITIES))),
     "add_max_questions": (None, ("whole", 1, MAX_QUESTIONS)),
     "add_kind": (None, ("one of", KINDS)),

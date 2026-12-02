@@ -1,9 +1,5 @@
 """The runs' part of the local web app: adding a book or another source, the run that writes its questions, what
-the reader wants from the book, and the build of a book's files.
-
-This is one of the parts the class ``Jobs`` of ``server.py`` is put together from. Its methods use the fields that
-``Jobs.__init__`` makes, and the methods of the other parts, through ``self``. It does not import ``server.py``.
-"""
+the reader wants from the book, and the build of a book's files."""
 
 from __future__ import annotations
 
@@ -30,10 +26,6 @@ from ..store import now, write_bytes
 from ..errors import UserError
 from . import library_entry
 from .common import DISK_FULL, EVENTS_KEPT, ApiError, _is_epub, disk_full, fault, _looked, _plain_name, safe_name, _split_how, _text, _whole
-
-# The locks, as in every part of ``Jobs``: a book's lock (``self.booked(id)``) is taken first, the library's lock
-# (``self.lock``) second and for moments only, never across a call to a model or while a book's files are built. The
-# whole rule is in ``Jobs.__init__`` (server.py).
 
 
 def reader_texts(saved: dict[str, Any], interests: Any, given: dict[str, Any] | None = None) -> dict[str, str]:
@@ -69,9 +61,6 @@ class Unlocked:
 
 
 class Runs:
-    """What ``Jobs`` does to add a book and to run it (see runner.py, steer.py and sources/)."""
-
-    # ---- a model to ask
 
     def _backend(self, settings: Settings, roles: list[str], cancel: threading.Event | None = None,
                  progress: Any = None, waiting: bool = True) -> Any:
@@ -95,8 +84,6 @@ class Runs:
             raise ApiError(HTTPStatus.TOO_MANY_REQUESTS, str(exc)) from exc
         except (BackendError, BackendCancelled) as exc:
             raise ApiError(HTTPStatus.BAD_GATEWAY, f"The model could not be asked: {exc}") from exc
-
-    # ---- what the reader wants from a book (see steer.py)
 
     def _run_steer(self, job: dict[str, Any]) -> Steer | None:
         """What the question writers of this book's run are told: the confirmed reading, or without one the
@@ -223,13 +210,12 @@ class Runs:
             self.start(job_id)
         return self.detail(job_id)
 
-    # ---- other sources than EPUB, and the files the Add form holds
-
     HELD, HELD_SECONDS = 4, 30 * 60
 
     def _convert(self, entry: dict[str, Any], split_how: str, title: str | None = None, author: str | None = None,
                  whole: bool | None = None, web: bool | None = None) -> sources.Made:
-        """``entry`` is a held file. Its pictures are fetched once, however often it is converted. Its pictures on
+        """``entry`` is a file that is no EPUB, as ``_source`` or ``_page`` makes it. Its pictures are fetched once,
+        however often it is converted. Its pictures on
         the web are fetched only for a page added by its address, or when ``web`` says so: opening a file must not
         tell its author that it was opened."""
         cache = entry["pictures"]
@@ -327,7 +313,6 @@ class Runs:
                 "seen_before": max((j["created"] for j in same), default=None)}
 
     def create_held(self, token: Any, settings: Settings, plan: Any = None) -> dict[str, Any]:
-        """Add what the form holds and start its run."""
         job = self._create_from(self._held(token), settings, plan)
         with self.lock:
             self.held.pop(token, None)
@@ -358,8 +343,6 @@ class Runs:
             raise ApiError(HTTPStatus.BAD_REQUEST, "A batch takes EPUB files only. Add this file by itself: the form then "
                                                    "shows how it was read, and you can correct that before it runs.")
         return self._create_from(self._source(name, data, folder), settings, plan)
-
-    # ---- a run
 
     def create(self, name: str, data: bytes, settings: Settings, plan: Any = None, made: sources.Made | None = None,
                original: dict[str, Any] | None = None, told: list[str] | None = None) -> dict[str, Any]:
@@ -410,7 +393,7 @@ class Runs:
         if stops(limits) and not without_ereader:  # before anything is kept or asked: the Add form asks the reader
             raise too_large(limits)
         folder = self._reserve(stem_of(name))
-        with self._or_remove(folder):          # the upload is written without the library's lock
+        with self._or_remove(folder):
             write_bytes(folder / "input" / name, data)
             if made is not None and original is not None:
                 write_bytes(folder / "input" / "original" / _plain_name(original["name"]), original["data"])
@@ -552,7 +535,7 @@ class Runs:
     def _take_turn(self, job_id: str, ticket: threading.Event, job: dict[str, Any], cancel: threading.Event,
                    folder: Path) -> None:
         ended: dict[str, Any] = {}  # what the run's entry says when this is over; nothing when it only waits for its reader
-        with self.turn.taking(ticket):  # one book at a time, in the order they were started
+        with self.turn.taking(ticket):
             try:
                 if cancel.is_set():
                     raise Cancelled()
@@ -620,8 +603,6 @@ class Runs:
                     job.update(ended)
                     self.cancels.pop(job_id, None)
                     self._store(job)
-
-    # ---- a book's files, built again
 
     def _built(self, job: dict[str, Any], stale: Any, counts: dict[str, Any] | None) -> None:
         """A book's files were built again: keep the new counts. The exports are fresh again unless a question from

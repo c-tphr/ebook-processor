@@ -116,7 +116,7 @@ def test_a_question_from_a_highlight_keeps_its_paragraphs_from_its_first_showing
     almanac = entries(app)["The Lighthouse Keeper's Almanac"]
     path = library / "books" / almanac["id"] / "notes.json"
     before = json.loads(path.read_text(encoding="utf-8"))
-    assert [q.get("passage") for q in before["questions"]] == [None]               # made before questions kept them
+    assert [q.get("passage") for q in before["questions"]] == [None]               # written by the reader: its paragraphs come at its first showing
     qid = before["questions"][0]["id"]
     shown = app.jobs.passage(almanac["id"], qid)
     after = json.loads(path.read_text(encoding="utf-8"))

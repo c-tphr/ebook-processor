@@ -177,7 +177,7 @@ def trim_typed(entries: list[dict[str, Any]], by: str | None) -> list[dict[str, 
 def stamp(path: Path) -> tuple[int, int] | None:
     """A file's time and size, by which a change is seen; None when it is not there. A disk that keeps times to a
     second or two (some external and network disks) does not show a file written twice within that time with the
-    same size as changed. A changed file nearly always changes its size, so this is left as it is."""
+    same size as changed; a changed file nearly always changes its size."""
     try:
         at = path.stat()
     except OSError:

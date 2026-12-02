@@ -296,9 +296,7 @@ def check(backend: Backend, book: ReadingBook, manifest: dict[str, Any], q: dict
           steer: Steer | None = None) -> dict[str, Any]:
     """The independent check of one question, by the rules the book's own questions are checked by:
     ``{"passed", "criteria", "problem"}``. A reply that cannot be used counts as not passed."""
-    place = around(book, manifest, q["chapter"], q["start"], q["end"])
-    item = {"doc": place["doc"], "section": place["section"], "blocks": place["blocks"], "first": place["first"],
-            "last": place["last"], "judge_break": False,
+    item = {**around(book, manifest, q["chapter"], q["start"], q["end"]), "judge_break": False,
             "questions": [{"id": q["id"], **qforms.as_prompt(q)}]}
     verdict, criteria = check_one(backend, book.book, item, settings, steer)
     if verdict is None:

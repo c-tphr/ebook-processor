@@ -14,14 +14,14 @@ A rule is one of:
     ("number", low, high)   a number from low to high (an int or a float)
     ("whole", low, high)    a whole number from low to high
     ("text", longest)       a text of at most so many characters
-    ("forms", )             the kinds of question, as a list or a text with commas (open, choice, truefalse, cloze)
+    ("forms", )             the kinds of question, as ``settings.clean_forms`` reads them (open, choice, truefalse, cloze)
 """
 
 from __future__ import annotations
 
 from typing import Any
 
-from .settings import CONTENT_MODES, DENSITIES, EFFORTS, KINDS, MAX_QUESTIONS
+from .settings import CONTENT_MODES, DENSITIES, EFFORTS, KINDS, MAX_QUESTIONS, SettingsError, clean_forms
 
 FILE = "reader-settings.json"
 
@@ -98,10 +98,10 @@ def problem(name: str, value: Any) -> str | None:
     if rule[0] == "text":
         return None if isinstance(value, str) and len(value) <= rule[1] else f"{what} is a text of at most {rule[1]:,} characters."
     if rule[0] == "forms":
-        given = value if isinstance(value, list) else str(value).split(",") if isinstance(value, str) else None
-        if given is not None and given and all(isinstance(f, str) and f.strip() in FORMS for f in given):
-            return None
-        return f"{what} names kinds of question among {', '.join(FORMS)}."
+        try:
+            clean_forms(value)
+        except SettingsError:
+            return f"{what} names kinds of question among {', '.join(FORMS)}."
     return None
 
 

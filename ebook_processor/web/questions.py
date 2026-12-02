@@ -20,7 +20,7 @@ from ..llm import BackendCancelled, UsageLimitError
 from ..outputs import load_report
 from ..run_editor import RunEditor
 from ..runner import change_run, open_run
-from ..settings import Settings, SettingsError, from_options
+from ..settings import Settings, from_options
 from ..steer import Steer
 from ..store import write_json
 from ..errors import UserError
@@ -170,11 +170,7 @@ class Questions:
     def question_settings(self) -> Settings:
         """The models that write and check these questions: the Add a book defaults of the settings window."""
         ui = preferences.usable(self.ui_settings())  # a wrong value stored by hand is ignored
-        options = {k: ui.get("add_" + k) or None for k in ("model", "checker_model", "effort", "forms")}
-        try:
-            return from_options(**options)
-        except SettingsError:
-            return from_options(model=options["model"], checker_model=options["checker_model"])
+        return from_options(**{k: ui.get("add_" + k) or None for k in ("model", "checker_model", "effort", "forms")})
 
     def _asking(self, job_id: str) -> dict[str, Any]:
         return self.asks.setdefault(job_id, {"pending": {}, "failed": {}, "batch": None, "cancel": threading.Event()})

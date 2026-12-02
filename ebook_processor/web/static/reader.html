@@ -1185,13 +1185,16 @@ document.addEventListener("mouseup", (e) => {
   if (e.target.closest(".tip, .drawer, .cp, .rv, .np, .nt-capture")) return;
   setTimeout(() => { const range = selectionWords(); if (range) showTip(getSelection().getRangeAt(0).getBoundingClientRect(), range); else hideTip(); }, 0);
 });
-async function notesCall(path, options) {
-  let got;
-  try { got = await api(`/jobs/${ID}/notes${path}`, options); } catch (e) { failed(e); return null; }
+function takeNotes(got) {
   NB = got;
   NB.questions = NB.questions || [];  // a book with no question from a highlight yet has no list of them
   syncPrompts();
-  paint(); if (mode === "page" && view && view.relayout) view.relayout();
+  paint(); if (mode === "page" && view) view.relayout();   // a note's square can push words onto the next page
+}
+async function notesCall(path, options) {
+  let got;
+  try { got = await api(`/jobs/${ID}/notes${path}`, options); } catch (e) { failed(e); return null; }
+  takeNotes(got);
   tell({ ep: "notes" });
   return NB;
 }
@@ -1552,9 +1555,7 @@ if (PANE) addEventListener("message", async (e) => {
   else if (e.data.ep === "notes") {   // the notebook changed a note or a highlight
     let got;
     try { got = await api(`/jobs/${ID}/notes`); } catch (err) { return; }   // what is drawn stays: the notebook says so again at its next change
-    NB = got;
-    NB.questions = NB.questions || [];
-    paint(); if (mode === "page" && view && view.relayout) view.relayout();
+    takeNotes(got);
   }
 });
 $("b-close").onclick = () => tell({ ep: "close" });
@@ -1644,8 +1645,7 @@ addEventListener("keydown", (e) => {
       h("a", { href: "/" }, "Back to the library")));
   }
   for (const a of S.x_attempts) sentAttempts.add(attemptKey(a));
-  NB.questions = NB.questions || [];
-  syncPrompts();
+  takeNotes(NB);
   // The questions being written are asked for after the highlights. One finished between the two requests is in this
   // second answer only, so its list is always the one that is kept.
   if (!PANE) api(`/jobs/${ID}/questions`).then((state) => {

@@ -34,13 +34,14 @@
 "use strict";
 
 const GAP = "____";
-const LABEL = { choice: "Multiple choice", truefalse: "True or false", cloze: "Fill in the blank" };
+const KINDS = [["open", "Open"], ["choice", "Multiple choice"], ["truefalse", "True or false"], ["cloze", "Fill in the blank"]];
+const NAME = Object.fromEntries(KINDS);
 const LETTERS = "ABCD";
 
 const { h: el, api } = App;            // base.js
 
-const form = (q) => (q && LABEL[q.form] ? q.form : "open");
-const label = (q) => LABEL[form(q)] || "";
+const form = (q) => (q && NAME[q.form] ? q.form : "open");
+const label = (q) => (form(q) === "open" ? "" : NAME[form(q)]);
 const text = (q) => (q.prompt !== undefined ? q.prompt : q.question);   // the notebook calls it "question"
 function key(q) {
   const f = form(q);
@@ -180,7 +181,6 @@ function edit(q) {
 }
 
 /* ---------- a new question, of a kind the reader picks ---------- */
-const KINDS = [["open", "Open"], ["choice", "Multiple choice"], ["truefalse", "True or false"], ["cloze", "Fill in the blank"]];
 const EMPTY = { open: {}, choice: { form: "choice", choices: ["", "", "", ""], correct: 0 }, truefalse: { form: "truefalse", truth: true },
   cloze: { form: "cloze", accept: [""] } };
 function compose() {
@@ -394,7 +394,7 @@ async function openPromoter({ job, id, onChange }) {
   const w = windowFor("Keep for Practice", shown.section.label);
   const practice = shown.practice_forms;
   const own = Object.fromEntries(Object.entries(shown).filter(([k]) => !MEMBER_KEYS.includes(k)));   // the question without its kind
-  const kinds = practice.map((k) => KINDS.find(([v]) => v === k)[1]).join(", ");
+  const kinds = practice.map((k) => NAME[k]).join(", ");
   let current = null;                   // reads the form as it is now
   function draw(draft, message, bad) {
     const q = draft ? { ...own, ...draft, ...(draft.form || {}) } : shown;

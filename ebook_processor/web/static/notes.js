@@ -451,7 +451,7 @@ function mount(root, options) {
   }
   // Questions made from this note, for Practice: proposed by a model and checked against the note, or your own.
   async function loadQuestions() {
-    if (!note || readOnly() || note.kind === "project") return;
+    if (closed || !note || readOnly() || note.kind === "project") return;
     try { quest = await call("/assist/questions?" + query({ note: note.id })); } catch (e) { return; }
     if (!closed) drawAside();
   }

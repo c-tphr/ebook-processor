@@ -992,3 +992,15 @@ def test_a_project_beside_the_text_starts_a_project_note_on_the_main_page(reader
     page.wait_for_url("**/#/notes/new?**")
     expect(page.locator(".nt-meta .lab")).to_have_text("Project note")
     assert "project=" + project["id"] in page.url
+
+
+def test_a_note_that_is_left_is_saved_and_then_asks_for_nothing_more(page: Page, book: App, vault: Path):
+    page.goto(book.url + "/#/notes/new")
+    page.wait_for_selector(".cm-focused")
+    page.keyboard.type("Written, and left at once.")
+    asked: list[str] = []
+    page.on("request", lambda r: asked.append(f"{r.method} {r.url.split('/api', 1)[-1]}") if "/api/" in r.url else None)
+    page.evaluate("() => { location.hash = '#/notes'; }")
+    expect(page.locator(".nz-cols")).to_contain_text("Written, and left at once.")   # the note was made as it was left
+    page.wait_for_timeout(300)                                                  # what the pane gone would still ask
+    assert not [a for a in asked if "/assist/" in a or "/vault/related" in a], asked

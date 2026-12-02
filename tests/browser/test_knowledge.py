@@ -979,3 +979,15 @@ def test_a_quick_note_sent_again_while_its_save_is_on_its_way_is_made_once(page:
     held[0].continue_()
     expect(page.locator(".notice")).to_contain_text("Quick note saved")
     assert [p.name.endswith(" one thought.md") for p in (vault / "Inbox").iterdir()] == [True]
+
+
+def test_a_project_beside_the_text_starts_a_project_note_on_the_main_page(reader: Reader, vault: Path):
+    page = reader.page
+    project = make(reader.app, kind="project", title="Talk on habits")
+    reader.open("2:0", "scroll")
+    page.evaluate("(id) => Notes.open(id)", project["id"])                     # as a link followed in the note beside the text
+    page.wait_for_selector(".np .nt-project")
+    page.locator(".np").get_by_role("button", name="New project note").click()
+    page.wait_for_url("**/#/notes/new?**")
+    expect(page.locator(".nt-meta .lab")).to_have_text("Project note")
+    assert "project=" + project["id"] in page.url

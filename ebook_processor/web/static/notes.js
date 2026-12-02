@@ -568,7 +568,8 @@ function mount(root, options) {
       el("section", { class: "nt-pnotes" }, el("h3", {}, "Notes of this project"),
         note.project && note.project.notes.length ? note.project.notes.map((n) => noteLink(n.id, { class: "back" }, el("b", {}, n.title), el("span", {}, n.excerpt.slice(0, 120))))
           : el("p", { class: "none" }, "Drafts, lists and minutes that belong to this project only."),
-        el("div", { style: "margin-top:10px" }, el("button", { type: "button", onclick: async () => { await leave(); if (opts.onNew) opts.onNew({ kind: "project-note", project: note.id }); } }, "New project note")))];
+        el("div", { style: "margin-top:10px" }, el("button", { type: "button", onclick: async () => {
+          await leave(); location.href = "/#/notes/new?" + new URLSearchParams({ kind: "project-note", project: note.id }); } }, "New project note")))];
   }
   // "Add to a project": the note is gathered by a link in the project's file; the note itself is not changed.
   async function pickProject() {

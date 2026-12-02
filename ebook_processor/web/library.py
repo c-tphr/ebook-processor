@@ -423,8 +423,8 @@ class Library:
             job["report"] = {k: report.get(k) for k in ("counts", "files", "firmware_format_ok", "notes", "warnings",
                                                         "usage", "complete", "doubted_breaks", "excluded", "cards")}
             job["report"]["preview"] = bool((report.get("settings") or {}).get("preview"))
-        job.update({k: v for k, v in self.summary(self.jobs[job_id]).items() if k in ("can_read", "reading", "practice", "notes", "type", "elsewhere")})
-        job["unreadable"] = self.kept_aside(self.folder(job_id))
+        job.update({k: v for k, v in self.summary(job).items()
+                    if k in ("can_read", "reading", "practice", "notes", "type", "elsewhere", "unreadable")})
         if job["can_read"]:
             job["results"] = reading.results(reading.load_state(self.folder(job_id)))
             if job.get("practice"):

@@ -537,7 +537,7 @@ def test_a_question_started_over_twice_gets_no_grade_back_from_an_old_tab(app):
 
 
 def test_a_question_started_over_gets_no_grade_back_from_a_page_whose_clock_runs_ahead(app):
-    """A page writes the time of an answer by its own clock; the start-over is timed no earlier than the answer."""
+    """A page writes the times of an answer, a preview and a help by its own clock; a start-over is timed no earlier."""
     ahead = time.strftime("%Y-%m-%dT%H:%M:%S", time.localtime(time.time() + 2 * 3600))
     state = app("GET", f"/jobs/{app.id}/reading")[1]
     tab = {**state, "position": {"chapter": 3, "word": 0, "mode": "page"}, "x_furthest": {"chapter": 3, "word": 0},
@@ -547,6 +547,20 @@ def test_a_question_started_over_gets_no_grade_back_from_a_page_whose_clock_runs
     app("POST", f"/jobs/{app.id}/book-questions/c0001-p1/restart", json_body={})
     assert app("PUT", f"/jobs/{app.id}/reading", json_body=tab)[0] == 200          # the same page saves again
     assert "c0001-p1" not in app("GET", f"/jobs/{app.id}/reading")[1]["grades"]
+    # a preview timed ahead, of a question not yet answered
+    ahead = time.strftime("%Y-%m-%dT%H:%M:%S", time.localtime(time.time() + 3 * 3600))
+    tab = {**app("GET", f"/jobs/{app.id}/reading")[1], "x_previewed": {"c0002-p1": ahead}}
+    assert app("PUT", f"/jobs/{app.id}/reading", json_body=tab)[0] == 200
+    app("POST", f"/jobs/{app.id}/book-questions/c0002-p1/restart", json_body={})
+    assert app("PUT", f"/jobs/{app.id}/reading", json_body=tab)[0] == 200
+    assert "c0002-p1" not in app("GET", f"/jobs/{app.id}/reading")[1].get("x_previewed", {})
+    # and a help, timed later still
+    ahead = time.strftime("%Y-%m-%dT%H:%M:%S", time.localtime(time.time() + 4 * 3600))
+    tab = {**app("GET", f"/jobs/{app.id}/reading")[1], "x_helped": {"c0004-p1": ahead}}
+    assert app("PUT", f"/jobs/{app.id}/reading", json_body=tab)[0] == 200
+    app("POST", f"/jobs/{app.id}/book-questions/c0004-p1/restart", json_body={})
+    assert app("PUT", f"/jobs/{app.id}/reading", json_body=tab)[0] == 200
+    assert "c0004-p1" not in app("GET", f"/jobs/{app.id}/reading")[1].get("x_helped", {})
 
 
 def test_the_tab_that_read_last_has_the_place_and_continue_here_wins_over_both(app):

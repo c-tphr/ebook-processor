@@ -100,7 +100,7 @@ class Questions:
     def _forget_answers(self, job_id: str, qid: str, deleted: bool = False) -> None:
         """Take a question's grade and its card away (the caller holds the lock). What was answered stays as
         history, unless the question was ``deleted``. A page that still holds what was taken away does not bring
-        it back: the time is kept, and a grade, an answer or a preview from before it is not taken in again."""
+        it back: the time is kept, and a grade, an answer, a preview or a help from before it is not taken in again."""
         folder = self.folder(job_id)
         cards = self.cards(job_id)  # first, so that answers already given are not taken in again as new ones
         if cards["cards"].pop(qid, None) is not None:
@@ -111,6 +111,7 @@ class Questions:
             # the time is no earlier than what it takes away, also when a page's clock runs ahead of this computer's
             taken = [str((state.get("grades", {}).get(qid) or {}).get("at", ""))]
             taken += [str(a.get("at", "")) for a in state.get("x_attempts", []) if a.get("id") == qid]
+            taken += [str(state.get(part, {}).get(qid, "")) for part in ("x_previewed", "x_helped")]
             restarted[qid] = max(reading.local_now(), str(restarted.get(qid, "")), *taken)
             for part in ("grades", "x_previewed", "x_helped"):
                 state.get(part, {}).pop(qid, None)

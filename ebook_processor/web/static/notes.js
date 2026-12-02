@@ -290,6 +290,7 @@ function mount(root, options) {
   let quest = null, writing = false;                          // the note's questions; a call under way
   let wording = null;                                         // the open form: { which: the question's id, or "new" for one's own, form }
   let keeping = false, offered = null;                        // each change also goes to the browser's storage; kept text not yet put back or discarded
+  let picking = null;                                         // the project picker of "Add to a project", while it is shown
   const buttons = el("span", { class: "row" });
   const shell = el("div", { class: "nt" + (opts.compact ? " compact" : "") },
     el("div", { class: "nt-head" }, status, buttons), title, meta, notice, propsBox,
@@ -333,6 +334,7 @@ function mount(root, options) {
   }
   function drawNotice() {
     if (asked) return;
+    if (picking) { if (notice.firstChild !== picking) notice.replaceChildren(picking); return; }   // drawn again, its list would lose the keyboard
     if (offered !== null) {
       return notice.replaceChildren(el("div", { class: "nt-note" }, el("span", {}, "Text you typed here was not saved."),
         el("button", { type: "button", class: "primary", onclick: () => { editor.setText(offered); offered = null; dirty.body = true; drawNotice(); save(); } }, "Put it back"),
@@ -576,9 +578,8 @@ function mount(root, options) {
     try { rows = (await call("/vault/projects")).projects.filter((p) => p.status === "active"); } catch (e) { return toast(e.message); }
     if (!rows.length) return toast("You have no active project. Make one on the Notes page, under Projects.");
     const select = el("select", { "aria-label": "Project" }, rows.map((p) => el("option", { value: p.id }, p.title)));
-    const done = () => { asked = false; notice.replaceChildren(); drawNotice(); };
-    asked = true;
-    notice.replaceChildren(el("div", { class: "nt-note nt-pick" }, el("span", {}, "Gather this note for which project?"), select,
+    const done = () => { picking = null; drawNotice(); };
+    picking = el("div", { class: "nt-note nt-pick" }, el("span", {}, "Gather this note for which project?"), select,
       el("button", { type: "button", class: "primary", onclick: async () => {
         await save();
         try {
@@ -587,7 +588,8 @@ function mount(root, options) {
           take(await call("/vault/notes/" + encodeURIComponent(note.id)));
         } catch (e) { toast(e.message); }
         done();
-      } }, "Add"), el("button", { type: "button", onclick: done }, "Cancel")));
+      } }, "Add"), el("button", { type: "button", onclick: done }, "Cancel"));
+    drawNotice();
   }
   function drawAll() { drawHead(); drawNotice(); drawProps(); drawAside(); }
 
@@ -669,7 +671,6 @@ function mount(root, options) {
         if (!dirty.body) dropText();
         if (JSON.stringify(props) === wasProps) dirty.props = false;
         asked = false;
-        notice.replaceChildren();
         take(got, editor.getText() === sent.body ? got.body : undefined);
         say(dirty.body || dirty.props ? "Not saved yet" : "Saved");
         if (dirty.body || dirty.props) schedule(); else { findRelated(); loadQuestions(); }

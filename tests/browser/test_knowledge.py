@@ -1075,3 +1075,20 @@ def test_text_typed_after_another_tab_moved_the_note_to_the_trash_is_offered_bac
     assert back["id"] == note["id"] and "Typed" not in back["body"]
     put_back(page, book, note["id"])
     assert "Typed after it was trashed." in (vault / "Trashed elsewhere.md").read_text(encoding="utf-8")
+
+
+def test_text_typed_while_a_project_is_picked_is_saved_and_the_picker_stays(page: Page, book: App, vault: Path):
+    make(book, title="A project", kind="project", body="## Gathered\n\n## Outline\n")
+    note = make(book, title="Picked", body="First line.")
+    page.goto(f"{book.url}/#/notes/{note['id']}")
+    page.wait_for_selector(".cm-content")
+    saved(page)
+    page.get_by_role("button", name="Add to a project").click()
+    expect(page.locator(".nt-pick")).to_contain_text("Gather this note for which project?")
+    write(page, " Saved while the picker is open.")
+    saved(page)
+    expect(page.locator(".nt-pick")).to_be_visible()
+    page.keyboard.type(" Typed while the picker is open.")
+    with page.expect_response(lambda r: r.request.method == "PUT" and "/vault/notes/" in r.url, timeout=10000):
+        page.evaluate("() => { location.hash = '#/notes'; }")                 # left before the save a moment after the last key
+    assert "Typed while the picker is open." in (vault / "Picked.md").read_text(encoding="utf-8")

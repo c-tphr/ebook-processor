@@ -327,7 +327,7 @@ async function openEditor({ job, id, onChange }) {
   function draw(draft, message) {
     const q = draft ? { ...shown, ...draft, ...(draft.form || {}) } : shown;
     const fields = edit(q);
-    const passage = passagePicker(shown.paragraphs, draft && draft.supporting_paragraphs ? draft.supporting_paragraphs : shown.supporting_paragraphs, false);
+    const passage = passagePicker(shown.paragraphs, shown.supporting_paragraphs, false);
     if (draft && draft.supporting_paragraphs) passage.set(draft.supporting_paragraphs);
     const wish = el("input", { type: "text", id: "qf-wish", "aria-label": "What the model should change", maxlength: 300, placeholder: "Or tell the model what to change: make it harder, ask about the cause instead" });
     // A question that several answers can meet: the evidence a well-supported answer accounts for, one statement a line.
@@ -401,7 +401,7 @@ async function openPromoter({ job, id, onChange }) {
     const fields = edit(q);
     // what is sent always names its kind, so that a question rewritten as an open one is kept as one
     const read = current = () => { const r = fields.read(); return r.form ? r : { ...r, form: { form: "open" } }; };
-    const passage = passagePicker(shown.paragraphs, draft && draft.supporting_paragraphs ? draft.supporting_paragraphs : shown.supporting_paragraphs, false);
+    const passage = passagePicker(shown.paragraphs, shown.supporting_paragraphs, false);
     if (draft && draft.supporting_paragraphs) passage.set(draft.supporting_paragraphs);
     const wish = el("input", { type: "text", id: "qf-wish", "aria-label": "What you want to remember", maxlength: 300, placeholder: "Or tell the model what you want to remember, and it rewrites the question" });
     const rewrite = async (button) => {

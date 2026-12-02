@@ -393,6 +393,6 @@ def choose_passage(backend: Backend, book: Book, state: dict[str, Any], sid: Any
     done = backend.complete(role="passage", system=prompts.PASSAGE_SYSTEM,
                             prompt=prompts.passage_message(book, {**item, "question": made}, settings),
                             schema=prompts.PASSAGE_SCHEMA, model=settings.model)
-    named = done.data.get("supporting_paragraphs") if isinstance(done.data, dict) else None
-    chosen = [r for r in inside if r in {str(x).strip() for x in (named if isinstance(named, list) else [])}]
-    return chosen or inside
+    given = done.data.get("supporting_paragraphs") if isinstance(done.data, dict) else None
+    named = {str(x).strip() for x in (given if isinstance(given, list) else [])}
+    return [r for r in inside if r in named] or inside

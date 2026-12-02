@@ -169,6 +169,18 @@ def test_bad_questions_are_dropped_when_the_drafter_does_not_correct_them(tmp_pa
     assert report["counts"]["questions"] == 7 and "the limit is 600" in report["warnings"][0]
 
 
+def test_a_blank_reference_beside_others_is_dropped_and_the_part_is_not_drafted_again(tmp_path):
+    def hook(reply, prompt):
+        for r in reply["ranges"]:
+            for q in r["prompts"]:
+                q["supporting_paragraphs"] += ["", "  "]
+        return reply
+
+    report, backend, _ = run(tmp_path, Script(draft_hook=hook))
+    assert [c["role"] for c in backend.calls].count("draft") == 1 and report["counts"]["questions"] == 8
+    assert all(len(q["supporting_paragraphs"]) == 1 for q in state_of(tmp_path)["questions"])
+
+
 def test_an_unusable_division_falls_back_to_sections_by_length(tmp_path):
     report, _, _ = run(tmp_path, Script(draft_hook=lambda reply, prompt: {"ranges": []}))
     assert report["counts"]["questions"] == 0 and report["counts"]["sections"] >= 4

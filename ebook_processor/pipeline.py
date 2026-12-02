@@ -205,14 +205,9 @@ def _misspelt(refs: list[str]) -> str:
 def normal_question(raw: Any) -> dict[str, Any]:
     """A question as a model gave it, as it is kept: its texts tidied, and the members of its form."""
     raw = raw if isinstance(raw, dict) else {}
-    refs = raw.get("supporting_paragraphs")
-    seen: list[str] = []
-    for r in refs if isinstance(refs, list) else []:
-        if isinstance(r, str) and r.strip() not in seen:
-            seen.append(r.strip())
     prompt = clean_text(raw.get("prompt"))
-    return {"prompt": prompt, "answer": clean_text(raw.get("answer")), "supporting_paragraphs": seen,
-            **qforms.from_model(raw, prompt, one_line)}
+    return {"prompt": prompt, "answer": clean_text(raw.get("answer")),
+            "supporting_paragraphs": pathway._refs(raw.get("supporting_paragraphs")), **qforms.from_model(raw, prompt, one_line)}
 
 
 def auto_label(blocks: list[Block]) -> str:

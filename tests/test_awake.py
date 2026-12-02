@@ -153,53 +153,11 @@ exit $?
 
 
 @pytest.mark.skipif(not sys.platform.startswith("linux"), reason="systemd-inhibit is Linux's; the test reads /proc")
-def test_the_helper_ends_by_itself_when_the_app_is_killed(tmp_path):
-    """The helper runs in a session of its own, so a process that ends without release() leaves it: the helper must
-    still end, or the computer would be held awake for ever."""
-    import os
-    import signal
-    import subprocess
-
-    from tests.helpers import REPO, child_environment
-
-    folder, pids = tmp_path / "bin", tmp_path / "pids"
-    folder.mkdir()
-    (folder / "systemd-inhibit").write_text(STAND_IN)
-    (folder / "systemd-inhibit").chmod(0o755)
-    env = {**child_environment(), "PATH": f"{folder}{os.pathsep}{os.environ.get('PATH', '')}", "AWAKE_PIDS": str(pids)}
-    app = subprocess.Popen([sys.executable, "-c", "import time\nfrom ebook_processor import awake\nawake.hold()\n"
-                            "time.sleep(600)\n"], cwd=REPO, env=env)
-    helper = child = 0
-    try:
-        for _ in range(200):
-            if pids.exists() and len(pids.read_text().split()) == 2:
-                break
-            time.sleep(0.05)
-        helper, child = (int(pid) for pid in pids.read_text().split())
-        assert not ended(helper) and not ended(child)
-        app.send_signal(signal.SIGKILL)
-        app.wait(10)
-        for _ in range(150):
-            if ended(helper) and ended(child):
-                break
-            time.sleep(0.1)
-        assert ended(helper) and ended(child)
-    finally:  # nothing of the test is left, also when it fails
-        if app.poll() is None:
-            app.kill()
-            app.wait(10)
-        if helper:
-            try:
-                os.killpg(helper, signal.SIGKILL)
-            except OSError:
-                pass
-
-
-@pytest.mark.skipif(not sys.platform.startswith("linux"), reason="systemd-inhibit is Linux's; the test reads /proc")
 def test_the_helper_ends_when_the_app_is_killed_whatever_else_it_started_and_before_it_is_reaped(tmp_path):
-    """The helper must not judge by the app's process number. A number stays taken after the app is gone: by
-    the app itself until its parent reaps it, or by another process given the same number. Here the app is killed
-    and not reaped, and it has started another program that lives on: the helper must still end."""
+    """The helper runs in a session of its own, so a process that ends without release() leaves it: it must end by
+    itself, or the computer would be held awake for ever. It must not judge by the app's process number, which stays
+    taken after the app is gone: by the app itself until its parent reaps it, or by another process given the same
+    number. Here the app is killed and not reaped, and it has started another program that lives on."""
     import os
     import signal
     import subprocess

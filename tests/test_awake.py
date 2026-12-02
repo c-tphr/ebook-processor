@@ -184,7 +184,7 @@ def test_the_helper_ends_when_the_app_is_killed_whatever_else_it_started_and_bef
         late = int(other.read_text())
         assert not ended(helper) and not ended(child)
         app.send_signal(signal.SIGKILL)       # and not reaped: its number stays taken
-        deadline = time.monotonic() + 10      # twice the old loop's look of every 5 seconds
+        deadline = time.monotonic() + 10
         while not (ended(helper) and ended(child)) and time.monotonic() < deadline:
             time.sleep(0.1)
         assert ended(helper) and ended(child)

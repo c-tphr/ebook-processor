@@ -373,11 +373,6 @@ def test_a_command_stopped_for_a_moment_keeps_its_mark_and_its_book(tmp_path, ma
         first.wait(10)
 
 
-
-# --------------------------------------------------------------------------
-# A second app on the same library
-
-
 class Started(Exception):
     """The app got past its checks and would now start."""
 
@@ -405,10 +400,6 @@ def test_two_servers_cannot_share_one_port(tmp_path, make_web_app):
     first = make_web_app(tmp_path / "data")
     with pytest.raises(OSError):
         server.AppServer(("127.0.0.1", first.port), server.Handler)
-
-
-# --------------------------------------------------------------------------
-# One library from two computers
 
 
 @pytest.fixture
@@ -517,9 +508,6 @@ def test_the_mark_goes_with_a_clean_stop(quick, tmp_path, monkeypatch):
     assert not serving.is_alive() and not (data / running.OPEN_ON).exists()
 
 
-# --------------------------------------------------------------------------
-# A closed terminal; Stop while a name lookup hangs
-
 # A command whose model is a stand-in program that hangs: it writes its process id and waits two minutes.
 HANGING = """
 import pathlib, sys
@@ -595,10 +583,6 @@ def test_stop_is_seen_at_once_while_a_name_lookup_hangs(monkeypatch):
     started = time.monotonic()
     assert isinstance(halt(), llm.BackendCancelled) and time.monotonic() - started < 2
     assert not link.lost() and time.monotonic() - started < 2   # the last answer, at once
-
-
-# --------------------------------------------------------------------------
-# Windows: the restart; short tool calls
 
 
 def test_a_short_tool_call_that_hangs_ends_within_its_limit_with_all_it_started(tmp_path):

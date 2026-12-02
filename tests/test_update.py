@@ -82,7 +82,7 @@ def test_beta_switches_to_the_development_branch_and_update_goes_back_to_main(tm
     (work / "file.txt").write_text("four\n")
     git(work, "commit", "-q", "-am", "fourth"), git(work, "push", "-q", "origin", "dev/next")
     assert update.pull(clone, "dev/next")[1] == git(work, "rev-parse", "HEAD")           # on it already: brought up to date
-    back = update.pull(clone)                                                            # and back to main
+    back = update.pull(clone)
     assert git(clone, "rev-parse", "--abbrev-ref", "HEAD") == "main" and (clone / "file.txt").read_text() == "two\n" and back[1] == git(work, "rev-parse", "main")
     assert update.pull(clone, "dev/next")[1] == git(work, "rev-parse", "dev/next")       # the branch is there now: checked out, not made
     with pytest.raises(update.UpdateError, match="'no/such' could not be fetched"):
@@ -328,7 +328,7 @@ def test_update_will_not_change_the_files_under_a_command_at_work(tmp_path, chec
     (client.DEFAULT_DATA / running.LOCK).write_text(json.dumps({"pid": os.getpid(), "port": server.port}), encoding="utf-8")
     with pytest.raises(update.UpdateError, match=f"A command in a terminal is working in a library \\(process {os.getpid()}\\)"):
         update.update(serve=False, say=lambda s: None, installer=lambda r: None, launch=lambda c: None)
-    assert (clone / "file.txt").read_text() == "one\n"                     # nothing was changed
+    assert (clone / "file.txt").read_text() == "one\n"
     assert update.update(serve=False, force=True, say=lambda s: None, installer=lambda r: None, launch=lambda c: None) == 0
 
 
@@ -403,7 +403,7 @@ def test_beta_written_anew_is_taken_from_main_too(checkout):
     clone, work = checkout
     beta_branch(work, "beta one\n")
     update.pull(clone, "beta")
-    update.pull(clone)                                                               # back to main
+    update.pull(clone)
     anew = beta_branch(work, "beta written anew\n")
     assert update.pull(clone, "beta")[1] == anew and git(clone, "rev-parse", "--abbrev-ref", "HEAD") == "beta"
 

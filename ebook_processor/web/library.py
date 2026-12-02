@@ -86,7 +86,10 @@ class Library:
         return job["status"] == "done" and not self.imported(job)
 
     def prepared(self, job_id: str) -> Path:
-        return self.folder(job_id) / f"{stem_of(self.jobs[job_id]['file'])}.prepared.epub"
+        return self._prepared_of(self.jobs[job_id])
+
+    def _prepared_of(self, job: dict[str, Any]) -> Path:
+        return self.folder(job["id"]) / f"{stem_of(job['file'])}.prepared.epub"
 
     def _readable(self, job_id: str) -> bool:
         job = self.jobs.get(job_id)
@@ -344,7 +347,8 @@ class Library:
         out["unreadable"] = self.kept_aside(self.folder(job["id"]))
         out["elsewhere"] = job["id"] in self.elsewhere  # a command in a terminal is processing it
         out["type"] = self.type_of(job)
-        out["can_read"] = job["status"] == "done" and self.prepared(job["id"]).is_file()
+        # from the entry given: the book may have been deleted from the library since it was copied
+        out["can_read"] = job["status"] == "done" and self._prepared_of(job).is_file()
         out.update(self._study(job["id"]) if out["can_read"] else {"reading": None, "practice": None, "notes": None})
         return out
 

@@ -186,6 +186,19 @@ def test_a_question_accepted_in_the_app_while_a_command_builds_the_book_is_not_l
     assert "Lit the lamp." in download.read_text(encoding="utf-8")
 
 
+def test_a_book_deleted_while_its_page_is_read_is_no_fault(jobs, monkeypatch):
+    """A book deleted by another request after its page took a copy of its entry: the page looked the book up again
+    by its id and answered 500 (KeyError)."""
+    job = jobs.import_prepared("fixture.prepared.epub", PREPARED.read_bytes())
+    real = library_module.load_report
+
+    def deleted_meanwhile(folder, name):
+        jobs.delete(job["id"])
+        return real(folder, name)
+    monkeypatch.setattr(library_module, "load_report", deleted_meanwhile)
+    assert jobs.detail(job["id"])["can_read"] is False   # the page as it was asked for, of a book that is gone
+
+
 def test_a_refused_import_names_the_file_it_was_given(jobs):
     """The error named the file the import would have kept ("why.txt.prepared.epub"), a name never given."""
     with pytest.raises(web.ApiError, match=r"^This file cannot be read as an EPUB: why\.txt: "):

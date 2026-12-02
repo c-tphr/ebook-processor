@@ -102,7 +102,8 @@ def from_model(raw: dict[str, Any], prompt: str, clean: Callable[[Any], str]) ->
 
 def problems(q: dict[str, Any], allowed: tuple[str, ...] | None = None,
              plain_text_problem: Callable[[str], str | None] | None = None) -> list[str]:
-    """What is wrong with a question's form and its members (not with its prompt and answer as texts)."""
+    """What is wrong with a question's form: its members, and what the form asks of the prompt and the answer.
+    Whether the prompt and the answer are there, short enough and plain text is ``pipeline.question_problems``'s."""
     form = form_of(q)
     out: list[str] = []
     if allowed is not None and form not in allowed:

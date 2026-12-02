@@ -59,7 +59,7 @@ class Questions:
         """The run's settings, a backend for a call the reader asked for, and what the reader wanted from the book."""
         job = self.get(job_id)
         settings = Settings.from_json(job["settings"])
-        return settings, usage.Counted(self._backend(settings, roles), self.data), self._run_steer(job)  # counted in usage.json
+        return settings, usage.Counted(self._backend(settings, roles), self.data), self._run_steer(job)  # outside a run: counted in the library's usage, not in a run's state
 
     def _editor(self, job_id: str) -> RunEditor:
         """The steps of every change to the book's questions (run_editor.py), with this app's locks around them:

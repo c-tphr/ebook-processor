@@ -37,7 +37,7 @@ from .errors import UserError
 
 PASSAGES = ("section", "pick", "model_review", "model")  # how an added question gets its passage
 ORIGINAL = ("prompt", "answer", "supporting_paragraphs", "status", "checks", "criteria", "citations", "evidence", "problem",
-            "suggested_fix", "minor_note", "revision_refused", *qforms.MEMBERS, *pathway.EXTRAS)  # what an edit may change, and restore puts back
+            "suggested_fix", "minor_note", "revision_refused", *qforms.MEMBERS, *pathway.EXTRAS)  # what restore puts back
 SHOWN = 160  # characters of a paragraph in the editor's lists of paragraphs
 
 

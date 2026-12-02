@@ -51,8 +51,8 @@ REASONING_WORDS = {
 REASONING = tuple(REASONING_WORDS)
 EXTRAS = ("reasoning", "earlier_paragraphs", "accounts_for", "cue")
 
-CHECK_PROMPT_MAX = 200  # characters of a quick check, and of a cue
-CHECK_ANSWER_MAX = 300  # ... and of its answer
+CHECK_PROMPT_MAX = 200  # characters of the question of an open or a multiple-choice quick check, and of a cue
+CHECK_ANSWER_MAX = 300  # characters of the answer of every quick check, and of a cue's
 MAX_CHECKS = 8  # quick checks in one section
 ACCOUNTS_MAX = 5  # statements of evidence a question may list
 ACCOUNT_CHARS = 200
@@ -179,8 +179,7 @@ def check_from(raw: Any, wording: dict[str, Any], mode: str) -> dict[str, Any]:
 
 
 def brief_problems(c: dict[str, Any]) -> list[str]:
-    """What makes a quick check too long: its answer, and the question of an open or a multiple-choice one (a
-    statement is held to the limits of its form only)."""
+    """What makes a quick check too long: its answer, and the question of an open or a multiple-choice one."""
     out = []
     if qforms.form_of(c) in ("open", "choice") and len(c["prompt"]) > CHECK_PROMPT_MAX:
         out.append(f"the question has {len(c['prompt'])} characters; a quick check is brief, at most {CHECK_PROMPT_MAX}")

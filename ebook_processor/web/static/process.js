@@ -21,14 +21,15 @@ async function showProcess(params) {
   const ordered = () => (state.order === "oldest" ? shown().sort((a, b) => (a.created || "").localeCompare(b.created || "")) : shown());
   const post = async (path, json) => { try { return await api(path, { method: "POST", json }); } catch (e) { App.notice(e.message, { bad: true }); return null; } };
   function stop() { if (noteView) { noteView.destroy(); noteView = null; } writing = false; }
-  async function load() {
+  // keep: a note is being written in the pane; its item stays chosen, and a failure leaves the list as it is
+  async function load(keep) {
     const mine = ++turn;
     let got;
     try { got = await api("/process" + (state.book ? "?job=" + encodeURIComponent(state.book) : "")); }
-    catch (e) { if (mine === turn) put(list, h("p", { class: "msg err" }, e.message)); return; }
+    catch (e) { if (mine === turn && !keep) put(list, h("p", { class: "msg err" }, e.message)); return; }
     if (mine !== turn) return;          // a newer look was asked for meanwhile: its answer is the one kept
     take(got);
-    if (chosen) chosen = every.find((i) => i.id === chosen.id) || null;
+    if (chosen) chosen = every.find((i) => i.id === chosen.id) || (keep ? chosen : null);
     else if (state.item) chosen = every.find((i) => i.id === state.item) || null;
     draw();
     if (!writing) drawPane();
@@ -169,6 +170,6 @@ async function showProcess(params) {
       h("h5", {}, "Or add it to a note you have"), h("div", { style: "margin:10px 0 4px" }, find), targets);
     offer();
   }
-  notesReload = () => { if (!writing) load(); else api("/process" + (state.book ? "?job=" + encodeURIComponent(state.book) : "")).then((d) => { take(d); if (chosen) chosen = every.find((i) => i.id === chosen.id) || chosen; draw(); }, () => {}); };
+  notesReload = () => load(writing);
   load();
 }

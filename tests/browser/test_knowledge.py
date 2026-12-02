@@ -873,3 +873,36 @@ def test_an_older_answer_of_the_notes_front_page_that_comes_late_is_not_kept(pag
     page.locator("#nz-q").fill("thought")
     expect(page.locator(".nz-filters button", has_text="Clear")).to_be_visible()   # the filters drawn for the search
     expect(page.locator("select[aria-label=Tag] option")).to_have_text(["Any tag", "#lamps (1)", "#oil (1)"])
+
+
+def test_an_older_answer_of_the_process_list_is_not_kept_while_a_note_is_written(page: Page, book: App, vault: Path):
+    """While an idea note is written in the pane, every save of it looks at the list again; of two looks on their way
+    at once, the newest one's answer is kept, also when the older one comes last."""
+    first = book.call("POST", f"/jobs/{book.id}/notes/highlight", json_body={"chapter": 2, "start": 3, "end": 14})["made"]
+    book.call("POST", f"/jobs/{book.id}/notes/highlight", json_body={"chapter": 2, "start": 61, "end": 80})
+    page.goto(book.url + "/#/notes/process")
+    page.locator(".pz-item").nth(1).click()
+    page.locator("#pz-idea").click()
+    page.locator(".pz-pane .cm-content").wait_for()
+    held: list = []
+
+    def answer(route) -> None:
+        if held:
+            return route.continue_()
+        held.append((route, route.fetch()))          # the list as it is now, given only later
+    page.route("**/api/process*", answer)
+    page.evaluate("() => { notesReload(); }")
+    for _ in range(100):
+        if held:
+            break
+        page.wait_for_timeout(50)
+    book.call("POST", "/process/aside", json_body={"job": book.id, "ids": [first], "aside": True})
+    page.evaluate("() => { notesReload(); }")
+    tabs = page.locator(".pz-bar .filters button")
+    expect(tabs).to_have_text(["Waiting 1", "Processed 0", "Set aside 1"])
+    route, old = held[0]
+    route.fulfill(response=old)
+    page.unroute("**/api/process*")
+    page.wait_for_timeout(500)
+    expect(tabs).to_have_text(["Waiting 1", "Processed 0", "Set aside 1"])
+    expect(page.locator(f"#pz-{first}")).to_have_count(0)

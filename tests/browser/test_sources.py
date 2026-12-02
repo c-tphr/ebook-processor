@@ -11,7 +11,7 @@ from playwright.sync_api import Page, expect
 from ebook_processor.web.server import NOTES_FOLDER
 from tests.browser.helpers import App, Reader
 from tests.paths import FIXTURE
-from tests.sources.makers import FILL, MARKDOWN, PNG, TEXT_BOOK, body, make_docx
+from tests.sources.makers import FILL, MARKDOWN, PNG, TEXT_BOOK, Web, body, make_docx
 
 
 @pytest.fixture
@@ -34,19 +34,24 @@ def finish(page: Page) -> str:
     return page.url.rsplit("/", 1)[-1]
 
 
-def test_web_pictures_of_a_file_are_fetched_only_when_the_tick_asks(page: Page, own: App, tmp_path: Path):
-    """The tick for the pictures on the web: off for each file, with the line under it, and sent when ticked."""
+def test_web_pictures_of_a_file_are_fetched_only_when_the_tick_asks(page: Page, own: App, tmp_path: Path, the_web: str):
+    """The tick for the pictures on the web: off for each file, with the line under it, and sent when ticked. The
+    picture is on the tests' own web site: the look at the file does not fetch it, the run does."""
     essay = tmp_path / "lamps.md"
-    essay.write_text(MARKDOWN + "\n\n![The lamp room](https://example.org/lamp.png)\n\n" + body(900), encoding="utf-8")
+    essay.write_text(MARKDOWN + f"\n\n![The lamp room]({the_web}/light.png)\n\n" + body(900), encoding="utf-8")
+    asked = len(Web.asked)
     add(page, own, essay)
     tick = page.locator("#web-pictures")
     expect(tick).to_contain_text("Fetch the 1 picture from the web")
     expect(tick.locator("input")).not_to_be_checked()
     expect(page.locator("#web-pictures + small")).to_have_text("Without them the book holds each picture's description in its place.")
+    assert "/light.png" not in Web.asked[asked:]
     tick.locator("input").check()
     with page.expect_request(lambda r: r.url.endswith("/api/jobs/held") and r.method == "POST") as sent:
         page.get_by_role("button", name="Process article").click()
     assert sent.value.post_data_json["plan"]["web_pictures"] is True
+    finish(page)
+    assert Web.asked[asked:].count("/light.png") == 1
 
 
 def test_an_essay_is_added_read_and_cited_and_the_library_is_narrowed(page: Page, own: App, tmp_path: Path):

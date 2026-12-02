@@ -52,17 +52,27 @@ function take(key, value) {
   if (key === "theme") applyTheme();
   for (const fn of listeners) fn(key, values[key]);
 }
+// By key, the saves the app has not answered yet: how many, the value it last kept, and whether one failed.
+const waiting = {};
 function set(key, value) {
   if (value === undefined) value = null;
-  const before = key in values ? values[key] : null;
+  const w = waiting[key] = waiting[key] || { n: 0, kept: key in values ? values[key] : null, failed: false };
+  w.n += 1;
   take(key, value);
   if (channel) channel.postMessage({ key, value });
   // keepalive: the browser finishes the save after the page is gone, so a setting changed just before a tab is closed is kept
-  return api("/settings", { method: "PUT", keepalive: true, json: { [key]: value } }).catch((e) => {
-    // a change the app refuses, or does not receive, is taken back and said: it is not shown as saved
-    take(key, before);
-    if (channel) channel.postMessage({ key, value: before });
+  return api("/settings", { method: "PUT", keepalive: true, json: { [key]: value } }).then(() => { w.kept = value; }, (e) => {
+    w.failed = true;
     App.notice("The setting was not saved: " + e.message, { bad: true });
+  }).finally(() => {
+    w.n -= 1;
+    if (w.n) return;
+    delete waiting[key];
+    if (!w.failed) return;
+    // a change the app refuses, or does not receive, is taken back to what the app kept: it is not shown as saved.
+    // Taken back at once, a failure would show the value before its own change, which a later change may not have kept.
+    take(key, w.kept);
+    if (channel) channel.postMessage({ key, value: w.kept });
     if (dialog && dialog.open) show(current);
   });
 }

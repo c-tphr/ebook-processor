@@ -162,3 +162,25 @@ def test_a_highlight_made_in_a_test_is_drawn_before_the_test_goes_on(reader: Rea
     halves(monkeypatch, book, "/notes/highlight", 1.0)
     highlight(reader, 12, 17)
     assert reader.page.evaluate("() => NB.highlights.length") == 2
+
+
+def test_two_changes_of_a_setting_the_app_does_not_take_go_back_to_what_it_kept(page: Page, book: App):
+    """Both saves wait, then both fail: the page shows the size the app kept, not the one between the two changes."""
+    page.goto(f"{book.url}/#/")
+    page.wait_for_function("() => AppSettings.values.theme !== undefined")
+    held: list[Route] = []
+    page.route("**/api/settings", lambda route: held.append(route) if route.request.method == "PUT" else route.continue_())
+    page.locator("#b-settings").click()
+    page.locator(".stg nav button", has_text="Reader").click()
+    larger = page.locator(".stg .st-row", has_text="Size").get_by_role("button", name="Larger")
+    larger.click()
+    larger.click()
+    for _ in range(40):                                                  # both saves have reached the route
+        if len(held) == 2:
+            break
+        page.wait_for_timeout(50)
+    for route in held:
+        route.abort()
+    expect(page.locator(".notice[role=alert]")).to_contain_text("The setting was not saved")
+    expect(page.locator(".stg .st-row", has_text="Size").locator(".n")).to_have_text("19 px")
+    assert page.evaluate("() => AppSettings.values.size") == 19 and book.call("GET", "/settings").get("size", 19) == 19

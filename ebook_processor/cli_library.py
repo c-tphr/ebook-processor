@@ -460,7 +460,7 @@ def add_one(library: Library, name: str, options: dict[str, Any], plan: dict[str
     if args.try_chapter is not None:
         seen = library.call("POST", "/look/local", {"path": str(path), "split": plan.get("split", "auto")})
         chapters = {c["index"] for c in seen["chapters"]}
-        wanted = seen.get("suggested") if args.try_chapter == "suggested" else int(args.try_chapter) if str(args.try_chapter).isdecimal() else None
+        wanted = seen.get("suggested") if args.try_chapter == "suggested" else args.try_chapter
         if wanted not in chapters:
             raise PipelineError(f"there is no chapter {args.try_chapter}; 'ebook-processor estimate' lists them")
         plan["trial"] = wanted

@@ -115,10 +115,19 @@ def add_steer_options(p: argparse.ArgumentParser) -> None:
                    help="skip the reading: give your own words to the question writers as they are")
     g.add_argument("--no-interests", action="store_true",
                    help="what the saved settings say about you does not apply to this book")
-    g.add_argument("--try-chapter", metavar="N",
+    g.add_argument("--try-chapter", metavar="N", type=_chapter,
                    help="write the questions of one chapter only and print them (N as 'estimate' lists it, or the word "
                         "'suggested'). At a terminal you are then asked what next; the chapter is taken over as it is "
                         "when the whole book follows")
+
+
+def _chapter(value: str) -> int | str:
+    """What --try-chapter names: a chapter's number, or the word 'suggested'."""
+    if value.isdecimal():
+        return int(value)
+    if value == "suggested":
+        return value
+    raise argparse.ArgumentTypeError(f"a chapter's number or the word 'suggested', not {value!r}")
 
 
 def settings_from(args: argparse.Namespace) -> Settings:
@@ -398,14 +407,6 @@ def _how(args: argparse.Namespace) -> dict[str, Any]:
             "title": args.title or None, "author": args.author or None}
 
 
-def _chapter_number(value: Any) -> int | None:
-    """What ``--try-chapter`` names: a chapter's number, or None for the word ``suggested``."""
-    if str(value).isdecimal():
-        return int(value)
-    if value == "suggested":
-        return None
-    raise PipelineError(f"--try-chapter takes a chapter's number or the word 'suggested', not {value!r}")
-
 
 def converted(path: Path, args: argparse.Namespace) -> sources.Made:
     """A file that is no EPUB, as the EPUB that is processed in its place."""
@@ -489,8 +490,6 @@ def process_into_folder(args: argparse.Namespace) -> int:
     if saved.get("steer_confirm") is False and not args.yes:
         args.no_reading = True
     trial = args.try_chapter is not None
-    if trial:
-        args.try_chapter = _chapter_number(args.try_chapter)  # None for the word 'suggested'
     cancel = threading.Event()
     made, page = None, None
     out_dir = args.output.resolve()
@@ -517,12 +516,10 @@ def process_into_folder(args: argparse.Namespace) -> int:
                               without_ereader=args.without_ereader)
         else:
             listed = steering.chapter_list(load_book(epub))
-            chapters = {c["index"]: c for c in listed}
-            if args.try_chapter is None:
-                args.try_chapter = suggested_chapter(listed)
-            if args.try_chapter not in chapters:
-                raise PipelineError(f"there is no chapter {args.try_chapter}; 'ebook-processor estimate' lists them")
-            cli_library.print_trial(try_chapter(epub, out_dir, settings, args.try_chapter, progress=Printer(), cancel=cancel,
+            chapter = suggested_chapter(listed) if args.try_chapter == "suggested" else args.try_chapter
+            if chapter not in {c["index"] for c in listed}:
+                raise PipelineError(f"there is no chapter {chapter}; 'ebook-processor estimate' lists them")
+            cli_library.print_trial(try_chapter(epub, out_dir, settings, chapter, progress=Printer(), cancel=cancel,
                                                 steer=steer, spent=spent, without_ereader=args.without_ereader))
             print("Run the same command without --try-chapter for the whole book; this chapter is taken over as it is.")
             return EXIT_OK

@@ -165,15 +165,22 @@ def test_the_command_line_estimates_and_processes_a_file(tmp_path: Path, capsys,
 
 def test_a_digit_that_is_no_number_is_refused_without_a_traceback(tmp_path: Path, monkeypatch, capsys) -> None:
     """'²' is a digit to str.isdigit, and int() cannot read it."""
-    assert cli.main([str(FIXTURE), "-o", str(tmp_path / "out"), "--try-chapter", "²"]) == 1
-    assert cli.main([str(FIXTURE), "--try-chapter", "²", "--data", str(tmp_path / "data")]) == 1
-    with pytest.raises(SystemExit) as exc:
-        cli.main(["defaults", "jobs=²", "--data", str(tmp_path / "data")])
-    assert exc.value.code == 2 and "Traceback" not in capsys.readouterr().err
+    for argv in ([str(FIXTURE), "-o", str(tmp_path / "out"), "--try-chapter", "²"], [str(FIXTURE), "--try-chapter", "²"],
+                 ["defaults", "jobs=²", "--data", str(tmp_path / "data")]):
+        with pytest.raises(SystemExit) as exc:
+            cli.main(argv)
+        assert exc.value.code == 2 and "Traceback" not in capsys.readouterr().err
     assert cli.main([str(FIXTURE), "--density", "short", "--try-chapter", "2", "--data", str(tmp_path / "data")]) == 0
     Terminal(monkeypatch, "t ²", "q")
     assert cli.main(["continue", "Almanac", "--data", str(tmp_path / "data")]) == 0
     assert "The chapters: " in capsys.readouterr().out
+
+
+def test_a_word_for_a_chapter_is_a_usage_error_wherever_the_run_goes(tmp_path: Path, capsys) -> None:
+    for argv in ([str(FIXTURE), "-o", str(tmp_path / "out")], [str(FIXTURE), "--data", str(tmp_path / "data")], ["estimate", str(FIXTURE)]):
+        with pytest.raises(SystemExit) as exc:
+            cli.main([*argv, "--try-chapter", "first"])
+        assert exc.value.code == 2 and "--try-chapter: a chapter's number or the word 'suggested', not 'first'" in capsys.readouterr().err
 
 
 def test_a_folder_named_as_the_file_to_process_is_said_to_be_a_folder(tmp_path: Path, capsys) -> None:

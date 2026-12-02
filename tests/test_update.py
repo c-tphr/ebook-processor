@@ -23,6 +23,11 @@ def git(cwd: Path, *args: str) -> str:
     return subprocess.run(["git", "-C", str(cwd), *args], check=True, capture_output=True, text=True, env=env).stdout.strip()
 
 
+def pull(clone: Path, branch: str = update.BRANCH) -> tuple[str, str]:
+    """What update does to the checkout: its checks and its fetch (``ready``), then the move."""
+    return update.pull(clone, branch, update.ready(clone, branch))
+
+
 @pytest.fixture
 def checkout(tmp_path):
     """A checkout on ``main`` with an origin that is one commit ahead."""
@@ -50,16 +55,16 @@ def app(tmp_path, monkeypatch, make_web_app):
 
 def test_the_checkout_is_fast_forwarded_to_the_latest_main(checkout):
     clone, work = checkout
-    before, after = update.pull(clone)
+    before, after = pull(clone)
     assert before != after and after == git(work, "rev-parse", "HEAD") and (clone / "file.txt").read_text() == "two\n"
-    assert update.pull(clone) == (after, after)  # nothing new: nothing changes
+    assert pull(clone) == (after, after)  # nothing new: nothing changes
 
 
 def test_a_checkout_with_changes_or_on_another_branch_is_left_alone(checkout):
     clone, work = checkout
     (clone / "file.txt").write_text("mine\n")
     with pytest.raises(update.UpdateError, match="not committed"):
-        update.pull(clone)
+        pull(clone)
     assert (clone / "file.txt").read_text() == "mine\n"
     git(clone, "checkout", "-q", "--", "file.txt")
     (clone / "untracked.txt").write_text("fine\n")  # a file git does not track is no obstacle
@@ -67,7 +72,7 @@ def test_a_checkout_with_changes_or_on_another_branch_is_left_alone(checkout):
     (clone / "own.txt").write_text("work of my own\n")
     git(clone, "add", "own.txt"), git(clone, "commit", "-q", "-m", "mine")
     with pytest.raises(update.UpdateError, match="on the branch 'other', which has commits that are on no branch of the remote"):
-        update.pull(clone)                           # leaving it would hide that commit
+        pull(clone)                           # leaving it would hide that commit
     assert git(clone, "rev-parse", "--abbrev-ref", "HEAD") == "other" and (clone / "own.txt").is_file()
 
 
@@ -76,17 +81,17 @@ def test_beta_switches_to_the_development_branch_and_update_goes_back_to_main(tm
     git(work, "checkout", "-q", "-b", "dev/next")
     (work / "file.txt").write_text("three, not yet on main\n")
     git(work, "commit", "-q", "-am", "third"), git(work, "push", "-q", "origin", "dev/next")
-    before, after = update.pull(clone, "dev/next")   # from main, one commit behind it, to the development branch
+    before, after = pull(clone, "dev/next")   # from main, one commit behind it, to the development branch
     assert before != after and after == git(work, "rev-parse", "HEAD") and (clone / "file.txt").read_text() == "three, not yet on main\n"
-    assert git(clone, "rev-parse", "--abbrev-ref", "HEAD") == "dev/next" and update.pull(clone, "dev/next") == (after, after)
+    assert git(clone, "rev-parse", "--abbrev-ref", "HEAD") == "dev/next" and pull(clone, "dev/next") == (after, after)
     (work / "file.txt").write_text("four\n")
     git(work, "commit", "-q", "-am", "fourth"), git(work, "push", "-q", "origin", "dev/next")
-    assert update.pull(clone, "dev/next")[1] == git(work, "rev-parse", "HEAD")           # on it already: brought up to date
-    back = update.pull(clone)
+    assert pull(clone, "dev/next")[1] == git(work, "rev-parse", "HEAD")           # on it already: brought up to date
+    back = pull(clone)
     assert git(clone, "rev-parse", "--abbrev-ref", "HEAD") == "main" and (clone / "file.txt").read_text() == "two\n" and back[1] == git(work, "rev-parse", "main")
-    assert update.pull(clone, "dev/next")[1] == git(work, "rev-parse", "dev/next")       # the branch is there now: checked out, not made
+    assert pull(clone, "dev/next")[1] == git(work, "rev-parse", "dev/next")       # the branch is there now: checked out, not made
     with pytest.raises(update.UpdateError, match="'no/such' could not be fetched"):
-        update.pull(clone, "no/such")
+        pull(clone, "no/such")
     assert git(clone, "rev-parse", "--abbrev-ref", "HEAD") == "dev/next"
     # the command: beta takes the development branch, and names another with --branch; update takes main
     monkeypatch.setattr(update, "repo_root", lambda: clone)
@@ -370,42 +375,42 @@ def test_beta_follows_its_branch_forward_and_written_anew(checkout):
     clone, work = checkout
     first = beta_branch(work, "beta one\n")
     assert update.BETA_BRANCH == "beta"
-    assert update.pull(clone, "beta")[1] == first                                   # the branch, first taken
+    assert pull(clone, "beta")[1] == first                                   # the branch, first taken
     (work / "file.txt").write_text("beta two\n")
     git(work, "commit", "-q", "-am", "beta two"), git(work, "push", "-q", "origin", "beta")
-    assert update.pull(clone, "beta")[1] == git(work, "rev-parse", "HEAD")          # moved forward
+    assert pull(clone, "beta")[1] == git(work, "rev-parse", "HEAD")          # moved forward
     old = git(clone, "rev-parse", "HEAD")
     anew = beta_branch(work, "beta written anew\n")                                  # rewritten: the old commit is not in it
-    before, after = update.pull(clone, "beta")
+    before, after = pull(clone, "beta")
     assert (before, after) == (old, anew) and (clone / "file.txt").read_text() == "beta written anew\n"
 
 
 def test_beta_written_anew_is_taken_by_a_copy_with_a_commit_of_its_own_which_git_keeps(checkout):
     clone, work = checkout
     beta_branch(work, "beta one\n")
-    update.pull(clone, "beta")
+    pull(clone, "beta")
     (clone / "mine.txt").write_text("my own\n")
     git(clone, "add", "mine.txt"), git(clone, "commit", "-q", "-m", "my own")
     mine = git(clone, "rev-parse", "HEAD")
     anew = beta_branch(work, "beta written anew\n")
-    assert update.pull(clone, "beta") == (mine, anew)
+    assert pull(clone, "beta") == (mine, anew)
     assert mine in git(clone, "reflog", "--format=%H").split()                       # left the branch, not the repository
 
 
 def test_beta_says_when_there_is_no_version_to_try(checkout):
     clone, _ = checkout
     with pytest.raises(update.UpdateError, match="There is no version to try at the moment. 'ebook-processor update' goes back to the main version."):
-        update.pull(clone, "beta")
+        pull(clone, "beta")
     assert git(clone, "rev-parse", "--abbrev-ref", "HEAD") == "main"
 
 
 def test_beta_written_anew_is_taken_from_main_too(checkout):
     clone, work = checkout
     beta_branch(work, "beta one\n")
-    update.pull(clone, "beta")
-    update.pull(clone)
+    pull(clone, "beta")
+    pull(clone)
     anew = beta_branch(work, "beta written anew\n")
-    assert update.pull(clone, "beta")[1] == anew and git(clone, "rev-parse", "--abbrev-ref", "HEAD") == "beta"
+    assert pull(clone, "beta")[1] == anew and git(clone, "rev-parse", "--abbrev-ref", "HEAD") == "beta"
 
 
 def test_beta_written_anew_is_taken_after_a_try_that_ended_after_its_fetch(checkout):
@@ -413,11 +418,11 @@ def test_beta_written_anew_is_taken_after_a_try_that_ended_after_its_fetch(check
     the branch, and does not fail on git's refusal to fast-forward."""
     clone, work = checkout
     beta_branch(work, "beta one\n")
-    update.pull(clone, "beta")
+    pull(clone, "beta")
     anew = beta_branch(work, "beta written anew\n")
     update.ready(clone, "beta")                                                       # the fetch of the first try
     for _ in range(2):
-        assert update.pull(clone, "beta")[1] == anew and (clone / "file.txt").read_text() == "beta written anew\n"
+        assert pull(clone, "beta")[1] == anew and (clone / "file.txt").read_text() == "beta written anew\n"
 
 
 def test_an_update_installs_with_the_python_that_runs_it(checkout, monkeypatch):

@@ -111,15 +111,15 @@ def ready(repo: Path, branch: str = BRANCH) -> str:
     return current
 
 
-def pull(repo: Path, branch: str = BRANCH) -> tuple[str, str]:
-    """Bring the checkout to the latest ``branch``, switching to that branch when it is on another. Returns the
-    commit before and after. A branch is only left when nothing would be hidden by leaving it.
+def pull(repo: Path, branch: str, current: str) -> tuple[str, str]:
+    """Bring the checkout to the latest ``branch``, switching to that branch when it is on another. ``current`` is
+    the branch the checkout is on, as ``ready`` gave it after its checks and its fetch. Returns the commit before and
+    after. A branch is only left when nothing would be hidden by leaving it.
 
     A branch other than main may be written anew (beta is), and then a fast-forward is not possible. When the
     copy's branch and the remote's have parted after the fetch, the copy takes the remote's branch as it is.
     ``ready`` has refused a tree with changes that are not committed; a commit made on that branch in this copy
     leaves the branch and stays in git's reflog."""
-    current = ready(repo, branch)
     before = git(repo, "rev-parse", "HEAD")
     if branch != BRANCH:
         local = before if current == branch else (git(repo, "rev-parse", branch) if git(repo, "branch", "--list", branch) else None)
@@ -204,14 +204,14 @@ def update(serve: bool = True, force: bool = False, say: Callable[[str], None] =
                 f"The app on port {record['port']} is processing {', '.join(titles)}. Wait for it to finish, or "
                 "give --force to stop it now; the run can be continued afterwards with its Continue button.")
     say(f"Fetching the latest {branch} ...")
-    ready(repo, branch)  # before the app is stopped: an update that cannot be made leaves it running
+    current = ready(repo, branch)  # before the app is stopped: an update that cannot be made leaves it running
     for record in running:
         say(f"Stopping the app on port {record['port']} ...")
         if not stop(record):
             raise UpdateError(f"the app on port {record['port']} (process {record['pid']}) did not stop; stop it "
                               "by hand and give this command again. Nothing was updated.")
     try:
-        before, after = pull(repo, branch)
+        before, after = pull(repo, branch, current)
         if before == after:
             say(f"Already up to date with {branch} ({after[:7]}).")
         else:

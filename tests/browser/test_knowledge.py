@@ -1354,3 +1354,24 @@ def test_properties_changed_while_saves_fail_are_offered_back_with_the_text(page
     expect(page.get_by_label("Tags", exact=True)).to_be_enabled()
     text = (vault / "With tags.md").read_text(encoding="utf-8")
     assert "kept" in text.split("---")[1] and "here" in text.split("---")[1], text
+
+
+def test_an_offer_answered_in_another_tab_is_no_longer_offered_here(page: Page, book: App, vault: Path):
+    note = make(book, title="Offered twice", body="As first written.")
+    page.goto(f"{book.url}/#/notes/{note['id']}")
+    page.wait_for_selector(".cm-content")
+    saved(page)
+    page.route("**/api/vault/notes/*", lambda route: route.abort() if route.request.method == "PUT" else route.continue_())
+    write(page, " Lost words.")
+    expect(page.locator(".nt-status")).to_have_text("Not saved")
+    page.evaluate("() => { location.hash = '#/notes'; }")
+    kept(page, note["id"], "Lost words.")
+    page.unroute("**/api/vault/notes/*")
+    other = page.context.new_page()
+    for tab in (page, other):
+        tab.goto(f"{book.url}/#/notes/{note['id']}")
+        expect(tab.locator(".nt-note", has_text="What you typed here was not saved.")).to_be_visible()
+    other.locator(".nt-note").get_by_role("button", name="Discard").click()
+    expect(page.locator(".nt-note", has_text="What you typed here was not saved.")).to_have_count(0)
+    expect(page.locator(".cm-content")).to_have_attribute("contenteditable", "true")   # the text can be written in again
+    other.close()

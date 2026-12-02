@@ -659,6 +659,7 @@ function mount(root, options) {
     findRelated(); loadQuestions();
     watching = setInterval(look, 4000);
     addEventListener("focus", look);
+    addEventListener("storage", settled);
     if (!readOnly() && offered === null) editor.focus(draft ? "start" : undefined);
   }
 
@@ -733,6 +734,10 @@ function mount(root, options) {
       keptAt = keyOf();
       localStorage.setItem(keptAt, JSON.stringify({ body: editor.getText(), title: renamed, props: dirty.props ? props : undefined, begun: note ? undefined : begun() }));
     } catch (e) { /* no storage: the text lives in the page only */ }
+  }
+  // an offer that another view answered (it removed the key) is not offered here any more, nor does it lock the note
+  function settled(e) {
+    if (offered !== null && e.key === keptAt && e.newValue === null) { offered = null; keptAt = null; editor.lock(false); drawHead(); drawNotice(); drawProps(); }
   }
   function dropText() {
     keeping = false;
@@ -819,7 +824,7 @@ function mount(root, options) {
     focus() { if (editor) editor.focus(); },
     reload: look,
     destroy(leaving) {                 // what was typed is still sent, after a save that is on its way; then nothing more happens
-      closed = true; clearTimeout(timer); clearInterval(watching); removeEventListener("focus", look);
+      closed = true; clearTimeout(timer); clearInterval(watching); removeEventListener("focus", look); removeEventListener("storage", settled);
       const last = () => (unsaved() && !asked && editor ? save({ leaving: !!leaving }) : null);
       Promise.resolve(saving).then(last, last).then(() => { dead = true; if (editor) editor.destroy(); editor = null; });
     },

@@ -130,9 +130,3 @@ def release() -> None:
                 stop()
             except Exception:  # noqa: BLE001
                 pass
-
-
-def holding() -> int:
-    """How many runs hold the system awake now (for the tests and the page)."""
-    with _lock:
-        return _count

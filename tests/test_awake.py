@@ -54,11 +54,11 @@ def test_two_runs_one_after_another_hold_the_computer_once(recorder, make_web_ap
 
     app = make_web_app(model=slow)
     first, second = app.add_fixture(density="short"), app.add_fixture(density="short")
-    settled(lambda: {"status": "done"} if awake.holding() == 2 else {"status": "queued"})   # both in line
+    settled(lambda: {"status": "done"} if awake._count == 2 else {"status": "queued"})   # both in line
     assert recorder.started == 1 and recorder.stopped == 0
     go.set()
     assert [app.wait(j)["status"] for j in (first, second)] == ["done", "done"]
-    settled(lambda: {"status": "done"} if awake.holding() == 0 else {"status": "running"})
+    settled(lambda: {"status": "done"} if awake._count == 0 else {"status": "running"})
     assert (recorder.started, recorder.stopped) == (1, 1)
 
 
@@ -78,7 +78,7 @@ def test_a_run_that_fails_or_is_stopped_lets_the_computer_go(recorder, make_web_
             return None
     app = make_web_app(model=lambda settings: Failing())
     assert app.wait(app.add_fixture(density="short"))["status"] in ("failed", "stopped")
-    settled(lambda: {"status": "done"} if awake.holding() == 0 else {"status": "running"})
+    settled(lambda: {"status": "done"} if awake._count == 0 else {"status": "running"})
     assert (recorder.started, recorder.stopped) == (1, 1)
 
 
@@ -89,7 +89,7 @@ def test_a_starter_that_fails_is_no_reason_for_a_run_to_fail(monkeypatch):
     monkeypatch.setattr(awake, "_count", 0)
     awake.hold()
     awake.release()
-    assert awake.holding() == 0
+    assert awake._count == 0
 
 
 def test_each_system_is_asked_its_own_way(monkeypatch):

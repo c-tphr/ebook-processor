@@ -24,7 +24,8 @@ WORDS = "The keeper climbs the tower at dusk and trims the wick of the great lam
 
 
 def book(tmp_path: Path, kind: str) -> Path:
-    """The three books of the input report: 600 short documents, 300 documents, and 200 with long file names."""
+    """A book over each limit of the checkpoint file: 600 short documents, 300 documents, and 200 with long file
+    names."""
     if kind == "short":
         chapters = [(f"c{n:03d}.xhtml", xhtml(f"<h1>Note {n}</h1><p>{WORDS * 3}</p>")) for n in range(600)]
     elif kind == "many":

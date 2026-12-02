@@ -190,8 +190,9 @@ def test_one_chapter_is_tried_and_then_taken_over_by_the_run_of_the_book(tmp_pat
 
 
 def test_a_long_confirmed_reading_still_continues_and_its_tried_chapter_is_taken_over(tmp_path):
-    """A reading grown by the reader's answers was cut when it was read back, so the stored run seemed made for
-    other wishes: a stopped run was refused, and a tried chapter was drafted and paid for again."""
+    """A reading grown by the reader's answers is longer than a reading the model gives. Read back from a stored run,
+    it must stay whole: cut, the run would seem made for other wishes, a stopped run would be refused, and a tried
+    chapter would be drafted and paid for again."""
     answers = [(f"Question {n}?", f"Answer {n}: " + "the lamp, the fog and the keeper. " * 18) for n in range(3)]
     long = steer.confirm(WANT, READ, answers)
     assert len(long.reading["focus"]) > steer.FOCUS_MAX

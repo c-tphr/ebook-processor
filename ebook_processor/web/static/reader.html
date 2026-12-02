@@ -1403,7 +1403,7 @@ function editTarget(title, target, quote) {
     h("button", { title: "Start an idea note from what you wrote here", onclick: () => ideaFrom(existing, existing.text) }, "Make it an idea note"))));
 }
 let hovered = null;
-document.addEventListener("mousemove", (e) => { hovered = e.target.closest ? e.target.closest(".text [data-w]") : null; }, { passive: true });
+document.addEventListener("mousemove", (e) => { hovered = e.target.closest(".text [data-w]"); }, { passive: true });
 function editPlace() {                // a note on the paragraph under the pointer, else the one at the reading position
   const block = (hovered && view_root && view_root.contains(hovered) ? hovered : null)
     || (view_root && [...view_root.querySelectorAll("[data-w]")].filter((b) => +b.dataset.w <= pos.word).pop());
@@ -1566,7 +1566,7 @@ Notes.open = PANE ? (id) => { top.location.href = "/#/notes/" + encodeURICompone
 // (the window hears a click last); Escape closes it too.
 function closeMore() { $("more-in").classList.remove("on"); $("b-more").setAttribute("aria-expanded", "false"); }
 $("b-more").onclick = () => { const on = $("more-in").classList.toggle("on"); $("b-more").setAttribute("aria-expanded", String(on)); if (on) $("more-in").querySelector("button").focus(); };
-addEventListener("click", (e) => { if (!e.target.closest || !e.target.closest("#b-more")) closeMore(); });
+addEventListener("click", (e) => { if (!e.target.closest("#b-more")) closeMore(); });
 $("b-toc").onclick = contents; $("b-find").onclick = search; $("b-set").onclick = () => AppSettings.open("reader");
 $("b-rev").onclick = () => { save(true); setTimeout(() => { location.href = "/#/practice/" + ID; }, 150); };
 
@@ -1574,19 +1574,19 @@ $("b-rev").onclick = () => { save(true); setTimeout(() => { location.href = "/#/
 // A button pressed with the mouse does not keep the keyboard. Left on it, Space would press it again in place of
 // playing, and the settings window would hand the keyboard back to the Settings button when it closes.
 addEventListener("click", (e) => {
-  const pressed = e.detail > 0 && e.target.closest ? e.target.closest("button, a") : null;
+  const pressed = e.detail > 0 ? e.target.closest("button, a") : null;
   if (pressed && document.activeElement === pressed && !pressed.closest(".stg, .qf-dlg")) pressed.blur();
 }, true);
 addEventListener("keydown", (e) => {
   const typing = /^(TEXTAREA|INPUT|SELECT)$/.test(e.target.tagName);
   if (AppSettings.isOpen || QForms.isOpen) return;      // the settings window, or the question editor, has the keys
-  if (e.target.closest && e.target.closest(".np, .nt-capture")) return;   // so has a note that is being written
+  if (e.target.closest(".np, .nt-capture")) return;   // so has a note that is being written
   if (e.key === "Escape" && $("more-in").classList.contains("on")) { closeMore(); $("b-more").focus(); return; }   // the menu first
   if (e.key === "Escape") { if ($("drawer").classList.contains("on")) return closeDrawer(); if (stage.querySelector(".notebox")) return closeNote(); }
   if (qc) {                             // a quick check is open
     if (typing || e.ctrlKey || e.metaKey || e.altKey) return;
     if (qcAsk && !qc.given) { if (qcAsk.key(e)) e.preventDefault(); return; }
-    if ((e.key === "Enter" || e.key === " ") && !(e.target.closest && e.target.closest("button"))) { e.preventDefault(); (stage.querySelector("#qc-reveal") || stage.querySelector("#qc-next"))?.click(); }
+    if ((e.key === "Enter" || e.key === " ") && !e.target.closest("button")) { e.preventDefault(); (stage.querySelector("#qc-reveal") || stage.querySelector("#qc-next"))?.click(); }
     else if (e.key === "Escape") closeCheck("skipped");
     return;
   }
@@ -1594,7 +1594,7 @@ addEventListener("keydown", (e) => {
     const it = cp.help.items[cp.help.index];
     if (typing || e.ctrlKey || e.metaKey || e.altKey) return;
     if (QForms.form(it) !== "open" && cpAsk && !cp.help.given) { if (cpAsk.key(e)) e.preventDefault(); return; }
-    if (e.key === "Enter" && !(e.target.closest && e.target.closest("button"))) { e.preventDefault(); (stage.querySelector("#cp-help-reveal") || stage.querySelector("#cp-more") || stage.querySelector("#cp-back"))?.click(); }
+    if (e.key === "Enter" && !e.target.closest("button")) { e.preventDefault(); (stage.querySelector("#cp-help-reveal") || stage.querySelector("#cp-more") || stage.querySelector("#cp-back"))?.click(); }
     else if (e.key === "Escape") { cp.help = null; drawCp(); }
     return;
   }
@@ -1603,7 +1603,7 @@ addEventListener("keydown", (e) => {
     if (asked && QForms.form(asked) !== "open") {   // a question the app grades has keys of its own
       if (typing || e.ctrlKey || e.metaKey || e.altKey) return;
       if (cpAsk && !cp.given) { if (cpAsk.key(e)) e.preventDefault(); return; }
-      if (cp.given && (e.key === "Enter" || e.key === " ") && !(e.target.closest && e.target.closest("button"))) { e.preventDefault(); stage.querySelector("#cp-next")?.click(); }
+      if (cp.given && (e.key === "Enter" || e.key === " ") && !e.target.closest("button")) { e.preventDefault(); stage.querySelector("#cp-next")?.click(); }
       return;
     }
     if (!cp.revealed && e.key === "Enter" && (e.ctrlKey || e.metaKey || !typing)) { e.preventDefault(); cp.revealed = true; return drawCp(); }
@@ -1613,7 +1613,7 @@ addEventListener("keydown", (e) => {
   if (typing || e.ctrlKey || e.metaKey || e.altKey || !view) return;
   // A button that has the keyboard takes Space and Enter itself. The reader must not act on them as well:
   // Firefox presses the button when the key comes up, whatever was done with the key going down.
-  if ((e.key === " " || e.key === "Enter") && e.target.closest && e.target.closest("button, a[href], summary")) return;
+  if ((e.key === " " || e.key === "Enter") && e.target.closest("button, a[href], summary")) return;
   if (e.key === "i" && !PANE && !tipFor) return;         // an idea note starts from words that are selected
   if (e.key === "h" || e.key === "n" || ((e.key === "q" || e.key === "i") && !PANE)) {
     e.preventDefault();

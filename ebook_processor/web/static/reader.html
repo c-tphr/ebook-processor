@@ -1643,9 +1643,6 @@ addEventListener("keydown", (e) => {
       code === "no_route" ? "The app may have been updated while it was running: stop it and start it again. " : "",
       h("a", { href: "/" }, "Back to the library")));
   }
-  S.x_previewed = S.x_previewed || {};   // a state saved before previews existed
-  S.x_checks = S.x_checks || {}; S.x_helped = S.x_helped || {};   // ... and before the questions inside a section
-  S.x_attempts = S.x_attempts || [];
   for (const a of S.x_attempts) sentAttempts.add(attemptKey(a));
   NB.questions = NB.questions || [];
   syncPrompts();

@@ -496,7 +496,7 @@ def cmd_library(args: argparse.Namespace) -> int:
     width = max(len(j["id"]) for j in jobs)
     for j in jobs:
         c = j.get("counts") or {}
-        what = f"{c['questions']} questions" if j["status"] == "done" and c.get("questions") is not None else (j.get("message") or "")
+        what = count_of(c["questions"], "question") if j["status"] == "done" and c.get("questions") is not None else (j.get("message") or "")
         print(f"{j['id']:<{width}}  {state_of(j):<13}  {j['title']}" + (f"  ({what})" if what else ""))
         for kept in j.get("unreadable") or []:
             print(f"{'':<{width}}  Some of its {kept['what']} could not be read. A copy is kept as {kept['copy']} "

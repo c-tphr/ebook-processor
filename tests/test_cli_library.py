@@ -94,6 +94,16 @@ def test_a_book_from_a_terminal_is_a_book_of_the_library(form, make_web_app, cap
     assert " done " in row and f"({listed[0]['counts']['questions']} questions)" in row
 
 
+def test_a_book_of_one_question_is_listed_in_the_singular(tmp_path, capsys):
+    essay = tmp_path / "essay.md"
+    essay.write_text("# On Keeping Lamps\n\n" + body(300), encoding="utf-8")
+    data = tmp_path / "data"
+    assert run(essay, *SHORT, data=data) == 0 and books(data)[0]["counts"]["questions"] == 1
+    capsys.readouterr()
+    assert run("library", data=data) == 0
+    assert "On Keeping Lamps  (1 question)" in capsys.readouterr().out
+
+
 def test_the_library_command_says_when_there_are_no_books(form, capsys):
     assert run("library", data=form) == 0 and "No books yet" in capsys.readouterr().out
     assert books(form) == []

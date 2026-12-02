@@ -423,7 +423,8 @@ def load_state(work: Path) -> dict[str, Any] | None:
     except ValueError as exc:
         raise PipelineError(f"The run's file {path} cannot be read ({exc}). The run cannot be continued or changed: "
                             "process the book again, into a new folder or as a new book of the library.") from exc
-    if not isinstance(state, dict) or state.get("format") != STATE_FORMAT or state.get("version") != STATE_VERSION:
+    if not isinstance(state, dict) or state.get("format") != STATE_FORMAT or state.get("version") != STATE_VERSION \
+            or "quick_check_forms" not in (state.get("settings") or {}):  # every state of this version has it
         raise PipelineError(f"The run's file {path} was not written by this version of the tool. The run cannot be "
                             "continued or changed: process the book again, into a new folder or as a new book of the "
                             "library.")

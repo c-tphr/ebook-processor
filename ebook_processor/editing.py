@@ -78,14 +78,17 @@ def citable(blocks: list[Block]) -> list[Block]:
     return [b for b in blocks if b.kind != "heading" and b.words]
 
 
+def _beginning(text: str) -> str:
+    return text if len(text) <= SHOWN else text[: SHOWN - 1].rstrip() + "…"
+
+
 def paragraphs(book: Book, state: dict[str, Any], sid: str, cited: list[str] | None = None) -> list[dict[str, Any]]:
     """A section's paragraphs as the reader picks among them: reference, how the paragraph begins, and whether a
     question cites it."""
     item = _item(book, section_of(state, sid))
     out = []
     for b in citable(item["blocks"]):
-        text = " ".join(item["doc"].words[b.start : b.end])
-        out.append({"ref": b.ref, "text": text if len(text) <= SHOWN else text[: SHOWN - 1].rstrip() + "…",
+        out.append({"ref": b.ref, "text": _beginning(" ".join(item["doc"].words[b.start : b.end])),
                     "words": b.word_count, "cited": b.ref in (cited or [])})
     return out
 
@@ -140,8 +143,7 @@ def _earlier(book: Book, q: dict[str, Any]) -> list[dict[str, str]]:
     for ref in q.get("earlier_paragraphs") or []:
         if ref in where:
             sd, at = where[ref]
-            text = " ".join(sd.words[sd.blocks[at].start : sd.blocks[at].end])
-            out.append({"ref": ref, "text": text if len(text) <= SHOWN else text[: SHOWN - 1].rstrip() + "…"})
+            out.append({"ref": ref, "text": _beginning(" ".join(sd.words[sd.blocks[at].start : sd.blocks[at].end]))})
     return out
 
 

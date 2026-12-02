@@ -105,7 +105,7 @@ class Library:
 
     def _store(self, job: dict[str, Any]) -> None:
         job["updated"] = now()
-        write_json(self.folder(job["id"]) / "job.json", {k: v for k, v in job.items() if k != "report"})
+        write_json(self.folder(job["id"]) / "job.json", job)
 
     def added_before(self, data: bytes) -> str | None:
         """When an EPUB with these very bytes was added last (the newest ``created`` among entries of its hash)."""

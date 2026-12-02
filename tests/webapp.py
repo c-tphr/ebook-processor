@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import datetime as dt
 import json as _json
+import os
 import threading
 import time
 import urllib.error
@@ -132,7 +133,7 @@ class WebApp:
             self.server.server_close()
             from ebook_processor import running
 
-            running.remove_record(self.port)
+            running.remove_record(self.port, os.getpid())
 
     def call(self, method: str, path: str, *, body: bytes | None = None, json: Any = None, csrf: bool = True,
              headers: dict[str, str] | None = None, timeout: float = 30) -> Reply:

@@ -182,6 +182,31 @@ def test_two_commands_started_in_the_same_instant_take_turns_200_times(tmp_path)
         two_commands_take_turns(tmp_path / str(n))
 
 
+def test_a_command_that_ends_removes_its_own_mark_and_only_its_own_without_asking_anyone(tmp_path):
+    """Once its server is closed, another command may find the mark gone and take the library with a mark of its
+    own: the ending command leaves that mark, at once, without asking its server, which does not serve yet."""
+    import subprocess
+
+    data = tmp_path / "data"
+    with client.open_library(data, own=True) as library:
+        assert json.loads((data / running.LOCK).read_text(encoding="utf-8"))["pid"] == os.getpid()
+    assert not (data / running.LOCK).exists()                    # its own mark goes with it
+    other = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(60)"])
+    silent = socket.socket()
+    try:
+        silent.bind(("127.0.0.1", 0))
+        silent.listen(5)                                         # takes connections, answers nothing yet
+        library = client.open_library(data, own=True)
+        mark(data, other.pid, silent.getsockname()[1])           # another command's mark, made in that moment
+        started = time.monotonic()
+        library.close()
+        assert time.monotonic() - started < 2 and json.loads((data / running.LOCK).read_text(encoding="utf-8"))["pid"] == other.pid
+    finally:
+        silent.close()
+        other.kill()
+        other.wait(10)
+
+
 def test_a_command_takes_the_mark_before_it_builds_the_library(tmp_path, monkeypatch):
     """A command takes the mark before it builds the library with the passes of a start (the conversions, the trim
     of answers, the rights of the files), so two commands started in the same instant do not run them at once in one

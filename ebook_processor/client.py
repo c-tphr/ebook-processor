@@ -83,9 +83,7 @@ class Library:
         finally:
             if self._presence is not None:
                 self._presence.stop()
-            holder = running.lock_holder(self.data)
-            if holder is not None and holder.get("pid") == os.getpid():
-                (self.data / running.LOCK).unlink(missing_ok=True)
+            running.remove_mine(self.data / running.LOCK, os.getpid())
 
 
 def saved_settings(data: Path) -> dict[str, Any]:

@@ -38,14 +38,17 @@ def write_record(host: str, port: int, data: Path, *allow_hosts: str) -> dict[st
     return record
 
 
-def remove_record(port: int, pid: int | None = None) -> None:
-    """Remove the record of ``port``; with ``pid``, only if it is that process's (a new app may own it by now)."""
-    path = record_path(port)
+def remove_mine(path: Path, pid: int) -> None:
+    """Remove a record or a mark only if it names the process ``pid``: another program may own it by now."""
     try:
-        if pid is None or json.loads(path.read_text(encoding="utf-8")).get("pid") == pid:
+        if json.loads(path.read_text(encoding="utf-8")).get("pid") == pid:
             path.unlink()
-    except (OSError, ValueError):
+    except (OSError, ValueError, AttributeError):
         pass
+
+
+def remove_record(port: int, pid: int) -> None:
+    remove_mine(record_path(port), pid)
 
 
 def alive(pid: int) -> bool:

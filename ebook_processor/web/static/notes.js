@@ -361,7 +361,8 @@ function mount(root, options) {
     rows.push(row("Tags", tags, el("small", {}, "A #tag in the text counts too")));
     for (const p of props) {
       if (!p.key || hiddenFor(kind).includes(p.key)) continue;
-      const drop = el("button", { type: "button", class: "quiet", "aria-label": `Remove ${p.key}`, onclick: () => { props = props.filter((x) => x !== p); dirty.props = true; schedule(); drawProps(); } }, "Remove");
+      // by its key: a row can be older than the list, which a save replaces while the box has the keyboard
+      const drop = el("button", { type: "button", class: "quiet", "aria-label": `Remove ${p.key}`, onclick: () => { props = props.filter((x) => x.key !== p.key); dirty.props = true; schedule(); drawProps(); } }, "Remove");
       if (!("value" in p)) { rows.push(row(p.key, el("code", {}, p.raw), el("small", {}, "kept as written"))); continue; }
       const list = Array.isArray(p.value);
       const field = el("input", { type: "text", "aria-label": p.key, value: list ? p.value.join(", ") : p.value == null ? "" : String(p.value) });
@@ -591,7 +592,8 @@ function mount(root, options) {
       } }, "Add"), el("button", { type: "button", onclick: done }, "Cancel"));
     drawNotice();
   }
-  function drawAll() { drawHead(); drawNotice(); drawProps(); drawAside(); }
+  // a field of the properties being typed in is not drawn again, which would drop its words and the keyboard
+  function drawAll() { drawHead(); drawNotice(); if (!propsBox.contains(document.activeElement)) drawProps(); drawAside(); }
 
   function take(got, text) {
     const renamed = note && note.title !== got.title;

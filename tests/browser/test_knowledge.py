@@ -1092,3 +1092,34 @@ def test_text_typed_while_a_project_is_picked_is_saved_and_the_picker_stays(page
     with page.expect_response(lambda r: r.request.method == "PUT" and "/vault/notes/" in r.url, timeout=10000):
         page.evaluate("() => { location.hash = '#/notes'; }")                 # left before the save a moment after the last key
     assert "Typed while the picker is open." in (vault / "Picked.md").read_text(encoding="utf-8")
+
+
+def test_a_property_field_being_typed_in_outlives_the_save_of_the_text(page: Page, book: App, vault: Path):
+    note = make(book, title="Props", body="First line.")
+    page.goto(f"{book.url}/#/notes/{note['id']}")
+    page.wait_for_selector(".cm-content")
+    saved(page)
+    page.get_by_role("button", name="Properties").click()
+    for field, first, then in (("Name of a new property", "author", "ship"), ("Tags", "pricing", ", markets")):
+        write(page, " More text.")
+        expect(page.locator(".nt-status")).to_have_text("Not saved yet")
+        page.get_by_label(field, exact=True).click()
+        page.keyboard.type(first)
+        saved(page)                                                         # the text's save comes back meanwhile
+        page.keyboard.type(then)
+        expect(page.get_by_label(field, exact=True)).to_have_value(first + then)
+        expect(page.get_by_label(field, exact=True)).to_be_focused()
+    page.get_by_label("Value of the new property").click()
+    page.keyboard.type("Ann")
+    page.keyboard.press("Enter")
+    expect(page.get_by_label("authorship", exact=True)).to_have_value("Ann")
+    saved(page)
+    # a row that was not drawn again across a save still removes its property
+    write(page, " Then more.")
+    expect(page.locator(".nt-status")).to_have_text("Not saved yet")
+    page.get_by_label("authorship", exact=True).click()
+    saved(page)
+    with page.expect_response(lambda r: r.request.method == "PUT" and "/vault/notes/" in r.url):
+        page.get_by_role("button", name="Remove authorship").click()
+    saved(page)
+    assert "authorship" not in (vault / "Props.md").read_text(encoding="utf-8")

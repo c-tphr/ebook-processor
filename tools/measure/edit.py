@@ -79,8 +79,7 @@ def measure(label: str, epub: Path, root: Path) -> None:
                          reading.outline_of(reading.open_reading_book(prepared)))   # as the app keeps one
     qid = next(q["id"] for q in json.loads((folder / "work" / "state.json").read_text(encoding="utf-8"))["questions"]
                if q["status"] in ("passed", "unchecked"))
-    if hasattr(runner, "forget_run"):
-        runner.forget_run(folder)
+    runner.forget_run(folder)
 
     def look() -> None:                    # what the reader asks for after a save: the outline, or the EPUB
         book = folder / prepared.name

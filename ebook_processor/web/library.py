@@ -105,8 +105,13 @@ class Library:
     def _reserve(self, stem: str) -> Path:
         """A new entry's folder, made under the library's lock: the folder holds its id while the slow work of an
         add (writing an upload, copying a folder, reading a book) is done without the lock."""
+        stamp, slug = _dt.datetime.now().strftime("%Y%m%d-%H%M%S"), _slug(stem)
         with self.lock:
-            folder = self.folder(self._new_id(stem))
+            job_id, n = f"{stamp}-{slug}", 1
+            while job_id in self.jobs or self.folder(job_id).exists():  # an id that no entry has: a counter when both are taken
+                n += 1
+                job_id = f"{stamp}-{slug[:40 - len(str(n)) - 1].rstrip('-')}-{n}"
+            folder = self.folder(job_id)
             folder.mkdir(parents=True, mode=0o700)
         return folder
 
@@ -119,16 +124,6 @@ class Library:
         except BaseException:
             shutil.rmtree(folder, ignore_errors=True)
             raise
-
-    def _new_id(self, stem: str) -> str:
-        """An id that no entry has: the time to the second and the name, with a counter when both are taken
-        (the caller holds the lock)."""
-        stamp, slug = _dt.datetime.now().strftime("%Y%m%d-%H%M%S"), _slug(stem)
-        job_id, n = f"{stamp}-{slug}", 1
-        while job_id in self.jobs or self.folder(job_id).exists():
-            n += 1
-            job_id = f"{stamp}-{slug[:40 - len(str(n)) - 1].rstrip('-')}-{n}"
-        return job_id
 
     def _terminal(self) -> dict[str, Any] | None:
         """The command that is working in this library by itself, when there is one and it is not this process."""

@@ -263,10 +263,11 @@ class Runs:
         return self._hold(self._page(url), split_how)
 
     def _forget_held(self) -> None:
-        """Drop the files of the Add form that were looked at and left (the caller holds the lock). A held file is up
-        to 50 MB with its pictures on top, and without this it stayed until the form was used again."""
-        for token in [t for t, e in self.held.items() if time.monotonic() - e["time"] > self.HELD_SECONDS]:
-            del self.held[token]
+        """Drop the files of the Add form that were looked at and left. A held file is up to 50 MB with its pictures
+        on top, and without this it stayed until the form was used again."""
+        with self.lock:
+            for token in [t for t, e in self.held.items() if time.monotonic() - e["time"] > self.HELD_SECONDS]:
+                del self.held[token]
 
     def _hold(self, entry: dict[str, Any], split_how: str) -> dict[str, Any]:
         made = self._convert(entry, split_how)

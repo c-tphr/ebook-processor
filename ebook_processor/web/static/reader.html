@@ -629,7 +629,7 @@ function pageView() {
   let screen = 0, screens = 1, step = 1, blocks = [], ends = new Map(), quick = new Map(), n = 1, colStep = 1, size = "";
   let turn = null;                      // the quick checks met at one turn of the page, for "Quick check 1 of 3"
   const gap = 56;
-  function layout(keep) {
+  function layout() {
     const W = pv.clientWidth, H = pv.clientHeight;
     size = `${W} ${H}`;
     const em = parseFloat(getComputedStyle(cols).fontSize), measure = { narrow: 28, medium: 34, wide: 42 }[settings.measure] * em;
@@ -652,7 +652,7 @@ function pageView() {
       if (el) quick.set(c.id, endAt(el));
     }
     screens = Math.max(1, Math.ceil((Math.round(cols.scrollWidth / colStep + 0.4)) / n));
-    if (keep) { screen = 0; for (const b of blocks) if (b.w <= pos.word) screen = b.s; }
+    screen = 0; for (const b of blocks) if (b.w <= pos.word) screen = b.s;   // the page of the place
     show();
   }
   function show() {
@@ -681,9 +681,9 @@ function pageView() {
     if (screen > 0) { screen--; show(); settle(false); handled = new Set(sectionsIn(pos.chapter).filter((s) => (ends.get(s.id) ?? -1) < screen).map((s) => s.id)); }
     else if (await nextChapter(-1)) view.toEnd();
   }
-  layout(true);
+  layout();
   handled = new Set(sectionsIn(pos.chapter).filter((s) => (ends.get(s.id) ?? -1) < screen).map((s) => s.id));
-  const relayout = () => { layout(true); drawFoot(); };   // the foot says the new count of pages
+  const relayout = () => { layout(); drawFoot(); };   // the foot says the new count of pages
   for (const img of cols.querySelectorAll("img")) img.addEventListener("load", relayout, { once: true });
   wire(cols);
   view_root = cols;

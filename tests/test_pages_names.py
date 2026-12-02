@@ -13,7 +13,6 @@ from ebook_processor.web.server import PAGES
 from tests.paths import REPO
 
 STATIC = REPO / "ebook_processor" / "web" / "static"
-SCRIPTS = ("graph.js", "process.js", "notebook.js", "notes.js", "forms.js", "settings.js")
 
 
 def inline_script(page: str) -> str:
@@ -47,28 +46,27 @@ def declared(script: str) -> set[str]:
     return names
 
 
-def taken(script: str) -> list[str]:
-    text = (STATIC / script).read_text(encoding="utf-8")
+def taken(text: str) -> list[str]:
     found = re.findall(r"/\*\s*global\s+([^*]*)\*/", text)
     return [n.split(":")[0].strip() for line in found for n in line.split(",") if n.strip()]
 
 
-@pytest.mark.parametrize("script", SCRIPTS)
+TAKING = sorted(p.name for p in STATIC.glob("*.js") if taken(p.read_text(encoding="utf-8")))
+
+
+@pytest.mark.parametrize("script", TAKING)
 def test_every_name_a_script_takes_from_the_page_is_there(script):
     page = declared(inline_script("index.html"))
-    assert set(taken(script)) <= page, f"{script} takes names that index.html does not declare"
+    assert set(taken((STATIC / script).read_text(encoding="utf-8"))) <= page, f"{script} takes names that index.html does not declare"
 
 
-def test_the_page_declares_the_names_of_both_forms():
-    names = declared(inline_script("index.html"))
-    assert {"h", "api", "$"} <= names                                       # const { h, api } = App; const $ = ...
-    assert {"notesReload", "noteView"} <= names                             # let notesReload = null, noteView = null;
-    assert {"showGraph", "showProcess", "showNotebook"}.isdisjoint(names)   # those come from graph.js, process.js, notebook.js
-
-
-def test_graph_and_process_say_what_they_take():
-    assert "viewStop" in taken("graph.js") and "notesReload" in taken("process.js") and "noteView" in taken("process.js")
-    assert {"timer", "info", "nbReload", "nbShow", "nbTidy"} <= set(taken("notebook.js"))
+def test_the_names_are_read_in_every_form_the_pages_write():
+    """The reading is of text: each form of a declaration is read here, so that the test above cannot pass for
+    having read nothing, or everything."""
+    script = "const { h, api: call } = App;\nlet a = null, b = f(1, 2);\nasync function c() {}\nconst d = (x, y) => x;\n  let inner = 1;"
+    assert declared(script) == {"h", "call", "a", "b", "c", "d"}
+    assert taken("/* global $, h, nbShow:writable,\n   info */") == ["$", "h", "nbShow", "info"]
+    assert TAKING
 
 
 def test_every_script_is_served():

@@ -370,8 +370,10 @@ async function continueHere() {
   placed = `${at.chapter}:${at.word}`; drawFoot();
 }
 function drawFoot() {
-  const foot = $("foot"), pager = mode === "page" && view
-    ? h("span", { class: "seg" }, h("button", { "aria-label": "Previous page", onclick: () => view.prev() }, "←"), h("button", { "aria-label": "Next page", onclick: () => view.next() }, "→")) : null;
+  const foot = $("foot");
+  const turn = (to) => () => { if (!cp && !qc) view[to](); };   // a question that is open holds the page, as it holds the arrow keys
+  const pager = mode === "page" && view
+    ? h("span", { class: "seg" }, h("button", { "aria-label": "Previous page", onclick: turn("prev") }, "←"), h("button", { "aria-label": "Next page", onclick: turn("next") }, "→")) : null;
   if (PANE) {
     const other = settings.nb_side === "right" ? "left" : "right", here = placed === `${pos.chapter}:${pos.word}`;
     put(foot, h("span", { class: "row" },

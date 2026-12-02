@@ -335,17 +335,20 @@ def test_a_move_through_the_map_while_a_checkpoint_is_open_leaves_the_checkpoint
     assert "active_checkpoint" not in reader.saved()            # and the checkpoint does not come back with the page
 
 
-def test_a_checkpoint_stays_on_show_when_the_foot_turns_back_to_another_chapter(reader: Reader, page: Page):
+def test_the_foots_arrows_do_nothing_while_a_checkpoint_is_open(reader: Reader, page: Page):
+    """As the arrow keys: a turn would open the checkpoint again and drop what was typed, or move the place behind it."""
     reader.open("2:0", "page")
     asked = reader.read_to_checkpoint()
-    assert reader.state()["label"].startswith("page 1 ")
-    page.get_by_role("button", name="Previous page").click()   # from the first page: the chapter before
-    page.wait_for_function("() => pos.chapter === 1")
-    expect(page.locator(".cp")).to_be_visible()
-    assert reader.state()["checkpoint"] == asked
-    reader.answer("skip")
-    reader.answer("skip")
-    assert reader.state()["checkpoint"] is None and reader.state()["chapter"] == 2   # back where the checkpoint was met
+    page.locator(".cp textarea").fill("Something I recall.")
+    before = reader.state()
+    assert before["label"].startswith("page 1 ")
+    for arrow in ("Next page", "Previous page"):                # from the first page, Previous would go to the chapter before
+        page.get_by_role("button", name=arrow).click()
+        page.wait_for_timeout(300)                              # a turn would have drawn its page by now
+        after = reader.state()
+        assert after["checkpoint"] == asked and [after[k] for k in ("chapter", "word", "label")] == [before[k] for k in ("chapter", "word", "label")], arrow
+        expect(page.locator(".cp textarea")).to_have_value("Something I recall.")
+        assert page.evaluate("() => S.position") == {"chapter": 2, "word": before["word"], "mode": "page"}
 
 
 def test_the_count_of_practice_takes_in_a_checkpoint_whose_save_is_slow(reader: Reader, page: Page):

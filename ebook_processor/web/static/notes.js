@@ -27,7 +27,7 @@ const isSource = (kind) => kind === "book" || kind === "article";
 // follows its address (a new tab).
 const plain = (e) => { if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button > 0) return false; e.preventDefault(); return true; };
 const HIDDEN = ["id", "kind", "created", "tags", "sources"];   // properties that have a place of their own on the page
-const KEPT = "ep-unsaved-note:";   // + a note's id, or "new": { body, title, props } that a save could not write
+const KEPT = "ep-unsaved-note:";   // + a note's id, or "new": { body, title, props: { set, gone } } that a save could not write
 const hiddenFor = (kind) => [...HIDDEN, ...(kind === "project" ? ["status"] : kind === "project-note" ? ["project"] : [])];   // so have a project's state and a project note's project
 
 // A project is a note whose text has a section "Gathered" (links to what was collected for it) and a section
@@ -346,7 +346,7 @@ function mount(root, options) {
       const answer = (back) => {
         const named = back && offered.title;
         if (back) { editor.setText(offered.body); dirty.body = true; if (named) title.value = named; }
-        if (back && offered.props) { props = offered.props; dirty.props = true; }
+        if (back && offered.props) { props = applied(offered.props); dirty.props = true; }
         offered = null; editor.lock(false); drawHead(); drawNotice(); drawProps();
         if (back) save(named && note ? { title: named } : undefined); else dropText();
         editor.focus();
@@ -674,7 +674,7 @@ function mount(root, options) {
     if (saving) { again = { ...(again || {}), ...extra }; return saving; }
     clearTimeout(timer);
     if (!note && !extra.title && !title.value.trim() && !editor.getText().trim().replace(/^Source: \[\[[^\]]*\]\]$/, "")) return Promise.resolve(null);   // nothing written yet: no file is made
-    const sent = payload(extra), wasProps = JSON.stringify(props);
+    const sent = payload(extra), wasProps = JSON.stringify(props), fresh = !note;
     say("Saving");
     saving = (async () => {
       try {
@@ -691,7 +691,8 @@ function mount(root, options) {
         if (dead) return got;
         if (editor.getText() === sent.body) dirty.body = false;
         if (!dirty.body) dropText();
-        if (JSON.stringify(props) === wasProps) dirty.props = false;
+        // a new note's first save names only its kind and tags: its other properties go with the next one
+        if (JSON.stringify(props) === wasProps && !(fresh && props.some((p) => p.key && !["kind", "tags"].includes(p.key)))) dirty.props = false;
         asked = false;
         take(got, editor.getText() === sent.body ? got.body : undefined);
         say(dirty.body || dirty.props ? "Not saved yet" : "Saved");
@@ -717,11 +718,11 @@ function mount(root, options) {
     return saving;
   }
   const unsaved = () => dirty.body || dirty.props;
-  // What a save could not write, the text, a new title and changed properties, is kept in this browser from the first
-  // failed or refused save (or while the page asks which version stays) until a save of this view works or the offer
-  // is answered; a view removes only what it kept or offered itself. Not kept: a title or properties the app refused
-  // with a 4xx (said at once, they would be refused again), and what the last save as the tab closes fails to
-  // write when no save had failed before, since its answer comes after the page is gone.
+  // What a save could not write, the text, a new title and the properties changed (`changes`), is kept in this browser
+  // from the first failed or refused save (or while the page asks which version stays) until a save of this view
+  // works or the offer is answered; a view removes only what it kept or offered itself. Not kept: a title or
+  // properties the app refused with a 4xx (said at once, they would be refused again), and what the last save as the
+  // tab closes fails to write when no save had failed before, since its answer comes after the page is gone.
   const keyOf = () => KEPT + (note ? note.id : "new");
   // Where a new note was begun: its kept text is offered only in a new note of that kind, project and sources. Put
   // back elsewhere, an idea would be saved as a note of a project, or in place of the source of a highlight.
@@ -733,13 +734,20 @@ function mount(root, options) {
     try {
       if (keptAt && keptAt !== keyOf()) localStorage.removeItem(keptAt);   // a new note's text, now that the note has an id
       keptAt = keyOf();
-      localStorage.setItem(keptAt, JSON.stringify({ body: editor.getText(), title: renamed, props: dirty.props ? props : undefined, begun: note ? undefined : begun() }));
+      localStorage.setItem(keptAt, JSON.stringify({ body: editor.getText(), title: renamed, props: dirty.props ? changes() : undefined, begun: note ? undefined : begun() }));
     } catch (e) { /* no storage: the text lives in the page only */ }
   }
   // an offer that another view answered (it removed the key) is not offered here any more, nor does it lock the note
   function settled(e) {
     if (offered !== null && e.key === keptAt && e.newValue === null) { offered = null; keptAt = null; editor.lock(false); drawHead(); drawNotice(); drawProps(); }
   }
+  // The properties the person changed, against the note's file: rows set or added, and keys removed. Put back, they
+  // go over the properties as they are then, so that a property changed elsewhere meanwhile is not undone.
+  const changes = () => {
+    const was = note ? note.props : [], same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+    return { set: props.filter((p) => p.key && !was.some((w) => same(w, p))), gone: was.filter((w) => w.key && !props.some((p) => p.key === w.key)).map((w) => w.key) };
+  };
+  const applied = (ch) => [...props.filter((p) => !ch.gone.includes(p.key) && !ch.set.some((c) => c.key === p.key)), ...ch.set];
   function dropText() {
     keeping = false;
     // another view of the note (a tab, the reader's pane) may have kept text of its own under the same key

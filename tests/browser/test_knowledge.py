@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import time
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
@@ -1395,3 +1396,93 @@ def test_a_title_the_app_could_not_write_is_kept_and_offered_back(page: Page, bo
     page.unroute("**/api/vault/notes/*")
     put_back(page, book, note["id"])
     assert (vault / f"After {status}.md").read_text(encoding="utf-8").endswith("Body.")
+
+
+def read_after_outside(app: App, note_id: str, seen) -> None:
+    """Wait until the app has read a file changed by another program (it looks at the folder at most once a second)."""
+    for _ in range(50):
+        if seen(app.call("GET", f"/vault/notes/{note_id}")):
+            return
+        time.sleep(0.1)
+    raise AssertionError("the app did not read the changed file")
+
+
+def test_properties_put_back_go_over_those_changed_elsewhere_meanwhile(page: Page, book: App, vault: Path):
+    """Only the properties changed here are put back; another program's changes to others stay."""
+    vault.mkdir(parents=True)
+    path = vault / "Shared props.md"                                   # written before the app first looks at the folder
+    path.write_text("---\nid: n2222bbbb\nkind: idea\ncreated: 2026-01-01T00:00:00Z\nauthor: Ann\n---\nBody.", encoding="utf-8")
+    page.goto(f"{book.url}/#/notes/n2222bbbb")
+    page.wait_for_selector(".cm-content")
+    saved(page)
+    page.get_by_role("button", name="Properties").click()
+    page.route("**/api/vault/notes/*", lambda route: route.abort() if route.request.method == "PUT" else route.continue_())
+    page.get_by_label("Tags", exact=True).fill("kept")
+    page.locator(".cm-content").click()                                 # the field left: the tags are set
+    expect(page.locator(".nt-status")).to_have_text("Not saved")
+    page.evaluate("() => { location.hash = '#/notes'; }")
+    kept(page, "n2222bbbb", "kept")
+    page.unroute("**/api/vault/notes/*")
+    path.write_text(path.read_text(encoding="utf-8").replace("author: Ann\n", "author: Bob\nmood: calm\n"), encoding="utf-8")
+    read_after_outside(book, "n2222bbbb", lambda got: {"key": "mood", "value": "calm"} in got["props"])
+    put_back(page, book, "n2222bbbb")
+    head = path.read_text(encoding="utf-8").split("---")[1]
+    assert "author: Bob" in head and "mood: calm" in head and "kept" in head, head
+
+
+def test_a_removal_the_kind_and_the_text_are_put_back_together(page: Page, book: App, vault: Path):
+    vault.mkdir(parents=True)
+    path = vault / "Several.md"
+    path.write_text("---\nid: n3333cccc\nkind: idea\ncreated: 2026-01-01T00:00:00Z\nauthor: Ann\n---\nBody.", encoding="utf-8")
+    page.goto(f"{book.url}/#/notes/n3333cccc")
+    page.wait_for_selector(".cm-content")
+    saved(page)
+    page.get_by_role("button", name="Properties").click()
+    page.route("**/api/vault/notes/*", lambda route: route.abort() if route.request.method == "PUT" else route.continue_())
+    page.get_by_role("button", name="Remove author").click()
+    page.get_by_label("Kind", exact=True).select_option("index")
+    write(page, " Typed too.")
+    expect(page.locator(".nt-status")).to_have_text("Not saved")
+    page.evaluate("() => { location.hash = '#/notes'; }")
+    kept(page, "n3333cccc", "Typed too.")
+    page.unroute("**/api/vault/notes/*")
+    put_back(page, book, "n3333cccc")
+    head, body = path.read_text(encoding="utf-8").split("---")[1:3]
+    assert "author" not in head and "kind: index" in head and "Typed too." in body, (head, body)
+
+
+def add_author(page: Page) -> None:
+    page.get_by_role("button", name="Properties").click()
+    page.get_by_label("Name of a new property").fill("author")
+    page.get_by_label("Value of the new property").fill("Ann")
+    page.get_by_label("Value of the new property").press("Enter")
+
+
+def test_a_property_of_a_new_note_is_saved_with_it(page: Page, book: App, vault: Path):
+    page.goto(book.url + "/#/notes/new")
+    page.wait_for_selector(".cm-focused")
+    add_author(page)
+    page.locator(".cm-content").click()
+    page.keyboard.type("A new idea with an author.")
+    saved(page)
+    expect(page.get_by_label("author", exact=True)).to_have_value("Ann")
+    made = [p for p in vault.rglob("*.md") if "A new idea with an author." in p.read_text(encoding="utf-8")]
+    assert len(made) == 1 and "author: Ann" in made[0].read_text(encoding="utf-8").split("---")[1]
+
+
+def test_a_kept_new_note_is_put_back_with_its_property(page: Page, book: App, vault: Path):
+    page.route("**/api/vault/notes", lambda route: route.abort() if route.request.method == "POST" else route.continue_())
+    page.goto(book.url + "/#/notes/new")
+    page.wait_for_selector(".cm-focused")
+    add_author(page)
+    page.locator(".cm-content").click()
+    page.keyboard.type("A thought with an author.")
+    expect(page.locator(".nt-status")).to_have_text("Not saved")
+    page.evaluate("() => { location.hash = '#/notes'; }")
+    kept(page, "new", "A thought with an author.")
+    page.unroute("**/api/vault/notes")
+    page.goto(book.url + "/#/notes/new")
+    page.locator(".nt-note", has_text=NEW_OFFER).get_by_role("button", name="Put it back").click()
+    saved(page)
+    made = [p for p in vault.rglob("*.md") if "A thought with an author." in p.read_text(encoding="utf-8")]
+    assert len(made) == 1 and "author: Ann" in made[0].read_text(encoding="utf-8").split("---")[1]

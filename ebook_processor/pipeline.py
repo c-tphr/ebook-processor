@@ -1038,24 +1038,19 @@ class Run:
             sd, first, last = self.index.span(e)
             ranges.append((sd, sd.blocks[first : last + 1], e["reason"]))
         message = prompts.exclusion_message(self.book, ranges)
-        judged = 0
-        for attempt in range(2):  # a reply that judges none of them is asked for once more
-            if attempt:
-                self.asked_again("exclusions", {"batch": ", ".join(e["first_paragraph"] for e in pending)},
-                                 "the reply judged none of the excluded ranges", message)
-            reply = self.call("exclusions", prompts.EXCLUSION_SYSTEM, message, prompts.EXCLUSION_SCHEMA).data
+
+        def read(reply: Any) -> tuple[Any, ...]:
             entries = reply.get("exclusions") if isinstance(reply, dict) else None
-            with self.lock:
-                for entry in entries if isinstance(entries, list) else []:
-                    if not isinstance(entry, dict) or not isinstance(entry.get("index"), int):
-                        continue
-                    if 0 <= entry["index"] < len(pending) and isinstance(entry.get("acceptable"), bool):
-                        pending[entry["index"]].update(acceptable=entry["acceptable"],
-                                                       note=clean_text(entry.get("evidence")))
-                        judged += 1
-            if judged:
-                break
+            judged = {e["index"]: e for e in (entries if isinstance(entries, list) else [])
+                      if isinstance(e, dict) and isinstance(e.get("index"), int) and 0 <= e["index"] < len(pending)
+                      and isinstance(e.get("acceptable"), bool)}
+            return judged, [] if judged else ["the reply judged none of the excluded ranges"]
+
+        judged, _ = self.ask_twice("exclusions", prompts.EXCLUSION_SYSTEM, prompts.EXCLUSION_SCHEMA,
+                                   [e["first_paragraph"] for e in pending], lambda feedback: message, read)
         with self.lock:
+            for i, entry in judged.items():
+                pending[i].update(acceptable=entry["acceptable"], note=clean_text(entry.get("evidence")))
             for e in pending:
                 e["reviewed"] = True
         if not judged:

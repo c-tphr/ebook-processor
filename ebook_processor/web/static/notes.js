@@ -336,7 +336,6 @@ function mount(root, options) {
   }
   function drawNotice() {
     if (asked) return;
-    if (!note && draft && draft.kind !== "quick") return notice.replaceChildren();
     if (note && note.kind === "quick" && kindNow() === "quick") {
       return notice.replaceChildren(el("div", { class: "nt-note" },
         el("span", {}, "A quick note waits in the inbox. To keep it as an idea of your own, rewrite it, give it a title, and make it an idea note."),
@@ -615,7 +614,7 @@ function mount(root, options) {
     if (dead) return;
     editor = window.NoteEditor.create(edBox, {
       doc: note ? note.body : draft.body || "", label: "Note text", readOnly: readOnly(),
-      placeholder: draft && draft.kind === "quick" ? "A thought, before it goes." : kindNow() === "index" ? "Gather the notes on a subject: type [[ to link one, and say why it belongs."
+      placeholder: kindNow() === "index" ? "Gather the notes on a subject: type [[ to link one, and say why it belongs."
         : kindNow() === "project-note" ? "A draft, a list, minutes: what belongs to this project only." : "One idea, in your own words. Type [[ to link to another note.",
       onChange: () => { dirty.body = true; say("Not saved yet"); schedule(); if (note && note.kind === "project") { clearTimeout(outlineTimer); outlineTimer = setTimeout(() => { if (!closed) drawAside(); }, 400); } },
       onSave: () => save(),

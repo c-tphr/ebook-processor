@@ -220,7 +220,7 @@ def rebuild(out_dir: Path, remove: Iterable[str] = (), restore: Iterable[str] = 
         state["settings"]["preview"] = bool(preview)
     write_json(work_dir(out_dir) / STATE_FILE, state)
     return build_outputs(book, original, state, out_dir,
-                         state["settings"].get("epubcheck", False) if epubcheck is None else epubcheck)
+                         state["settings"]["epubcheck"] if epubcheck is None else epubcheck)
 
 
 def open_run(out_dir: Path) -> tuple[Any, dict[str, Any]]:
@@ -261,14 +261,14 @@ def change_run(out_dir: Path, change: Any, build: bool = True) -> Any:
         raise PipelineError(f"the run in {out_dir} is not finished")
     before = json.dumps(state, sort_keys=True)
     result = change(book, state)
-    if state["settings"].get("quick_checks", "none") != "none":  # no call here: the report and the page say it
+    if state["settings"]["quick_checks"] != "none":  # no call here: the report and the page say it
         state["without_cue"] = pathway.without_help(state, kept)
     # before anything is written: a change the e-reader's format cannot hold is refused, not half kept
     prepared = _fits(book, state) if build and not state.get("without_ereader") else None  # no edition to keep whole
     if json.dumps(state, sort_keys=True) != before:  # a look at the run writes nothing: it could undo a change made meanwhile
         write_json(work_dir(out_dir) / STATE_FILE, state)
     if build:
-        build_outputs(book, original, state, out_dir, state["settings"].get("epubcheck", False), prepared)
+        build_outputs(book, original, state, out_dir, state["settings"]["epubcheck"], prepared)
     return result
 
 
@@ -289,10 +289,10 @@ def review_data(out_dir: Path) -> dict[str, Any]:
     known = {q["id"]: q for q in state["questions"]}
     inside: dict[str, list[dict[str, Any]]] = {}
     for c in state["quick_checks"]:  # the graduated pathway: the questions asked inside a section
-        promoted = c.get("promoted") if c.get("promoted") in known and kept(known[c["promoted"]]) else None
+        promoted = c["promoted"] if c["promoted"] in known and kept(known[c["promoted"]]) else None
         inside.setdefault(c["section"], []).append({
             "id": c["id"], **qforms.as_question(c), "status": c["status"], "kept": kept(c), "after": c["after"],
-            "purpose": c.get("purpose", "attention"), "supports": [i for i in c["supports"] if i in known],
+            "purpose": c["purpose"], "supports": [i for i in c["supports"] if i in known],
             "promoted": promoted, "failed_criteria": [k for k, ok in c["criteria"].items() if not ok],
             "problem": c["problem"], "revisions": len(c["history"])})
     for rows in by_section.values():
@@ -304,7 +304,7 @@ def review_data(out_dir: Path) -> dict[str, Any]:
         raise PipelineError("The saved run no longer fits its book: its files were changed by hand. These paragraphs "
                             "are not in the book: " + ", ".join(lost[:20]))
     return {
-        "book": state["source"], "stage": state["stage"], "quick_checks": state["settings"].get("quick_checks", "none"),
+        "book": state["source"], "stage": state["stage"], "quick_checks": state["settings"]["quick_checks"],
         "sections": [{"id": s["id"], "label": s["label"], "chapter": titles.get(s["chapter_href"], s["chapter_href"]),
                       "first_paragraph": s["first_paragraph"], "last_paragraph": s["last_paragraph"],
                       "words": where[s["last_paragraph"]].end - where[s["first_paragraph"]].start,

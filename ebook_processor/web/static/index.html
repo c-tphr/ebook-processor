@@ -365,6 +365,9 @@ function lost(e, el) {
   return true;
 }
 const found = () => { const line = $("lost"); if (line) line.remove(); };
+// The next look of the view on show, in place of any other: two looks on their way at once (a new order, a press, the
+// tab back in view) then go on as one.
+const later = (look, ms) => { clearTimeout(timer); timer = setTimeout(look, ms); };
 // A plain click on a link the page follows itself; with a modifier key the browser follows its address.
 const plainClick = (e) => { if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button > 0) return false; e.preventDefault(); return true; };
 const fmt = (n) => Number(n).toLocaleString("en");
@@ -835,15 +838,12 @@ function showLibrary() {
   const widths = [9, 15, 7, 12, 18, 8, 13];
   const strip = h("div", { class: "map big", role: "img", "aria-label": "A book as a row of sections, with a checkpoint at the end of each" },
     widths.map((w) => h("div", { class: "col", style: `--w:${w}` }, h("span", { class: "sec" }), h("i"))));
-  // A look sets the next one in place of any other, so that looks started together (a new order while one is on its
-  // way) go on as one; a look that comes back to a library that was left does nothing.
-  const again = (ms) => { clearTimeout(timer); timer = setTimeout(refresh, ms); };
   async function refresh() {
     let jobs, ofNotes, offered;
     try { ({ jobs, notes_practice: ofNotes, practice_offered: offered } = await api("/jobs")); } catch (e) {
       if (!runs.isConnected) return;
       if (!lost(e, runs)) return put(runs, h("p", { class: "msg err" }, e.message));
-      return again(5000);                 // the app did not answer: what is drawn stays, and the page asks again
+      return later(refresh, 5000);        // the app did not answer: what is drawn stays, and the page asks again
     }
     if (!runs.isConnected) return;
     found();
@@ -899,7 +899,7 @@ function showLibrary() {
       rows.forEach((r, i) => { if (old[i].dataset.sig !== r.sig) old[i].replaceWith(keyed(r)); });
     } else put(runs, rows.length ? rows.map(keyed) : h("p", { class: "empty" }, "No books yet."));
     sift();
-    if (jobs.some((j) => j.status === "queued" || j.status === "running")) again(2500);
+    if (jobs.some((j) => j.status === "queued" || j.status === "running")) later(refresh, 2500);
   }
   window.libraryLook = refresh;           // for the tests: one more look at the list, as the page takes during a run
   viewRefresh = refresh;
@@ -1454,9 +1454,11 @@ async function showRun(id) {
   async function poll() {
     try { job = await api("/jobs/" + id); }
     catch (e) {
+      if (!head.isConnected) return;
       if (!lost(e, head)) return put(head, h("p", { class: "msg err" }, e.message));
-      timer = setTimeout(poll, 5000); return;      // a run goes on while the app is out of reach for a moment
+      return later(poll, 5000);           // a run goes on while the app is out of reach for a moment
     }
+    if (!head.isConnected) return;
     found();
     drawHead();
     drawKept();
@@ -1465,7 +1467,7 @@ async function showRun(id) {
     else if (job.status === "tried") { if (lastStatus !== "tried") drawTried(); }
     else if (job.status !== "done") drawProgress();
     lastStatus = job.status;
-    if (job.status === "queued" || job.status === "running") timer = setTimeout(poll, 1500);
+    if (job.status === "queued" || job.status === "running") later(poll, 1500);
   }
   function act(path, method = "POST") {
     return async () => { try { await api(`/jobs/${id}${path}`, { method }); } catch (e) { failed(e); } clearTimeout(timer); poll(); };

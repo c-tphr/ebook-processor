@@ -22,6 +22,21 @@ def running(tmp_path):
     return app, model, app.add_fixture(density="short")
 
 
+def held_while(page: Page, pattern: str, happens) -> None:
+    """Hold the next look (GET) whose address matches ``pattern`` until ``happens()`` is done, then let it go on."""
+    held: list = []
+    page.route(pattern, lambda route: held.append(route) if route.request.method == "GET" else route.continue_())
+    for _ in range(100):
+        if held:
+            break
+        page.wait_for_timeout(50)
+    assert held, f"nothing asked for {pattern}"
+    happens()
+    for route in held:
+        route.continue_()
+    page.unroute(pattern)
+
+
 def test_the_library_lists_the_book_and_the_settings_window_opens_on_the_tab_of_the_page(page: Page, book: App):
     page.goto(book.url + "/")
     expect(page.locator(".run .t").first).to_have_text("The Lighthouse Keeper's Almanac")
@@ -311,6 +326,29 @@ def test_a_new_order_while_the_list_is_asked_for_leaves_one_look_going(page: Pag
         asked.clear()
         page.clock.run_for(5000)
         page.wait_for_timeout(300)
+        assert asked == []
+    finally:
+        model.go.set()
+        app.close()
+
+
+def test_the_books_page_left_while_it_looks_at_the_run_names_and_asks_nothing_more(page: Page, tmp_path):
+    """The look of a run on its way as the page is left came back to the library: it named the library's tab after the
+    book, and the book went on being asked for every 1.5 seconds beside the library's own looks."""
+    app, model, job = running(tmp_path)
+    try:
+        page.goto(f"{app.url}/#/run/{job}")
+        expect(page.get_by_role("button", name="Stop", exact=True)).to_be_visible()
+        asked: list[str] = []
+        page.on("request", lambda r: asked.append(r.url) if r.url.endswith(f"/api/jobs/{job}") else None)
+
+        def leave() -> None:
+            page.get_by_role("link", name="← Library").click()
+            expect(page.locator("#app .run")).to_have_count(1)
+            asked.clear()
+        held_while(page, f"**/api/jobs/{job}", leave)
+        page.wait_for_timeout(3500)
+        assert page.title() == "Library / ebook-processor"
         assert asked == []
     finally:
         model.go.set()

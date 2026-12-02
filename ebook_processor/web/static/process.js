@@ -14,12 +14,12 @@ async function showProcess(params) {
   const counts = h("div"), bar = h("div", { class: "pz-bar" }), list = h("div", { class: "pz-list" }), pane = h("div", { class: "pz-pane" });
   put(app, h("a", { class: "back m", href: state.book ? "#/run/" + state.book : "#/notes" }, state.book ? "← Book page" : "← Notes"),
     h("div", { class: "title" }, h("h1", {}, "Process"), counts), bar, h("div", { class: "pz-cols" }, list, pane));
-  let data = null, chosen = null, writing = false, turn = 0, drawn = 0;
+  let data = null, every = [], chosen = null, writing = false, turn = 0, drawn = 0;
   const clip = (text, n) => (text.length > n ? text.slice(0, n).replace(/\s+\S*$/, "") + " …" : text);
   const keep = () => history.replaceState(null, "", "#/notes/process?" + new URLSearchParams(Object.entries(state).filter(([k, v]) => v && !(k === "show" && v === "waiting") && !(k === "order" && v === "book"))));
-  const every = () => [...data.quick, ...data.books.flatMap((b) => b.items.map((i) => Object.assign(i, { book: b })))];
-  const shown = () => every().filter((i) => i.state === state.show);
-  const ordered = () => (state.order === "oldest" ? shown().slice().sort((a, b) => (a.created || "").localeCompare(b.created || "")) : shown());
+  const take = (got) => { data = got; every = [...data.quick, ...data.books.flatMap((b) => b.items.map((i) => Object.assign(i, { book: b })))]; };
+  const shown = () => every.filter((i) => i.state === state.show);
+  const ordered = () => (state.order === "oldest" ? shown().sort((a, b) => (a.created || "").localeCompare(b.created || "")) : shown());
   const post = async (path, json) => { try { return await api(path, { method: "POST", json }); } catch (e) { App.notice(e.message, { bad: true }); return null; } };
   function stop() { if (noteView) { noteView.destroy(); noteView = null; } writing = false; }
   async function load() {
@@ -28,9 +28,9 @@ async function showProcess(params) {
     try { got = await api("/process" + (state.book ? "?job=" + encodeURIComponent(state.book) : "")); }
     catch (e) { if (mine === turn) put(list, h("p", { class: "msg err" }, e.message)); return; }
     if (mine !== turn) return;          // a newer look was asked for meanwhile: its answer is the one kept
-    data = got;
-    if (chosen) chosen = every().find((i) => i.id === chosen.id) || null;
-    else if (state.item) chosen = every().find((i) => i.id === state.item) || null;
+    take(got);
+    if (chosen) chosen = every.find((i) => i.id === chosen.id) || null;
+    else if (state.item) chosen = every.find((i) => i.id === state.item) || null;
     draw();
     if (!writing) drawPane();
   }
@@ -170,6 +170,6 @@ async function showProcess(params) {
       h("h5", {}, "Or add it to a note you have"), h("div", { style: "margin:10px 0 4px" }, find), targets);
     offer();
   }
-  notesReload = () => { if (!writing) load(); else api("/process" + (state.book ? "?job=" + encodeURIComponent(state.book) : "")).then((d) => { data = d; if (chosen) chosen = every().find((i) => i.id === chosen.id) || chosen; draw(); }, () => {}); };
+  notesReload = () => { if (!writing) load(); else api("/process" + (state.book ? "?job=" + encodeURIComponent(state.book) : "")).then((d) => { take(d); if (chosen) chosen = every.find((i) => i.id === chosen.id) || chosen; draw(); }, () => {}); };
   load();
 }

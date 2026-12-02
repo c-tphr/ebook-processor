@@ -49,11 +49,6 @@ KIND_WORDS = {"open": "an open question", "choice": "a multiple-choice question"
 PASSAGE_WORDS = {"section": "section", "model": "model", "model-review": "model_review", "model_review": "model_review"}
 
 
-def at_terminal() -> bool:
-    """Whether a person is there to answer a question or to use an editor."""
-    return sys.stdin.isatty()
-
-
 # --------------------------------------------------------------------------
 # A book, in the library or in a folder of its own
 
@@ -726,7 +721,7 @@ def cmd_edit(args: argparse.Namespace) -> int:
         nothing = f"Nothing was changed: {args.id} is as it was."
         if raw:
             made = book.edit(args.id, raw)
-        elif not at_terminal():
+        elif not sys.stdin.isatty():
             return no_editor("Say what to change with options: --question, --answer, --passage, and for its kind --choice with --correct, "
                              "--true or --false, --accept. 'ebook-processor question edit --help' explains them.")
         else:
@@ -779,7 +774,7 @@ def cmd_add(args: argparse.Namespace) -> int:
             raw = {"section": args.section, "question": args.question, "answer": args.answer or "", "passage": mode,
                    **({"form": members} if kind != "open" else {}), **({"supporting_paragraphs": picked} if picked is not None else {})}
             made = _add(args, book, raw, listed)
-        elif not at_terminal():
+        elif not sys.stdin.isatty():
             return no_editor("Give the question with --question and --answer, and for its kind --choice with --correct, --true or --false, "
                              "--accept. 'ebook-processor question add --help' explains them.")
         else:
@@ -814,7 +809,7 @@ def _add(args: argparse.Namespace, book: Any, raw: dict[str, Any], listed: dict[
         return made
     chosen = made["review"]
     note("The model chose these paragraphs for the answer to rest on:\n" + _paragraph_list([p for p in listed["paragraphs"] if p["ref"] in chosen]))
-    if at_terminal() and not args.yes:
+    if sys.stdin.isatty() and not args.yes:
         book.release()
         answer = ask("Enter: add the question with these paragraphs   n: do not add it >")
         if answer is None or answer.lower().startswith("n"):  # the end of the input adds nothing
@@ -893,7 +888,7 @@ def cmd_rewrite(args: argparse.Namespace) -> int:
             return EXIT_OK
         print(f"The model's rewrite of {args.id}. It is not kept yet.")
         print_wording(draft, passage=True)
-        if not at_terminal():
+        if not sys.stdin.isatty():
             print("Nothing was changed. With --keep the command keeps what the model writes; the model is asked again then, so the words "
                   f"can differ. To keep these words, give them to 'ebook-processor question edit {args.book} {args.id}'.")
             return EXIT_OK
@@ -930,7 +925,7 @@ def cmd_keep(args: argparse.Namespace) -> int:
         shown = book.quick_check(args.id)
         if shown.get("promoted"):
             raise editing.EditError(f"This question is already kept for Practice, as {shown['promoted']}.")
-        if not args.as_written and not wish and not at_terminal():
+        if not args.as_written and not wish and not sys.stdin.isatty():
             return no_editor("Give --as-written to keep the question as it is written, or --wish TEXT to have the model rewrite it first.")
         made = None
         if _practice_kind(args, book, shown):
@@ -948,7 +943,7 @@ def cmd_keep(args: argparse.Namespace) -> int:
             print(f"The model's rewrite of {args.id}, as {KIND_WORDS[kind]}:")
             print_wording(draft, passage=True)
         nothing = "Nothing was kept."
-        if args.as_written or not at_terminal():
+        if args.as_written or not sys.stdin.isatty():
             kept = book.promote(args.id, {} if made is None else as_change(made))
         else:
             inside = [p["ref"] for p in shown["paragraphs"]]

@@ -26,6 +26,7 @@ from ebook_processor.pipeline import PipelineError
 from ebook_processor.runner import rebuild, run_book
 from ebook_processor.settings import from_options
 from tests import messenger
+from tests.helpers import Terminal
 from tests.paths import FIXTURE
 from tests.programs import make_program
 from tests.scripted import Script
@@ -137,7 +138,7 @@ def editor(tmp_path, monkeypatch):
     """``editor(change)`` puts a stand-in program in the place of the reader's editor and says that a person is at
     the terminal. ``change`` is Python that may give ``text``, the file's content, another value. Returns the file
     that holds what the editor was shown. The texts the commands write for the editor go to ``tmp_path / "drafts"``."""
-    monkeypatch.setattr(cli_questions, "at_terminal", lambda: True)
+    Terminal(monkeypatch)
     (tmp_path / "drafts").mkdir()
     monkeypatch.setattr(tempfile, "tempdir", str(tmp_path / "drafts"))
     seen = tmp_path / "seen.txt"
@@ -420,7 +421,7 @@ def test_a_question_of_the_readers_own_is_added_with_its_passage(make_kit, capsy
 
 def test_at_a_terminal_the_models_choice_of_paragraphs_is_confirmed_first(make_kit, capsys, monkeypatch):
     kit = make_kit("folder", **ALL)
-    monkeypatch.setattr(cli_questions, "at_terminal", lambda: True)
+    Terminal(monkeypatch)
     answers = ["n", ""]
     monkeypatch.setattr("builtins.input", lambda *a: answers.pop(0))
     add = ("add", "s0002", "--question", "What did Ione explain?", "--answer", "That every light has its own pattern.", "--passage", "model-review")

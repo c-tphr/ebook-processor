@@ -12,6 +12,7 @@ running app has taken and not answered yet, and the stack of every thread of the
 
 from __future__ import annotations
 
+import re
 import time
 import urllib.parse
 from collections import deque
@@ -97,12 +98,18 @@ def _listen(page: Page, request: pytest.FixtureRequest) -> None:
     request.node.stash[TOLD] = told
 
 
+ELSEWHERE = re.compile(r"^https?://(?!(?:127\.0\.0\.1|localhost)[:/])")   # an address that is not this computer
+
+
 @pytest.fixture
 def page(page: Page, request: pytest.FixtureRequest) -> Page:
-    """A page that fails its test on any script error, which a passing assertion could otherwise hide, and on an
-    ``alert()``."""
+    """A page that fails its test on what a passing assertion could otherwise hide: a script error, an ``alert()``,
+    an answer 500 of the app (an error it has no answer for), and a request for an address on the web, which is
+    not sent."""
     errors: list[str] = []
-    page.on("pageerror", lambda exc: errors.append(str(exc)))
+    page.on("pageerror", lambda exc: errors.append(f"script error: {exc}"))
+    page.on("response", lambda r: r.status == 500 and errors.append(f"the app failed: {r.request.method} {r.url}"))
+    page.context.route(ELSEWHERE, lambda route: (errors.append(f"asked for {route.request.url}"), route.abort()))
     _listen(page, request)
     # No page says anything with an alert: a notice in place does it (App.notice). A listener on the dialog event
     # is not used, since it would hold every confirm() of the pages too.
@@ -117,7 +124,7 @@ def page(page: Page, request: pytest.FixtureRequest) -> Page:
         page.wait_for_timeout(100)
     except PlaywrightError:
         pass                                   # the page is gone already, or between two addresses
-    assert not errors, f"script errors on the page: {errors}"
+    assert not errors, f"the page: {errors}"
     assert not alerts, f"the page used alert(): {alerts}"
 
 

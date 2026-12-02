@@ -226,7 +226,7 @@ The tests never ask a real model, never reach the web, and never touch the user'
 | `epubcheck.REPORTS` | `ebook_processor/prep/epubcheck.py` | Keeps EPUBCheck's reports within one test run |
 | `awake.STARTER` | `ebook_processor/awake.py` | What asks the system to stay awake; the tests replace it with a recorder |
 
-The browser tests (`tests/browser/`) drive the real pages with Playwright, against one app per session (`tests/browser/conftest.py`). They fail on a script error and on an `alert()`.
+The browser tests (`tests/browser/`) drive the real pages with Playwright, against one app per session (`tests/browser/conftest.py`). They fail on a script error, on an `alert()`, on an answer 500 of the app, and on a request for an address on the web, which is not sent.
 
 The test data are in `tests/data/`: a made-up book with its expected results (written by `tests/prep/fixture/generate.py`), broken prepared books the validator must reject (`tests/data/books/negative/`), Thomas Paine's *Essays* (Standard Ebooks, CC0), checkpoint samples, word samples, and a kept library (written by `tests/data/make_library.py`).
 

@@ -751,3 +751,34 @@ def test_a_long_process_list_is_drawn_in_parts_and_a_choice_does_not_draw_it_aga
     page.locator(".pz-item").nth(20).click()
     expect(page.locator(".pz-item[aria-current=true]")).to_have_count(1)
     assert page.evaluate("() => document.querySelector('.pz-item').dataset.same") == "1"       # the same rows: not drawn again
+
+
+def test_an_older_answer_of_the_process_list_that_comes_late_is_not_kept(page: Page, book: App, vault: Path):
+    """Two looks at the list on their way at once, the older answer last: the page kept that older answer, and the
+    next tab drawn from it showed an item that had been set aside meanwhile."""
+    first = book.call("POST", f"/jobs/{book.id}/notes/highlight", json_body={"chapter": 2, "start": 3, "end": 14})["made"]
+    book.call("POST", f"/jobs/{book.id}/notes/highlight", json_body={"chapter": 2, "start": 61, "end": 80})
+    page.goto(book.url + "/#/notes/process")
+    expect(page.locator(".pz-item")).to_have_count(2)
+    held: list = []
+
+    def answer(route) -> None:
+        if held:
+            return route.continue_()
+        held.append((route, route.fetch()))          # the list as it is now, given only later
+    page.route("**/api/process?*", answer)
+    page.route("**/api/process", answer)
+    page.evaluate("() => { notesReload(); }")
+    for _ in range(100):
+        if held:
+            break
+        page.wait_for_timeout(50)
+    book.call("POST", "/process/aside", json_body={"job": book.id, "ids": [first], "aside": True})
+    page.evaluate("() => { notesReload(); }")
+    expect(page.locator(".pz-item")).to_have_count(1)
+    route, old = held[0]
+    route.fulfill(response=old)
+    page.wait_for_timeout(300)
+    page.locator(".pz-bar .filters button").nth(2).click()                     # Set aside: the list drawn from what the page holds
+    expect(page.locator(".pz-bar .filters button")).to_have_text(["Waiting 1", "Processed 0", "Set aside 1"])
+    expect(page.locator(".pz-item")).to_have_count(1)

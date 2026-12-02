@@ -24,9 +24,11 @@ async function showProcess(params) {
   function stop() { if (noteView) { noteView.destroy(); noteView = null; } writing = false; }
   async function load() {
     const mine = ++turn;
-    try { data = await api("/process" + (state.book ? "?job=" + encodeURIComponent(state.book) : "")); }
-    catch (e) { return put(list, h("p", { class: "msg err" }, e.message)); }
-    if (mine !== turn) return;
+    let got;
+    try { got = await api("/process" + (state.book ? "?job=" + encodeURIComponent(state.book) : "")); }
+    catch (e) { if (mine === turn) put(list, h("p", { class: "msg err" }, e.message)); return; }
+    if (mine !== turn) return;          // a newer look was asked for meanwhile: its answer is the one kept
+    data = got;
     if (chosen) chosen = every().find((i) => i.id === chosen.id) || null;
     else if (state.item) chosen = every().find((i) => i.id === state.item) || null;
     draw();

@@ -521,7 +521,7 @@ def carried_ranges(trial: dict[str, Any], book: Book) -> dict[str, list[dict[str
 
 
 def kept(q: dict[str, Any]) -> bool:
-    return q["status"] in KEPT and not q.get("removed")
+    return q["status"] in KEPT and not q["removed"]
 
 
 def next_checkpoint(state: dict[str, Any]) -> str:

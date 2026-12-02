@@ -276,7 +276,7 @@ def review_data(out_dir: Path) -> dict[str, Any]:
     for q in state["questions"]:
         by_section.setdefault(q["section"], []).append({
             "id": q["id"], **qforms.as_question(q), "status": q["status"],
-            "kept": kept(q), "removed": bool(q.get("removed")), "can_keep": q["status"] in KEPT,
+            "kept": kept(q), "removed": q["removed"], "can_keep": q["status"] in KEPT,
             "edited": q["status"] == "edited" and not q.get("added"), "added": bool(q.get("added")), "verdict": q.get("verdict"),
             "failed_criteria": [c for c, ok in q["criteria"].items() if not ok], "problem": q["problem"],
             "minor_note": q["minor_note"], "evidence": q["evidence"], "revisions": len(q["history"]),

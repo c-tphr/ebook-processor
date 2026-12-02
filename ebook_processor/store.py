@@ -5,8 +5,8 @@ Every JSON file, every output and every note the app writes goes through here; a
 ``running.take_lock``. A write goes to a temporary file beside the target and is
 then put in its place in one step, so a reader of the file, or a stop in the middle, sees the old file or the new
 one, never a part of one. What the tool writes is readable by the owner's account only: a file is made ``0600``
-and a new folder ``0700`` (on POSIX; on Windows a file keeps the rights of its folder). A folder in the notes
-folder is made by ``Vault._write`` with the usual mode, as other programs keep files there too.
+and every folder it makes for one ``0700`` (on POSIX; on Windows a file keeps the rights of its folder). A folder
+in the notes folder is made by ``Vault._write`` with the usual mode, as other programs keep files there too.
 """
 
 from __future__ import annotations
@@ -81,11 +81,19 @@ def private_tree(folder: Path) -> None:
         dirs[:] = [d for d in dirs if not os.path.islink(os.path.join(top, d))]
 
 
+def make_folder(path: Path) -> None:
+    """Make a folder and every missing folder above it, each ``0700``: ``mkdir`` with ``parents`` gives the mode to
+    the last folder only."""
+    if not path.is_dir():
+        make_folder(path.parent)
+        path.mkdir(mode=0o700, exist_ok=True)
+
+
 def write_bytes(path: Path, data: bytes, sync: bool = False) -> None:
     """Write a file through a temporary file. With ``sync`` the bytes are on the disk before the file takes its
     place, so that a power cut cannot leave an empty file under the name. The file is private (``mkstemp`` makes
-    it ``0600``), and so is a folder made for it."""
-    path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+    it ``0600``), and so is every folder made for it."""
+    make_folder(path.parent)
     fd, tmp = tempfile.mkstemp(prefix=TEMPORARY, suffix=path.suffix, dir=path.parent)
     try:
         with os.fdopen(fd, "wb") as f:
@@ -102,8 +110,8 @@ def write_bytes(path: Path, data: bytes, sync: bool = False) -> None:
 
 def copy_file(source: Path, path: Path) -> None:
     """Copy a file through a temporary file, so that a stop in the middle never leaves a short copy under the
-    name. The copy is private."""
-    path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+    name. The copy is private, and so is every folder made for it."""
+    make_folder(path.parent)
     fd, tmp = tempfile.mkstemp(prefix=TEMPORARY, suffix=path.suffix, dir=path.parent)
     try:
         with os.fdopen(fd, "wb") as out, open(source, "rb") as given:

@@ -23,7 +23,7 @@ from ..errors import UserError
 from ..prep.epub import EpubError, load_book_bytes
 from ..runner import forget_run, review_data, trial_dir, work_dir
 from ..settings import Settings, SettingsError
-from ..store import UNREADABLE, copy_file, keep_aside, now, private_tree, write_bytes, write_json
+from ..store import UNREADABLE, copy_file, keep_aside, make_folder, now, private_tree, write_bytes, write_json
 from . import library_entry
 from .common import JOB_ID_RE, ApiError, safe_name, _slug, estimate
 
@@ -125,7 +125,8 @@ class Library:
                 n += 1
                 job_id = f"{stamp}-{slug[:40 - len(str(n)) - 1].rstrip('-')}-{n}"
             folder = self.folder(job_id)
-            folder.mkdir(parents=True, mode=0o700)
+            make_folder(self.data)
+            folder.mkdir(mode=0o700)  # without exist_ok: the folder holds the id
         return folder
 
     @staticmethod
@@ -241,7 +242,6 @@ class Library:
         with self._or_remove(folder):
             # symlinks=True: a link made after the check above is copied as a link, never followed
             shutil.copytree(path, folder, ignore=shutil.ignore_patterns("input"), symlinks=True, dirs_exist_ok=True)
-            (folder / "input").mkdir()
             copy_file(source, folder / "input" / name)
             private_tree(folder)  # the copies keep the modes of the folder they came from
         job_id = folder.name

@@ -75,6 +75,21 @@ def test_every_file_of_the_library_and_a_note_is_the_owners_only(make_web_app):
     assert stat.S_IMODE(marks.stat().st_mode) == 0o600 and stat.S_IMODE(note.stat().st_mode) == 0o600
 
 
+def test_every_folder_the_tool_makes_in_the_library_is_the_owners_only(make_web_app):
+    """A folder made above another in one step (a trial's folder, above its work) was readable by everyone."""
+    app = make_web_app(today=DAY)
+    worked_on(app)
+    tried = app.jobs.create("fixture.epub", FIXTURE.read_bytes(), web.from_options(density="short"), {"trial": 2})
+    assert wait_for_run(app.jobs, tried["id"])["status"] == "tried"
+    assert {str(p.relative_to(app.data)): oct(stat.S_IMODE(p.stat().st_mode)) for p in app.data.rglob("*")
+            if p.is_dir() and stat.S_IMODE(p.stat().st_mode) != 0o700} == {}
+
+
+def test_a_file_written_into_folders_not_there_makes_each_of_them_private(tmp_path):
+    store.write_bytes(tmp_path / "a" / "b" / "c.txt", b"x")
+    assert [oct(stat.S_IMODE((tmp_path / name).stat().st_mode)) for name in ("a", "a/b")] == ["0o700", "0o700"]
+
+
 def test_the_reader_s_stores_are_forced_to_the_disk(make_web_app, monkeypatch):
     """reading.json, notes.json, srs.json, process.json and the notes' questions: a power cut must not leave one
     empty."""

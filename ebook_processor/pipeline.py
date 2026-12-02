@@ -47,7 +47,7 @@ from .prep.limits import WITHOUT as WITHOUT_EREADER
 from .prep.validate import exclusion_category
 from .settings import INSTRUCTIONS_VERSION, Settings
 from .steer import Steer
-from .store import copy_file, now, write_json
+from .store import copy_file, make_folder, now, write_json
 from .usage import count_answer, count_failed, failed_totals, totals
 from .errors import UserError
 
@@ -738,6 +738,7 @@ class Run:
             self.state["settings"] = self.settings.as_json()
             self.emit("start", f"continuing the run in {self.work}")
         else:
+            make_folder(self.work)  # with its parents (a trial's folder): the engine's extract makes the last private only
             extract(self.epub, self.work)
             self.state = new_state(self.book, self.settings, self.steer, self.only)
             for completion in self.spent:

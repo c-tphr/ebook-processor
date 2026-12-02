@@ -182,8 +182,10 @@ def restart(cmd: list[str]) -> None:
 
 def commands_at_work(running: list[dict[str, Any]]) -> list[str]:
     """The commands that work by themselves in the default library or in a library of a running app, as
-    "process PID" (``running.lock_holder``). Their code and their instructions must not change under them. A
-    library open on another computer is passed by unjudged: its marks name that computer's processes."""
+    "process PID" (``running.lock_holder``): the tool's files are not changed under them. A command in another
+    library is not seen, as nothing names that library. Once it works, it holds its instructions and most of the
+    code a run uses, so an update under it can at worst make a later step of its run fail, and the run can be
+    continued. A library open on another computer is passed by unjudged: its marks name that computer's processes."""
     libraries = {Path(str(r.get("data"))) for r in running if r.get("data")} | {client.DEFAULT_DATA.expanduser()}
     found = []
     for data in sorted(libraries):

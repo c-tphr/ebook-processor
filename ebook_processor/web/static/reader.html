@@ -989,7 +989,8 @@ function drawCp() {
     h("button", { class: "link", onclick: () => advance("skipped") }, "Skip question"),
     h("button", { class: "link", onclick: closeCp }, "Skip checkpoint"));
   let body;
-  const others = !cp.all && s.prompts.some((q) => q !== p && S.grades[q.id]);
+  const others = !cp.all && s.prompts.some((q) => q !== p && S.grades[q.id])
+    ? h("p", { class: "note" }, "The questions of this checkpoint that you have already answered are not asked again.") : null;
   const graded = QForms.form(p) !== "open";
   cpAsk = null;
   if (graded && !cp.given) {            // a form the app grades: one try, graded at once
@@ -1002,7 +1003,7 @@ function drawCp() {
     }, cp.order);
     cp.order = cpAsk.order;
     body = [cpAsk.el, h("div", { class: "acts" }, h("span", {}, helpLink), skips),
-      others ? h("p", { class: "note" }, "The questions of this checkpoint that you have already answered are not asked again.") : null];
+      others];
   } else if (graded) {
     const overrule = () => {            // a typed answer the app judged wrong and the reader knows to be right
       const mine = S.x_attempts.find((a) => a.id === p.id && a.at === cp.givenAt);
@@ -1021,7 +1022,7 @@ function drawCp() {
           !cp.given.correct && QForms.form(p) === "cloze" ? h("button", { class: "link", id: "cp-right", onclick: overrule }, "I was right") : null,
           h("button", { class: "primary", id: "cp-next", onclick: () => next() }, "Continue", h("kbd", {}, "↵"))))];
   } else if (!cp.revealed) body = [box, h("div", { class: "acts" }, h("button", { class: "primary", onclick: () => { cp.revealed = true; drawCp(); } }, "Reveal answer", h("kbd", {}, "ctrl ↵")), h("span", { class: "row" }, helpLink, skips)),
-    others ? h("p", { class: "note" }, "The questions of this checkpoint that you have already answered are not asked again.") : null];
+    others];
   else if (cp.missed) body = [
     h("div", { class: "two" }, h("div", {}, h("span", { class: "m" }, "Your recall"), h("p", {}, cp.text || "Nothing typed.")), h("div", {}, QForms.reference(p))),
     h("div", { class: "acts" },

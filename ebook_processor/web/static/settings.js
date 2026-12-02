@@ -514,7 +514,7 @@ async function open(name) {
   await show(name);
 }
 
-window.AppSettings = { values, ready, set, open, processing, runDefaults, info, defaults: DEFAULTS,
+window.AppSettings = { values, ready, set, open, processing, runDefaults, info,
   onChange(fn) { listeners.add(fn); return () => listeners.delete(fn); },
   get isOpen() { return !!(dialog && dialog.open); } };
 })();

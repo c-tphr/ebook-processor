@@ -10,6 +10,8 @@ The owner decided these:
 2. A change of a stored shape comes with a one-time conversion of the existing files, and a test that converts the kept library in `tests/data/library/`.
 3. An older version of the tool that meets files written by a newer one is not guarded. Nothing is done for it.
 4. A file of the reader's work that cannot be used is copied aside before anything is written over it, and the book's page says so.
+
+A copy aside is named `<name>.unreadable-<8 hex digits of its SHA-256>.json` and kept beside the file (`store.keep_aside`): for `reading.json`, `srs.json`, `notes.json` and `process.json` of a book, `reader-settings.json`, `usage.json` and the two files of `notes-practice/`. It is made once for each content, and never removed by the tool.
 5. No change may leave an existing library unreadable, or lose a reader's place, answers, grades, cards, highlights or notes.
 
 Every file below is written whole: to a temporary file in the same folder, which is then moved into place (`store.write_bytes`). A file that is cut short is therefore the old file or the new one, never half of each. A temporary file (`.tmp-...`) that a stop left behind in the library is removed at the next start of the app once it is a day old. In a notes folder outside the library (the default) nothing removes it: a save cut off there can leave a file named `.tmp-XXXX.md` beside the note. The app does not read it, as it reads no file whose name starts with a dot.
@@ -26,6 +28,7 @@ The library is the folder `--data` names (by default `~/ebook-processor-runs`).
 | `usage.json` | The calls to the models made outside a run (a rewrite, one check, a question on a highlight, the notes folder's help, and the failed tries of a reading of the reader's wishes that ended in an error), by day and role. The totals are the calls that gave an answer; `failed` holds the tries that failed apart (calls, cost, tokens, and `unpriced`, the tries whose cost the tool did not say, as Codex), as a run's state holds them | The app (`usage.py`) | 2. A file of another version is kept aside and the counts start again |
 | `notes-practice/questions.json` | The questions made from notes of the notes folder | The app (`assist.py`) | 1 |
 | `notes-practice/srs.json` | The Practice cards of those questions | The app (`srs.py`) | 1 |
+| `srs-settings.json` | The Practice settings the reader changed: the multipliers and intervals of the schedule, the new cards a day, and the switches of Practice. A setting that is not there, or whose value cannot be used, has its default (`srs.DEFAULTS`) | The app (`Study.save_srs_settings`) | None: one object of names and values. A name that is no Practice setting is refused when it is sent |
 | `<book id>/` | One folder per book of the library: see below | | |
 
 Outside the library, in `~/.ebook-processor/servers/<port>.json` (or `$EBOOK_PROCESSOR_HOME`), is the record of a running app: its address, its library, the names given with `--allow-host`, and a token that lets `update` stop it. It is removed when the app ends. In `~/.ebook-processor/` itself, `computer-id` holds the random id of this computer, made once (`running.computer`).
@@ -37,9 +40,10 @@ Each book of the library has a folder named by its id (`20261118-101500-almanac`
 | File | What it holds | Written by | Version |
 | --- | --- | --- | --- |
 | `job.json` | The entry of the book in the library: its title, file, status, settings, the reader's wishes and their reading, the events of its run, its counts, the SHA-256 of its file (`sha256`). Every member is described in `ebook_processor/web/library_entry.py` | The app (`Library._store`) | None: one object. The pages and the commands read its members |
-| `input/<file>` | The file the book was made from, as it was added | The app | |
+| `input/<file>`, `input/original/<file>` | The EPUB the book was made from, as it was added; for a source that is no EPUB, the EPUB made from it, and in `input/original/` the file as it was given | The app | |
 | `work/state.json` | The run: its settings, its sections, its questions with every check and revision, the usage of the models. Everything else of the book is built from it. While the book is drafted it also keeps what each part's draft gave (`parts`), until the sections and questions are made from them | The engine (`pipeline.py`), and every change of a question (`runner.change_run`) | `format: "ebook-processor-state"`, `version: 1` |
 | `work/source.epub`, `work/source.json`, `work/structure.json`, `work/draft.json`, `work/validation.json`, `work/text/` | What the run read and sent, and the last checks of the e-reader book | The engine | |
+| `trial/work/...` | A chapter tried before the whole book (`runner.try_chapter`): a run of its own, with the same files as `work/`. The whole book's run takes over its questions when its options and the reader's wishes are the same, and leaves it in place | The engine | As `work/state.json` |
 | `reading.json` | The reader's place, reading speed, answers at the checkpoints (`x_attempts`), first grades (`grades`), questions started over (`x_restarted`), what was shown and helped | The app (`reading.merge_state`, `Study`) | `version: 1` |
 | `srs.json` | The Practice cards of the book, each with its reviews, and the answers already taken in (`taken`) | The app (`srs.py`) | 1 |
 | `notes.json` | Highlights, notes on them and on the book, and questions made from highlights. A question keeps its paragraphs (`passage`, as in the questions file), so that Practice shows it without opening the book; a question the reader writes gets them the first time it is shown | The app (`notes.py`, `highlight_questions.py`, `Study.passage`) | 1 |

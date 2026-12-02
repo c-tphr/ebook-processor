@@ -3,12 +3,11 @@
 from __future__ import annotations
 
 import json
-import time
 
 from playwright.sync_api import Page, expect
 
 from ebook_processor.llm import UsageLimitError
-from tests.browser.helpers import App, Reader, setting_saved
+from tests.browser.helpers import App, Held, Reader, setting_saved
 from tests.helpers import Limited
 from tests.paths import FIXTURE
 from tests.webapp import start_web_app
@@ -21,21 +20,6 @@ def running(tmp_path):
     model.back = True
     app = start_web_app(tmp_path / "data", model=model, claude={"ok": True, "version": "0.0.0 (test)"})
     return app, model, app.add_fixture(density="short")
-
-
-def held_while(page: Page, pattern: str, happens) -> None:
-    """Hold the next look (GET) whose address matches ``pattern`` until ``happens()`` is done, then let it go on."""
-    held: list = []
-    page.route(pattern, lambda route: held.append(route) if route.request.method == "GET" else route.continue_())
-    for _ in range(100):
-        if held:
-            break
-        page.wait_for_timeout(50)
-    assert held, f"nothing asked for {pattern}"
-    happens()
-    for route in held:
-        route.continue_()
-    page.unroute(pattern)
 
 
 def test_the_library_lists_the_book_and_the_settings_window_opens_on_the_tab_of_the_page(page: Page, book: App):
@@ -299,34 +283,24 @@ def test_a_new_order_while_the_list_is_asked_for_leaves_one_look_going(page: Pag
         page.clock.pause_at(page.evaluate("() => Date.now()") + 10)
         asked: list[str] = []
         page.on("request", lambda r: asked.append(r.url) if r.url.endswith("/api/jobs") else None)
-        held: list = []
-        page.route("**/api/jobs", lambda route: held.append(route))
+        looks = Held(page, "**/api/jobs")
         page.clock.run_for(2500)                                       # the next look goes out, and waits
         page.locator("#lib-order").select_option("title")              # a look of its own, meanwhile
-        for _ in range(100):
-            if len(held) == 2:
-                break
-            page.wait_for_timeout(50)
-        for route in held:
-            route.continue_()
-        page.unroute("**/api/jobs")
+        # A second request for the same address does not always come to the route while the first is held (seen in
+        # Chromium): only one look is sure to be held here.
+        looks.wait().end()
         page.wait_for_timeout(300)
         asked.clear()
         page.clock.run_for(2500)
         page.wait_for_timeout(300)
         assert len(asked) == 1
         # the library left while a look is on its way: that look is the last
-        page.route("**/api/jobs", lambda route: held.append(route))
-        held.clear()
+        looks = Held(page, "**/api/jobs")
         page.clock.run_for(2500)
-        for _ in range(100):
-            if held:
-                break
-            page.wait_for_timeout(50)
+        looks.wait()
         page.locator("a", has_text="Add book or article").first.click()
         page.locator("#app form").wait_for()
-        held[0].continue_()
-        page.unroute("**/api/jobs")
+        looks.end()
         page.wait_for_timeout(300)
         asked.clear()
         page.clock.run_for(5000)
@@ -346,11 +320,11 @@ def test_the_books_page_left_while_it_looks_at_the_run_names_and_asks_nothing_mo
         asked: list[str] = []
         page.on("request", lambda r: asked.append(r.url) if r.url.endswith(f"/api/jobs/{job}") else None)
 
-        def leave() -> None:
-            page.get_by_role("link", name="← Library").click()
-            expect(page.locator("#app .run")).to_have_count(1)
-            asked.clear()
-        held_while(page, f"**/api/jobs/{job}", leave)
+        look = Held(page, f"**/api/jobs/{job}").wait()
+        page.get_by_role("link", name="← Library").click()
+        expect(page.locator("#app .run")).to_have_count(1)
+        asked.clear()
+        look.end()
         page.wait_for_timeout(3500)
         assert page.title() == "Library / ebook-processor"
         assert asked == []
@@ -365,18 +339,13 @@ def test_the_notebook_left_while_it_loads_leaves_the_next_page_alone(page: Page,
     page.goto(f"{book.url}/#/notebook/{book.id}")
     page.locator(".nb .quote").first.wait_for()
     page.evaluate("() => window.scrollTo(0, 600)")
-    held: list = []
-    page.route(f"**/api/jobs/{book.id}/notebook", lambda route: held.append(route))
+    load = Held(page, f"**/api/jobs/{book.id}/notebook")
     page.evaluate("() => { nbReload(); }")
-    for _ in range(100):
-        if held:
-            break
-        page.wait_for_timeout(50)
+    load.wait()
     page.get_by_role("link", name="← Book page").click()
     page.get_by_role("link", name="← Library").click()
     page.locator("#app .run").first.wait_for()
-    held[0].continue_()
-    page.unroute(f"**/api/jobs/{book.id}/notebook")
+    load.end()
     page.wait_for_timeout(500)
     assert page.evaluate("() => window.scrollY") == 0
     assert page.title() == "Library / ebook-processor"
@@ -484,21 +453,15 @@ def test_save_of_what_you_want_pressed_twice_sends_once(page: Page, book: App):
     and keeps the keyboard. The first request is held until the second press is made: answered before it, the second
     press would be a save of its own."""
     sent: list[str] = []
-    held: list = []
     page.on("request", lambda r: sent.append(r.method) if r.url.endswith("/steer") else None)
-    page.route("**/steer", lambda route: held.append(route) if route.request.method == "PUT" else route.continue_())
+    saves = Held(page, "**/steer", method="PUT")
     page.goto(f"{book.url}/#/run/{book.id}")
     page.locator(".files .file").first.wait_for()
     page.locator("#save-purpose").focus()
     with page.expect_request(lambda r: r.method == "PUT" and r.url.endswith("/steer")):
         page.keyboard.press("Enter")
     page.keyboard.press("Enter")
-    until = time.monotonic() + 10
-    while not held:
-        assert time.monotonic() < until
-        page.wait_for_timeout(10)
-    for route in held:
-        route.continue_()
+    saves.wait().end()
     expect(page.locator("#app")).to_contain_text("Saved")
     assert sent == ["PUT"]
     assert page.evaluate("() => document.activeElement.id") == "save-purpose"   # the keyboard stays on Save

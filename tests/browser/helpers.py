@@ -12,7 +12,8 @@ import urllib.parse
 from pathlib import Path
 from typing import Any
 
-from playwright.sync_api import Page, Request
+from playwright.sync_api import Error as PlaywrightError
+from playwright.sync_api import Page, Request, Route
 
 from tests import webapp
 from tests.scripted import EMPTY_FORM, Script
@@ -187,6 +188,67 @@ class Reader:
         while self.saving or time.monotonic() - self.last_save < QUIET:
             self.page.wait_for_timeout(20)
         return self.app.reading()
+
+
+class Held:
+    """The requests of one method to the addresses ``pattern`` matches (a glob or a regular expression), held by a
+    route until the test lets them go. ``first`` holds only that many and lets the later ones through. ``fetched``
+    asks the app at once and holds its answer, so that an older answer can be given after a newer one. The page
+    fixture ends every Held of the test before it cuts the page off from the app (``end_all``), so that nothing a
+    test forgot to let go waits for an answer then."""
+
+    made: list[Held] = []
+
+    def __init__(self, page: Page, pattern: str | re.Pattern[str], method: str = "GET", first: int | None = None,
+                 fetched: bool = False):
+        self.page, self.pattern, self.method, self.first, self.fetched = page, pattern, method, first, fetched
+        self.came = 0                                    # the requests held so far, let go or not
+        self.held: list[tuple[Route, Any]] = []
+        self.ended = False
+        self.handler = self._take
+        page.route(pattern, self.handler)
+        Held.made.append(self)
+
+    def _take(self, route: Route) -> None:
+        if self.ended or route.request.method != self.method or (self.first is not None and self.came >= self.first):
+            route.fallback()
+            return
+        self.came += 1
+        self.held.append((route, route.fetch() if self.fetched else None))
+
+    def wait(self, count: int = 1, within: float = 5.0) -> Held:
+        """Wait until ``count`` requests have been held."""
+        until = time.monotonic() + within
+        while self.came < count:
+            assert time.monotonic() < until, f"{self.came} of {count} requests came: {self.method} {self.pattern}"
+            self.page.wait_for_timeout(10)
+        return self
+
+    def go(self) -> None:
+        """Let every request held so far go on: to the app, or with the answer the app gave when it came."""
+        held, self.held = self.held, []
+        for route, answer in held:
+            if answer is None:
+                route.continue_()
+            else:
+                route.fulfill(response=answer)
+
+    def end(self) -> None:
+        """Hold nothing more, and let go what is held. The route is taken away last: once it is taken away, a
+        request it still holds can no longer be let go (Playwright: "Route is already handled")."""
+        was, self.ended = self.ended, True
+        self.go()
+        if not was:
+            self.page.unroute(self.pattern, self.handler)
+
+    @classmethod
+    def end_all(cls) -> None:
+        made, cls.made = cls.made, []
+        for held in made:
+            try:
+                held.end()
+            except PlaywrightError:
+                pass                                     # the page is closed already
 
 
 SELECT = """([from, to]) => {

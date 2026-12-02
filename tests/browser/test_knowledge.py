@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 import time
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
@@ -11,7 +12,7 @@ import pytest
 from playwright.sync_api import Page, expect
 
 from ebook_processor import notetext
-from tests.browser.helpers import SELECT, App, Reader
+from tests.browser.helpers import SELECT, App, Held, Reader
 
 BOOK = "The Lighthouse Keeper's Almanac"   # the session's book; a test elsewhere may add a second of the same title, filed as "... 2"
 
@@ -764,24 +765,13 @@ def test_an_older_answer_of_the_process_list_that_comes_late_is_not_kept(page: P
     book.call("POST", f"/jobs/{book.id}/notes/highlight", json_body={"chapter": 2, "start": 61, "end": 80})
     page.goto(book.url + "/#/notes/process")
     expect(page.locator(".pz-item")).to_have_count(2)
-    held: list = []
-
-    def answer(route) -> None:
-        if held:
-            return route.continue_()
-        held.append((route, route.fetch()))          # the list as it is now, given only later
-    page.route("**/api/process?*", answer)
-    page.route("**/api/process", answer)
+    older = Held(page, re.compile(r"/api/process(\?|$)"), first=1, fetched=True)   # the list as it is now, given only later
     page.evaluate("() => { notesReload(); }")
-    for _ in range(100):
-        if held:
-            break
-        page.wait_for_timeout(50)
+    older.wait()
     book.call("POST", "/process/aside", json_body={"job": book.id, "ids": [first], "aside": True})
     page.evaluate("() => { notesReload(); }")
     expect(page.locator(".pz-item")).to_have_count(1)
-    route, old = held[0]
-    route.fulfill(response=old)
+    older.go()
     page.wait_for_timeout(300)
     page.locator(".pz-bar .filters button").nth(2).click()                     # Set aside: the list drawn from what the page holds
     expect(page.locator(".pz-bar .filters button")).to_have_text(["Waiting 1", "Processed 0", "Set aside 1"])
@@ -791,26 +781,21 @@ def test_an_older_answer_of_the_process_list_that_comes_late_is_not_kept(page: P
 def test_enter_pressed_again_while_a_question_is_answered_asks_the_model_once(page: Page, book: App, vault: Path):
     """Ask's button waits while the model answers; Enter in the question box waits as well."""
     make(book, title="A duty is kept by rule", body="The keeper lights the lamp whatever the weather.\n")
-    asked: list[str] = []
-    held: list = []
-    page.route("**/api/assist/answer", lambda route: (asked.append(route.request.url), held.append(route)))
+    asked = Held(page, "**/api/assist/answer", method="POST")
     page.goto(book.url + "/#/notes/ask")
     page.locator("#az-q").fill("Why does the keeper light the lamp whatever the weather?")
     page.locator("#az-q").press("Enter")
     expect(page.locator("#az-busy")).to_be_visible()
     page.locator("#az-q").press("Enter")
     page.wait_for_timeout(300)
-    for route in held:
-        route.continue_()
-    page.unroute("**/api/assist/answer")
+    asked.end()
     expect(page.locator("#az-answer")).to_be_visible()
-    assert len(asked) == 1
+    assert asked.came == 1
 
 
 def test_a_project_is_made_once_for_two_presses(page: Page, book: App, vault: Path):
     """Enter in the name of a new project, pressed again before the app has answered, makes one project."""
-    made: list = []
-    page.route("**/api/vault/notes", lambda route: made.append(route) if route.request.method == "POST" else route.continue_())
+    made = Held(page, "**/api/vault/notes", method="POST")
     page.goto(book.url + "/#/notes")
     name = page.get_by_label("Name of a new project")
     name.fill("A talk on lamps")
@@ -818,11 +803,9 @@ def test_a_project_is_made_once_for_two_presses(page: Page, book: App, vault: Pa
     name.press("Enter")
     page.get_by_role("button", name="New project").click()
     page.wait_for_timeout(300)
-    for route in made:
-        route.continue_()
-    page.unroute("**/api/vault/notes")
+    made.end()
     page.wait_for_function("() => /^#\\/notes\\/n[0-9a-f]+$/.test(location.hash)")
-    assert len(made) == 1
+    assert made.came == 1
     assert [p.name for p in vault.rglob("*.md") if "A talk on lamps" in p.name] == ["A talk on lamps.md"]
 
 
@@ -835,14 +818,11 @@ def test_earlier_pressed_twice_on_the_timeline_shows_each_day_once(page: Page, b
     page.goto(book.url + "/#/notes/timeline")
     earlier = page.get_by_role("button", name="Earlier")
     earlier.wait_for()
-    held: list = []
-    page.route("**/api/timeline?*", lambda route: held.append(route))
+    looks = Held(page, "**/api/timeline?*")
     earlier.dblclick()
     page.wait_for_timeout(300)
-    asked = len(held)
-    for route in held:
-        route.continue_()
-    page.unroute("**/api/timeline?*")
+    asked = looks.came
+    looks.end()
     page.wait_for_timeout(500)
     days = page.locator(".tl-day").evaluate_all("(days) => days.map((d) => d.id)")
     assert asked == 1
@@ -855,24 +835,13 @@ def test_an_older_answer_of_the_notes_front_page_that_comes_late_is_not_kept(pag
     make(book, title="Oil", body="On oil. #oil\n")
     page.goto(book.url + "/#/notes")
     page.locator(".nz-cols").wait_for()
-    held: list = []
-
-    def answer(route) -> None:
-        if held or route.request.method != "GET":
-            return route.continue_()
-        held.append((route, route.fetch()))          # the folder as it is now, given only later
-    page.route("**/api/vault", answer)
+    older = Held(page, "**/api/vault", first=1, fetched=True)          # the folder as it is now, given only later
     page.evaluate("() => { notesReload(); }")
-    for _ in range(100):
-        if held:
-            break
-        page.wait_for_timeout(50)
+    older.wait()
     make(book, kind="quick", body="Lamps need wicks. #lamps")
     page.evaluate("() => { notesReload(); }")
     expect(page.locator("#nz-inbox")).to_contain_text("Lamps need wicks")
-    route, old = held[0]
-    route.fulfill(response=old)
-    page.unroute("**/api/vault")
+    older.end()
     page.wait_for_timeout(300)
     page.locator("#nz-q").fill("thought")
     expect(page.locator(".nz-filters button", has_text="Clear")).to_be_visible()   # the filters drawn for the search
@@ -888,25 +857,14 @@ def test_an_older_answer_of_the_process_list_is_not_kept_while_a_note_is_written
     page.locator(".pz-item").nth(1).click()
     page.locator("#pz-idea").click()
     page.locator(".pz-pane .cm-content").wait_for()
-    held: list = []
-
-    def answer(route) -> None:
-        if held:
-            return route.continue_()
-        held.append((route, route.fetch()))          # the list as it is now, given only later
-    page.route("**/api/process*", answer)
+    older = Held(page, "**/api/process*", first=1, fetched=True)       # the list as it is now, given only later
     page.evaluate("() => { notesReload(); }")
-    for _ in range(100):
-        if held:
-            break
-        page.wait_for_timeout(50)
+    older.wait()
     book.call("POST", "/process/aside", json_body={"job": book.id, "ids": [first], "aside": True})
     page.evaluate("() => { notesReload(); }")
     tabs = page.locator(".pz-bar .filters button")
     expect(tabs).to_have_text(["Waiting 1", "Processed 0", "Set aside 1"])
-    route, old = held[0]
-    route.fulfill(response=old)
-    page.unroute("**/api/process*")
+    older.end()
     page.wait_for_timeout(500)
     expect(tabs).to_have_text(["Waiting 1", "Processed 0", "Set aside 1"])
     expect(page.locator(f"#pz-{first}")).to_have_count(0)

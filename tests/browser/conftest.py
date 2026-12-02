@@ -20,9 +20,9 @@ from typing import Any, Callable
 
 import pytest
 from playwright.sync_api import Error as PlaywrightError
-from playwright.sync_api import Page
+from playwright.sync_api import Page, Request
 
-from tests.browser.helpers import App, Reader, start_app, the_apps
+from tests.browser.helpers import App, Held, Reader, start_app, the_apps
 
 
 @pytest.fixture(scope="session")
@@ -63,9 +63,9 @@ def pytest_runtest_makereport(item: pytest.Item, call: pytest.CallInfo[None]):
         report.sections.append(("what the page said", told()))
 
 
-def _listen(page: Page, request: pytest.FixtureRequest) -> dict[Any, str]:
+def _listen(page: Page, request: pytest.FixtureRequest) -> None:
     """Keep what the page says for the report of a failed test (``TOLD``): its console, the requests that failed,
-    the last answers and the requests not yet answered, which it gives."""
+    the last answers and the requests not yet answered."""
     started = time.monotonic()
     console: list[str] = []
     failed: list[str] = []
@@ -96,7 +96,6 @@ def _listen(page: Page, request: pytest.FixtureRequest) -> dict[Any, str]:
                           "Requests not answered yet, since:", *(list(waiting.values()) or ["  (none)"]),
                           *the_apps(started)])
     request.node.stash[TOLD] = told
-    return waiting
 
 
 ELSEWHERE = re.compile(r"^https?://(?!(?:127\.0\.0\.1|localhost)[:/])")   # an address that is not this computer
@@ -111,19 +110,28 @@ def page(page: Page, request: pytest.FixtureRequest) -> Page:
     page.on("pageerror", lambda exc: errors.append(f"script error: {exc}"))
     page.on("response", lambda r: r.status == 500 and errors.append(f"the app failed: {r.request.method} {r.url}"))
     page.context.route(ELSEWHERE, lambda route: (errors.append(f"asked for {route.request.url}"), route.abort()))
-    waiting = _listen(page, request)
+    _listen(page, request)
+    unanswered: set[Request] = set()                    # changes the app has not begun to answer
+    page.on("request", lambda r: r.method != "GET" and unanswered.add(r))
+    page.on("response", lambda r: unanswered.discard(r.request))
+    page.on("requestfailed", lambda r: unanswered.discard(r))
     # No page says anything with an alert: a notice in place does it (App.notice). A listener on the dialog event
     # is not used, since it would hold every confirm() of the pages too.
     alerts: list[str] = []
     page.expose_function("__alerted", lambda text: alerts.append(text))
     page.add_init_script("window.alert = (text) => { window.__alerted(String(text)); };")
     yield page
-    # The reader saves once more as its page is left. That save must not arrive after the next test has put the book
-    # back to "never opened", so the page is cut off from the app here, and what is on its way lands first.
+    # The reader saves once more as its page is left. That save must not reach the app after the next test has put
+    # the book back to "never opened". So the page is cut off from the app here, what the test still holds is let
+    # go (``Held``), and each change (a request that is not a GET) the app has not begun to answer is waited for, 5 s
+    # at most: one whose answer has begun has been done by the app. A look (a GET) is not waited for: it changes
+    # nothing the next test sets, and one sent before its page was reloaded can end with no event at all (seen in
+    # Chromium). A change a test holds by a route of its own and never lets go costs the 5 s.
     try:
         page.evaluate("() => { window.fetch = () => new Promise(() => {}); }")
+        Held.end_all()
         until = time.monotonic() + 5
-        while waiting and time.monotonic() < until:
+        while unanswered and time.monotonic() < until:
             page.wait_for_timeout(10)
     except PlaywrightError:
         pass                                   # the page is gone already, or between two addresses

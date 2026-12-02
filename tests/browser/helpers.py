@@ -136,8 +136,7 @@ class Reader:
 
     def saved(self) -> dict[str, Any]:
         """What the app has stored, once the page's pending save has gone out."""
-        self.page.evaluate("() => save(true)")
-        self.page.wait_for_timeout(250)
+        self.page.evaluate("() => save(true)")    # its promise ends with the app's answer
         return self.app.reading()
 
 

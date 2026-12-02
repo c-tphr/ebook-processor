@@ -87,10 +87,6 @@ class Library:
         except ValueError:
             return raw
 
-    def settings(self) -> dict[str, Any]:
-        """What the settings window keeps for this library."""
-        return saved_settings(self.data)
-
     def close(self) -> None:
         server, self._server = self._server, None
         if server is None:

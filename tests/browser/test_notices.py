@@ -256,3 +256,53 @@ def test_older_words_that_were_not_saved_give_way_to_words_another_tab_saved_sin
     assert page.evaluate("() => fetch('/api/info').then((r) => r.status)") == 200   # a request of the close would be seen before this one
     assert sent == [] and book.call("GET", "/settings")["steer_about"] == "Newer words."
     other.close()
+
+
+def test_words_in_your_questions_are_marked_not_saved_until_the_app_keeps_them(page: Page, book: App):
+    page.goto(f"{book.url}/#/")
+    page.locator("#b-settings").click()
+    page.locator("#stg-tab-questions").click()
+    about = page.locator("#st-steer_about")
+    mark = page.locator(".stg .st-field", has=about).get_by_text("Not saved", exact=True)
+    page.route("**/api/settings", lambda route: route.abort() if route.request.method == "PUT" else route.continue_())
+    about.click()
+    page.keyboard.type("I run a small bakery.")
+    page.locator(".stg h3", has_text="Your questions").click()           # the field left: its save fails
+    expect(mark).to_be_visible()
+    page.locator("#stg-tab-reader").click()
+    page.locator("#stg-tab-questions").click()
+    expect(mark).to_be_visible()                                         # also when the field is drawn again
+    about.click()
+    page.keyboard.press("ControlOrMeta+a")
+    page.keyboard.press("Delete")
+    page.locator(".stg h3", has_text="Your questions").click()          # emptied, as the app keeps it: nothing waits
+    expect(mark).to_have_count(0)
+    page.unroute("**/api/settings")
+    about.click()
+    page.keyboard.type("I run a small bakery.")
+    with page.expect_response(lambda r: r.request.method == "PUT" and r.url.endswith("/api/settings")):
+        page.locator(".stg h3", has_text="Your questions").click()      # sent, and kept
+    expect(mark).to_have_count(0)
+    assert book.call("GET", "/settings")["steer_about"] == "I run a small bakery."
+
+
+def test_words_whose_save_fails_after_the_window_is_closed_are_sent_when_it_is_next_closed(page: Page, book: App):
+    page.goto(f"{book.url}/#/")
+    page.locator("#b-settings").click()
+    page.locator("#stg-tab-questions").click()
+    held: list[Route] = []
+    page.route("**/api/settings", lambda route: held.append(route) if route.request.method == "PUT" else route.continue_())
+    page.locator("#st-steer_about").click()
+    page.keyboard.type("Held words.")
+    page.locator(".stg h3", has_text="Your questions").click()          # the field left: its save is held
+    while not held:
+        page.wait_for_timeout(20)
+    page.locator(".stg header").get_by_role("button", name="Close").click()   # closed while the save is on its way
+    expect(page.locator("dialog.stg")).not_to_have_attribute("open", "")
+    held[0].abort()
+    page.wait_for_function("() => AppSettings.values.steer_about === ''")       # refused: taken back
+    page.unroute("**/api/settings")
+    page.locator("#b-settings").click()
+    with page.expect_response(lambda r: r.request.method == "PUT" and r.url.endswith("/api/settings")):
+        page.locator(".stg header").get_by_role("button", name="Close").click()
+    assert book.call("GET", "/settings")["steer_about"] == "Held words."

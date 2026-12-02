@@ -84,9 +84,9 @@ function set(key, value) {
 const unsent = {};
 function sendText(key, text) {
   const value = text.trim() || null;
-  if (value === (values[key] || null)) return;
+  if (value === (values[key] || null)) { if (!waiting[key]) delete unsent[key]; return Promise.resolve(); }   // as the app keeps it, and no save on its way: nothing waits
   unsent[key] = text;
-  set(key, value).then((ok) => { if (ok && unsent[key] === text) delete unsent[key]; });
+  return set(key, value).then((ok) => { if (ok && unsent[key] === text) delete unsent[key]; });
 }
 function tellPractice(settings) {
   for (const fn of listeners) fn("practice", settings);
@@ -379,14 +379,15 @@ const DRAW = {
     const inf = await info().catch(() => ({}));
     const limit = (inf.limits || {}).text || 2000;
     const box = (key, label, placeholder, hint) => {
-      const count = el("span", { class: "st-count" });
+      const count = el("span", { class: "st-count" }), mark = el("span", { class: "st-count", style: "margin-left:12px" });
+      const said = () => { mark.textContent = key in unsent ? "Not saved" : ""; };   // after the notice has gone too
       const area = el("textarea", { maxlength: limit, placeholder, "aria-label": label, id: "st-" + key });
       area.value = key in unsent ? unsent[key] : values[key] || "";
       const tell = () => { count.textContent = area.value.length ? `${area.value.length.toLocaleString("en")} / ${limit.toLocaleString("en")}` : ""; };
       area.addEventListener("input", tell);
-      area.addEventListener("blur", () => sendText(key, area.value));   // not on change: words not kept are sent again unchanged
-      tell();
-      return el("div", { class: "st-field", style: "margin-top:22px" }, el("span", { class: "m" }, label, count), area, el("small", {}, hint));
+      area.addEventListener("blur", () => sendText(key, area.value).then(said));   // not on change: words not kept are sent again unchanged
+      tell(); said();
+      return el("div", { class: "st-field", style: "margin-top:22px" }, el("span", { class: "m" }, label, mark, count), area, el("small", {}, hint));
     };
     return [el("h3", {}, "Your questions"),
       el("p", { class: "lede" }, "What the models should know about you when they write questions: for a book you add, and for a question you ask for on a highlight. Each book also has a box of its own, for why you read that book. Whatever you write, every answer still comes from the book."),

@@ -372,6 +372,7 @@ function drawTop() {
   }
   for (const b of modes.children) b.setAttribute("aria-pressed", String(mode === b.dataset.mode));
   $("b-rev").textContent = practiceDue ? `Practice ${practiceDue}` : "Practice";
+  if (view && view.refit) view.refit();   // the bars above and below the text set the height of the pages
 }
 function pace() {
   if (mode === "rsvp") return S.overrides.wpm;
@@ -626,11 +627,12 @@ function pageView() {
   pv.addEventListener("scroll", () => { pv.scrollLeft = 0; pv.scrollTop = 0; });   // find-in-page must not shift the columns
   fill(cols, data.html);
   addPreviews(cols);
-  let screen = 0, screens = 1, step = 1, blocks = [], ends = new Map(), quick = new Map(), n = 1, colStep = 1;
+  let screen = 0, screens = 1, step = 1, blocks = [], ends = new Map(), quick = new Map(), n = 1, colStep = 1, size = "";
   let turn = null;                      // the quick checks met at one turn of the page, for "Quick check 1 of 3"
   const gap = 56;
   function layout(keep) {
     const W = pv.clientWidth, H = pv.clientHeight;
+    size = `${W} ${H}`;
     const em = parseFloat(getComputedStyle(cols).fontSize), measure = { narrow: 28, medium: 34, wide: 42 }[settings.measure] * em;
     n = W >= 2 * measure * 0.86 + gap ? 2 : 1;
     const colW = Math.min(n === 1 ? measure : Infinity, (W - gap * (n - 1)) / n);
@@ -692,6 +694,7 @@ function pageView() {
     screen = Math.floor(Math.floor((rect.left - cols.getBoundingClientRect().left + 2) / colStep) / n); show(); drawFoot();
   }
   return { next, prev, where, reveal, relayout, label: () => `page ${screen + 1} of ${screens}`,
+    refit() { if (size !== `${pv.clientWidth} ${pv.clientHeight}`) relayout(); },
     toEnd() { screen = screens - 1; show(); settle(false); handled = new Set(sectionsIn(pos.chapter).filter((s) => (ends.get(s.id) ?? -1) < screen).map((s) => s.id)); } };
 }
 

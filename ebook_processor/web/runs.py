@@ -101,12 +101,10 @@ class Runs:
     def _run_steer(self, job: dict[str, Any]) -> Steer | None:
         """What the question writers of this book's run are told: the confirmed reading, or without one the
         reader's own words as they were when the book was added."""
-        state = job.get("reading_state")
-        mine = job.get("steer") or {}
-        if state == "without" or not mine:
+        state, mine = job["reading_state"], job["steer"]
+        if state == "without":
             return None
-        steer = Steer(mine.get("purpose", ""), mine.get("about", ""), mine.get("style", ""),
-                      job.get("confirmed") if state == "confirmed" else None)
+        steer = Steer(mine["purpose"], mine["about"], mine["style"], job["confirmed"] if state == "confirmed" else None)
         return None if steer.empty else steer
 
     @staticmethod
@@ -132,11 +130,11 @@ class Runs:
         step = request.get("next")
         if step == "trial":
             doc = request.get("doc")
-            if not isinstance(doc, int) or isinstance(doc, bool) or doc not in {c["index"] for c in job.get("chapters") or []}:
+            if not isinstance(doc, int) or isinstance(doc, bool) or doc not in {c["index"] for c in job["chapters"]}:
                 raise ApiError(HTTPStatus.BAD_REQUEST, "choose a chapter of the book to try")
             job["trial"] = {"doc": doc, "state": "wanted"}
         elif step == "whole":
-            if job.get("trial") and job["trial"]["state"] == "wanted":
+            if job["trial"] and job["trial"]["state"] == "wanted":
                 job["trial"] = None
         elif step is not None:
             raise ApiError(HTTPStatus.BAD_REQUEST, "'next' is whole or trial")
@@ -153,7 +151,7 @@ class Runs:
         again with what they say about it, or go on without a steer."""
         with self.lock:
             job = self._waiting(job_id, "asking")
-            shown = job.get("read_as") or {}
+            shown = job["read_as"] or {}
             given = request.get("answers") if isinstance(request.get("answers"), list) else []
             answers = [(q, _text(given[n], 600) if n < len(given) else "") for n, q in enumerate(shown.get("questions", []))]
             edited = {"focus": request["focus"] if isinstance(request.get("focus"), str) else shown.get("focus", ""),
@@ -218,8 +216,8 @@ class Runs:
                 job.update(read_as=None, confirmed=None,
                            reading_state="wanted" if steered and given.get("confirm", ui.get("steer_confirm") is not False) else "none")
                 job.pop("again", None)
-                self._plan(job, {"next": request.get("next") or ("trial" if job.get("trial") else "whole"),
-                                 "doc": request.get("doc", (job.get("trial") or {}).get("doc"))})
+                self._plan(job, {"next": request.get("next") or ("trial" if job["trial"] else "whole"),
+                                 "doc": request.get("doc", (job["trial"] or {}).get("doc"))})
             self._store(job)
         if waiting:
             self.start(job_id)
@@ -452,7 +450,7 @@ class Runs:
     @staticmethod
     def _tools(job: dict[str, Any]) -> set[str]:
         """The tools (Claude Code, Codex) a run's models are asked through."""
-        settings = job.get("settings") or {}
+        settings = job["settings"]
         return {split_model(settings.get(k))[0] for k in ("model", "checker_model") if k == "model" or settings.get(k)}
 
     def _hold_waiting(self, job_id: str, why: str, every: bool = False) -> None:
@@ -532,7 +530,7 @@ class Runs:
             raise
         with self.lock:
             job.pop("again", None)
-            job["spent"] = (job.get("spent") or []) + [{**_cost(done), "failed": [_cost(f) for f in done.failed]}]
+            job["spent"] = job["spent"] + [{**_cost(done), "failed": [_cost(f) for f in done.failed]}]
             job.update(read_as=shown, reading_state="ready", status="asking", stage="reading", done=None, total=None,
                        message="Waiting for you: look at how your wishes were read.")
 
@@ -569,13 +567,13 @@ class Runs:
                 settings = Settings.from_json(job["settings"])
                 backend = self.backend_factory(settings) if self.backend_factory else None
                 epub = folder / "input" / job["file"]
-                if job.get("reading_state") == "wanted":  # first the reading, and the reader's word on it
+                if job["reading_state"] == "wanted":  # first the reading, and the reader's word on it
                     self._read(job, epub, settings, backend, cancel)
                     return
                 steer = self._run_steer(job)
                 spent = [Completion({}, **{**c, "failed": [Completion({}, **f) for f in c.get("failed", [])]})
-                         for c in job.get("spent") or []]
-                trial = job.get("trial")
+                         for c in job["spent"]]
+                trial = job["trial"]
                 progress = lambda e: self._event(job, e)  # noqa: E731
                 try:
                     if trial and trial["state"] == "wanted":

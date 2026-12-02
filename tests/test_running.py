@@ -325,10 +325,9 @@ def test_a_record_is_removed_only_when_its_app_is_shown_to_be_gone(tmp_path, mon
     monkeypatch.setenv("EBOOK_PROCESSOR_HOME", str(tmp_path / "home"))
     app = make_web_app(tmp_path / "data").recorded()
     assert [r["port"] for r in running.servers()] == [app.port]
-    monkeypatch.setattr(running.socket, "create_connection", lambda *a, **k: (_ for _ in ()).throw(TimeoutError()))
-    assert [r["port"] for r in running.servers()] == [app.port]  # a look that gets no answer in time proves nothing
-    monkeypatch.undo()
-    monkeypatch.setenv("EBOOK_PROCESSOR_HOME", str(tmp_path / "home"))
+    with monkeypatch.context() as patched:
+        patched.setattr(running.socket, "create_connection", lambda *a, **k: (_ for _ in ()).throw(TimeoutError()))
+        assert [r["port"] for r in running.servers()] == [app.port]  # a look that gets no answer in time proves nothing
     app.close()                                                 # closed: its port refuses (and its record went with it)
     running.write_record("127.0.0.1", app.port, app.data)
     assert running.servers() == [] and not list((tmp_path / "home" / "servers").glob("*.json"))
@@ -383,15 +382,16 @@ class Started(Exception):
     """The app got past its checks and would now start."""
 
 
+def started(*args, **kwargs):
+    raise Started()
+
+
 def test_a_second_app_on_the_same_library_is_refused_with_the_address_of_the_first(tmp_path, monkeypatch, make_web_app):
     from ebook_processor.pipeline import PipelineError
     from ebook_processor.web import server
 
     monkeypatch.setenv("EBOOK_PROCESSOR_HOME", str(tmp_path / "home"))
     first = make_web_app(tmp_path / "data").recorded()
-
-    def started(*args, **kwargs):
-        raise Started()
     monkeypatch.setattr(server, "make_server", started)
     with pytest.raises(PipelineError, match=f"already running for this library, at http://localhost:{first.port}/"):
         server.serve(tmp_path / "data", "127.0.0.1", 0, False)
@@ -439,33 +439,22 @@ def beating(path: Path) -> threading.Event:
     return stop
 
 
-def started(*args, **kwargs):
-    raise Started()
-
-
 def test_a_library_open_on_another_computer_is_refused_by_the_app_and_a_command(quick, tmp_path, monkeypatch, capsys):
     from ebook_processor.web import server
 
     data = tmp_path / "data"
     stop = beating(foreign(data))
     try:
-        monkeypatch.setattr(server, "make_server", started)
-        with pytest.raises(running.OpenElsewhere, match="This library is open on the computer 'Kitchen'. Close the app there first."):
-            server.serve(data, "127.0.0.1", 0, False)
+        with monkeypatch.context() as patched:
+            patched.setattr(server, "make_server", started)
+            with pytest.raises(running.OpenElsewhere, match="This library is open on the computer 'Kitchen'. Close the app there first."):
+                server.serve(data, "127.0.0.1", 0, False)
         assert "Looking whether the library is still open on the computer 'Kitchen' ..." in capsys.readouterr().out
-        monkeypatch.undo()
-        quick_again(monkeypatch)
         assert run("library", data=data) == 1
         assert "This library is open on the computer 'Kitchen'" in capsys.readouterr().err
         assert not (data / running.LOCK).exists()
     finally:
         stop.set()
-
-
-def quick_again(monkeypatch) -> None:
-    monkeypatch.setattr(running, "RENEW", 0.05)
-    monkeypatch.setattr(running, "WATCH", 0.3)
-    monkeypatch.setenv("EBOOK_PROCESSOR_COMPUTER", "c-here:Here")
 
 
 @pytest.mark.parametrize("name", ["open-on.json", "open-on (Kitchen's conflicted copy 2026-11-29).json"])

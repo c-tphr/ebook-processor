@@ -180,13 +180,13 @@ class Follower:
     POLL = 0.4    # seconds between two looks at the books
     SETTLE = 0.2  # seconds between two looks at runs told to stop
 
-    def __init__(self, library: Library, ids: list[str], args: argparse.Namespace, onward: bool = False, ask: bool = True):
+    def __init__(self, library: Library, ids: list[str], onward: bool = False, ask: bool = True):
         """``onward``: a chapter that was tried is followed by the whole book when nobody is asked. ``ask``: the
         reader is asked at a terminal; without it, as with ``--yes`` or in a script, a reading is used as it is."""
         self.library, self.ids, self.onward = library, list(ids), onward
         self.last: dict[str, Any] = {}       # the last event printed of each book
         self.shown: str | None = None        # the book whose progress is being printed
-        self.asked = ask and sys.stdin.isatty() and not args.yes
+        self.asked = ask and sys.stdin.isatty()
         self.ended: dict[str, dict[str, Any]] = {}
 
     def events(self, job: dict[str, Any]) -> None:
@@ -438,7 +438,7 @@ def process(args: argparse.Namespace) -> int:
             note("The app goes on with " + ("them" if len(ids) > 1 else "it") + ". 'ebook-processor library' shows how far it is.")
             return EXIT_INPUT if failed else EXIT_OK
         # several books: nobody is asked book by book, so a reading of the reader's wishes is used as it is made
-        status = Follower(library, ids, args, ask=not several).run()
+        status = Follower(library, ids, ask=not (several or args.yes)).run()
         return status or (EXIT_INPUT if failed else EXIT_OK)
 
 
@@ -524,7 +524,7 @@ def cmd_continue(args: argparse.Namespace) -> int:
             note(f"Going on with {count_of(len(ids), 'book')}.")
         if args.detach:
             return EXIT_OK
-        return Follower(library, ids, args, onward=True).run()
+        return Follower(library, ids, onward=True, ask=not args.yes).run()
 
 
 def cmd_stop(args: argparse.Namespace) -> int:

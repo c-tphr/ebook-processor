@@ -3,7 +3,6 @@ many books asks for the list once a round and does not ask a waiting book in ful
 
 from __future__ import annotations
 
-import argparse
 from typing import Any
 
 from ebook_processor import cli_library
@@ -57,7 +56,7 @@ class Recording:
 def test_a_follower_of_fifty_waiting_books_asks_twice_a_round(monkeypatch):
     library = Recording(50, rounds=4)
     monkeypatch.setattr(cli_library.time, "sleep", library.turn)
-    follower = cli_library.Follower(library, library.ids, argparse.Namespace(yes=True, json=False), ask=False)
+    follower = cli_library.Follower(library, library.ids, ask=False)
     monkeypatch.setattr(follower, "summary", lambda job: None)
     follower.run()
     rounds = [len(r) for r in library.asked[:-1]]

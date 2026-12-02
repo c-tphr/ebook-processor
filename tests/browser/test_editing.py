@@ -199,7 +199,8 @@ def test_a_wish_sent_again_while_the_model_writes_asks_the_model_once(page: Page
     window.locator("#qf-wish").fill("Make it harder.")
     window.locator("#qf-wish").press("Enter")
     window.locator("#qf-wish").press("Enter")
-    page.wait_for_timeout(500)                                   # what the page sends reaches the route
-    assert len(held) == 1
+    while not held:
+        page.wait_for_timeout(20)
     held[0].continue_()
     expect(window.locator(".qf-note")).to_contain_text("Save keeps it")
+    assert len(held) == 1                                        # a second rewrite would be held here by now

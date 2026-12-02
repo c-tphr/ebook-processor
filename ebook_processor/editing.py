@@ -113,7 +113,7 @@ def _passage(given: Any, inside: list[str], default: list[str]) -> list[str]:
     if given is None:
         return default
     if not isinstance(given, list) or not all(isinstance(r, str) for r in given):
-        raise EditError("the passage is a list of paragraphs of the section")
+        raise EditError("The passage is a list of paragraphs of the section.")
     chosen = [r for r in inside if r in given]  # in reading order, and only paragraphs of the section
     if not chosen:
         raise EditError("Choose at least one paragraph of the section that the answer rests on.")
@@ -227,7 +227,7 @@ def add(state: dict[str, Any], book: Book, sid: Any, raw: dict[str, Any]) -> dic
         raise EditError("This section has no text a question could rest on.")
     members = raw.get("form") if isinstance(raw.get("form"), dict) else {}
     if members and members.get("form") not in qforms.FORMS:
-        raise EditError("the kinds of question are: " + ", ".join(qforms.NAMES.values()))
+        raise EditError("The kinds of question are: " + ", ".join(qforms.NAMES.values()) + ".")
     return _added(state, section, _wording(raw, {b.ref for b in blocks}, _passage(raw.get("supporting_paragraphs"), inside, inside)))
 
 
@@ -268,7 +268,7 @@ def promote(state: dict[str, Any], book: Book, eid: Any, raw: Any = None) -> dic
     raw = raw if isinstance(raw, dict) else {}
     members = raw.get("form") if isinstance(raw.get("form"), dict) else {}
     if members.get("form", qforms.form_of(c)) not in qforms.FORMS:
-        raise EditError("the kinds of question are: " + ", ".join(qforms.NAMES.values()))
+        raise EditError("The kinds of question are: " + ", ".join(qforms.NAMES.values()) + ".")
     made = _wording({"question": raw.get("question", c["prompt"]), "answer": raw.get("answer", c["answer"]),
                      "form": {**qforms.members(c), **members}}, {b.ref for b in blocks},
                     _passage(raw.get("supporting_paragraphs"), inside, [r for r in c["supporting_paragraphs"] if r in inside] or inside))
@@ -337,7 +337,7 @@ def rewrite(backend: Backend, book: Book, state: dict[str, Any], qid: str, wish:
     if not wish and not convert:
         raise EditError("Say what should be different.")
     if len(wish) > INSTRUCTION_MAX:
-        raise EditError(f"the wish can hold {INSTRUCTION_MAX} characters")
+        raise EditError(f"The wish can hold {INSTRUCTION_MAX} characters.")
     item = _item(book, section_of(state, q["section"]))
     inside = {b.ref for b in item["blocks"]}
     current = {k: v for k, v in q.items() if k not in ("after", "supports", "purpose", "promoted")}

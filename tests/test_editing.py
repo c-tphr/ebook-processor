@@ -191,7 +191,7 @@ def test_a_question_of_the_readers_own_joins_its_section(out):
     change_run(out, lambda book, state: editing.delete(state, "c0002-p4"))       # the last one: its number stays used
     after = change_run(out, lambda book, state: editing.add(state, book, "s0002", {"question": "How?", "answer": "So."}))
     assert after["id"] == "c0002-p5"
-    for raw, said in (({"question": "Why?", "answer": ""}, "The answer is empty"), ({"question": "Why?", "answer": "x", "form": {"form": "essay"}}, "the kinds of question"),
+    for raw, said in (({"question": "Why?", "answer": ""}, "The answer is empty"), ({"question": "Why?", "answer": "x", "form": {"form": "essay"}}, "The kinds of question"),
                       ({"question": "Why?", "answer": "x", "supporting_paragraphs": []}, "at least one paragraph")):
         with pytest.raises(editing.EditError, match=said):
             change_run(out, lambda book, state: editing.add(state, book, "s0002", raw))

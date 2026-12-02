@@ -347,7 +347,7 @@ def _paragraph_list(paragraphs: list[dict[str, Any]], pad: str = "  ") -> str:
 
 _PARTS = {"question": "question", "statement": "question", "answer": "answer", "explanation": "answer", "choices": "choices",
           "accepted answers": "accept", "evidence": "evidence", "passage": "passage"}
-_PART = re.compile(r"(Question|Statement|Answer|Explanation|Choices|Accepted answers|Evidence|Passage)(?: \(.*\))?:", re.I)
+_PART = re.compile("(" + "|".join(_PARTS) + r")(?: \(.*\))?:", re.I)
 _TRUTH = re.compile(r"The statement is:(.*)", re.I)
 _MEMBER = {"choice": "choices", "truefalse": "truth", "cloze": "accept"}
 _TITLES = {"question": "Question:", "answer": "Answer:", "choices": "Choices:", "truth": "The statement is:", "accept": "Accepted answers:",

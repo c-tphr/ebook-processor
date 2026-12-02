@@ -136,7 +136,7 @@ jobs:
       - name: Install the browser
         run: python -m playwright install --with-deps ${{ matrix.browser }}
       # A failed test leaves a trace of Playwright (open it with "python -m playwright show-trace") and a picture of
-      # the page in test-results, which the next step keeps. No test is run twice.
+      # the page in test-results, which the next step keeps.
       - name: Test
         run: python -m pytest tests/browser -q --browser ${{ matrix.browser }} --tracing retain-on-failure --screenshot only-on-failure --output test-results
       - name: Keep what a failed test left

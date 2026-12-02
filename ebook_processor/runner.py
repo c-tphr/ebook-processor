@@ -200,17 +200,16 @@ def rebuild(out_dir: Path, remove: Iterable[str] = (), restore: Iterable[str] = 
     check failed stays out.
     """
     book, original, state = _open_run(out_dir)
-    by_id = {q["id"]: q for q in state["questions"]}
-    wanted = set(removed) if removed is not None else None
-    unknown = [i for i in [*remove, *restore, *(wanted or ())] if i not in by_id]
+    remove, restore, wanted = set(remove), set(restore), set(removed) if removed is not None else None
+    unknown = (remove | restore | (wanted or set())) - {q["id"] for q in state["questions"]}
     if unknown:
-        raise PipelineError(f"There is no question with the id {', '.join(sorted(set(unknown)))} in the book.")
+        raise PipelineError(f"There is no question with the id {', '.join(sorted(unknown))} in the book.")
     for q in state["questions"]:
         if wanted is not None:
             q["removed"] = q["id"] in wanted
-        if q["id"] in set(remove):
+        if q["id"] in remove:
             q["removed"] = True
-        if q["id"] in set(restore):
+        if q["id"] in restore:
             q["removed"] = False
     if cards is not None:
         if cards not in CARD_CHOICES:

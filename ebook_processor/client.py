@@ -103,15 +103,12 @@ def _app(data: Path) -> Library | None:
     return None
 
 
-def _give_way(data: Path, server: Any, jobs: Any = None) -> bool:
+def _give_way(data: Path, server: Any) -> bool:
     """Whether an app serves the library after all: then this command's mark and server go, and it uses the app.
     An app writes its record before it reads the library, so one started meanwhile may not have seen the mark. The
-    mark of this computer that the command wrote stays: the app renews it. ``jobs``: what this command's reading of
-    the library built; it is ended, so that nothing it began writes beside the app."""
+    mark of this computer that the command wrote stays: the app renews it."""
     if _app(data) is None:
         return False
-    if jobs is not None:
-        jobs.stop_all(wait=0)
     running.remove_mine(data / running.LOCK, os.getpid())
     server.server_close()
     return True
@@ -154,7 +151,7 @@ def open_library(data: Path | None = None, own: bool = False, say: Callable[[str
                 server.server_close()
                 (data / running.LOCK).unlink(missing_ok=True)
                 raise
-            if _give_way(data, server, server.jobs):  # and after: an app may have written its record while this read it
+            if _give_way(data, server):  # and after: an app may have written its record while this read it
                 continue
             presence.start()
             # a short poll: the command ends as soon as its work does, not half a second later

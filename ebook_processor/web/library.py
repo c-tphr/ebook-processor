@@ -29,13 +29,11 @@ from ..runner import forget_run, review_data, trial_dir, work_dir
 from ..settings import Settings, SettingsError
 from ..store import UNREADABLE, copy_file, keep_aside, now, private_tree, write_bytes, write_json
 from . import library_entry
-from .common import JOB_ID_RE, LONG_SETTINGS, ApiError, safe_name, _slug, estimate
+from .common import JOB_ID_RE, ApiError, safe_name, _slug, estimate
 
 # The locks, as in every part of ``Jobs``: a book's lock (``self.booked(id)``) is taken first, the library's lock
 # (``self.lock``) second and for moments only, never across a call to a model or while a book's files are built. The
 # whole rule is in ``Jobs.__init__`` (server.py).
-
-KNOWN_SETTINGS = (*preferences.TABLE, *LONG_SETTINGS)  # every name reader-settings.json may hold
 
 
 def _refuse_links(path: Path) -> None:
@@ -528,33 +526,27 @@ class Library:
             if not isinstance(stored, dict):
                 keep_aside(path)  # copied before a change writes new settings over it
                 stored = {}
-            stored = {k: v for k, v in stored.items() if k in KNOWN_SETTINGS}
+            stored = {k: v for k, v in stored.items() if k in preferences.TABLE}
             if change is None:
                 return stored
-            if not isinstance(change, dict):
-                raise ApiError(HTTPStatus.BAD_REQUEST, "settings are an object of names and values")
             for key, value in change.items():
-                if not isinstance(key, str):
-                    continue
                 if value is None:
                     stored.pop(key, None)
-                elif key in LONG_SETTINGS:
+                elif key not in preferences.TABLE:
+                    raise ApiError(HTTPStatus.BAD_REQUEST, f"There is no setting {key}.")
+                elif key in preferences.LONG:
                     try:
-                        stored[key] = steering.clean(value)
+                        text = steering.clean(value)
                     except steering.SteerError as exc:
                         raise ApiError(HTTPStatus.BAD_REQUEST, str(exc)) from exc
-                    if not stored[key]:
-                        del stored[key]
+                    if text:
+                        stored[key] = text
+                    else:
+                        stored.pop(key, None)
                 elif wrong := preferences.problem(key, value):
                     # each changed name is judged alone: a wrong value stored before stops nothing
                     raise ApiError(HTTPStatus.BAD_REQUEST, wrong)
-                elif key == "notes_folder":
-                    stored[key] = self._folder_setting(value)
-                elif key not in KNOWN_SETTINGS:
-                    raise ApiError(HTTPStatus.BAD_REQUEST, f"There is no setting {key}.")
-                elif isinstance(value, (bool, int, float)) or (isinstance(value, str) and len(value) <= 200):
-                    stored[key] = value
-            if len(json.dumps({k: v for k, v in stored.items() if k not in LONG_SETTINGS})) > 4000:
-                raise ApiError(HTTPStatus.BAD_REQUEST, "too many settings")
+                else:
+                    stored[key] = self._folder_setting(value) if key == "notes_folder" else value
             write_json(path, stored)
         return stored

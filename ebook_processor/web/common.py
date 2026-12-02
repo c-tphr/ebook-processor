@@ -29,8 +29,6 @@ from ..llm import BackendError, UsageLimitError
 from ..steer import SteerError
 from ..vault import Missing
 
-BATCH_MAX = 50  # the most files the Add form sends as one batch
-
 
 class Turn:
     """One at a time, in the order asked. A run asks for its place when it is started (``ticket``) and takes its
@@ -68,7 +66,6 @@ class Turn:
 
 JOB_ID_RE = re.compile(r"^[0-9]{8}-[0-9]{6}-[a-z0-9-]{1,40}$")
 EVENTS_KEPT = 300
-LONG_SETTINGS = ("steer_about", "steer_style")  # the reader's own texts: longer than any other setting
 NOTES_FOLDER = "ebook-processor-notes"  # the notes folder's name where none was chosen: beside the data folder
 CITED = ("id", "title", "block", "text", "found", "job", "go", "in_library")  # what a page is told of a cited passage
 

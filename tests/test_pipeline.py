@@ -287,6 +287,34 @@ def test_cancelling_stops_before_the_next_call(tmp_path):
     assert state_of(tmp_path)["usage"]["calls"] == 0
 
 
+def test_continued_with_more_rounds_a_run_revises_again_every_question_whose_revision_was_refused(tmp_path):
+    """A practice question and a quick check fail every check, and neither revision can be used. The run stops,
+    and is continued with more rounds: both are revised again."""
+    script = Script(fail={"c0002-p1": 99, "s0003-e1": 99, "c0004-p1": 1})
+    checks = {"n": 0, "stop": True}
+
+    def reply(role, system, prompt, schema):
+        if role == "check":
+            checks["n"] += 1
+            if checks["n"] == 2 and checks["stop"]:
+                raise UsageLimitError("Claude's usage limit is reached (resets 3pm).")
+        made = script.reply(role, system, prompt, schema)
+        for r in made.get("revisions", []):
+            if r["id"] in ("c0002-p1", "s0003-e1"):
+                r["prompt"] = ""
+        return made
+    settings = from_options(density="short", quick_checks="attention", rounds=2, jobs=1)
+    with pytest.raises(UsageLimitError):
+        run_book(FIXTURE, tmp_path / "out", settings, backend=ScriptedBackend(reply))
+    state = state_of(tmp_path)
+    assert {q["id"] for q in state["questions"] + state["quick_checks"] if q.get("revision_refused")} == {"c0002-p1", "s0003-e1"}
+    checks["stop"] = False
+    backend = ScriptedBackend(reply)
+    run_book(FIXTURE, tmp_path / "out", from_options(density="short", quick_checks="attention", rounds=4, jobs=1), backend=backend)
+    revised = next(c["prompt"] for c in backend.calls if c["role"] == "revise")
+    assert "[c0002-p1]" in revised and "[s0003-e1]" in revised
+
+
 def test_a_run_cannot_continue_with_other_drafting_options_or_another_book(tmp_path):
     run(tmp_path)
     with pytest.raises(PipelineError, match="other options"):

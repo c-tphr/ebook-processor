@@ -756,7 +756,7 @@ class Run:
                 raise PipelineError(f"{self.work} holds a run of {'a part of' if existing.get('only') else 'the whole'} "
                                     "book; choose a new output folder")
             if self.settings.rounds > old.rounds:  # more rounds: a question whose revision could not be used is revised again
-                for q in existing["questions"]:
+                for q in existing["questions"] + existing["quick_checks"]:
                     q.pop("revision_refused", None)
             self.state = existing
             self.state["settings"] = self.settings.as_json()

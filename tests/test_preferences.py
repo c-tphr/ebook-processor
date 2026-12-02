@@ -51,6 +51,20 @@ def test_each_wrong_value_stored_by_hand_can_be_corrected_alone(tmp_path):
     assert preferences.usable({"measure": "huge", "size": 21}) == {"size": 21}
 
 
+def test_the_readers_texts_are_kept_only_as_clean_text(tmp_path):
+    """A short text was kept as it came, and true or a number was kept too: the model was then told "True"."""
+    jobs = web.Jobs(tmp_path / "data", backend_factory=lambda s: Script().backend())
+    assert jobs.ui_settings({"steer_about": " Lamps.\x07 \r\n"})["steer_about"] == "Lamps."
+    for wrong in (True, 5):
+        try:
+            jobs.ui_settings({"steer_style": wrong})
+        except web.ApiError as exc:
+            assert str(exc) == "a steer is text" and exc.status == 400
+        else:
+            raise AssertionError(f"{wrong!r} was kept as the reader's text")
+    assert "steer_style" not in jobs.ui_settings()
+
+
 def test_a_typed_about_me_is_used_also_when_the_interests_do_not_apply():
     from ebook_processor.web.runs import reader_texts
     ui = {"steer_about": "From the settings.", "steer_style": ""}

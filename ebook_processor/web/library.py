@@ -575,7 +575,14 @@ class Library:
                     continue
                 if value is None:
                     stored.pop(key, None)
-                elif key not in LONG_SETTINGS and (wrong := preferences.problem(key, value)):
+                elif key in LONG_SETTINGS:
+                    try:
+                        stored[key] = steering.clean(value)
+                    except steering.SteerError as exc:
+                        raise ApiError(HTTPStatus.BAD_REQUEST, str(exc)) from exc
+                    if not stored[key]:
+                        del stored[key]
+                elif wrong := preferences.problem(key, value):
                     # each changed name is judged alone: a wrong value stored before stops nothing
                     raise ApiError(HTTPStatus.BAD_REQUEST, wrong)
                 elif key == "notes_folder":
@@ -584,13 +591,6 @@ class Library:
                     raise ApiError(HTTPStatus.BAD_REQUEST, f"There is no setting {key}.")
                 elif isinstance(value, (bool, int, float)) or (isinstance(value, str) and len(value) <= 200):
                     stored[key] = value
-                elif key in LONG_SETTINGS and isinstance(value, str):
-                    try:
-                        stored[key] = steering.clean(value)
-                    except steering.SteerError as exc:
-                        raise ApiError(HTTPStatus.BAD_REQUEST, str(exc)) from exc
-                    if not stored[key]:
-                        del stored[key]
             if len(json.dumps({k: v for k, v in stored.items() if k not in LONG_SETTINGS})) > 4000:
                 raise ApiError(HTTPStatus.BAD_REQUEST, "too many settings")
             write_json(path, stored)

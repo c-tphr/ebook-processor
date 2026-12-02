@@ -116,14 +116,11 @@ def from_model(raw: dict[str, Any], prompt: str, clean: Callable[[Any], str]) ->
         return {"form": form, "truth": raw.get("truth") if isinstance(raw.get("truth"), bool) else None}
     if form == "cloze":
         also = raw.get("also_accept")
-        accept: list[str] = []
-        for text in [raw.get("blank")] + (also if isinstance(also, list) else []):
-            text = clean(text)
-            if text and text.casefold() not in [a.casefold() for a in accept]:
-                accept.append(text)
-        if not clean(raw.get("blank")):
-            accept = []
-        return {"form": form, "accept": accept}
+        texts = [clean(raw.get("blank"))] + [clean(a) for a in (also if isinstance(also, list) else [])]
+        first: dict[str, str] = {}
+        for text in filter(None, texts) if texts[0] else ():
+            first.setdefault(text.casefold(), text)
+        return {"form": form, "accept": list(first.values())}
     return {}
 
 

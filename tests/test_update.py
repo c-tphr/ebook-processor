@@ -337,6 +337,18 @@ def test_update_will_not_change_the_files_under_a_command_at_work(tmp_path, chec
     assert update.update(serve=False, force=True, say=lambda s: None, installer=lambda r: None, launch=lambda c: None) == 0
 
 
+def test_update_leaves_the_mark_of_a_command_on_another_computer_that_has_the_library_open(monkeypatch):
+    """A sync program brings the other computer's marks: the process and port of its command are that computer's."""
+    from ebook_processor import client
+
+    monkeypatch.setattr(running, "computer", lambda: {"id": "c-here", "name": "Here"})
+    client.DEFAULT_DATA.mkdir(parents=True, exist_ok=True)
+    (client.DEFAULT_DATA / running.OPEN_ON).write_text(json.dumps({"id": "c-there", "name": "Kitchen", "beat": 3}), encoding="utf-8")
+    there = client.DEFAULT_DATA / running.LOCK
+    there.write_text(json.dumps({"pid": 2 ** 22 + 12345, "port": 9}), encoding="utf-8")   # no process here has it
+    assert update.commands_at_work([]) == [] and there.exists()
+
+
 def test_a_run_keeps_the_instructions_it_started_with(tmp_path, monkeypatch):
     from ebook_processor import settings as settings_mod
     from tests.helpers import SHORT

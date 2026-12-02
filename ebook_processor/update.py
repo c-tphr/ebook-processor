@@ -16,7 +16,7 @@ from typing import Any, Callable
 
 from . import client
 from .errors import UserError
-from .running import _reach, listening, local_request, lock_holder, remove_record, servers
+from .running import Presence, _reach, listening, local_request, lock_holder, remove_record, servers
 
 BRANCH = "main"
 BETA_BRANCH = "beta"  # where work goes before it reaches main; ``beta --branch`` names another
@@ -175,10 +175,13 @@ def restart(cmd: list[str]) -> None:
 
 def commands_at_work(running: list[dict[str, Any]]) -> list[str]:
     """The commands that work by themselves in the default library or in a library of a running app, as
-    "process PID" (``running.lock_holder``). Their code and their instructions must not change under them."""
+    "process PID" (``running.lock_holder``). Their code and their instructions must not change under them. A
+    library open on another computer is passed by unjudged: its marks name that computer's processes."""
     libraries = {Path(str(r.get("data"))) for r in running if r.get("data")} | {client.DEFAULT_DATA.expanduser()}
     found = []
     for data in sorted(libraries):
+        if Presence(data, "command").marks():
+            continue
         holder = lock_holder(data)
         if holder is not None:
             found.append(f"process {holder['pid']}" if holder.get("pid") else "a command that is just starting")

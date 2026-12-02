@@ -319,7 +319,7 @@ function verdictBox(v) {
 }
 
 async function openEditor({ job, id, onChange }) {
-  const told = (what) => { if (onChange) onChange({ id, ...what }); };
+  const told = (what) => onChange({ id, ...what });
   const base = `/jobs/${job}/book-questions/${encodeURIComponent(id)}`;
   let shown;
   try { shown = await api(base); } catch (e) { App.notice(e.message, { bad: true }); return; }
@@ -423,7 +423,7 @@ async function openPromoter({ job, id, onChange }) {
       el("button", { type: "button", class: "primary", id: "qf-save", onclick: async (e) => {
         const made = await w.run(e.currentTarget, () => api(base + "/promote", { method: "POST", json: { ...read(), supporting_paragraphs: passage.read() } }));
         if (!made) return;
-        if (onChange) onChange({ id: made.id, from: id, promoted: true });
+        onChange({ id: made.id, from: id, promoted: true });
         w.close();
       } }, "Keep for Practice")));
     if (message !== undefined) w.say(message, bad);
@@ -465,7 +465,7 @@ async function openAdder({ job, section, onChange }) {
         how.textContent = "The model chose these paragraphs. Change them if you like, then save.";
         return;
       }
-      if (onChange) onChange({ id: made.id, added: true });
+      onChange({ id: made.id, added: true });
       w.close();
     } }, "Save")));
 }

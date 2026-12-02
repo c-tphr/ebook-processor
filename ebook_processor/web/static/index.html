@@ -904,7 +904,6 @@ function showLibrary() {
     sift();
     if (jobs.some((j) => j.status === "queued" || j.status === "running")) later(refresh, 2500);
   }
-  window.libraryLook = refresh;           // for the tests: one more look at the list, as the page takes during a run
   viewRefresh = refresh;
   refresh();
 }

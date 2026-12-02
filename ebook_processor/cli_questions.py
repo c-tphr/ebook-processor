@@ -176,9 +176,13 @@ def opened(args: argparse.Namespace) -> Iterator[Any]:
         book.release()
 
 
-def say(args: argparse.Namespace, text: str) -> None:
-    """A sentence about what was done. With --json the standard output holds the JSON value only."""
+def say(args: argparse.Namespace, text: str, value: Any) -> int:
+    """A sentence about what was done, and with --json ``value`` as JSON: the standard output then holds the JSON
+    value only."""
     print(text, file=sys.stderr if args.json else sys.stdout)
+    if args.json:
+        print_json(value)
+    return EXIT_OK
 
 
 def print_json(value: Any) -> None:
@@ -699,10 +703,7 @@ def cmd_edit(args: argparse.Namespace) -> int:
             inside = [p["ref"] for p in shown["paragraphs"]]
             made = through_editor(book, text, lambda after: book.edit(args.id, read_layout(after, kind, inside)), "Nothing was changed.")
         if made is None or _wording(made) == _wording(shown):
-            say(args, nothing)
-            if args.json:
-                print_json(shown)
-            return EXIT_OK
+            return say(args, nothing, shown)
         return _done(args, made, f"Changed {args.id}. It is yours now and is kept as you wrote it.")
 
 
@@ -760,10 +761,7 @@ def cmd_add(args: argparse.Namespace) -> int:
                 return _add(args, book, {"section": args.section, **read, "passage": "pick" if "supporting_paragraphs" in read else mode}, listed)
             made = through_editor(book, text, apply, nothing)
         if made is None:
-            say(args, nothing)
-            if args.json:
-                print_json(None)
-            return EXIT_OK
+            return say(args, nothing, None)
         rests = made["supporting_paragraphs"]
         return _done(args, made, f"Added {made['id']} to the section {made['section']['id']}. Its passage: "
                      + ("the whole section." if len(rests) == len(inside) else ", ".join(rests) + "."))
@@ -790,10 +788,7 @@ def cmd_delete(args: argparse.Namespace) -> int:
     _practice_id(args.id, "deleted")
     with opened(args) as book:
         book.delete(args.id)
-    say(args, f"Deleted {args.id}.")
-    if args.json:
-        print_json({"deleted": args.id})
-    return EXIT_OK
+    return say(args, f"Deleted {args.id}.", {"deleted": args.id})
 
 
 def cmd_restore(args: argparse.Namespace) -> int:
@@ -926,10 +921,7 @@ def cmd_keep(args: argparse.Namespace) -> int:
                 return book.promote(args.id, {"form": {"form": "open"}, **read})  # the kind is named, also for an open question
             kept = through_editor(book, text, apply, nothing, unchanged_applies=True)
         if kept is None:
-            say(args, f"{nothing} {args.id} is a quick check as before.")
-            if args.json:
-                print_json(None)
-            return EXIT_OK
+            return say(args, f"{nothing} {args.id} is a quick check as before.", None)
         where = "It is a card in Practice now." if book.in_practice else "It is kept as a practice question."
         return _done(args, kept, f"Kept {args.id} as the question {kept['id']}. {where}")
 

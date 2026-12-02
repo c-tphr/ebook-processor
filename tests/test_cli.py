@@ -10,7 +10,7 @@ from pathlib import Path
 
 import pytest
 
-from ebook_processor import cli, runner
+from ebook_processor import cli, preferences, runner
 from ebook_processor.runner import try_chapter
 from ebook_processor.steer import Steer
 from tests.helpers import Terminal, run
@@ -96,6 +96,17 @@ def test_at_a_terminal_a_reading_for_a_folder_is_answered_as_in_the_library(tmp_
     assert cli.main(args) == 0 and roles.count("reading") == 1
     steer = json.loads((tmp_path / "out" / "trial" / "work" / "state.json").read_text(encoding="utf-8"))["steer"]
     assert "the reader said: the lamp" in steer["reading"]["focus"]
+
+
+def test_a_saved_text_that_begins_with_at_is_taken_as_words_by_a_run_with_o(tmp_path, capsys):
+    """Only what the command line gives names a file with @; the saved texts are the reader's words as they are."""
+    data = tmp_path / "data"
+    data.mkdir()
+    (data / preferences.FILE).write_text(json.dumps({"steer_about": "@sea and lamps", "steer_style": "@short ones"}), encoding="utf-8")
+    args = [str(FIXTURE), "-o", str(tmp_path / "out"), "--density", "short", "--try-chapter", "2", "--no-reading", "--data", str(data)]
+    assert cli.main(args) == 0, capsys.readouterr().err
+    steer = json.loads((tmp_path / "out" / "trial" / "work" / "state.json").read_text(encoding="utf-8"))["steer"]
+    assert (steer["about"], steer["style"]) == ("@sea and lamps", "@short ones")
 
 
 def test_a_stop_before_anything_was_saved_does_not_say_that_the_run_is_saved(tmp_path, monkeypatch, capsys):

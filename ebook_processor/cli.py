@@ -326,11 +326,11 @@ def estimate_line(book: Any, settings: Settings, steered: bool) -> str:
     return line + "."
 
 
-def confirmed_steer(args: argparse.Namespace, epub: Path, out_dir: Path, settings: Settings,
+def confirmed_steer(args: argparse.Namespace, raw: steering.Steer, epub: Path, out_dir: Path, settings: Settings,
                     cancel: threading.Event) -> tuple[steering.Steer | None, list[Any]]:
-    """What the reader wants from the book, as the question writers will be told it, and the calls it took. With
-    a terminal the model's reading is shown for the reader to confirm, to correct or to do without."""
-    raw = steering.Steer(option_text(args.purpose), option_text(args.about_me), option_text(args.question_style))
+    """What the reader wants from the book (``raw``: their words), as the question writers will be told it, and the
+    calls it took. With a terminal the model's reading is shown for the reader to confirm, to correct or to do
+    without."""
     if raw.empty:
         return None, []
     for folder in (out_dir, trial_dir(out_dir)):  # a run or a trial made from these same words: its reading stands
@@ -452,11 +452,6 @@ def cmd_process(args: argparse.Namespace) -> int:
 def process_into_folder(args: argparse.Namespace) -> int:
     saved = cli_library.saved_for(args)
     settings = settings_from(args)
-    # no app reads this run, so the saved texts about the reader are taken here, as the app takes them for its books
-    if args.about_me is None and not args.no_interests:
-        args.about_me = saved.get("steer_about") or None
-    if args.question_style is None:
-        args.question_style = saved.get("steer_style") or None
     if saved.get("steer_confirm") is False and not args.yes:
         args.no_reading = True
     trial = args.try_chapter is not None
@@ -476,7 +471,12 @@ def process_into_folder(args: argparse.Namespace) -> int:
         print(f"{given} is read as {made.title} ({made.words:,} words"
               + (f", {made.found['count']} chapters" if made.found else "") + f"). The EPUB made from it is {epub}", file=sys.stderr)
     try:
-        steer, spent = confirmed_steer(args, epub, out_dir, settings, cancel)
+        # no app reads this run, so the saved texts about the reader are taken here, as the app takes them for its
+        # books; only the command's own words may name a file with @
+        about = option_text(args.about_me) if args.about_me is not None else "" if args.no_interests else steering.clean(saved.get("steer_about"))
+        style = option_text(args.question_style) if args.question_style is not None else steering.clean(saved.get("steer_style"))
+        raw = steering.Steer(option_text(args.purpose), about, style)
+        steer, spent = confirmed_steer(args, raw, epub, out_dir, settings, cancel)
         if not trial:
             book = load_book(epub)
             print(estimate_line(book, settings, steer is not None), file=sys.stderr)

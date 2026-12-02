@@ -78,10 +78,10 @@ async function showGraph(params) {
     }
     heat *= 0.985;
   }
-  const colour = (v) => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
   function draw() {
     const ratio = window.devicePixelRatio || 1, w = canvas.clientWidth, hgt = canvas.clientHeight;
     if (canvas.width !== Math.round(w * ratio) || canvas.height !== Math.round(hgt * ratio)) { canvas.width = Math.round(w * ratio); canvas.height = Math.round(hgt * ratio); }
+    const css = getComputedStyle(document.documentElement), colour = (v) => css.getPropertyValue(v).trim();
     const c = canvas.getContext("2d"), ink = colour("--ink"), ghost = colour("--ghost"), blue = colour("--blue"), mute = colour("--mute"), paper = colour("--sheet");
     c.setTransform(ratio, 0, 0, ratio, 0, 0); c.clearRect(0, 0, w, hgt);
     c.translate(w / 2 + view.x, hgt / 2 + view.y); c.scale(view.s, view.s);

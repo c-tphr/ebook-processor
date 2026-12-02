@@ -357,6 +357,8 @@ def test_only_this_computers_names_are_answered_and_a_length_below_zero_is_refus
         assert ask("PUT", "/api/settings", {**here, "Origin": f"http://localhost:{port}"}, b"{}") == 200
         assert ask("PUT", "/api/settings", {**here, "Origin": "https://evil.example"}, b"{}") == 403
         assert ask("PUT", "/api/settings", {**ours, "Host": f"localhost:{port}", "Content-Length": "-1"}) == 400
+        # a length that is no number was read as no body: the request went on as an empty one
+        assert ask("PUT", "/api/settings", {**ours, "Host": f"localhost:{port}", "Content-Length": "many"}) == 400
     finally:
         server.shutdown()
         server.server_close()

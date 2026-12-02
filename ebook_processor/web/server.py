@@ -165,7 +165,7 @@ class Handler(BaseHTTPRequestHandler):
         try:
             length = int(self.headers.get("Content-Length") or 0)
         except ValueError:
-            length = 0
+            raise ApiError(HTTPStatus.BAD_REQUEST, "the request gives a length that is no number") from None
         if length < 0:  # read(-1) would read until the sender stops, past every limit
             raise ApiError(HTTPStatus.BAD_REQUEST, "the request gives a length below zero")
         if length > MAX_UPLOAD:

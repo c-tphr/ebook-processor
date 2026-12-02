@@ -1004,3 +1004,74 @@ def test_a_note_that_is_left_is_saved_and_then_asks_for_nothing_more(page: Page,
     expect(page.locator(".nz-cols")).to_contain_text("Written, and left at once.")   # the note was made as it was left
     page.wait_for_timeout(300)                                                  # what the pane gone would still ask
     assert not [a for a in asked if "/assist/" in a or "/vault/related" in a], asked
+
+
+def kept(page: Page, note_id: str, words: str) -> None:
+    """Wait until the words are in the browser's storage, where a note keeps the text that a save could not write."""
+    page.wait_for_function("([id, words]) => (localStorage.getItem('ep-unsaved-note:' + id) || '').includes(words)", arg=[note_id, words])
+
+
+def put_back(page: Page, app: App, note_id: str) -> None:
+    """Open the note again and put back the text it offers. Once that is saved, the note offers nothing more."""
+    page.goto(f"{app.url}/#/notes/{note_id}")
+    offer = page.locator(".nt-note", has_text="Text you typed here was not saved.")
+    offer.get_by_role("button", name="Put it back").click()
+    saved(page)
+    page.reload()
+    page.wait_for_selector(".cm-content")
+    saved(page)
+    expect(offer).to_have_count(0)
+
+
+def test_text_typed_while_asked_which_version_stays_is_offered_back_after_the_tab_is_closed(page: Page, book: App, vault: Path):
+    note = make(book, title="Asked and closed", body="As first written.")
+    path = vault / "Asked and closed.md"
+    first = page.context.new_page()
+    errors: list[str] = []
+    first.on("pageerror", lambda exc: errors.append(str(exc)))
+    first.goto(f"{book.url}/#/notes/{note['id']}")
+    first.wait_for_selector(".cm-content")
+    saved(first)
+    write(first, " Typed here.")
+    path.write_text(path.read_text(encoding="utf-8") + "\nA line from Obsidian.", encoding="utf-8")
+    first.keyboard.press("ControlOrMeta+s")
+    expect(first.locator(".nt-note[role=alert]")).to_contain_text("Which version do you want to keep?")
+    first.keyboard.type(" And while asked.")
+    first.close(run_before_unload=True)
+    assert "Typed here" not in path.read_text(encoding="utf-8") and not errors
+    put_back(page, book, note["id"])
+    assert "Typed here. And while asked." in path.read_text(encoding="utf-8")
+
+
+def test_text_typed_while_saves_fail_is_offered_back_when_the_note_is_opened_again(page: Page, book: App, vault: Path):
+    note = make(book, title="Not answered", body="As first written.")
+    path = vault / "Not answered.md"
+    page.goto(f"{book.url}/#/notes/{note['id']}")
+    page.wait_for_selector(".cm-content")
+    saved(page)
+    page.route("**/api/vault/notes/*", lambda route: route.abort() if route.request.method == "PUT" else route.continue_())
+    write(page, " Typed while the app is away.")
+    expect(page.locator(".nt-status")).to_have_text("Not saved")
+    page.keyboard.type(" And more.")
+    page.evaluate("() => { location.hash = '#/notes'; }")
+    kept(page, note["id"], "And more.")                              # the last save, as the note is left, fails too
+    page.unroute("**/api/vault/notes/*")
+    assert "Typed" not in path.read_text(encoding="utf-8")
+    put_back(page, book, note["id"])
+    assert "Typed while the app is away. And more." in path.read_text(encoding="utf-8")
+
+
+def test_text_typed_after_another_tab_moved_the_note_to_the_trash_is_offered_back(page: Page, book: App, vault: Path):
+    note = make(book, title="Trashed elsewhere", body="As first written.")
+    page.goto(f"{book.url}/#/notes/{note['id']}")
+    page.wait_for_selector(".cm-content")
+    saved(page)
+    book.call("DELETE", f"/vault/notes/{note['id']}")                  # as another tab does
+    write(page, " Typed after it was trashed.")
+    expect(page.locator(".nt-status")).to_have_text("Not saved")
+    page.evaluate("() => { location.hash = '#/notes'; }")
+    kept(page, note["id"], "Typed after it was trashed.")
+    back = book.call("POST", "/vault/trash/restore", json_body={"name": book.call("GET", "/vault/trash")["notes"][0]["name"]})
+    assert back["id"] == note["id"] and "Typed" not in back["body"]
+    put_back(page, book, note["id"])
+    assert "Typed after it was trashed." in (vault / "Trashed elsewhere.md").read_text(encoding="utf-8")

@@ -14,7 +14,8 @@
 
    A note is saved a moment after the last key, when the field is left, and with Ctrl/Cmd + S. Every save carries
    the stamp the note was loaded with; when the file was changed in another program meanwhile, the app does not
-   write over it, and asks which version to keep.
+   write over it, and asks which version to keep. Text that a save could not write stays in the browser, and the
+   note offers it when it is opened again.
 */
 (function () {
 "use strict";
@@ -26,6 +27,7 @@ const isSource = (kind) => kind === "book" || kind === "article";
 // follows its address (a new tab).
 const plain = (e) => { if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button > 0) return false; e.preventDefault(); return true; };
 const HIDDEN = ["id", "kind", "created", "tags", "sources"];   // properties that have a place of their own on the page
+const KEPT = "ep-unsaved-note:";   // + a note's id: its text that a save could not write
 const hiddenFor = (kind) => [...HIDDEN, ...(kind === "project" ? ["status"] : kind === "project-note" ? ["project"] : [])];   // so have a project's state and a project note's project
 
 // A project is a note whose text has a section "Gathered" (links to what was collected for it) and a section
@@ -287,6 +289,7 @@ function mount(root, options) {
   let found = null, finding = "", told = null;                // connections a model found; "ask" while what is sent is shown, "busy" during the call
   let quest = null, writing = false;                          // the note's questions; a call under way
   let wording = null;                                         // the open form: { which: the question's id, or "new" for one's own, form }
+  let keeping = false, offered = null;                        // each change also goes to the browser's storage; kept text not yet put back or discarded
   const buttons = el("span", { class: "row" });
   const shell = el("div", { class: "nt" + (opts.compact ? " compact" : "") },
     el("div", { class: "nt-head" }, status, buttons), title, meta, notice, propsBox,
@@ -330,6 +333,11 @@ function mount(root, options) {
   }
   function drawNotice() {
     if (asked) return;
+    if (offered !== null) {
+      return notice.replaceChildren(el("div", { class: "nt-note" }, el("span", {}, "Text you typed here was not saved."),
+        el("button", { type: "button", class: "primary", onclick: () => { editor.setText(offered); offered = null; dirty.body = true; drawNotice(); save(); } }, "Put it back"),
+        el("button", { type: "button", onclick: () => { offered = null; dropText(); drawNotice(); } }, "Discard")));
+    }
     if (note && note.kind === "quick" && kindNow() === "quick") {
       return notice.replaceChildren(el("div", { class: "nt-note" },
         el("span", {}, "A quick note waits in the inbox. To keep it as an idea of your own, rewrite it, give it a title, and make it an idea note."),
@@ -609,7 +617,7 @@ function mount(root, options) {
       doc: note ? note.body : draft.body || "", label: "Note text", readOnly: readOnly(),
       placeholder: kindNow() === "index" ? "Gather the notes on a subject: type [[ to link one, and say why it belongs."
         : kindNow() === "project-note" ? "A draft, a list, minutes: what belongs to this project only." : "One idea, in your own words. Type [[ to link to another note.",
-      onChange: () => { dirty.body = true; say("Not saved yet"); schedule(); if (note && note.kind === "project") { clearTimeout(outlineTimer); outlineTimer = setTimeout(() => { if (!closed) drawAside(); }, 400); } },
+      onChange: () => { dirty.body = true; if (keeping) keepText(); say("Not saved yet"); schedule(); if (note && note.kind === "project") { clearTimeout(outlineTimer); outlineTimer = setTimeout(() => { if (!closed) drawAside(); }, 400); } },
       onSave: () => save(),
       onOpen: follow,
       onTag: (tag) => leave().then(() => opts.onTag(tag)),
@@ -620,6 +628,10 @@ function mount(root, options) {
       kinds: KINDS,
     });
     if (note && note.kind === "project") drawAside();
+    if (note && !readOnly()) {
+      try { offered = localStorage.getItem(KEPT + note.id); } catch (e) { /* no storage */ }
+      if (offered === note.body) { offered = null; dropText(); } else drawNotice();
+    }
     say(note ? "Saved" : "");
     findRelated(); loadQuestions();
     watching = setInterval(look, 4000);
@@ -654,6 +666,7 @@ function mount(root, options) {
         }
         if (dead) return got;
         if (editor.getText() === sent.body) dirty.body = false;
+        if (!dirty.body) dropText();
         if (JSON.stringify(props) === wasProps) dirty.props = false;
         asked = false;
         notice.replaceChildren();
@@ -662,7 +675,9 @@ function mount(root, options) {
         if (dirty.body || dirty.props) schedule(); else { findRelated(); loadQuestions(); }
         return got;
       } catch (e) {
-        if (dead || closed) return null;
+        if (dead) return null;
+        keepText();
+        if (closed) return null;
         if (e.status === 409 && e.data && e.data.current) ask(e.data.current);
         else {
           // the file's properties cannot be changed here: the rows go back to the file's, so the text goes alone next
@@ -678,6 +693,17 @@ function mount(root, options) {
     return saving;
   }
   const unsaved = () => dirty.body || dirty.props;
+  // Text that cannot reach the file (a save failed, or the page asks which version stays) is kept in this browser
+  // until a save works or the person discards it: leaving the note or closing the tab then loses nothing.
+  function keepText() {
+    if (!note || !editor || !dirty.body) return;
+    keeping = true;
+    try { localStorage.setItem(KEPT + note.id, editor.getText()); } catch (e) { /* no storage: the text lives in the page only */ }
+  }
+  function dropText() {
+    keeping = false;
+    if (note && offered === null) try { localStorage.removeItem(KEPT + note.id); } catch (e) { /* no storage */ }
+  }
   async function leave() { if (unsaved() && !asked) await save(); }
 
   async function look() {
@@ -692,12 +718,12 @@ function mount(root, options) {
     if (unsaved()) ask(current); else { take(current, current.body); say("Saved"); }
   }
   function ask(current) {              // both changed: the person says which stays
-    asked = true; clearTimeout(timer);
+    asked = true; clearTimeout(timer); keepText();
     say("Not saved");
     notice.replaceChildren(el("div", { class: "nt-note", role: "alert" },
       el("span", {}, "This note was changed outside the app while you were writing here. Which version do you want to keep?"),
       el("button", { type: "button", class: "primary", onclick: () => { asked = false; note.token = current.token; dirty.body = true; save({ force: true }); } }, "Keep what I have here"),
-      el("button", { type: "button", onclick: () => { asked = false; dirty.body = dirty.props = false; notice.replaceChildren(); take(current, current.body); say("Saved"); } }, "Take the other version")));
+      el("button", { type: "button", onclick: () => { asked = false; dirty.body = dirty.props = false; dropText(); notice.replaceChildren(); take(current, current.body); say("Saved"); } }, "Take the other version")));
   }
 
   title.addEventListener("input", () => { titled = true; });

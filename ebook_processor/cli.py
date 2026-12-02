@@ -1,29 +1,6 @@
-"""The command line.
-
-    ebook-processor Book.epub                 process a book (the same as: ebook-processor process Book.epub)
-    ebook-processor Book.epub --purpose "Why I read it"    ... with what you want from the book
-    ebook-processor estimate Book.epub        how many questions a run would write, and the book's chapters
-    ebook-processor Essay.md                  a Markdown, text, HTML or Word file is taken in the same way
-    ebook-processor https://example.org/essay     ... and so is the article at a web address
-    ebook-processor A.epub B.epub C.epub      several books, one after another
-    ebook-processor Book.epub -o Folder       into a folder of its own, not the library
-    ebook-processor library                   the books of the library, with their ids
-    ebook-processor continue                  go on with every book that was held back (or name one)
-    ebook-processor questions BOOK            a book's questions, as the book's page shows them
-    ebook-processor question edit BOOK ID     change one (see 'ebook-processor question --help')
-    ebook-processor rebuild BOOK --remove c0004-p2
-    ebook-processor defaults                  what a command and the Add form start from
-    ebook-processor serve                     the local web app
-    ebook-processor update                    take the latest version and start the app again
-    ebook-processor beta                      the same, with the development version
-
-A book is processed into the library the web app shows (``--data`` names it), through the app when it is running
-and by the command itself when it is not (``client.py``). BOOK is a book's id, a part of its title that fits one
-book only, or the folder of a run made with ``-o``.
-
-Exit status: 0 done, 1 a problem with the input or the run, 2 a usage error, 3 the run stopped before it was
-finished and can be continued (usage limit reached, or Ctrl-C): with ``ebook-processor continue`` in the library,
-with the same command for a folder.
+"""The command line: the parser of every command, and the commands that work without the library (``estimate``,
+a run into a folder of its own with ``-o``, ``rebuild`` of such a folder, ``serve``, ``models``, ``update``).
+The commands of the library are in ``cli_library``, those of a book's questions in ``cli_questions``.
 """
 
 from __future__ import annotations
@@ -122,7 +99,6 @@ def add_steer_options(p: argparse.ArgumentParser) -> None:
 
 
 def _chapter(value: str) -> int | str:
-    """What --try-chapter names: a chapter's number, or the word 'suggested'."""
     if value.isdecimal():
         return int(value)
     if value == "suggested":
@@ -131,8 +107,6 @@ def _chapter(value: str) -> int | str:
 
 
 def settings_from(args: argparse.Namespace) -> Settings:
-    """The settings of a run: what the command says, on top of what the library's settings keep (unless
-    ``--no-settings``), on top of the tool's own defaults."""
     return from_options(**cli_library.run_options(args, cli_library.saved_for(args)))
 
 
@@ -402,7 +376,6 @@ def _say(made: sources.Made) -> sources.Made:
 
 
 def _how(args: argparse.Namespace) -> dict[str, Any]:
-    """How the options say a file or a page is converted: cut into chapters or not, and how much of a page."""
     return {"split_how": "none" if args.one_piece else "auto", "whole": True if args.whole_page else None,
             "title": args.title or None, "author": args.author or None}
 
@@ -412,7 +385,7 @@ def converted(path: Path, args: argparse.Namespace) -> sources.Made:
     """A file that is no EPUB, as the EPUB that is processed in its place."""
     try:
         return _say(sources.convert(path.name, path.read_bytes(), folder=path.parent, **_how(args),
-                                    web=bool(getattr(args, "web_pictures", False))))  # a file's web pictures only when asked
+                                    web=bool(getattr(args, "web_pictures", False))))  # estimate has no --web-pictures
     except (sources.SourceError, OSError) as exc:
         raise PipelineError(str(exc)) from exc
 
@@ -466,7 +439,6 @@ def _kept_page(kept: Path, url: str) -> sources.Page | None:
 
 
 def cmd_process(args: argparse.Namespace) -> int:
-    """Into the library the app shows, unless ``-o`` names a folder for the run."""
     if args.output is None:
         return cli_library.process(args)
     if len(args.epub) > 1:
@@ -479,10 +451,9 @@ def cmd_process(args: argparse.Namespace) -> int:
 
 
 def process_into_folder(args: argparse.Namespace) -> int:
-    """A run in a folder of its own, as the tool has always made them: nothing of it is in the library."""
     saved = cli_library.saved_for(args)
     settings = settings_from(args)
-    # what the settings keep about the reader, where the command does not say it
+    # no app reads this run, so the saved texts about the reader are taken here, as the app takes them for its books
     if args.about_me is None and not args.no_interests:
         args.about_me = saved.get("steer_about") or None
     if args.question_style is None:
@@ -561,13 +532,13 @@ def _book_of(name: str, args: argparse.Namespace) -> tuple[Any, str]:
 def cmd_estimate(args: argparse.Namespace) -> int:
     settings = settings_from(args)
     saved = cli_library.saved_for(args)
-    steered = cli_library.steered(cli_library.steer_texts(args), saved)  # what you want from a book is counted
+    steered = cli_library.steered(cli_library.steer_texts(args), saved)
     books = [_book_of(name, args) for name in args.epub]
     for book, named in books:
         print(f"{book.title or named}: {estimate_line(book, settings, steered)}")
-        for entry in book_limits(book, settings):  # what the e-reader's checkpoint file cannot or may not hold
+        for entry in book_limits(book, settings):
             print("  " + entry["sentence"])
-        for said in book_warnings(book) + one_paragraph_warnings(book):  # not in English; a chapter of one paragraph
+        for said in book_warnings(book) + one_paragraph_warnings(book):
             print("  " + said)
     if len(books) > 1:
         words = [c["words"] for book, _ in books for c in steering.chapter_list(book)]
@@ -585,7 +556,7 @@ def cmd_estimate(args: argparse.Namespace) -> int:
 
 def cmd_rebuild(args: argparse.Namespace) -> int:
     folder = args.output.expanduser()
-    if not (work_dir(folder) / STATE_FILE).is_file():  # not a run's folder: a book of the library (``client.find_book``)
+    if not (work_dir(folder) / STATE_FILE).is_file():
         try:
             return cli_library.rebuild_in_library(args)
         except client.LibraryError as exc:
@@ -656,7 +627,7 @@ def safe_output() -> None:
             try:
                 stream.reconfigure(errors="backslashreplace")
             except (ValueError, OSError):
-                pass  # a stream that cannot be changed now is left as it is
+                pass
 
 
 def main(argv: list[str] | None = None) -> int:

@@ -1,17 +1,8 @@
-"""The questions of a book, from a terminal.
+"""The commands of a book's questions: ``questions`` and ``question ...``.
 
-    ebook-processor questions BOOK                 the book's page as text
-    ebook-processor question show BOOK ID          one question in full, with its passage
-    ebook-processor question edit BOOK ID ...      change it, with options or in your editor
-    ebook-processor question add BOOK SECTION ...  a question of your own
-    ebook-processor question delete | restore | restart | check BOOK ID
-    ebook-processor question rewrite BOOK ID --wish TEXT    the model's rewrite, kept with --keep
-    ebook-processor question keep BOOK QUICK-CHECK-ID         a quick check, kept for Practice
-
-``BOOK`` is a book of the library (its id, or a part of its title that fits one book only) or the output folder
-of a stand-alone run. A command reaches a library book through the app's own routes (``client.py``) and a folder
-through ``editing`` and ``runner``. The two have the same small set of methods (``LibraryBook``, ``FolderBook``),
-so each command is written once.
+``BOOK`` is a book of the library or the output folder of a stand-alone run. A command reaches a library book
+through the app's own routes (``client.py``) and a folder through ``editing`` and ``runner``. The two have the
+same small set of methods (``LibraryBook``, ``FolderBook``), so each command is written once.
 
 With options a change is made at once. Without them the question opens in the editor named by ``$VISUAL`` or
 ``$EDITOR``, as a short text file (``layout`` writes it, ``read_layout`` reads it back).
@@ -48,9 +39,6 @@ KIND_WORDS = {"open": "an open question", "choice": "a multiple-choice question"
               "cloze": "a fill-in-the-blank question"}
 PASSAGE_WORDS = {"section": "section", "model": "model", "model-review": "model_review", "model_review": "model_review"}
 
-
-# --------------------------------------------------------------------------
-# A book, in the library or in a folder of its own
 
 
 class LibraryBook:
@@ -188,9 +176,6 @@ def opened(args: argparse.Namespace) -> Iterator[Any]:
     finally:
         book.release()
 
-
-# --------------------------------------------------------------------------
-# What a command prints
 
 
 def say(args: argparse.Namespace, text: str) -> None:
@@ -362,9 +347,6 @@ def _paragraph_list(paragraphs: list[dict[str, Any]], pad: str = "  ") -> str:
     return "\n".join(f"{pad}{p['ref']}  {p['text']}" for p in paragraphs)
 
 
-# --------------------------------------------------------------------------
-# The question as a text file, for the editor
-
 _PARTS = {"question": "question", "statement": "question", "answer": "answer", "explanation": "answer", "choices": "choices",
           "accepted answers": "accept", "evidence": "evidence", "passage": "passage"}
 _PART = re.compile(r"(Question|Statement|Answer|Explanation|Choices|Accepted answers|Evidence|Passage)(?: \(.*\))?:", re.I)
@@ -505,7 +487,7 @@ def through_editor(book: Any, text: str, apply: Callable[[str], Any], nothing: s
     None when nothing is to be done: the file is empty, or it is as it was (unless ``unchanged_applies``: a wording
     that is offered for keeping is kept as it stands). When the text cannot be used, the file is kept, so that what
     the person wrote is not lost."""
-    book.release()  # the library is not held while a person writes
+    book.release()
     command = editor_command()
     handle, name = tempfile.mkstemp(prefix="ebook-processor-question-", suffix=".txt")
     path = Path(name)
@@ -548,9 +530,6 @@ def through_editor(book: Any, text: str, apply: Callable[[str], Any], nothing: s
     path.unlink(missing_ok=True)
     return result
 
-
-# --------------------------------------------------------------------------
-# The options that give a question's wording
 
 
 def add_wording_options(p: argparse.ArgumentParser, evidence: bool) -> None:
@@ -622,9 +601,6 @@ def no_editor(what: str) -> int:
     note(f"This is not a terminal, so no editor is started. {what}")
     return EXIT_INPUT
 
-
-# --------------------------------------------------------------------------
-# The commands
 
 
 def cmd_questions(args: argparse.Namespace) -> int:
@@ -812,7 +788,7 @@ def _add(args: argparse.Namespace, book: Any, raw: dict[str, Any], listed: dict[
     if sys.stdin.isatty() and not args.yes:
         book.release()
         answer = ask("Enter: add the question with these paragraphs   n: do not add it >")
-        if answer is None or answer.lower().startswith("n"):  # the end of the input adds nothing
+        if answer is None or answer.lower().startswith("n"):
             note("To name the paragraphs yourself, give --passage REF ...")
             return None
     return book.add({**raw, "passage": "pick", "supporting_paragraphs": chosen})
@@ -966,9 +942,6 @@ def cmd_keep(args: argparse.Namespace) -> int:
         return _done(args, kept, f"Kept {args.id} as the question {kept['id']}. {where}")
 
 
-# --------------------------------------------------------------------------
-# The parsers
-
 
 def _common(p: argparse.ArgumentParser) -> None:
     p.add_argument("--data", type=Path, default=None, metavar="FOLDER", help="the library to use (default: ~/ebook-processor-runs)")
@@ -980,7 +953,6 @@ BOOK_HELP = ("the book: its id in the library, a part of its title that fits one
 
 
 def add_commands(sub: Any) -> None:
-    """Register `questions` and `question ...` on the argparse subparsers object `sub`."""
     p = sub.add_parser("questions", help="list a book's sections and questions, with the checker's verdicts",
                        description="Print the book's page as text: every section with its questions, what the check found, and the "
                                    "quick checks asked inside the section. No model is called.")

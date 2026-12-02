@@ -1,6 +1,4 @@
-"""The commands that work in the library the app shows: processing a book or several into
-it, following a run, the trial chapter, and the library's own commands (``library``, ``continue``, ``stop``,
-``remove``, ``type``, ``add``, ``defaults``).
+"""The commands that work in the library the app shows, and what the three command modules share.
 
 Each command reaches the library through ``client.open_library``: the running app when there is one, the
 command's own server when there is not. What it asks for are the app's routes, so a book processed here is the
@@ -27,8 +25,7 @@ from .settings import Settings, SettingsError, clean_forms, from_options
 
 EXIT_OK, EXIT_INPUT, EXIT_STOPPED = 0, 1, 3  # 2, a usage error, is the one argparse gives
 
-# The options of a run that the app's settings keep as what a new book starts with (``add_<name>``), and the
-# other things the settings hold that a command reads: name on the command line -> key in the settings file.
+# what the defaults command shows and sets besides a run's options (add_<option>): its name -> the settings' key
 OTHER_KEYS = {"about-me": "steer_about", "question-style": "steer_style", "confirm-reading": "steer_confirm",
               "own-passage": "own_passage"}
 
@@ -171,9 +168,6 @@ def steered(plan: dict[str, Any], saved: dict[str, Any]) -> bool:
     return bool(plan.get("purpose") or about or plan.get("style", saved.get("steer_style") or ""))
 
 
-# --------------------------------------------------------------------------
-# Following a run
-
 
 class Follower:
     """Prints what happens to the books a command started, asks the reader what the app would ask, and ends when
@@ -282,8 +276,6 @@ class Follower:
         print(f"  In the library as {job['id']}. Its files are in {self.library.data / job['id']}")
         say_firmware_checks(report)
 
-    # ---- the reading of the reader's wishes
-
     def reading(self, job: dict[str, Any]) -> bool:
         """The run waits for the reader's word on how their wishes were read. False: it is left waiting."""
         shown = job.get("read_as") or {}
@@ -305,14 +297,12 @@ class Follower:
         self.ended[job["id"]] = {**job, "status": status}
         return False
 
-    # ---- the chapter that was tried
-
     def tried(self, job: dict[str, Any]) -> bool:
         """A trial chapter is ready. False: the book is left as it is, for the reader to go on with later."""
         print_trial(job.get("tried") or {"sections": []})
         go = lambda body: self.library.call("POST", f"/jobs/{job['id']}/next", body)  # noqa: E731
         if not self.asked:
-            if self.onward:  # asked to go on, by a script or with --yes: the whole book
+            if self.onward:
                 go({"next": "whole"})
                 return True
             print(f"\n'ebook-processor continue {job['id']}' processes the whole book; the chapter is taken over as it is.")
@@ -376,13 +366,10 @@ def print_trial(data: dict[str, Any]) -> None:
     print(f"\n{count} question{'s' if count != 1 else ''} in {len(data['sections'])} section{'s' if len(data['sections']) != 1 else ''}.")
 
 
-# --------------------------------------------------------------------------
-# process: one book, or several, into the library
-
 
 def unasked_reading(args: argparse.Namespace) -> None:
-    """Refuse a run whose --purpose the model would read with nobody there to confirm the reading. The reading
-    decides which sections get questions, so it is used unseen only when the command says so."""
+    """Refuse a run whose --purpose the model would read with nobody there to confirm the reading, unless the
+    command says what to do with it: the reading decides which sections get questions."""
     if not (args.yes or args.no_reading or sys.stdin.isatty()):
         raise PipelineError("Nobody can be asked here how the model reads --purpose. Give --yes (use the model's reading of "
                             "it without asking) or --no-reading (use your words as they are).")
@@ -406,9 +393,9 @@ def process(args: argparse.Namespace) -> int:
         plan["split"] = "none"
     if args.whole_page:
         plan["whole"] = True
-    if args.without_ereader:  # a book too large for the e-reader's file is not left out
+    if args.without_ereader:
         plan["without_ereader"] = True
-    if args.web_pictures:  # a file's pictures on the web are fetched only when asked
+    if args.web_pictures:
         plan["web_pictures"] = True
     for name in ("title", "author", "type"):
         if getattr(args, name):
@@ -469,9 +456,6 @@ def add_one(library: Library, name: str, options: dict[str, Any], plan: dict[str
         note(f"{path.name}: {said}")
     return added
 
-
-# --------------------------------------------------------------------------
-# The library's own commands
 
 
 def state_of(job: dict[str, Any]) -> str:
@@ -644,7 +628,6 @@ def _shown(value: Any) -> str:
 
 
 def rebuild_in_library(args: argparse.Namespace) -> int:
-    """``rebuild`` for a book of the library: take questions out, put them back, choose the cards, switch previews."""
     with client.open_library(data_of(args)) as library:
         job = client.find_book(library, str(args.output))
         removed = None

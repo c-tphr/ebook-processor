@@ -200,7 +200,7 @@ def opened(args: argparse.Namespace) -> Iterator[Any]:
 
 def say(args: argparse.Namespace, text: str) -> None:
     """A sentence about what was done. With --json the standard output holds the JSON value only."""
-    print(text, file=sys.stderr if getattr(args, "json", False) else sys.stdout)
+    print(text, file=sys.stderr if args.json else sys.stdout)
 
 
 def print_json(value: Any) -> None:

@@ -108,12 +108,12 @@ def answer_reading(questions: list[str], stop: str) -> tuple[str, list[str], str
 
 
 def data_of(args: argparse.Namespace) -> Path:
-    return (getattr(args, "data", None) or client.DEFAULT_DATA).expanduser().resolve()
+    return (args.data or client.DEFAULT_DATA).expanduser().resolve()
 
 
 def saved_for(args: argparse.Namespace) -> dict[str, Any]:
     """The saved settings a command starts from: those of its library, or none with ``--no-settings``."""
-    return {} if getattr(args, "no_settings", False) else client.saved_settings(data_of(args))
+    return {} if args.no_settings else client.saved_settings(data_of(args))
 
 
 def run_options(args: argparse.Namespace, saved: dict[str, Any]) -> dict[str, Any]:
@@ -142,13 +142,13 @@ def steer_texts(args: argparse.Namespace) -> dict[str, Any]:
         plan["about"] = option_text(args.about_me)
     if args.question_style is not None:
         plan["style"] = option_text(args.question_style)
-    if getattr(args, "no_settings", False):  # the saved texts are not used: empty stands in their place
+    if args.no_settings:  # the saved texts are not used: empty stands in their place
         plan.setdefault("about", ""), plan.setdefault("style", "")
-    if getattr(args, "no_interests", False):
+    if args.no_interests:
         plan["interests"] = False
     if args.no_reading:
         plan["confirm"] = False
-    elif args.yes or getattr(args, "no_settings", False):
+    elif args.yes or args.no_settings:
         plan["confirm"] = True
     return plan
 
@@ -177,7 +177,7 @@ class Follower:
         self.library, self.ids, self.args, self.onward = library, list(ids), args, onward
         self.last: dict[str, Any] = {}       # the last event printed of each book
         self.shown: str | None = None        # the book whose progress is being printed
-        self.asked = ask and sys.stdin.isatty() and not getattr(args, "yes", False)
+        self.asked = ask and sys.stdin.isatty() and not args.yes
         self.ended: dict[str, dict[str, Any]] = {}
 
     def events(self, job: dict[str, Any]) -> None:
@@ -396,12 +396,12 @@ def process(args: argparse.Namespace) -> int:
         plan["split"] = "none"
     if args.whole_page:
         plan["whole"] = True
-    if getattr(args, "without_ereader", False):  # a book too large for the e-reader's file is not left out
+    if args.without_ereader:  # a book too large for the e-reader's file is not left out
         plan["without_ereader"] = True
-    if getattr(args, "web_pictures", False):  # a file's pictures on the web are fetched only when asked
+    if args.web_pictures:  # a file's pictures on the web are fetched only when asked
         plan["web_pictures"] = True
     for name in ("title", "author", "type"):
-        if getattr(args, name, None):
+        if getattr(args, name):
             plan[name] = getattr(args, name)
     if saved and (options or steered(plan, saved)):
         note(f"Starting from the settings saved in {data_of(args)} (--no-settings leaves them out).")
@@ -445,7 +445,7 @@ def add_one(library: Library, name: str, options: dict[str, Any], plan: dict[str
     if not path.is_file():
         raise PipelineError(f"{path} does not exist")
     again = [j for j in library.call("GET", "/jobs")["jobs"]
-             if j["file"] == path.name and j["status"] != "done" and not getattr(args, "again", False)]
+             if j["file"] == path.name and j["status"] != "done" and not args.again]
     if again and not sources.is_source(path.name):
         raise PipelineError(f"{path.name} is in the library already and not finished ({again[0]['id']}: {again[0]['status']}). "
                             f"'ebook-processor continue {again[0]['id']}' goes on with it; --again adds it a second time.")

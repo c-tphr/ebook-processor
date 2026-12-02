@@ -395,7 +395,7 @@ def _say(made: sources.Made) -> sources.Made:
 def _how(args: argparse.Namespace) -> dict[str, Any]:
     """How the options say a file or a page is converted: cut into chapters or not, and how much of a page."""
     return {"split_how": "none" if args.one_piece else "auto", "whole": True if args.whole_page else None,
-            "title": getattr(args, "title", None) or None, "author": getattr(args, "author", None) or None}
+            "title": args.title or None, "author": args.author or None}
 
 
 def _chapter_number(value: Any) -> int | None:
@@ -517,7 +517,7 @@ def process_into_folder(args: argparse.Namespace) -> int:
             for said in book_warnings(book):
                 print(said, file=sys.stderr)
             report = run_book(epub, out_dir, settings, progress=Printer(), cancel=cancel, steer=steer, spent=spent,
-                              without_ereader=bool(getattr(args, "without_ereader", False)))
+                              without_ereader=args.without_ereader)
         else:
             listed = steering.chapter_list(load_book(epub))
             chapters = {c["index"]: c for c in listed}
@@ -526,7 +526,7 @@ def process_into_folder(args: argparse.Namespace) -> int:
             if args.try_chapter not in chapters:
                 raise PipelineError(f"there is no chapter {args.try_chapter}; 'ebook-processor estimate' lists them")
             cli_library.print_trial(try_chapter(epub, out_dir, settings, args.try_chapter, progress=Printer(), cancel=cancel,
-                                                steer=steer, spent=spent, without_ereader=bool(getattr(args, "without_ereader", False))))
+                                                steer=steer, spent=spent, without_ereader=args.without_ereader))
             print("Run the same command without --try-chapter for the whole book; this chapter is taken over as it is.")
             return EXIT_OK
     except KeyboardInterrupt:

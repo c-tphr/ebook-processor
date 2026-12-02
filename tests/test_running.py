@@ -17,6 +17,7 @@ from pathlib import Path
 import pytest
 
 from ebook_processor import client, running, update
+from ebook_processor.errors import UserError
 from tests.helpers import called, command
 from tests.paths import FIXTURE
 
@@ -463,7 +464,7 @@ def test_a_library_open_on_another_computer_is_refused_by_the_app_and_a_command(
     try:
         with monkeypatch.context() as patched:
             patched.setattr(server, "make_server", started)
-            with pytest.raises(running.OpenElsewhere, match="This library is open on the computer 'Kitchen'. Close the app there first."):
+            with pytest.raises(UserError, match="This library is open on the computer 'Kitchen'. Close the app there first."):
                 server.serve(data, "127.0.0.1", 0, False)
         assert "Looking whether the library is still open on the computer 'Kitchen' ..." in capsys.readouterr().out
         assert run("library", data=data) == 1
@@ -486,7 +487,7 @@ def test_a_mark_in_a_conflicted_copy_is_read_as_a_mark(quick, tmp_path):
     data = tmp_path / "data"
     stop = beating(foreign(data, "open-on (conflicted copy).json"))
     try:
-        with pytest.raises(running.OpenElsewhere):
+        with pytest.raises(UserError, match="This library is open on the computer 'Kitchen'"):
             running.Presence(data, "app", lambda text: None).claim()
     finally:
         stop.set()

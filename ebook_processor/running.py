@@ -202,10 +202,6 @@ RENEW = 15.0  # seconds between two renewals of the mark
 WATCH = 60.0  # seconds a mark of another computer is watched before it is taken for one left by a crash
 
 
-class OpenElsewhere(UserError):
-    pass
-
-
 def computer() -> dict[str, str]:
     """This computer: a random id made once and kept in the tool's own folder, which tells apart two computers of
     one name, and its name for people."""
@@ -266,7 +262,7 @@ class Presence:
                 time.sleep(min(1.0, WATCH / 20))
                 now = self.marks()
                 if any(path in now and now[path].get("beat") != mark.get("beat") for path, mark in others.items()):
-                    raise OpenElsewhere(f"This library is open on the computer '{name}'. Close the app there first.")
+                    raise UserError(f"This library is open on the computer '{name}'. Close the app there first.")
             for path in others:
                 path.unlink(missing_ok=True)
             self.say(f"The library was left open on the computer '{name}', with no sign of work there since: "

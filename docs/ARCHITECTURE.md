@@ -212,11 +212,11 @@ The forms a question can take, and how a firmware may show them, are in [questio
 
 ## The tests: stand-ins and seams
 
-The tests never ask a real model, never reach the web, and never touch the user's library:
+The tests never ask a real model, never reach the web but to download EPUBCheck where they are allowed to, and never touch the user's library:
 
 | Stand-in or seam | Where | What it does |
 | --- | --- | --- |
-| The guard | `tests/conftest.py` (`guards`, `own_home`), `tests/helpers.py` (`install_guard`) | A test fails when it would start Claude Code or Codex, reach the web, download EPUBCheck without leave, or keep the computer awake, also after it undoes its own changes. Every test has a home folder of its own |
+| The guard | `tests/conftest.py` (`guards`, `own_home`), `tests/helpers.py` (`install_guard`) | A test fails when it, a thread of it or a process it starts with the guards (`tests/helpers.py`, `tests/prep`) would start Claude Code or Codex or reach the web, also when the code catches the refusal or the test undoes its own changes. A process started without the guards finds failing programs of those names first on PATH, and the test that started one fails; such a process is not kept from the web. The one way to the web is the download of EPUBCheck where `EBOOK_PROCESSOR_TESTS_MAY_DOWNLOAD` is 1: the thread that downloads, for that call. The computer is never kept awake. Every test has a home folder of its own |
 | `runner.BACKEND_FACTORY` | `ebook_processor/runner.py` | The one place where a stand-in for the model is put |
 | `Script` | `tests/scripted.py` | A stand-in for the model that answers from the task message alone, as a careful model would |
 | `make_program` | `tests/programs.py` | A small stand-in program in place of Claude Code or Codex, for the tests of `llm.py` |

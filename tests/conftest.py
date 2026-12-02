@@ -43,19 +43,21 @@ def pytest_collection_modifyitems(config, items):
 
 @pytest.fixture(autouse=True, scope="session")
 def guards(tmp_path_factory):
-    """No test asks a real model, fetches from the web, or finds the app and the library of the person who runs the
+    """No test asks a real model, reaches the web, or finds the app and the library of the person who runs the
     tests. The guards are put in place once, under every test's own ``monkeypatch``: what a test undoes, even with
     ``monkeypatch.undo()``, falls back to them.
 
     Where Claude Code or Codex is installed, a test that forgets its stand-in would start it and use the plan of
-    whoever runs the tests: starting either program fails the test, by any path, link or shell string
-    (``tests/helpers.py``: ``install_guard``, which the processes ``tests/helpers.py`` and ``tests/prep`` start put
-    in place too). Every other process finds programs of those names first on PATH that fail, and the test that
-    started one fails (``FAKES``). A test that needs such a program starts a stand-in of its own, by its path
-    (``tests/programs.py``). Every backend the tool makes is the stand-in for the model
-    (``runner.BACKEND_FACTORY``). A connection is made only to this computer, where a test starts a server. No
-    proxy is used: a proxy on this computer would carry a request on to the web. git takes only repositories in
-    folders."""
+    whoever runs the tests: starting either program is refused, by any path, link or shell string. A name is
+    looked up, and a connection made, only for this computer, where a test starts a server; the one way out is the
+    download of EPUBCheck where ``EBOOK_PROCESSOR_TESTS_MAY_DOWNLOAD`` is 1 (``tests/helpers.py``:
+    ``install_guard``). Each refusal fails the test at its end (``guards_held``), also one met in a thread or
+    caught by the code. The processes that ``tests/helpers.py`` and ``tests/prep`` start put the same guards in
+    place. Every other process finds programs of the models' names first on PATH, which fail, and the test that
+    started one fails (``FAKES``); such a process is not kept from the web. A test that needs such a program starts
+    a stand-in of its own, by its path (``tests/programs.py``). Every backend the tool makes is the stand-in for
+    the model (``runner.BACKEND_FACTORY``). No proxy is used: a proxy on this computer would carry a request on to
+    the web. git takes only repositories in folders."""
     from ebook_processor import awake, client, runner
     from ebook_processor.prep import epubcheck
 

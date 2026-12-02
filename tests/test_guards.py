@@ -137,6 +137,39 @@ def test_a_download_of_epubcheck_is_refused_unless_allowed(monkeypatch, tmp_path
     assert not (tmp_path / "x.zip").exists()
 
 
+def test_with_leave_the_thread_that_downloads_epubcheck_reaches_the_web_for_that_call_only(monkeypatch, tmp_path):
+    """The system's look-up and connection are records here, so nothing leaves this computer. The download looks up
+    a name and connects, and meanwhile another thread looks up the same name."""
+    from ebook_processor.prep import epubcheck
+
+    reached: list = []
+    monkeypatch.setattr(socket, "getaddrinfo", lambda host, *more, **how: reached.append(host) or [])
+    monkeypatch.setattr(socket.socket, "connect", lambda sock, address: reached.append(address[0]))
+    other: list[str] = []
+
+    def elsewhere() -> None:
+        try:
+            socket.getaddrinfo("epubcheck.invalid", 443)
+        except socket.gaierror as exc:
+            other.append(str(exc))
+
+    def download(url, target) -> None:
+        socket.getaddrinfo("epubcheck.invalid", 443)
+        with socket.socket() as sock:
+            sock.connect(("192.0.2.1", 443))
+        thread = threading.Thread(target=elsewhere)
+        thread.start()
+        thread.join(10)
+    monkeypatch.setattr(epubcheck, "_download", download)
+    monkeypatch.setenv("EBOOK_PROCESSOR_TESTS_MAY_DOWNLOAD", "1")
+    install_guard(monkeypatch.setattr)
+    epubcheck._download("https://epubcheck.invalid/epubcheck.zip", tmp_path / "x.zip")
+    assert reached == ["epubcheck.invalid", "192.0.2.1"] and "the tests do not reach the web" in other[0]
+    with pytest.raises(socket.gaierror, match="the tests do not reach the web"):
+        socket.getaddrinfo("epubcheck.invalid", 443)                         # the same thread, after the download
+    assert len(fired()) == 2                     # the other thread's look-up and the last one, here taken
+
+
 def test_importing_the_main_module_runs_nothing(capsys):
     import importlib
 

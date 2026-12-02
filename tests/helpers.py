@@ -25,7 +25,8 @@ from tests.scripted import Script, ScriptedBackend
 
 SHORT = from_options(density="short")
 
-MAY_DOWNLOAD = "EBOOK_PROCESSOR_TESTS_MAY_DOWNLOAD"  # set on GitHub: the tests may fetch EPUBCheck there, once
+MAY_DOWNLOAD = "EBOOK_PROCESSOR_TESTS_MAY_DOWNLOAD"  # set on GitHub: there the download of EPUBCheck may reach the web
+ALLOWED = threading.local()             # ``on`` in the thread that downloads EPUBCheck, for the time of that call
 FAKES = "EBOOK_PROCESSOR_TESTS_FAKES"   # the folder of the failing claude and codex first on PATH
 REFUSED: list[str] = []                 # what a guard of this process refused, until the end of the test asks
 
@@ -127,9 +128,12 @@ def install_guard(setattr: Callable[[Any, str, Any], None] = setattr, data: Path
 
     Starting Claude Code or Codex fails at once. A name other than ``localhost`` is not looked up, and a
     connection is made only to this computer: the rest fails as on a computer with no network, whatever part of
-    the tool asks. Each refusal is kept in ``REFUSED`` too, so that one the code which met it caught still fails
-    the test (``fired``). EPUBCheck is downloaded only where ``MAY_DOWNLOAD`` says so. ``data`` is the library a
-    command uses when none is named."""
+    the tool asks. Each of these refusals is kept in ``REFUSED`` too, so that one the code which met it caught
+    still fails the test (``fired``). The one way to the web is the download of EPUBCheck where ``MAY_DOWNLOAD``
+    is ``1``: the thread that downloads may look up names and connect for the time of that call, and no other
+    thread. Where it is not set, the download is refused with ``EpubcheckUnavailable``, which a test that needs
+    EPUBCheck takes for a skip (``tests/prep/prepkit.py``). ``data`` is the library a command uses when none is
+    named."""
     from ebook_processor import client
     from ebook_processor.prep import epubcheck
 
@@ -138,23 +142,31 @@ def install_guard(setattr: Callable[[Any, str, Any], None] = setattr, data: Path
 
     def looked_up(host: Any, *more: Any, **how: Any) -> Any:
         name = os.fsdecode(host) if isinstance(host, (str, bytes)) else "localhost"   # None: a server's own address
-        if address_of(name) is None and not here(name):   # an address is not looked up: it stays on this computer
+        if address_of(name) is None and not here(name) and not getattr(ALLOWED, "on", False):   # an address stays here
             raise socket.gaierror(socket.EAI_NONAME, _refused(f"{WEB}: {name}"))
         return look_up(host, *more, **how)
 
     def connected(sock: socket.socket, address: Any) -> None:
-        if isinstance(address, tuple) and not here(str(address[0])):  # not a tuple: the path of a local socket
+        if isinstance(address, tuple) and not here(str(address[0])) and not getattr(ALLOWED, "on", False):
             raise OSError(errno.ENETUNREACH, _refused(f"{WEB}: {address[0]}"))
-        connect(sock, address)
+        connect(sock, address)                         # an address that is no tuple is the path of a local socket
 
     setattr(socket, "getaddrinfo", looked_up)
     setattr(socket.socket, "connect", connected)
     from ebook_processor import awake
     setattr(awake, "STARTER", lambda: None)  # a run asks the system to stay awake; tests/test_awake.py records it
-    if os.environ.get(MAY_DOWNLOAD) != "1":
-        def refuse(url: str, target: Path) -> None:
-            raise epubcheck.EpubcheckUnavailable(f"the tests do not download {url}: set {MAY_DOWNLOAD}=1 to allow it")
-        setattr(epubcheck, "_download", refuse)
+    download = epubcheck._download
+
+    def allowed(url: str, target: Path) -> None:
+        ALLOWED.on = True
+        try:
+            download(url, target)
+        finally:
+            ALLOWED.on = False
+
+    def refuse(url: str, target: Path) -> None:
+        raise epubcheck.EpubcheckUnavailable(f"the tests do not download {url}: set {MAY_DOWNLOAD}=1 to allow it")
+    setattr(epubcheck, "_download", allowed if os.environ.get(MAY_DOWNLOAD) == "1" else refuse)
     if data is not None:
         setattr(client, "DEFAULT_DATA", data)
 

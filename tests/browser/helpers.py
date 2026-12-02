@@ -13,7 +13,7 @@ from typing import Any
 from playwright.sync_api import Page
 
 from tests import webapp
-from tests.scripted import Script
+from tests.scripted import EMPTY_FORM, Script
 from tests.webapp import WebApp, start_web_app
 
 READY = "() => { try { return !!view && !!book; } catch (e) { return false; } }"   # the reader has drawn its view
@@ -21,11 +21,13 @@ ASKED = "() => cp ? cp.section.prompts[cp.index] : null"   # the question on sho
 
 
 def two_questions(reply: dict[str, Any], prompt: str) -> dict[str, Any]:
-    """A second question for every section, so that a checkpoint can be answered in part."""
+    """A second question for every section, so that a checkpoint can be answered in part. It is open, and in a book
+    with forms it has the members of its form, as a reply to that book's schema must."""
     for r in reply["ranges"]:
         if r["kind"] == "section":
             first = r["prompts"][0]
-            r["prompts"].append({"prompt": "And in a word: " + first["prompt"], "answer": "Briefly: " + first["answer"],
+            form = {**EMPTY_FORM, "form": "open"} if "form" in first else {}
+            r["prompts"].append({**form, "prompt": "And in a word: " + first["prompt"], "answer": "Briefly: " + first["answer"],
                                  "supporting_paragraphs": first["supporting_paragraphs"]})
     return reply
 

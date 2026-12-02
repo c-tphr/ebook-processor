@@ -156,9 +156,13 @@ class Script:
         text = prompt.split("\n\n", 2)[1].replace("~~~\n", "").replace("\n~~~", "")  # the note, fenced
         again = prompt.count("\n- ") if "\nALREADY ASKED\n" in prompt else 0
         wish = " FAIL" if "THE READER ASKS OF THIS QUESTION\n~~~\nfail" in prompt else ""
-        form = {**EMPTY_FORM, "form": "open"} if self.schema.get("properties", {}).get("form") else {}
-        return {**form, "question": f"What is claimed under \"{title}\"?" + (f" ({again + 1})" if again else "") + wish,
-                "answer": self._sentence(text)}
+        question = f"What is claimed under \"{title}\"?" + (f" ({again + 1})" if again else "") + wish
+        allowed = self.schema.get("properties", {}).get("form", {}).get("enum", [])
+        if allowed and "open" not in allowed:  # the first form the book allows, about the note's first words
+            made = formed(allowed[0], " ".join(text.split()[:2]), f"the note \"{title}\"", again)
+            return {**{k: v for k, v in made.items() if k != "prompt"}, "question": made["prompt"] + wish}
+        form = {**EMPTY_FORM, "form": "open"} if allowed else {}
+        return {**form, "question": question, "answer": self._sentence(text)}
 
     def question(self, prompt: str) -> dict[str, Any]:
         """A question for a highlight: about its first words, and each one for the same highlight different."""

@@ -9,8 +9,10 @@ import threading
 import jsonschema
 import pytest
 
+from ebook_processor import assist, forms
 from ebook_processor.runner import run_book
 from ebook_processor.settings import from_options
+from ebook_processor.vault import Vault
 from tests import messenger
 from tests.data import make_library
 from tests.paths import FIXTURE
@@ -53,6 +55,16 @@ def test_a_library_made_with_the_stand_ins_gets_only_replies_that_fit(tmp_path, 
     wishes, a question on a highlight and one on a note."""
     make_library.make(tmp_path / "library")
     assert wrong == []
+
+
+@pytest.mark.parametrize("allowed", ["open,truefalse", "choice,cloze"])
+def test_a_question_on_a_note_takes_a_form_its_schema_allows(tmp_path, wrong, allowed):
+    vault = Vault(tmp_path / "notes")
+    vault.ensure()
+    note = vault.get(vault.create("A duty is kept by rule", "The keeper lights the lamp whatever the weather. A rule "
+                                  "removes the daily decision.")["id"])
+    wording = assist.propose(Script().backend(), vault, note, [], from_options(forms=allowed))
+    assert wrong == [] and forms.form_of(wording) == allowed.split(",")[0]
 
 
 def test_calls_side_by_side_each_get_a_reply_to_their_own_schema():

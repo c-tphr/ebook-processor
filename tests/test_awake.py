@@ -19,9 +19,9 @@ class Recorder:
     def __init__(self) -> None:
         self.started = self.stopped = 0
 
-    def __call__(self) -> awake.Keeper:
+    def __call__(self):
         self.started += 1
-        return awake.Keeper(self.stop)
+        return self.stop
 
     def stop(self) -> None:
         self.stopped += 1
@@ -32,7 +32,7 @@ def recorder(monkeypatch) -> Recorder:
     made = Recorder()
     monkeypatch.setattr(awake, "STARTER", made)
     monkeypatch.setattr(awake, "_count", 0)
-    monkeypatch.setattr(awake, "_keeper", None)
+    monkeypatch.setattr(awake, "_stop", None)
     return made
 
 
@@ -94,7 +94,7 @@ def test_a_starter_that_fails_is_no_reason_for_a_run_to_fail(monkeypatch):
 
 def test_each_system_is_asked_its_own_way(monkeypatch):
     started: list[list[str]] = []
-    monkeypatch.setattr(awake, "_process", lambda cmd, tied=False: started.append([*cmd, tied]) or awake.Keeper(lambda: None))
+    monkeypatch.setattr(awake, "_process", lambda cmd, tied=False: started.append([*cmd, tied]) or (lambda: None))
     monkeypatch.setattr(awake.sys, "platform", "darwin")
     monkeypatch.setattr(awake.shutil, "which", lambda name: "/usr/bin/" + name)
     awake.start()
@@ -126,13 +126,13 @@ def test_a_keeper_and_the_program_it_started_both_end_at_the_release(tmp_path):
                "child = subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(600)'])\n"
                f"pathlib.Path({str(told)!r}).write_text(str(child.pid))\n"
                "time.sleep(600)\n")
-    keeper = awake._process([sys.executable, "-c", program])
+    stop = awake._process([sys.executable, "-c", program])
     for _ in range(200):
         if told.exists() and told.read_text():
             break
         time.sleep(0.05)
     child = int(told.read_text())
-    keeper.stop()
+    stop()
     for _ in range(100):
         if ended(child):
             break

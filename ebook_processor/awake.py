@@ -28,20 +28,13 @@ from typing import Any, Callable
 WHY = "ebook-processor is processing books"
 
 
-class Keeper:
-    """What asks the system to stay awake; ``stop()`` lets it go."""
-
-    def __init__(self, stop: Callable[[], None]):
-        self.stop = stop
-
-
-def _process(cmd: list[str], tied: bool = False) -> Keeper | None:
+def _process(cmd: list[str], tied: bool = False) -> Callable[[], None] | None:
     """A program that holds the system awake while it runs (macOS, Linux). It is started in a process group of its
     own, and the whole group is ended: ``systemd-inhibit`` runs its command as a child, which would otherwise go on.
 
     With ``tied`` its input is a pipe whose other end only this process holds. Python makes both ends so that no
     program started from here receives them (they are closed when a program starts), so the other end closes when
-    this process ends, or at ``stop()``, and a program that reads its input to the end then ends."""
+    this process ends, or at the stop, and a program that reads its input to the end then ends."""
     read_end = write_end = None
     if tied:
         read_end, write_end = os.pipe()
@@ -73,10 +66,10 @@ def _process(cmd: list[str], tied: bool = False) -> Keeper | None:
             proc.wait(timeout=5)
         except subprocess.TimeoutExpired:
             end(signal.SIGKILL)
-    return Keeper(stop)
+    return stop
 
 
-def _windows() -> Keeper | None:
+def _windows() -> Callable[[], None]:
     import ctypes
 
     es_continuous, es_system_required = 0x80000000, 0x00000001
@@ -89,11 +82,12 @@ def _windows() -> Keeper | None:
         set_state(es_continuous)
 
     threading.Thread(target=keep, name="awake", daemon=True).start()
-    return Keeper(done.set)
+    return done.set
 
 
-def start() -> Keeper | None:
-    """Ask the system to stay awake, the way this system has; None where there is no way."""
+def start() -> Callable[[], None] | None:
+    """Ask the system to stay awake, the way this system has. Gives what lets it go again; None where there is no
+    way."""
     if sys.platform == "darwin":
         return _process(["caffeinate", "-i", "-w", str(os.getpid())]) if shutil.which("caffeinate") else None
     if os.name == "nt":
@@ -108,32 +102,32 @@ def start() -> Keeper | None:
 STARTER: Callable[[], Any] = start
 _lock = threading.Lock()
 _count = 0
-_keeper: Any = None
+_stop: Any = None
 
 
 def hold() -> None:
     """One more run is processing: the system is asked to stay awake when it is the first."""
-    global _count, _keeper
+    global _count, _stop
     with _lock:
         _count += 1
         if _count == 1:
             try:
-                _keeper = STARTER()
+                _stop = STARTER()
             except Exception:  # noqa: BLE001  staying awake is a help, never a reason for a run to fail
-                _keeper = None
+                _stop = None
 
 
 def release() -> None:
     """A run has ended: at the last one, the system is let go."""
-    global _count, _keeper
+    global _count, _stop
     with _lock:
         if _count == 0:
             return
         _count -= 1
-        if _count == 0 and _keeper is not None:
-            keeper, _keeper = _keeper, None
+        if _count == 0 and _stop is not None:
+            stop, _stop = _stop, None
             try:
-                keeper.stop()
+                stop()
             except Exception:  # noqa: BLE001
                 pass
 

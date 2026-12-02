@@ -6,9 +6,8 @@ or entry, and so does a command that works in a library through its own app (``c
 has taken the library's mark. A step that has run to its end is named in the library's ``conversions.json``
 (``DONE_FILE``) and is not run again: a start then reads one small file, not every run of the library. A book put
 into the library afterwards, from a backup of before, is converted when its entry is read (``is_old`` and
-``book``), and a run's state when it is loaded (``pipeline.load_state``). An app and a command that open one
-library at the same moment may both run a step; a step writes each file whole (``store.write_bytes``), so the
-second finds nothing to do. A file that cannot be read is left for ``store.keep_aside`` (the reader of that file
+``book``). An app and a command that open one library at the same moment may both run a step; a step writes each
+file whole (``store.write_bytes``), so the second finds nothing to do. A file that cannot be read is left for ``store.keep_aside`` (the reader of that file
 copies it aside) and is not converted.
 
 ``docs/STORED-FILES.md`` lists every step, under "Conversions", with the date it was made.
@@ -18,8 +17,7 @@ The steps:
     quick_checks (30 November 2026)   the brief question inside a section was called an "ephemeral question" in
                                        the files: its names become those of "quick check" (RENAMES), in the
                                        settings of the app (reader-settings.json) and in every book's entry, run,
-                                       trial, reader's file of the pathway and report. A run in a folder of its own
-                                       (``process -o``) is converted when it is opened (``pipeline.load_state``).
+                                       trial, reader's file of the pathway and report.
 """
 
 from __future__ import annotations

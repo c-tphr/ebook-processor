@@ -29,7 +29,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Callable
 
-from . import __version__, conversions, prompts
+from . import __version__, prompts
 from . import forms as qforms
 from . import pathway
 from .content import export_images
@@ -463,9 +463,6 @@ def load_state(work: Path) -> dict[str, Any] | None:
         raise PipelineError(f"The run's file {path} was not written by this version of the tool. The run cannot be "
                             "continued or changed: process the book again, into a new folder or as a new book of the "
                             "library.")
-    if conversions.is_old(state):  # written before the quick checks had their name: converted once
-        state = conversions.renamed(state)[0]
-        write_json(path, state, sync=True)
     return state
 
 

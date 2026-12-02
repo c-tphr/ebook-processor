@@ -11,7 +11,7 @@ from pathlib import Path
 
 import pytest
 
-from ebook_processor import conversions, runner
+from ebook_processor import conversions
 from ebook_processor.pipeline import load_state
 from ebook_processor.web import server as web
 from tests.paths import LIBRARY, REPO
@@ -77,19 +77,6 @@ def test_the_kept_library_is_converted_once_and_keeps_its_data(library):
     settled(web.Jobs(library, backend_factory=lambda s: Script().backend()))                     # a second start
     assert files(library) == kept
     assert conversions.run_all(library) == []
-
-
-def test_a_run_in_a_folder_of_its_own_is_converted_when_it_is_opened(library, tmp_path):
-    letter = next(library.glob("*the-forged-letter"))
-    folder = tmp_path / "out"
-    shutil.copytree(letter, folder)
-    raw = (folder / "work" / "state.json").read_text(encoding="utf-8")
-    assert '"ephemeral"' in raw
-    state = load_state(folder / "work")
-    assert "quick_checks" in state and "ephemeral" not in state
-    assert '"ephemeral"' not in (folder / "work" / "state.json").read_text(encoding="utf-8")       # written once
-    book, again = runner.open_run(folder)
-    assert again["quick_checks"] == state["quick_checks"]
 
 
 def test_a_second_start_of_a_converted_library_reads_no_run(library, monkeypatch):

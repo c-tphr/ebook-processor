@@ -139,7 +139,7 @@ class EmbedBlock extends WidgetType {   // what ![[Note]] embeds, shown under it
     head.textContent = !got ? "…" : got.found ? (got.title || "") + part : got.title ? `Nothing called ${this.link.anchor.replace(/^\^/, "")} in ${got.title}` : `No note called ${this.link.target} yet`;
     box.append(head);
     if (got && got.found && got.body) { const text = document.createElement("div"); text.textContent = got.body; box.append(text); }
-    if (got && got.found && this.open) { head.classList.add("cm-embed-open"); head.addEventListener("mousedown", (e) => { e.preventDefault(); this.open(this.link); }); }
+    if (got && got.found) { head.classList.add("cm-embed-open"); head.addEventListener("mousedown", (e) => { e.preventDefault(); this.open(this.link); }); }
     return box;
   }
   ignoreEvent() { return true; }
@@ -495,7 +495,7 @@ const looks = EditorView.theme({
 
 /* ---------- the editor ---------- */
 
-// create(parent, options) -> the editor. Options, all optional:
+// create(parent, options) -> the editor. The options, which notes.js gives all:
 //   doc            the text to start with
 //   readOnly       the text is shown, formatted, and cannot be changed
 //   placeholder    shown while there is no text
@@ -509,21 +509,19 @@ const looks = EditorView.theme({
 //   peek({target, anchor}) -> {found, title, kind, text}            what a link leads to
 //   embed({target, anchor}) -> {found, title, body}                 the text that ![[...]] shows under its line
 //   kinds          the name of each kind of note, by its key
-function create(parent, options = {}) {
-  const opts = { complete: async () => [], anchors: async () => ({ link: "", headings: [], blocks: [] }), peek: async () => null, ...options };
-  if (!opts.embed) opts.embed = opts.peek;
+function create(parent, opts) {
   const holder = { current: null };
   const links = asked(holder, opts.peek), embeds = asked(holder, opts.embed);
   const view = new EditorView({
     parent,
     state: EditorState.create({
-      doc: opts.doc || "",
+      doc: opts.doc,
       extensions: [
         history(),
         EditorView.lineWrapping,
-        EditorView.contentAttributes.of({ spellcheck: "true", autocapitalize: "sentences", "aria-label": opts.label || "Note" }),
+        EditorView.contentAttributes.of({ spellcheck: "true", autocapitalize: "sentences", "aria-label": opts.label }),
         keymap.of([
-          { key: "Mod-s", run: () => { if (opts.onSave) opts.onSave(); return true; } },
+          { key: "Mod-s", run: () => { opts.onSave(); return true; } },
           { key: "Mod-b", run: wrap("**") }, { key: "Mod-i", run: wrap("*") }, { key: "Mod-k", run: startLink },
           ...completionKeymap, ...historyKeymap, indentWithTab, ...defaultKeymap.filter((b) => b.key !== "Mod-Enter"),
         ]),
@@ -533,10 +531,10 @@ function create(parent, options = {}) {
         focusField, focusWatch, blocks(embeds, opts),
         hover(links, opts.kinds),
         looks,
-        opts.placeholder ? placeholder(opts.placeholder) : [],
+        placeholder(opts.placeholder),
         opts.readOnly ? [EditorState.readOnly.of(true), EditorView.editable.of(false)] : [],
         EditorView.updateListener.of((u) => {
-          if (u.docChanged && opts.onChange && !u.transactions.every((tr) => tr.annotation(fromOutside))) opts.onChange();
+          if (u.docChanged && !u.transactions.every((tr) => tr.annotation(fromOutside))) opts.onChange();
         }),
         EditorView.domEventHandlers({
           mousedown(event, v) {
@@ -546,7 +544,7 @@ function create(parent, options = {}) {
             if (wiki && (mod || wiki.classList.contains("cm-live"))) {
               const link = wiki.hasAttribute("data-target") ? { target: wiki.getAttribute("data-target"), anchor: wiki.getAttribute("data-anchor") || "" }
                 : wikiAt(v.state, v.posAtDOM(wiki));
-              if (!link || !opts.onOpen) return false;
+              if (!link) return false;
               event.preventDefault();
               opts.onOpen({ target: link.target, anchor: link.anchor, newTab: mod });
               return true;
@@ -558,7 +556,7 @@ function create(parent, options = {}) {
               return true;
             }
             const tag = event.target.closest(".cm-tag");
-            if (tag && opts.onTag && (mod || !v.hasFocus)) { event.preventDefault(); opts.onTag(tag.getAttribute("data-tag")); return true; }
+            if (tag && (mod || !v.hasFocus)) { event.preventDefault(); opts.onTag(tag.getAttribute("data-tag")); return true; }
             return false;
           },
         }),

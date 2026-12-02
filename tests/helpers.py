@@ -145,7 +145,8 @@ def state_of(folder: Path) -> dict:
 
 class Limited:
     """A stand-in for the model that fails every call with one error until it is told that the model is back. Its
-    first call waits for ``go``, so that a test can add its other books while the first one is being processed."""
+    calls wait for ``go``, at most 20 seconds, so that a test can add its other books while the first one is being
+    processed."""
 
     def __init__(self, error: Exception):
         self.error, self.back, self.calls, self.go = error, False, 0, threading.Event()

@@ -112,7 +112,6 @@ class Reader:
         self.page.wait_for_timeout(120)
 
     def read_to_checkpoint(self, limit: int = 40) -> dict[str, Any]:
-        """Turn pages until a checkpoint opens."""
         for _ in range(limit):
             if self.state()["checkpoint"]:
                 return self.state()["checkpoint"]

@@ -117,8 +117,8 @@ def add_steer_options(p: argparse.ArgumentParser) -> None:
                    help="what the saved settings say about you does not apply to this book")
     g.add_argument("--try-chapter", metavar="N", type=_chapter,
                    help="write the questions of one chapter only and print them (N as 'estimate' lists it, or the word "
-                        "'suggested'). At a terminal you are then asked what next; the chapter is taken over as it is "
-                        "when the whole book follows")
+                        "'suggested'). For a book of the library you are then asked at a terminal what next; the chapter "
+                        "is taken over as it is when the whole book follows")
 
 
 def _chapter(value: str) -> int | str:

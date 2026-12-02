@@ -176,6 +176,15 @@ def test_a_digit_that_is_no_number_is_refused_without_a_traceback(tmp_path: Path
     assert "The chapters: " in capsys.readouterr().out
 
 
+def test_the_help_of_try_chapter_says_that_only_a_book_of_the_library_asks_what_next(tmp_path, monkeypatch, capsys):
+    with pytest.raises(SystemExit):
+        cli.main(["process", "--help"])
+    assert "For a book of the library you are then asked at a terminal what next" in " ".join(capsys.readouterr().out.split())
+    Terminal(monkeypatch)                                                   # a run with -o asks nothing at a terminal
+    assert cli.main([str(FIXTURE), "-o", str(tmp_path / "out"), "--density", "short", "--try-chapter", "2"]) == 0
+    assert "Run the same command without --try-chapter" in capsys.readouterr().out
+
+
 def test_a_word_for_a_chapter_is_a_usage_error_wherever_the_run_goes(tmp_path: Path, capsys) -> None:
     for argv in ([str(FIXTURE), "-o", str(tmp_path / "out")], [str(FIXTURE), "--data", str(tmp_path / "data")], ["estimate", str(FIXTURE)]):
         with pytest.raises(SystemExit) as exc:

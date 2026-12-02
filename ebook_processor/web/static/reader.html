@@ -419,7 +419,7 @@ async function setMode(m) {
   if (view && view.stop) view.stop();
   mode = m; if (!reread && !revisit) S.position = { ...pos, mode };
   if (qc) qc.resume = { ...qc.resume, mode: m };          // a question that is open stays open, over the new view
-  if (cp && cp.resume) cp.resume = { ...cp.resume, mode: m };
+  if (cp) cp.resume = { ...cp.resume, mode: m };
   await render(); save();
   if (qc) drawCheck(); else if (cp) drawCp();
 }
@@ -530,7 +530,7 @@ async function closeCheck(outcome) {
   else if (view.refresh) view.refresh();
   save(true); drawFoot();
   if (moved) return;
-  if (mode === "rsvp" && view.toggle) view.toggle();          // the words go on
+  if (mode === "rsvp") view.toggle();          // the words go on
   else if (was.onward && mode === "page") view.next();        // the turn of the page that the question came before
 }
 // The reader lost the thread: back to where the passage begins, with the question waiting. Reading on to its place
@@ -541,7 +541,7 @@ async function startRevisit() {
   revisit = { check: was.check, section: was.section, resume: was.resume, revisits: was.revisits + 1 };
   pos = { chapter: was.check.chapter, word: was.check.from };
   await render(); behind.delete(was.check.id);
-  if (view && view.refresh) view.refresh();
+  if (view.refresh) view.refresh();
   aim(was.check.from); drawFoot();
 }
 
@@ -590,7 +590,7 @@ function refreshPreviews() {          // after an answer or a change of the sett
   const held = sv ? [...view_root.querySelectorAll("[data-w]")].find((b) => b.getBoundingClientRect().bottom > edge) : null;
   const was = held ? held.getBoundingClientRect().top : 0;
   addPreviews(view_root);
-  if (view && view.relayout) view.relayout();
+  view.relayout();
   if (held) sv.scrollTop += held.getBoundingClientRect().top - was;
 }
 const square = (p) => (S.grades[p.id] ? (S.grades[p.id].first === "correct" ? "ok" : "no") : "");   // right or wrong at the first try, or not answered
@@ -1136,7 +1136,7 @@ function rangesFor(start, end) {      // DOM ranges covering words [start, end) 
   return out;
 }
 function paint() {
-  if (!view_root) { if (view && view.relayout) view.relayout(); return; }
+  if (!view_root) { if (view) view.relayout(); return; }
   for (const el of view_root.querySelectorAll(".pin")) el.remove();
   for (const n of NB.notes) {         // a note on a paragraph: a small square at its start, which opens the note
     const block = n.on === "place" && n.chapter === pos.chapter ? view_root.querySelector(`[data-w="${n.word}"]`) : null;
@@ -1534,15 +1534,15 @@ function applySettings() {
 }
 AppSettings.onChange((key) => {
   if (!book) return;
-  if (["face", "size", "leading", "measure"].includes(key)) { applySettings(); if (view && view.relayout) view.relayout(); }
+  if (["face", "size", "leading", "measure"].includes(key)) { applySettings(); if (view) view.relayout(); }
   if (PANE && key === "nb_view" && mode !== settings.nb_view) setMode(settings.nb_view === "page" ? "page" : "scroll");
   if (PANE && key === "nb_side") drawFoot();
   if (key === "read_preview") refreshPreviews();
-  if (key === "read_checks" && view && view.relayout) view.relayout();   // more of the questions inside a section, or fewer
+  if (key === "read_checks" && view) view.relayout();   // more of the questions inside a section, or fewer
 });
 function aim(w) {                     // show the reader where a place is: bring it into view and light its paragraph
   if (!view_root) return;
-  if (view.reveal) view.reveal(w);
+  view.reveal(w);
   const block = [...view_root.querySelectorAll("[data-w]")].filter((b) => +b.dataset.w <= w).pop();
   if (!block) return;
   block.classList.remove("aim"); void block.offsetWidth; block.classList.add("aim");

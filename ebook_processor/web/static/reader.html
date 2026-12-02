@@ -1280,14 +1280,13 @@ function removeHighlight(x) {         // its accepted questions may stay without
 // is a setting (hq_review): it waits in the notebook, shows in a panel that was left open, is announced by a
 // quiet notice, or is accepted without asking. An accepted question of a section not yet finished is asked at
 // that section's checkpoint, after the book's own: syncPrompts keeps the sections' questions in step.
-const questionsOf = (hid) => (NB.questions || []).filter((q) => q.highlight === hid);
+const questionsOf = (hid) => NB.questions.filter((q) => q.highlight === hid);
 let asking = { pending: [], failed: {} }, askTimer = null, panelFor = null;
 const awaited = new Map();            // highlight id -> { mode, had: ids of the questions it had when asked }
 function syncPrompts() {
-  if (!book) return;
   for (const s of book.sections) {
     s.own = s.own || s.prompts.filter((p) => !p.hq && !p.promoted);   // one kept from a quick check is a card, not asked here
-    s.prompts = s.own.concat((NB.questions || []).filter((q) => q.status === "accepted" && q.ask === "checkpoint" && q.section === s.id)
+    s.prompts = s.own.concat(NB.questions.filter((q) => q.status === "accepted" && q.ask === "checkpoint" && q.section === s.id)
       .map((q) => ({ id: q.id, prompt: q.question, answer: q.answer, hq: true,
         ...Object.fromEntries(["form", "choices", "correct", "truth", "accept"].filter((k) => k in q).map((k) => [k, q[k]])) })));
   }

@@ -131,14 +131,6 @@ def ready(repo: Path, branch: str = BRANCH) -> str:
     return current
 
 
-def remote_head(repo: Path, branch: str) -> str | None:
-    """The commit the remote's ``branch`` pointed to when it was last fetched, or None."""
-    try:
-        return git(repo, "rev-parse", "--verify", "--quiet", f"refs/remotes/origin/{branch}") or None
-    except UpdateError:
-        return None
-
-
 def pull(repo: Path, branch: str = BRANCH) -> tuple[str, str]:
     """Bring the checkout to the latest ``branch``, switching to that branch when it is on another. Returns the
     commit before and after. A branch is only left when nothing would be hidden by leaving it.
@@ -151,8 +143,8 @@ def pull(repo: Path, branch: str = BRANCH) -> tuple[str, str]:
     before = git(repo, "rev-parse", "HEAD")
     if branch != BRANCH:
         local = before if current == branch else (git(repo, "rev-parse", branch) if git(repo, "branch", "--list", branch) else None)
-        remote = remote_head(repo, branch)
-        if local and remote and not is_ancestor(repo, local, remote) and not is_ancestor(repo, remote, local):
+        remote = f"refs/remotes/origin/{branch}"  # fetched by ready()
+        if local and not is_ancestor(repo, local, remote) and not is_ancestor(repo, remote, local):
             git(repo, "checkout", "--quiet", "-B", branch, f"origin/{branch}")
             return before, git(repo, "rev-parse", "HEAD")
     if current != branch:

@@ -36,7 +36,7 @@ from typing import Any, Callable, Iterator
 from urllib.parse import quote
 
 from . import client, editing, runner
-from .cli_library import ask
+from .cli_library import EXIT_INPUT, EXIT_OK, ask
 from . import forms as qforms
 from .llm import BackendError, find_program
 from .pipeline import STATE_FILE, PipelineError
@@ -648,7 +648,7 @@ def flat(shown: dict[str, Any], made: dict[str, Any] | None = None) -> dict[str,
 
 def no_editor(what: str) -> int:
     note(f"This is not a terminal, so no editor is started. {what}")
-    return 1
+    return EXIT_INPUT
 
 
 # --------------------------------------------------------------------------
@@ -675,7 +675,7 @@ def cmd_questions(args: argparse.Namespace) -> int:
             shown.append({**s, "questions": mine, "quick_checks": asked})
     if args.json:
         print_json({"book": data["book"], "stage": data["stage"], "quick_checks": data["quick_checks"], "sections": shown, "totals": totals})
-        return 0
+        return EXIT_OK
     print(data["book"].get("title") or data["book"].get("file") or args.book)
     for s in shown:
         print(f"\n{s['id']}  {s['label']}  ({s['first_paragraph']} to {s['last_paragraph']}, {_n(s['words'], 'word')})")
@@ -696,7 +696,7 @@ def cmd_questions(args: argparse.Namespace) -> int:
         line += (f"; {_n(totals['quick_checks'], 'quick check')}" + (f" ({totals['quick_checks_left_out']} left out)" if totals["quick_checks_left_out"] else "")
                  + f", {totals['promoted']} kept for Practice")
     print(line + ".")
-    return 0
+    return EXIT_OK
 
 
 def cmd_show(args: argparse.Namespace) -> int:
@@ -709,7 +709,7 @@ def cmd_show(args: argparse.Namespace) -> int:
         print_quick_check(shown)
     else:
         print_question(shown)
-    return 0
+    return EXIT_OK
 
 
 def _practice_id(qid: str, what: str) -> None:
@@ -726,7 +726,7 @@ def _done(args: argparse.Namespace, shown: dict[str, Any], sentence: str) -> int
     else:
         print(sentence)
         print_question(shown, passage=False)
-    return 0
+    return EXIT_OK
 
 
 def _wording(shown: dict[str, Any]) -> dict[str, Any]:
@@ -762,7 +762,7 @@ def cmd_edit(args: argparse.Namespace) -> int:
             say(args, nothing)
             if args.json:
                 print_json(shown)
-            return 0
+            return EXIT_OK
         return _done(args, made, f"Changed {args.id}. It is yours now and is kept as you wrote it.")
 
 
@@ -823,7 +823,7 @@ def cmd_add(args: argparse.Namespace) -> int:
             say(args, nothing)
             if args.json:
                 print_json(None)
-            return 0
+            return EXIT_OK
         rests = made["supporting_paragraphs"]
         return _done(args, made, f"Added {made['id']} to the section {made['section']['id']}. Its passage: "
                      + ("the whole section." if len(rests) == len(inside) else ", ".join(rests) + "."))
@@ -853,7 +853,7 @@ def cmd_delete(args: argparse.Namespace) -> int:
     say(args, f"Deleted {args.id}.")
     if args.json:
         print_json({"deleted": args.id})
-    return 0
+    return EXIT_OK
 
 
 def cmd_restore(args: argparse.Namespace) -> int:
@@ -889,7 +889,7 @@ def cmd_check(args: argparse.Namespace) -> int:
         if verdict.get("suggested_fix"):
             print(_block("Suggested", verdict["suggested_fix"], "  "))
         print("  The question is kept as it is. Change it with 'ebook-processor question edit', or leave it.")
-    return 0
+    return EXIT_OK
 
 
 def _print_wording(q: dict[str, Any], pad: str = "  ") -> None:
@@ -913,13 +913,13 @@ def cmd_rewrite(args: argparse.Namespace) -> int:
         if args.json:
             note("This rewrite is not kept. --keep keeps a rewrite.")
             print_json(made)
-            return 0
+            return EXIT_OK
         print(f"The model's rewrite of {args.id}. It is not kept yet.")
         _print_wording(draft)
         if not at_terminal():
             print("Nothing was changed. With --keep the command keeps what the model writes; the model is asked again then, so the words "
                   f"can differ. To keep these words, give them to 'ebook-processor question edit {args.book} {args.id}'.")
-            return 0
+            return EXIT_OK
         evidence = shown.get("accounts_for") or made.get("accounts_for")
         text = layout(draft, kind, ["Lines that start with # are help and are left out. This is the model's rewrite. Change it if you like.",
                                     "Save and close to keep it. Empty the file to keep the question as it was.",
@@ -931,7 +931,7 @@ def cmd_rewrite(args: argparse.Namespace) -> int:
                               "Nothing was changed.", unchanged_applies=True)
         if kept is None:
             print(f"Nothing was changed: {args.id} is as it was.")
-            return 0
+            return EXIT_OK
         return _done(args, kept, f"Kept the rewrite of {args.id}.")
 
 
@@ -989,7 +989,7 @@ def cmd_keep(args: argparse.Namespace) -> int:
             say(args, f"{nothing} {args.id} is a quick check as before.")
             if args.json:
                 print_json(None)
-            return 0
+            return EXIT_OK
         where = "It is a card in Practice now." if book.in_practice else "It is kept as a practice question."
         return _done(args, kept, f"Kept {args.id} as the question {kept['id']}. {where}")
 

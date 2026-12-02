@@ -24,7 +24,7 @@ from .prompts import CRITERIA_WORDS
 from .pipeline import PipelineError
 from .settings import Settings, SettingsError, clean_forms, from_options
 
-EXIT_OK, EXIT_INPUT, EXIT_STOPPED = 0, 1, 3
+EXIT_OK, EXIT_INPUT, EXIT_STOPPED = 0, 1, 3  # 2, a usage error, is the one argparse gives
 
 # The options of a run that the app's settings keep as what a new book starts with (``add_<name>``), and the
 # other things the settings hold that a command reads: name on the command line -> key in the settings file.

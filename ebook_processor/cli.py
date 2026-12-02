@@ -37,7 +37,7 @@ from pathlib import Path
 from typing import Any
 
 from . import __version__, cli_library, cli_questions, client, running, sources
-from .cli_library import is_address, option_text, print_reading
+from .cli_library import EXIT_INPUT, EXIT_OK, EXIT_STOPPED, is_address, option_text, print_reading
 from .content import one_paragraph_warnings
 from .errors import UserError
 from . import steer as steering
@@ -52,7 +52,6 @@ from .web.common import suggested_chapter
 from .store import write_bytes, write_text
 from .settings import CONTENT_MODES, DENSITIES, EFFORTS, QUICK_CHECKS, KINDS, MAX_QUESTIONS, Settings, SettingsError, from_options
 
-EXIT_OK, EXIT_INPUT, EXIT_USAGE, EXIT_STOPPED = 0, 1, 2, 3
 COMMANDS = ("process", "estimate", "rebuild", "serve", "models", "update", "beta", "library", "continue", "stop", "remove", "type", "add",
             "defaults", "questions", "question")
 

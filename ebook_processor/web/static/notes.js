@@ -647,6 +647,7 @@ function mount(root, options) {
     if (note && note.kind === "project") drawAside();
     if (!readOnly()) {
       try { offered = JSON.parse(localStorage.getItem(keyOf())); } catch (e) { /* no storage, or not a kept text */ }
+      if (offered && !note && offered.begun !== begun()) offered = null;   // kept in a new note of another kind, project or source
       keptAt = offered ? keyOf() : null;
       if (!offered || (note && offered.body === note.body && (!offered.title || offered.title === note.title))) { offered = null; dropText(); }
       else { editor.lock(true); drawHead(); drawNotice(); }
@@ -716,6 +717,9 @@ function mount(root, options) {
   // view removes only what it kept or offered itself. Not kept: properties, and what the last save as the tab closes
   // fails to write when no save had failed before, since its answer comes after the page is gone.
   const keyOf = () => KEPT + (note ? note.id : "new");
+  // Where a new note was begun: its kept text is offered only in a new note of that kind, project and sources. Put
+  // back elsewhere, an idea would be saved as a note of a project, or in place of the source of a highlight.
+  const begun = () => JSON.stringify([draft.kind || "idea", draft.project || null, draft.sources || []]);
   function keepText() {
     const named = title.value.trim(), renamed = named && (!note || named !== note.title) ? named : undefined;
     if (!editor || readOnly() || (!dirty.body && !renamed) || offered !== null) return;   // a text still offered is not written over
@@ -723,7 +727,7 @@ function mount(root, options) {
     try {
       if (keptAt && keptAt !== keyOf()) localStorage.removeItem(keptAt);   // a new note's text, now that the note has an id
       keptAt = keyOf();
-      localStorage.setItem(keptAt, JSON.stringify({ body: editor.getText(), title: renamed }));
+      localStorage.setItem(keptAt, JSON.stringify({ body: editor.getText(), title: renamed, begun: note ? undefined : begun() }));
     } catch (e) { /* no storage: the text lives in the page only */ }
   }
   function dropText() {

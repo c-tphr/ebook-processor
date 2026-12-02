@@ -1276,3 +1276,39 @@ def test_a_title_given_while_saves_fail_is_offered_back_with_the_text(page: Page
     page.unroute("**/api/vault/notes/*")
     put_back(page, book, note["id"])
     assert (vault / "New title.md").read_text(encoding="utf-8").endswith("Body.")
+
+
+def an_idea_not_saved(page: Page, app: App, words: str) -> None:
+    """Begin a plain new note on the main page while the app takes no new note, type, and leave it."""
+    page.route("**/api/vault/notes", lambda route: route.abort() if route.request.method == "POST" else route.continue_())
+    page.goto(app.url + "/#/notes/new")
+    page.wait_for_selector(".cm-focused")
+    page.keyboard.type(words)
+    expect(page.locator(".nt-status")).to_have_text("Not saved")
+    page.evaluate("() => { location.hash = '#/notes'; }")
+    kept(page, "new", words)
+    page.unroute("**/api/vault/notes")
+
+
+NEW_OFFER = "What you typed in a new note was not saved."
+
+
+def test_the_text_of_a_new_idea_is_not_offered_in_a_new_project_note(page: Page, book: App, vault: Path):
+    an_idea_not_saved(page, book, "An idea of my own.")
+    project = make(book, title="A project", kind="project", body="## Gathered\n\n## Outline\n")
+    page.goto(f"{book.url}/#/notes/new?kind=project-note&project={project['id']}")
+    page.wait_for_selector(".cm-focused")                               # not locked: the note takes the keyboard
+    expect(page.locator(".nt-note", has_text=NEW_OFFER)).to_have_count(0)
+    page.goto(book.url + "/#/notes")
+    page.goto(book.url + "/#/notes/new")                                 # a plain new note, as it was begun
+    expect(page.locator(".nt-note", has_text=NEW_OFFER)).to_be_visible()
+
+
+def test_the_text_of_a_new_idea_is_not_offered_in_an_idea_note_begun_from_a_highlight(reader: Reader, page: Page, book: App, vault: Path):
+    an_idea_not_saved(page, book, "An idea of my own.")
+    reader.open("2:0", "scroll")
+    page.evaluate(SELECT, [2, 9])
+    page.locator(".tip button", has_text="Idea note").click()
+    page.wait_for_selector(".np .cm-focused")                           # not locked: the pane takes the keyboard
+    expect(page.locator(".np .nt-note", has_text=NEW_OFFER)).to_have_count(0)
+    expect(page.locator(".np .cm-content")).to_contain_text("Source: ")

@@ -1,6 +1,4 @@
-# Runs the tests after every push: the test suite on Linux, Windows and macOS, and the app itself in Chromium,
-# Firefox and WebKit (the engine of Safari). The tests call no model and need no login: stand-ins answer in place
-# of Claude Code and Codex.
+# The tests call no model and need no login: stand-ins answer in place of Claude Code and Codex.
 name: Tests
 
 on:
@@ -11,7 +9,6 @@ on:
 permissions:
   contents: read
 
-# A newer push to the same branch replaces a run that is still going.
 concurrency:
   group: tests-${{ github.ref }}
   cancel-in-progress: true
@@ -50,8 +47,6 @@ jobs:
           EBOOK_PROCESSOR_TESTS_MAY_DOWNLOAD: "1"
           EBOOK_PROCESSOR_TESTS_NEED_EPUBCHECK: "1"
 
-  # Checks that need no test run: the linter, that the committed editor is the build of its committed source, and
-  # the pages' scripts.
   checks:
     name: linter and editor build
     runs-on: ubuntu-latest
@@ -84,7 +79,6 @@ jobs:
           npm ci --prefix tools/lint
           tools/lint/node_modules/.bin/eslint -c tools/lint/eslint.config.mjs ebook_processor/web/static --max-warnings 20
 
-  # The install script of each system, in a home folder of its own, and then the command it put on the PATH.
   install:
     name: install script on ${{ matrix.os }}
     runs-on: ${{ matrix.os }}

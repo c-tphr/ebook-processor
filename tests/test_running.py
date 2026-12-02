@@ -483,6 +483,36 @@ def test_a_mark_that_does_not_move_is_taken_over(name, quick, tmp_path, capsys):
     assert "left open on the computer 'Kitchen'" in said and "taken over" in said and not left.exists()
 
 
+def test_a_mark_of_the_other_computer_that_cannot_be_read_at_one_look_is_not_taken_for_one_removed(quick, tmp_path, monkeypatch):
+    """The other computer, or its sync program, writes its mark: for a moment the file is there but cannot be read.
+    Its next beat still stops the start."""
+    monkeypatch.setattr(running, "WATCH", 5.0)
+    data = tmp_path / "data"
+    mark = foreign(data, beat=7)
+
+    def other_computer() -> None:
+        time.sleep(0.3)
+        mark.write_text('{"id": "c-there", "na', encoding="utf-8")   # half a file, for longer than two looks
+        time.sleep(1.0)
+        mark.write_text(json.dumps({"id": "c-there", "name": "Kitchen", "beat": 8}), encoding="utf-8")
+    threading.Thread(target=other_computer, daemon=True).start()
+    with pytest.raises(UserError, match="This library is open on the computer 'Kitchen'"):
+        running.Presence(data, "app", lambda text: None).watch()
+
+
+def test_a_library_closed_on_the_other_computer_during_the_watch_is_free_at_once(quick, tmp_path, monkeypatch):
+    """The other computer closes its app cleanly: its mark goes. Nothing was left open, and nothing is taken over."""
+    monkeypatch.setattr(running, "WATCH", 5.0)
+    data = tmp_path / "data"
+    left = foreign(data)
+    said: list[str] = []
+    threading.Timer(0.3, left.unlink).start()
+    started = time.monotonic()
+    running.Presence(data, "app", said.append).watch()
+    assert time.monotonic() - started < 3
+    assert said == ["Looking whether the library is still open on the computer 'Kitchen' ..."]
+
+
 def test_a_mark_in_a_conflicted_copy_is_read_as_a_mark(quick, tmp_path):
     data = tmp_path / "data"
     stop = beating(foreign(data, "open-on (conflicted copy).json"))

@@ -74,7 +74,7 @@ While books are processed, the computer is kept awake, also on battery; the scre
 A library may lie in a folder that two computers see: a folder that a sync program keeps the same, or a network drive. Only one computer works in it at a time. While the app, or a command that works in the library by itself, runs on one computer, it keeps a file `open-on.json` in the library's folder that names that computer, and renews it every 15 seconds.
 
 - The other computer refuses to start: "This library is open on the computer 'NAME'. Close the app there first." Before it says so, it watches the file for up to a minute.
-- When the file is not renewed within that minute (a crash, a closed laptop), the library is taken over.
+- When the file is not renewed within that minute (a crash, a closed laptop), the library is taken over. When it goes away in that minute (the app there was closed), the start goes on at once.
 - A sync program can bring the file late, so two computers started close together may both start. The check is made once, at the start: do not start the app on the second computer until the sync program has finished.
 - Files that both computers changed are merged or doubled by the sync program, not by this tool. Let the sync program finish before you start the app on the second computer.
 

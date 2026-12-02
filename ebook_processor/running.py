@@ -223,10 +223,11 @@ class Presence:
     """The mark of this computer in a library, with a counter renewed while the app or the command works in it.
 
     ``watch`` at the start: a mark of another computer whose counter moves stops the start; one that does not move
-    in ``WATCH`` seconds was left by a crash or a closed laptop, and is taken over. It comes before anything else
-    in the folder is judged: the files there may be that computer's. Only whether a counter moves is compared: the
-    clocks of two computers never are. Two computers started within the delay of the sync program do not see each
-    other's mark in time, and both start: the check is made once, at the start."""
+    in ``WATCH`` seconds was left by a crash or a closed laptop, and is taken over; when every such mark is gone
+    meanwhile, at two looks in a row, the library was closed there, and the watch ends. It comes before anything
+    else in the folder is judged: the files there may be that computer's. Only whether a counter moves is compared:
+    the clocks of two computers never are. Two computers started within the delay of the sync program do not see
+    each other's mark in time, and both start: the check is made once, at the start."""
 
     def __init__(self, data: Path, what: str, say: Callable[[str], None] = print):
         self.data, self.what, self.say = data, what, say
@@ -257,12 +258,16 @@ class Presence:
         if others:
             name = next(iter(others.values())).get("name") or "another computer"
             self.say(f"Looking whether the library is still open on the computer '{name}' ...")
-            until = time.monotonic() + WATCH
+            until, absent = time.monotonic() + WATCH, 0
             while time.monotonic() < until:
                 time.sleep(min(1.0, WATCH / 20))
                 now = self.marks()
                 if any(path in now and now[path].get("beat") != mark.get("beat") for path, mark in others.items()):
                     raise UserError(f"This library is open on the computer '{name}'. Close the app there first.")
+                # closed there when no mark of it is left at two looks in a row: one that cannot be read is being written
+                absent = absent + 1 if not now and not any(path.exists() for path in others) else 0
+                if absent == 2:
+                    return
             for path in others:
                 path.unlink(missing_ok=True)
             self.say(f"The library was left open on the computer '{name}', with no sign of work there since: "

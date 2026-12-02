@@ -27,7 +27,7 @@ const isSource = (kind) => kind === "book" || kind === "article";
 // follows its address (a new tab).
 const plain = (e) => { if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button > 0) return false; e.preventDefault(); return true; };
 const HIDDEN = ["id", "kind", "created", "tags", "sources"];   // properties that have a place of their own on the page
-const KEPT = "ep-unsaved-note:";   // + a note's id, or "new": { body, title } that a save could not write
+const KEPT = "ep-unsaved-note:";   // + a note's id, or "new": { body, title, props } that a save could not write
 const hiddenFor = (kind) => [...HIDDEN, ...(kind === "project" ? ["status"] : kind === "project-note" ? ["project"] : [])];   // so have a project's state and a project note's project
 
 // A project is a note whose text has a section "Gathered" (links to what was collected for it) and a section
@@ -293,7 +293,7 @@ function mount(root, options) {
   let found = null, finding = "", told = null;                // connections a model found; "ask" while what is sent is shown, "busy" during the call
   let quest = null, writing = false;                          // the note's questions; a call under way
   let wording = null;                                         // the open form: { which: the question's id, or "new" for one's own, form }
-  let keeping = false, offered = null;                        // each change also goes to the browser's storage; kept { body, title } not yet put back or discarded
+  let keeping = false, offered = null;                        // each change also goes to the browser's storage; kept { body, title, props } not yet put back or discarded
   let keptAt = null;                                          // the key of the kept text this view wrote or offered
   let refused = null;                                         // a title the app refused, with its reason: said, not kept
   let picking = null;                                         // the project picker of "Add to a project", while it is shown
@@ -346,7 +346,8 @@ function mount(root, options) {
       const answer = (back) => {
         const named = back && offered.title;
         if (back) { editor.setText(offered.body); dirty.body = true; if (named) title.value = named; }
-        offered = null; editor.lock(false); drawHead(); drawNotice();
+        if (back && offered.props) { props = offered.props; dirty.props = true; }
+        offered = null; editor.lock(false); drawHead(); drawNotice(); drawProps();
         if (back) save(named && note ? { title: named } : undefined); else dropText();
         editor.focus();
       };
@@ -397,6 +398,7 @@ function mount(root, options) {
     };
     value.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); add(); } });
     propsBox.replaceChildren(...rows, el("div", { class: "add" }, name, value, el("button", { type: "button", onclick: add }, "Add a property")));
+    if (offered !== null) for (const c of propsBox.querySelectorAll("input, select, button")) c.disabled = true;   // locked with the text under the offer
   }
   function drawAside() {
     const parts = [];
@@ -650,8 +652,8 @@ function mount(root, options) {
       try { offered = JSON.parse(localStorage.getItem(keyOf())); } catch (e) { /* no storage, or not a kept text */ }
       if (offered && !note && offered.begun !== begun()) offered = null;   // kept in a new note of another kind, project or source
       keptAt = offered ? keyOf() : null;
-      if (!offered || (note && offered.body === note.body && (!offered.title || offered.title === note.title))) { offered = null; dropText(); }
-      else { editor.lock(true); drawHead(); drawNotice(); }
+      if (!offered || (note && offered.body === note.body && (!offered.title || offered.title === note.title) && !offered.props)) { offered = null; dropText(); }
+      else { editor.lock(true); drawHead(); drawNotice(); drawProps(); }
     }
     say(note ? "Saved" : "");
     findRelated(); loadQuestions();
@@ -697,14 +699,13 @@ function mount(root, options) {
       } catch (e) {
         if (dead) return null;
         if (extra.title && e.status && e.status !== 409 && e.status !== 404) refused = extra.title;   // 409: asked which version; 404: gone
+        // the file's properties cannot be changed here: the rows go back to the file's, so the text goes alone next
+        const twice = e.data && e.data.code === "key_twice";
+        if (twice) { props = note.props.map((p) => ({ ...p })); dirty.props = false; }
         keepText();
         if (closed) return null;
         if (e.status === 409 && e.data && e.data.current) ask(e.data.current);
-        else {
-          // the file's properties cannot be changed here: the rows go back to the file's, so the text goes alone next
-          if (e.data && e.data.code === "key_twice") { props = note.props.map((p) => ({ ...p })); dirty.props = false; drawProps(); }
-          fail(e.message);
-        }
+        else { if (twice) drawProps(); fail(e.message); }
         return null;
       } finally {
         saving = null;
@@ -714,23 +715,23 @@ function mount(root, options) {
     return saving;
   }
   const unsaved = () => dirty.body || dirty.props;
-  // What a save could not write, the text and a new title, is kept in this browser from the first failed or refused
-  // save (or while the page asks which version stays) until a save of this view works or the offer is answered; a
-  // view removes only what it kept or offered itself. Not kept: properties, a title the app refused with its reason
-  // (it is said at once, and would be refused again), and what the last save as the tab closes fails to write when no
-  // save had failed before, since its answer comes after the page is gone.
+  // What a save could not write, the text, a new title and changed properties, is kept in this browser from the first
+  // failed or refused save (or while the page asks which version stays) until a save of this view works or the offer
+  // is answered; a view removes only what it kept or offered itself. Not kept: a title or properties the app refused
+  // with its reason (said at once, they would be refused again), and what the last save as the tab closes fails to
+  // write when no save had failed before, since its answer comes after the page is gone.
   const keyOf = () => KEPT + (note ? note.id : "new");
   // Where a new note was begun: its kept text is offered only in a new note of that kind, project and sources. Put
   // back elsewhere, an idea would be saved as a note of a project, or in place of the source of a highlight.
   const begun = () => JSON.stringify([draft.kind || "idea", draft.project || null, draft.sources || []]);
   function keepText() {
     const named = title.value.trim(), renamed = named && named !== refused && (!note || named !== note.title) ? named : undefined;
-    if (!editor || readOnly() || (!dirty.body && !renamed) || offered !== null) return;   // a text still offered is not written over
+    if (!editor || readOnly() || (!dirty.body && !renamed && !dirty.props) || offered !== null) return;   // a text still offered is not written over
     keeping = true;
     try {
       if (keptAt && keptAt !== keyOf()) localStorage.removeItem(keptAt);   // a new note's text, now that the note has an id
       keptAt = keyOf();
-      localStorage.setItem(keptAt, JSON.stringify({ body: editor.getText(), title: renamed, begun: note ? undefined : begun() }));
+      localStorage.setItem(keptAt, JSON.stringify({ body: editor.getText(), title: renamed, props: dirty.props ? props : undefined, begun: note ? undefined : begun() }));
     } catch (e) { /* no storage: the text lives in the page only */ }
   }
   function dropText() {

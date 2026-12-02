@@ -1328,3 +1328,29 @@ def test_a_title_the_app_refuses_is_said_at_once_and_not_kept(page: Page, book: 
     page.wait_for_selector(".cm-focused")                               # not locked under an offer
     expect(page.get_by_label("Title")).to_have_value("A fine title")
     expect(page.locator(".nt-note", has_text="was not saved")).to_have_count(0)
+
+
+def test_properties_changed_while_saves_fail_are_offered_back_with_the_text(page: Page, book: App, vault: Path):
+    note = make(book, title="With tags", body="Body.")
+    page.goto(f"{book.url}/#/notes/{note['id']}")
+    page.wait_for_selector(".cm-content")
+    saved(page)
+    page.get_by_role("button", name="Properties").click()
+    page.route("**/api/vault/notes/*", lambda route: route.abort() if route.request.method == "PUT" else route.continue_())
+    page.get_by_label("Tags", exact=True).fill("kept, here")
+    page.locator(".cm-content").click()                                 # the field left: the tags are set
+    expect(page.locator(".nt-status")).to_have_text("Not saved")
+    page.evaluate("() => { location.hash = '#/notes'; }")
+    kept(page, note["id"], "kept")
+    page.unroute("**/api/vault/notes/*")
+    page.goto(f"{book.url}/#/notes/{note['id']}")
+    offer = page.locator(".nt-note", has_text="What you typed here was not saved.")
+    expect(offer).to_be_visible()
+    page.get_by_role("button", name="Properties").click()
+    expect(page.get_by_label("Tags", exact=True)).to_be_disabled()      # locked with the text until the offer is answered
+    offer.get_by_role("button", name="Put it back").click()
+    saved(page)
+    expect(page.get_by_label("Tags", exact=True)).to_have_value("kept, here")
+    expect(page.get_by_label("Tags", exact=True)).to_be_enabled()
+    text = (vault / "With tags.md").read_text(encoding="utf-8")
+    assert "kept" in text.split("---")[1] and "here" in text.split("---")[1], text

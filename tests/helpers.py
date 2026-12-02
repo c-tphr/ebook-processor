@@ -9,11 +9,13 @@ import json
 import os
 import shlex
 import shutil
+import site
 import socket
 import subprocess
 import sys
 import threading
 import time
+import urllib.request
 from pathlib import Path
 from typing import Any, Callable
 
@@ -29,6 +31,9 @@ MAY_DOWNLOAD = "EBOOK_PROCESSOR_TESTS_MAY_DOWNLOAD"  # set on GitHub: there the 
 ALLOWED = threading.local()             # ``on`` in the thread that downloads EPUBCheck, for the time of that call
 FAKES = "EBOOK_PROCESSOR_TESTS_FAKES"   # the folder of the failing claude and codex first on PATH
 REFUSED: list[str] = []                 # what a guard of this process refused, until the end of the test asks
+DEAD_PROXY = "http://127.0.0.1:1"       # a port of this computer where nothing listens
+PROXIES = ("http_proxy", "https_proxy", "all_proxy", "HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY")
+HERE_ONLY = "localhost,127.0.0.1,::1"
 
 
 def fakes_first_on_path(folder: Path) -> None:
@@ -41,6 +46,27 @@ def fakes_first_on_path(folder: Path) -> None:
                                    f"sys.exit('a test started {name}: no test asks a real model')\n")
     os.environ["PATH"] = str(folder) + os.pathsep + os.environ.get("PATH", "")
     os.environ[FAKES] = str(folder)
+
+
+def away_from_the_person(home: Path) -> None:
+    """Give this process, and every process it starts, a home of the tests and a proxy that answers nothing. The
+    tool takes its default library and its record from the home (``client.DEFAULT_DATA``, ``running.home``), so a
+    process that did not put the guards in place finds no library of the person who runs the tests either. A program
+    that asks the web through a proxy, as urllib, git and curl do, asks a closed port of this computer; this
+    computer itself is asked directly. git takes only repositories in folders. What the tests need of the real home stays where it is: the caches (EPUBCheck;
+    Playwright's browsers, which macOS keeps under ``~/Library``) and Python's packages of the user."""
+    real = Path.home()
+    kept = {"XDG_CACHE_HOME": str(real / ".cache"), "PYTHONUSERBASE": site.getuserbase()}
+    if sys.platform == "darwin":
+        kept["PLAYWRIGHT_BROWSERS_PATH"] = str(real / "Library" / "Caches" / "ms-playwright")
+    for name, value in kept.items():
+        os.environ.setdefault(name, value)
+    home.mkdir(parents=True, exist_ok=True)
+    os.environ["HOME"] = os.environ["USERPROFILE"] = str(home)   # Path.home(): HOME, and USERPROFILE on Windows
+    for name in PROXIES:
+        os.environ[name] = DEAD_PROXY
+    os.environ["no_proxy"] = os.environ["NO_PROXY"] = HERE_ONLY
+    os.environ["GIT_ALLOW_PROTOCOL"] = "file"                     # git takes only repositories in folders
 
 
 def fired() -> list[str]:
@@ -153,6 +179,11 @@ def install_guard(setattr: Callable[[Any, str, Any], None] = setattr, data: Path
 
     setattr(socket, "getaddrinfo", looked_up)
     setattr(socket.socket, "connect", connected)
+    # This process asks the web directly, not through the proxy that answers nothing (``away_from_the_person``): so
+    # what it asks of the web meets the guard above, which keeps the refusal for the end of the test.
+    proxies = urllib.request.getproxies
+    setattr(urllib.request, "getproxies", lambda: {k: v for k, v in proxies().items() if v != DEAD_PROXY})
+    setattr(urllib.request, "_opener", None)   # an opener urlopen made before holds the proxies it read then
     from ebook_processor import awake
     setattr(awake, "STARTER", lambda: None)  # a run asks the system to stay awake; tests/test_awake.py records it
     download = epubcheck._download

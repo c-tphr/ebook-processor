@@ -8,6 +8,7 @@ import socket
 import subprocess
 import sys
 import threading
+from pathlib import Path
 
 import pytest
 
@@ -112,6 +113,33 @@ def test_a_process_without_the_guards_finds_programs_of_the_models_names_that_fa
     assert child.stdout.strip() == "1" and "no test asks a real model" in child.stderr
     started = fired()
     assert len(started) == 1 and "claude" in started[0]
+
+
+CHILD = """
+import json, urllib.request
+from ebook_processor import client, running
+try:
+    urllib.request.urlopen("http://epubcheck.invalid/", timeout=10)
+    asked = "an answer"
+except OSError as exc:
+    asked = type(getattr(exc, "reason", exc)).__name__
+print(json.dumps({"library": str(client.DEFAULT_DATA), "record": str(running.home()), "asked": asked}))
+"""
+
+
+def test_a_process_without_the_guards_has_a_home_of_the_tests_and_asks_the_web_through_a_dead_proxy():
+    """It does not put the guards in place, so nothing refuses it: its library and record are in the tests' home,
+    and its request for a page goes to a closed port of this computer, with no look-up of the page's name."""
+    import json
+
+    from tests.conftest import FAKES
+
+    child = subprocess.run([sys.executable, "-c", CHILD], capture_output=True, text=True, timeout=60,
+                           env={k: v for k, v in os.environ.items() if k != "EBOOK_PROCESSOR_HOME"})
+    said = json.loads(child.stdout.strip().splitlines()[-1])
+    home = FAKES / "home"
+    assert Path(said["library"]) == home / "ebook-processor-runs" and Path(said["record"]) == home / ".ebook-processor"
+    assert said["asked"] == "ConnectionRefusedError"
 
 
 def test_a_command_started_by_a_test_uses_a_library_of_the_test(tmp_path):

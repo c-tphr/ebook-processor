@@ -15,19 +15,23 @@ import shutil
 import subprocess
 import tempfile
 import threading
+import urllib.request
 from pathlib import Path
 from typing import Any
 
 import pytest
 
-from tests.helpers import fakes_first_on_path, fired, install_guard
+from tests.helpers import PROXIES, away_from_the_person, fakes_first_on_path, fired, install_guard
 from tests.paths import PREPARED
 from tests.scripted import fresh
 from tests.webapp import WebApp, start_web_app
 
 collect_ignore = [] if importlib.util.find_spec("playwright") and importlib.util.find_spec("pytest_playwright") else ["browser"]
+# Now, so that code run as the test files are collected, and every process started from here, has them too.
 FAKES = Path(tempfile.mkdtemp(prefix="ebook-processor-tests-"))
-fakes_first_on_path(FAKES)   # now, so that code run as the test files are collected finds them too
+fakes_first_on_path(FAKES)
+away_from_the_person(FAKES / "home")
+install_guard(data=Path.home() / "ebook-processor-runs")
 
 
 def pytest_collection_modifyitems(config, items):
@@ -44,7 +48,8 @@ def pytest_collection_modifyitems(config, items):
 @pytest.fixture(autouse=True, scope="session")
 def guards(tmp_path_factory):
     """No test asks a real model, reaches the web, or finds the app and the library of the person who runs the
-    tests. The guards are put in place once, under every test's own ``monkeypatch``: what a test undoes, even with
+    tests. The guards are put in place when this file is imported, for the code run as the tests are collected,
+    and once more for the session, under every test's own ``monkeypatch``: what a test undoes, even with
     ``monkeypatch.undo()``, falls back to them.
 
     Where Claude Code or Codex is installed, a test that forgets its stand-in would start it and use the plan of
@@ -52,28 +57,30 @@ def guards(tmp_path_factory):
     looked up, and a connection made, only for this computer, where a test starts a server; the one way out is the
     download of EPUBCheck where ``EBOOK_PROCESSOR_TESTS_MAY_DOWNLOAD`` is 1 (``tests/helpers.py``:
     ``install_guard``). Each refusal fails the test at its end (``guards_held``), also one met in a thread or
-    caught by the code. The processes that ``tests/helpers.py`` and ``tests/prep`` start put the same guards in
-    place. Every other process finds programs of the models' names first on PATH, which fail, and the test that
-    started one fails (``FAKES``); such a process is not kept from the web. A test that needs such a program starts
-    a stand-in of its own, by its path (``tests/programs.py``). Every backend the tool makes is the stand-in for
-    the model (``runner.BACKEND_FACTORY``). No proxy is used: a proxy on this computer would carry a request on to
-    the web. git takes only repositories in folders."""
+    caught by the code; one met as the tests were collected fails the session here. The processes that
+    ``tests/helpers.py`` and ``tests/prep`` start put the same guards in place.
+
+    Every process, also one started without the guards, finds programs of the models' names first on PATH, which
+    fail, and the test that started one fails (``FAKES``). It has a home of the tests, where the tool finds its
+    default library and its record, and a proxy that answers nothing for what it asks of the web
+    (``away_from_the_person``). Such a process can still look a name up: nothing short of the guards stops that.
+    git takes only repositories in folders. A test that needs a program of the models' names starts a stand-in of
+    its own, by its path (``tests/programs.py``). Every backend the tool makes is the stand-in for the model
+    (``runner.BACKEND_FACTORY``)."""
     from ebook_processor import awake, client, runner
     from ebook_processor.prep import epubcheck
 
-    started = fired()
-    assert not started, f"code run as the tests were collected started a program of the model: {started}"
+    met = fired()
+    assert not met, f"code run as the tests were collected met the guards: {met}"
     with pytest.MonkeyPatch.context() as patch:
         install_guard(patch.setattr)
-        patch.setenv("no_proxy", "*")
-        patch.setenv("NO_PROXY", "*")
-        patch.setenv("GIT_ALLOW_PROTOCOL", "file")
         patch.setattr(runner, "BACKEND_FACTORY", fresh)
         _new_home(patch, tmp_path_factory)
         yield {(owner, name): getattr(owner, name) for owner, name in [
             (subprocess, "Popen"), (socket, "getaddrinfo"), (socket.socket, "connect"), (awake, "STARTER"),
-            (epubcheck, "_download"), (runner, "BACKEND_FACTORY"), (client, "DEFAULT_DATA")]} | {
-            ("environment", name): os.environ.get(name) for name in ("PATH", "no_proxy", "NO_PROXY", "GIT_ALLOW_PROTOCOL", "EBOOK_PROCESSOR_HOME")}
+            (epubcheck, "_download"), (runner, "BACKEND_FACTORY"), (client, "DEFAULT_DATA"), (urllib.request, "getproxies")]} | {
+            ("environment", name): os.environ.get(name) for name in (
+                "PATH", "HOME", "USERPROFILE", *PROXIES, "no_proxy", "NO_PROXY", "GIT_ALLOW_PROTOCOL", "EBOOK_PROCESSOR_HOME")}
     shutil.rmtree(FAKES, ignore_errors=True)
 
 

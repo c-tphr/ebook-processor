@@ -399,7 +399,7 @@ function drawFoot() {
     const now = s.chapter === pos.chapter && pos.word >= s.start && pos.word < s.end;
     map.append(h("div", { class: "col", style: `--w:${Math.max(1, s.end - s.start)}` },
       h("button", { class: "sec" + (now ? " now" : passed(s) ? " read" : ""), title: s.label, "aria-label": "Go to " + s.label, onclick: () => jump(s.chapter, s.start) }),
-      s.prompts.map((p) => h("i", { class: S.grades[p.id] ? (S.grades[p.id].first === "correct" ? "ok" : "no") : "" }))));
+      s.prompts.map((p) => h("i", { class: square(p) }))));
   }
   const left = Math.max(0, book.words - wordsBefore(pos.chapter, pos.word)), minutes = Math.round(left / pace());
   const time = minutes >= 60 ? `${Math.floor(minutes / 60)} h ${minutes % 60} min` : `${minutes} min`;
@@ -591,6 +591,7 @@ function refreshPreviews() {          // after an answer or a change of the sett
   if (view && view.relayout) view.relayout();
   if (held) sv.scrollTop += held.getBoundingClientRect().top - was;
 }
+const square = (p) => (S.grades[p.id] ? (S.grades[p.id].first === "correct" ? "ok" : "no") : "");   // right or wrong at the first try, or not answered
 function passed(s) {                  // the reader has been beyond the end of this section
   const f = S.x_furthest;
   return !!f && (chapterOrder(s.chapter) < chapterOrder(f.chapter) || (s.chapter === f.chapter && s.end <= f.word));
@@ -1484,7 +1485,7 @@ function contents() {
       : h("button", { class: "link", title: completed(sec) ? "Go through this checkpoint again" : "Answer the questions you skipped",
           onclick: () => { closeDrawer(); openCheckpoint(sec, { all: completed(sec), resume: { chapter: pos.chapter, word: pos.word, mode } }); } }, completed(sec) ? "Again" : "Answer");
     return h("div", { class: cls }, h("a", place(at.chapter, at.word), label),
-      sec ? h("span", { class: "sq" }, sec.prompts.map((p) => h("i", { class: S.grades[p.id] ? (S.grades[p.id].first === "correct" ? "ok" : "no") : "" }))) : null, again);
+      sec ? h("span", { class: "sq" }, sec.prompts.map((p) => h("i", { class: square(p) }))) : null, again);
   };
   for (const c of book.chapters) {
     const sections = sectionsIn(c.index), only = sections.length === 1 && sections[0].label === c.title ? sections[0] : null;

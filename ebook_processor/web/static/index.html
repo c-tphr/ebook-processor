@@ -1234,7 +1234,6 @@ async function showNote(id, params) {
     onOpen: (other) => { location.hash = "#/notes/" + encodeURIComponent(other); },
     onGone: () => { location.hash = "#/notes"; },
     onTag: (tag) => { location.hash = notesAt({ tag }); },
-    onNew: (what) => { location.hash = "#/notes/new?" + new URLSearchParams(what); },
     onPlace: openPlace,
     onState: (note) => {                // a new note has its id now; a file without one was given one
       if (note.title) titled(note.title);

@@ -206,7 +206,7 @@ def test_a_failed_try_of_codex_is_counted_and_its_cost_is_not_known(tmp_path):
     exe, _ = fake_codex(tmp_path, [{"fail": "stream disconnected before completion"}, {"answer": {"ranges": []}}])
     done = ask(codex(exe)[0])
     assert len(done.failed) == 1 and not done.failed[0].priced
-    usage = {"failed": failed_totals()}
+    usage = {"again": [], "longest_seconds": 0.0, "failed": failed_totals()}   # a run's totals as new_state makes them
     count_failed(usage, done.failed)
     assert ("Tries that failed and were made again", "1 (0 tokens in, 0 out; what they cost is not known)") in outputs._retry_rows(usage)
 

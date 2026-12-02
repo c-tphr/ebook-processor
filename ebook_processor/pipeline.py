@@ -425,7 +425,8 @@ def load_state(work: Path) -> dict[str, Any] | None:
         raise PipelineError(f"The run's file {path} cannot be read ({exc}). The run cannot be continued or changed: "
                             "process the book again, into a new folder or as a new book of the library.") from exc
     if not isinstance(state, dict) or state.get("format") != STATE_FORMAT or state.get("version") != STATE_VERSION \
-            or "quick_check_forms" not in (state.get("settings") or {}):  # every state of this version has it
+            or "quick_check_forms" not in (state.get("settings") or {}) \
+            or not {"again", "longest_seconds", "failed"} <= set(state.get("usage") or {}):  # every state of this version has them
         raise PipelineError(f"The run's file {path} was not written by this version of the tool. The run cannot be "
                             "continued or changed: process the book again, into a new folder or as a new book of the "
                             "library.")
@@ -440,7 +441,7 @@ def problem_of(qid: str, problems: list[str]) -> str:
 
 def count_call(usage: dict[str, Any], role: str, completion: Completion) -> None:
     count_failed(usage, completion.failed)
-    usage["longest_seconds"] = round(max(usage.get("longest_seconds", 0.0), completion.seconds), 1)
+    usage["longest_seconds"] = round(max(usage["longest_seconds"], completion.seconds), 1)
     for target in (usage, usage["by_role"].setdefault(role, totals())):
         count_answer(target, completion)
     if not completion.priced:  # Codex: the tool reports no price, so the total covers the other calls only
@@ -458,12 +459,12 @@ def add_usage(usage: dict[str, Any], other: dict[str, Any]) -> None:
         target["seconds"] = round(target["seconds"] + source["seconds"], 1)
 
     add(usage, other)
-    usage["longest_seconds"] = max(usage["longest_seconds"], other.get("longest_seconds", 0.0))
+    usage["longest_seconds"] = max(usage["longest_seconds"], other["longest_seconds"])
     for version, n in other.get("instructions", {}).items():
         seen = usage.setdefault("instructions", {})
         seen[version] = seen.get(version, 0) + n
-    usage["again"].extend(other.get("again", []))
-    failed, more = usage["failed"], other.get("failed", failed_totals())
+    usage["again"].extend(other["again"])
+    failed, more = usage["failed"], other["failed"]
     for key in ("calls", "input_tokens", "output_tokens"):
         failed[key] += more[key]
     if more.get("unpriced"):
@@ -616,7 +617,7 @@ class Run:
         sent. Made before the call, the record holds a retry that ends the run; a stop seen just before the call
         leaves the record of a send that did not happen."""
         with self.lock:
-            self.state["usage"].setdefault("again", []).append(
+            self.state["usage"]["again"].append(
                 {"role": role, **where, "why": " ".join(why.split())[:300], "chars": len(message)})
 
     def ask_twice(self, role: str, system: str, schema: dict[str, Any], ids: Iterable[str],

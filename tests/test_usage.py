@@ -10,7 +10,7 @@ import pytest
 
 from ebook_processor import llm, usage
 from ebook_processor.llm import BackendCancelled, BackendError, Completion
-from ebook_processor.pipeline import Cancelled
+from ebook_processor.pipeline import Cancelled, PipelineError
 from ebook_processor.runner import run_book, trial_dir, try_chapter
 from ebook_processor.settings import from_options
 from ebook_processor.web import server as web
@@ -127,9 +127,10 @@ def test_a_run_stopped_between_two_tries_of_a_part_keeps_what_the_first_cost(tmp
     assert usage["calls"] == usage["by_role"]["draft"]["calls"] == 1
 
 
-def test_a_run_whose_totals_have_no_failed_tries_continues_and_is_taken_over_as_a_trial(tmp_path):
-    """The runs of the kept library (tests/data/library) have no failed tries, calls asked again or longest call in
-    their totals. Such a run stopped in the middle is continued, and such a trial is taken over by the whole book."""
+def test_a_run_whose_totals_lack_a_member_of_today_is_refused_before_any_call(tmp_path):
+    """A run of an older version kept no failed tries, calls asked again or longest call in its totals. Continued,
+    it paid one call and then failed on the missing member; as a trial, it stopped every run of its whole book.
+    Such a run is refused with the sentence of every run of another version, before any call."""
     def without_them(folder):
         path = folder / "work" / "state.json"
         state = json.loads(path.read_text(encoding="utf-8"))
@@ -149,11 +150,14 @@ def test_a_run_whose_totals_have_no_failed_tries_continues_and_is_taken_over_as_
     except llm.UsageLimitError:
         pass
     without_them(tmp_path / "stopped")
-    assert run_book(FIXTURE, tmp_path / "stopped", settings, backend=script.backend())["complete"]
+    backend = script.backend()
+    with pytest.raises(PipelineError, match="was not written by this version of the tool"):
+        run_book(FIXTURE, tmp_path / "stopped", settings, backend=backend)
+    assert backend.calls == []
     try_chapter(FIXTURE, tmp_path / "book", settings, 3, backend=Script().backend())
     without_them(trial_dir(tmp_path / "book"))
-    run_book(FIXTURE, tmp_path / "book", settings, backend=Script().backend())
-    assert state_of(tmp_path / "book")["carried"] == ["d03"]
+    assert run_book(FIXTURE, tmp_path / "book", settings, backend=Script().backend())["complete"]   # made without the trial
+    assert state_of(tmp_path / "book")["carried"] == []
 
 
 @pytest.mark.parametrize("end", ["a usage limit", "a missing tool", "a stop in the pause"])

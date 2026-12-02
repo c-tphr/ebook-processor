@@ -412,24 +412,18 @@ def _versions(r: dict[str, Any]) -> str:
 
 
 def _retry_rows(u: dict[str, Any]) -> list[tuple[str, str]]:
-    """The rows of the report on what was asked again, the longest call and the tries that failed. A run of an
-    older version has none of them."""
-    rows = []
-    if "again" in u:
-        by_role: dict[str, int] = {}
-        for entry in u["again"]:
-            by_role[entry["role"]] = by_role.get(entry["role"], 0) + 1
-        whys = "; ".join(f"{e['role']} {e.get('part') or e.get('batch')}: {e['why']}" for e in u["again"][:5])
-        rows.append(("Asked again after a reply that could not be used",
-                     "never" if not u["again"] else
-                     f"{len(u['again'])} times ({', '.join(f'{n} {role}' for role, n in sorted(by_role.items()))}). {whys}"))
-    if "longest_seconds" in u:
-        rows.append(("The longest call", f"{u['longest_seconds']:.0f} seconds"))
-    if "failed" in u:
-        f = u["failed"]
-        rows.append(("Tries that failed and were made again", "none" if not f["calls"] else
-                     f"{f['calls']} ({f['input_tokens']:,} tokens in, {f['output_tokens']:,} out; {_failed_cost(f)})"))
-    return rows
+    """The rows of the report on what was asked again, the longest call and the tries that failed."""
+    by_role: dict[str, int] = {}
+    for entry in u["again"]:
+        by_role[entry["role"]] = by_role.get(entry["role"], 0) + 1
+    whys = "; ".join(f"{e['role']} {e.get('part') or e.get('batch')}: {e['why']}" for e in u["again"][:5])
+    f = u["failed"]
+    return [("Asked again after a reply that could not be used",
+             "never" if not u["again"] else
+             f"{len(u['again'])} times ({', '.join(f'{n} {role}' for role, n in sorted(by_role.items()))}). {whys}"),
+            ("The longest call", f"{u['longest_seconds']:.0f} seconds"),
+            ("Tries that failed and were made again", "none" if not f["calls"] else
+             f"{f['calls']} ({f['input_tokens']:,} tokens in, {f['output_tokens']:,} out; {_failed_cost(f)})")]
 
 
 def _failed_cost(f: dict[str, Any]) -> str:

@@ -74,7 +74,8 @@ function set(key, value) {
     // that an earlier change, failed too, never kept.
     take(key, w.kept);
     if (channel) channel.postMessage({ key, value: w.kept });
-    if (dialog && dialog.open) show(current);
+    // a text field is not drawn again: what was typed stays there, to be sent again
+    if (dialog && dialog.open && !tab.querySelector("textarea#st-" + key)) show(current);
   });
 }
 function tellPractice(settings) {

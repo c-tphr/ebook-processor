@@ -184,3 +184,18 @@ def test_two_changes_of_a_setting_the_app_does_not_take_go_back_to_what_it_kept(
     expect(page.locator(".notice[role=alert]")).to_contain_text("The setting was not saved")
     expect(page.locator(".stg .st-row", has_text="Size").locator(".n")).to_have_text("19 px")
     assert page.evaluate("() => AppSettings.values.size") == 19 and book.call("GET", "/settings").get("size", 19) == 19
+
+
+def test_words_in_your_questions_that_the_app_does_not_keep_stay_in_their_field(page: Page, book: App):
+    page.goto(f"{book.url}/#/")
+    page.locator("#b-settings").click()
+    page.locator("#stg-tab-questions").click()
+    about, style = page.locator("#st-steer_about"), page.locator("#st-steer_style")
+    page.route("**/api/settings", lambda route: route.abort() if route.request.method == "PUT" else route.continue_())
+    about.click()
+    page.keyboard.type("I run a small bakery and want to price new bread.")
+    style.click()                                                        # leaving the field sends what it holds
+    expect(page.locator(".notice[role=alert]")).to_contain_text("The setting was not saved")
+    page.wait_for_function("() => AppSettings.values.steer_about === ''")   # taken back; the window is drawn in the same turn
+    expect(about).to_have_value("I run a small bakery and want to price new bread.")
+    expect(style).to_be_focused()

@@ -52,11 +52,11 @@ def test_each_wrong_value_stored_by_hand_can_be_corrected_alone(tmp_path):
 
 
 def test_a_typed_about_me_is_used_also_when_the_interests_do_not_apply():
-    from ebook_processor.web.runs import Runs
+    from ebook_processor.web.runs import reader_texts
     ui = {"steer_about": "From the settings.", "steer_style": ""}
-    assert Runs._own_texts(ui, False) == {"about": "", "style": ""}
-    assert Runs._own_texts(ui, False, {"about": "Typed for this book."})["about"] == "Typed for this book."
-    assert Runs._own_texts(ui, True)["about"] == "From the settings."
+    assert reader_texts(ui, False) == {"about": "", "style": ""}
+    assert reader_texts(ui, False, {"about": "Typed for this book."})["about"] == "Typed for this book."
+    assert reader_texts(ui, True)["about"] == "From the settings."
 
 
 def test_a_name_that_is_no_setting_is_refused(make_web_app):

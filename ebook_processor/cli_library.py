@@ -20,6 +20,7 @@ from . import steer as steering
 from .client import Library, LibraryError
 from .web import library_entry
 from .web.common import _safe_name
+from .web.runs import reader_texts
 from .prompts import CRITERIA_WORDS
 from .pipeline import PipelineError
 from .settings import Settings, SettingsError, clean_forms, from_options
@@ -163,10 +164,9 @@ def steer_texts(args: argparse.Namespace) -> dict[str, Any]:
 
 
 def steered(plan: dict[str, Any], saved: dict[str, Any]) -> bool:
-    """Whether a run of this plan is steered by what the reader wants. As in the app, words given for this book
-    count also where the saved interests do not apply."""
-    about = plan["about"] if "about" in plan else (saved.get("steer_about") or "") if plan.get("interests") is not False else ""
-    return bool(plan.get("purpose") or about or plan.get("style", saved.get("steer_style") or ""))
+    """Whether a run of this plan is steered by what the reader wants."""
+    texts = reader_texts(saved, plan.get("interests") is not False, plan)
+    return bool(plan.get("purpose") or texts["about"] or texts["style"])
 
 
 class Follower:

@@ -36,6 +36,16 @@ from .common import DISK_FULL, EVENTS_KEPT, ApiError, _is_epub, disk_full, fault
 # whole rule is in ``Jobs.__init__`` (server.py).
 
 
+def reader_texts(saved: dict[str, Any], interests: Any, given: dict[str, Any] | None = None) -> dict[str, str]:
+    """The reader's two texts a book's run is told: ``about``, what matters to them, and ``style``, how they like
+    questions. ``given`` holds what was said for this one book (by the Add form or a command); the saved settings
+    say the rest, the saved ``about`` only where the reader's interests apply. A command run into a folder of its
+    own, which no app reads, takes them the same way."""
+    given = given or {}
+    about = given.get("about", str(saved.get("steer_about") or ""))
+    return {"about": about if interests or "about" in given else "", "style": given.get("style", str(saved.get("steer_style") or ""))}
+
+
 class Unlocked:
     """A backend that refuses to be asked while the calling thread holds the library's lock: the second half of the
     lock rule (no model under the library's lock), held as ``booked`` holds the first. Everything else is the
@@ -100,23 +110,13 @@ class Runs:
         mine = job["steer"]
         return Steer(mine["purpose"], mine["about"], mine["style"])
 
-    @staticmethod
-    def _own_texts(ui: dict[str, Any], interests: Any, given: dict[str, Any] | None = None) -> dict[str, str]:
-        """The reader's two texts from the settings: ``about``, what matters to them (empty when their interests do
-        not apply to this book), and ``style``, how they like questions. ``given`` holds what was said for this
-        one book in their place."""
-        given = given or {}
-        about = given.get("about", str(ui.get("steer_about") or ""))
-        # what was typed for this one book is used also when the interests of the settings do not apply (as -o does)
-        return {"about": about if interests or "about" in given else "", "style": given.get("style", str(ui.get("steer_style") or ""))}
-
     def steer_for(self, job_id: str) -> Steer | None:
         """What the writer of a question on a highlight is told: the reader's words as they are now. The reading
         confirmed for the book's run stands for them for as long as they are the words it was made from."""
         job = self.get(job_id)
         ui = self.ui_settings()
         mine = job.get("steer") or {}
-        own = self._own_texts(ui, mine.get("interests", True))
+        own = reader_texts(ui, mine.get("interests", True))
         now_ = Steer(mine.get("purpose", ""), own["about"], own["style"])
         if job.get("reading_state") == "confirmed" and job.get("confirmed") and job.get("confirmed_for") == now_.raw_key():
             return Steer(now_.purpose, now_.about, now_.style, job["confirmed"])
@@ -208,7 +208,7 @@ class Runs:
                 given = mine.get("given") or {}
                 if isinstance(request.get("confirm"), bool):  # a command says anew whether it wants to see the reading
                     given = mine["given"] = {**given, "confirm": request["confirm"]}
-                mine.update(self._own_texts(ui, mine["interests"], given))
+                mine.update(reader_texts(ui, mine["interests"], given))
                 steered = bool(purpose or mine["about"] or mine["style"])
                 job.update(read_as=None, confirmed=None,
                            reading_state="wanted" if steered and given.get("confirm", ui.get("steer_confirm") is not False) else "none")
@@ -380,7 +380,7 @@ class Runs:
         given = {} if unattended else {k: _text(plan[k]) for k in ("about", "style") if isinstance(plan.get(k), str)}
         if isinstance(plan.get("confirm"), bool) and not unattended:
             given["confirm"] = plan["confirm"]
-        mine = {"purpose": _text(plan.get("purpose")), "interests": interests, **self._own_texts(ui, interests, given)}
+        mine = {"purpose": _text(plan.get("purpose")), "interests": interests, **reader_texts(ui, interests, given)}
         if given:
             mine["given"] = given
         confirm = given.get("confirm", ui.get("steer_confirm") is not False)

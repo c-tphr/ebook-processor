@@ -14,7 +14,7 @@ from pathlib import Path
 from typing import Any
 
 from . import __version__, cli_library, cli_questions, client, running, sources
-from .cli_library import EXIT_INPUT, EXIT_OK, EXIT_STOPPED, is_address, option_text, print_reading
+from .cli_library import EXIT_INPUT, EXIT_OK, EXIT_STOPPED, is_address, print_reading
 from .content import one_paragraph_warnings
 from .errors import UserError
 from . import steer as steering
@@ -26,6 +26,7 @@ from .llm import UsageLimitError
 from .runner import ready_backend
 from .runner import rebuild, run_book, trial_dir, try_chapter, work_dir
 from .web.common import suggested_chapter
+from .web.runs import reader_texts
 from .store import write_bytes, write_text
 from .settings import CONTENT_MODES, DENSITIES, EFFORTS, QUICK_CHECKS, KINDS, MAX_QUESTIONS, Settings, SettingsError, from_options
 
@@ -471,11 +472,9 @@ def process_into_folder(args: argparse.Namespace) -> int:
         print(f"{given} is read as {made.title} ({made.words:,} words"
               + (f", {made.found['count']} chapters" if made.found else "") + f"). The EPUB made from it is {epub}", file=sys.stderr)
     try:
-        # no app reads this run, so the saved texts about the reader are taken here, as the app takes them for its
-        # books; only the command's own words may name a file with @
-        about = option_text(args.about_me) if args.about_me is not None else "" if args.no_interests else steering.clean(saved.get("steer_about"))
-        style = option_text(args.question_style) if args.question_style is not None else steering.clean(saved.get("steer_style"))
-        raw = steering.Steer(option_text(args.purpose), about, style)
+        plan = cli_library.steer_texts(args)
+        texts = reader_texts(saved, plan.get("interests") is not False, plan)
+        raw = steering.Steer(plan["purpose"], steering.clean(texts["about"]), steering.clean(texts["style"]))
         steer, spent = confirmed_steer(args, raw, epub, out_dir, settings, cancel)
         if not trial:
             book = load_book(epub)

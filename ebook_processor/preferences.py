@@ -22,6 +22,7 @@ from __future__ import annotations
 from typing import Any
 
 from .settings import CONTENT_MODES, DENSITIES, EFFORTS, KINDS, MAX_QUESTIONS, SettingsError, clean_forms
+from .steer import TEXT_MAX
 
 FILE = "reader-settings.json"
 
@@ -44,8 +45,8 @@ TABLE: dict[str, tuple[Any, tuple[Any, ...]]] = {
     "nb_view": ("scroll", ("one of", ("scroll", "page"))),
     "nb_split": (0.5, ("number", 0.05, 0.95)),
     # what the question writers are told about the reader
-    "steer_about": ("", ("text", 2000)),
-    "steer_style": ("", ("text", 2000)),
+    "steer_about": ("", ("text", TEXT_MAX)),
+    "steer_style": ("", ("text", TEXT_MAX)),
     "steer_confirm": (True, ("yes or no",)),
     # the passage of a question the reader adds
     "own_passage": ("section", ("one of", ("section", "pick", "model_review", "model"))),

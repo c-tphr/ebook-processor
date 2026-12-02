@@ -1,17 +1,7 @@
-"""Who works in a library, and how to reach it: the record a running app leaves, the mark of a command that works
-in a library by itself, and the one rule for when such a file may be removed.
-
-- **The record of a running app.** ``ebook-processor serve`` writes one small file per port in
-  ``~/.ebook-processor/servers/`` (``$EBOOK_PROCESSOR_HOME`` overrides the folder): the process id, the address,
-  the library's folder and a one-time token. ``update`` finds the app by it, and a command hands its work to it.
-- **The mark of a command.** A command that works in a library with no app starts the app's server in its own
-  process and leaves ``terminal.json`` in the library's folder: its process id and its port.
-- **When either is gone** (``gone``): only on proof. The process does not exist, a connection to its port is
-  refused, or what answers there is not this tool's app for this library. No answer in time is no proof.
-
-- **The computer that has the library open** (``Presence``): ``open-on.json`` in the library's folder names the
-  computer whose app or command works in it, with a counter that goes up every few seconds. Another computer that
-  sees the folder (a synced folder, a network drive) refuses to start while the counter moves."""
+"""Who works in a library: the record a running app leaves in the tool's own folder, the mark of a command that
+works in a library by itself (``terminal.json``), the mark of the computer that has a library open
+(``open-on.json``), and the signals that end a process. A record or a mark is removed only on proof that its
+program is gone (``gone``)."""
 
 from __future__ import annotations
 
@@ -30,10 +20,6 @@ from typing import Any, Callable
 
 from .errors import UserError
 from .store import write_text
-
-
-# --------------------------------------------------------------------------
-# The record a running app leaves
 
 
 def home() -> Path:
@@ -63,7 +49,6 @@ def remove_record(port: int, pid: int | None = None) -> None:
 
 
 def alive(pid: int) -> bool:
-    """Whether a process with this id is running."""
     if os.name == "nt":
         # Not os.kill(pid, 0): on Windows that ends the process, with 0 as its exit status.
         import ctypes
@@ -74,7 +59,7 @@ def alive(pid: int) -> bool:
             return ctypes.get_last_error() == 5  # access denied: it is there, and not ours to ask about
         try:
             code = ctypes.c_ulong()
-            return bool(kernel.GetExitCodeProcess(ctypes.c_void_p(handle), ctypes.byref(code))) and code.value == 259
+            return bool(kernel.GetExitCodeProcess(ctypes.c_void_p(handle), ctypes.byref(code))) and code.value == 259  # STILL_ACTIVE
         finally:
             kernel.CloseHandle(ctypes.c_void_p(handle))
     try:
@@ -98,7 +83,7 @@ def _reach(host: str) -> str:
     return "127.0.0.1" if host in ("0.0.0.0", "", "::") else host
 
 
-BEING_WRITTEN = 5.0  # seconds: a file of a mark or a record younger than this that cannot be read is being written
+BEING_WRITTEN = 5.0  # seconds: a mark or a record younger than this that cannot be read may be in the middle of its write
 
 
 def same_folder(a: Any, b: Path) -> bool:
@@ -169,10 +154,6 @@ def servers() -> list[dict[str, Any]]:
     return sorted(out, key=lambda r: r.get("started", ""))
 
 
-# --------------------------------------------------------------------------
-# The mark of a command that works in a library by itself
-
-
 LOCK = "terminal.json"
 
 
@@ -213,16 +194,13 @@ def take_lock(data: Path, port: int) -> bool:
     return True
 
 
-# --------------------------------------------------------------------------
-# The computer that has the library open
-
 OPEN_ON = "open-on.json"
 RENEW = 15.0  # seconds between two renewals of the mark
 WATCH = 60.0  # seconds a mark of another computer is watched before it is taken for one left by a crash
 
 
 class OpenElsewhere(UserError):
-    """The library is open on another computer."""
+    pass
 
 
 def computer() -> dict[str, str]:
@@ -243,16 +221,13 @@ def computer() -> dict[str, str]:
 
 
 class Presence:
-    """The mark of this computer in a library, renewed while the app or the command works in it.
+    """The mark of this computer in a library, with a counter renewed while the app or the command works in it.
 
     ``watch`` at the start: a mark of another computer whose counter moves stops the start; one that does not move
     in ``WATCH`` seconds was left by a crash or a closed laptop, and is taken over. It comes before anything else
-    in the folder is judged: the files there may be that computer's. ``claim`` watches and writes this computer's
-    mark. ``start`` renews the mark from a thread, so that the other computer sees this one at work. ``stop``
-    removes the mark. Only whether a counter moves is compared: the clocks of two computers never are.
-
-    Two computers started within the delay of the sync program do not see each other's mark in time, and both
-    start: the check is made once, at the start."""
+    in the folder is judged: the files there may be that computer's. Only whether a counter moves is compared: the
+    clocks of two computers never are. Two computers started within the delay of the sync program do not see each
+    other's mark in time, and both start: the check is made once, at the start."""
 
     def __init__(self, data: Path, what: str, say: Callable[[str], None] = print):
         self.data, self.what, self.say = data, what, say
@@ -321,10 +296,6 @@ class Presence:
             pass
 
 
-# --------------------------------------------------------------------------
-# A closed terminal
-
-
 class Ended(KeyboardInterrupt):
     """The terminal was closed, or the process was told to end (SIGHUP, SIGTERM). It takes the path of Ctrl-C,
     but the runs under way are stopped as at the end of the app, so that "Continue all" takes them up again."""
@@ -332,8 +303,8 @@ class Ended(KeyboardInterrupt):
 
 def catch_hangups() -> None:
     """On POSIX, make SIGHUP and SIGTERM end this process the way Ctrl-C does (``Ended``): the model calls under
-    way are given up and their tools ended, and the runs save themselves. Without this the process died and the
-    model's tool went on in its own process group, for up to half an hour."""
+    way are given up and their tools ended, and the runs save themselves. Without it the process dies at once,
+    and the model's tool, in a process group of its own, goes on for up to half an hour."""
     import signal
 
     if os.name == "nt" or threading.current_thread() is not threading.main_thread():

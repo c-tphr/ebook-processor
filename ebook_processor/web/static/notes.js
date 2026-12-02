@@ -295,6 +295,7 @@ function mount(root, options) {
   let wording = null;                                         // the open form: { which: the question's id, or "new" for one's own, form }
   let keeping = false, offered = null;                        // each change also goes to the browser's storage; kept { body, title } not yet put back or discarded
   let keptAt = null;                                          // the key of the kept text this view wrote or offered
+  let refused = null;                                         // a title the app refused, with its reason: said, not kept
   let picking = null;                                         // the project picker of "Add to a project", while it is shown
   const buttons = el("span", { class: "row" });
   const shell = el("div", { class: "nt" + (opts.compact ? " compact" : "") },
@@ -695,6 +696,7 @@ function mount(root, options) {
         return got;
       } catch (e) {
         if (dead) return null;
+        if (extra.title && e.status && e.status !== 409 && e.status !== 404) refused = extra.title;   // 409: asked which version; 404: gone
         keepText();
         if (closed) return null;
         if (e.status === 409 && e.data && e.data.current) ask(e.data.current);
@@ -714,14 +716,15 @@ function mount(root, options) {
   const unsaved = () => dirty.body || dirty.props;
   // What a save could not write, the text and a new title, is kept in this browser from the first failed or refused
   // save (or while the page asks which version stays) until a save of this view works or the offer is answered; a
-  // view removes only what it kept or offered itself. Not kept: properties, and what the last save as the tab closes
-  // fails to write when no save had failed before, since its answer comes after the page is gone.
+  // view removes only what it kept or offered itself. Not kept: properties, a title the app refused with its reason
+  // (it is said at once, and would be refused again), and what the last save as the tab closes fails to write when no
+  // save had failed before, since its answer comes after the page is gone.
   const keyOf = () => KEPT + (note ? note.id : "new");
   // Where a new note was begun: its kept text is offered only in a new note of that kind, project and sources. Put
   // back elsewhere, an idea would be saved as a note of a project, or in place of the source of a highlight.
   const begun = () => JSON.stringify([draft.kind || "idea", draft.project || null, draft.sources || []]);
   function keepText() {
-    const named = title.value.trim(), renamed = named && (!note || named !== note.title) ? named : undefined;
+    const named = title.value.trim(), renamed = named && named !== refused && (!note || named !== note.title) ? named : undefined;
     if (!editor || readOnly() || (!dirty.body && !renamed) || offered !== null) return;   // a text still offered is not written over
     keeping = true;
     try {

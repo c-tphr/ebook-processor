@@ -1312,3 +1312,19 @@ def test_the_text_of_a_new_idea_is_not_offered_in_an_idea_note_begun_from_a_high
     page.wait_for_selector(".np .cm-focused")                           # not locked: the pane takes the keyboard
     expect(page.locator(".np .nt-note", has_text=NEW_OFFER)).to_have_count(0)
     expect(page.locator(".np .cm-content")).to_contain_text("Source: ")
+
+
+def test_a_title_the_app_refuses_is_said_at_once_and_not_kept(page: Page, book: App, vault: Path):
+    note = make(book, title="A fine title", body="Body.")
+    page.goto(f"{book.url}/#/notes/{note['id']}")
+    page.wait_for_selector(".cm-content")
+    saved(page)
+    page.get_by_label("Title").fill("Bad/title")
+    page.get_by_label("Title").press("Enter")
+    expect(page.locator(".nt-err")).to_contain_text("cannot contain /")     # the app's reason
+    assert page.evaluate("(id) => localStorage.getItem('ep-unsaved-note:' + id)", note["id"]) is None
+    page.evaluate("() => { location.hash = '#/notes'; }")
+    page.goto(f"{book.url}/#/notes/{note['id']}")
+    page.wait_for_selector(".cm-focused")                               # not locked under an offer
+    expect(page.get_by_label("Title")).to_have_value("A fine title")
+    expect(page.locator(".nt-note", has_text="was not saved")).to_have_count(0)

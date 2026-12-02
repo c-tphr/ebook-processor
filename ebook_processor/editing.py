@@ -196,7 +196,7 @@ def restore(state: dict[str, Any], qid: str) -> dict[str, Any]:
     q = find(state, qid)
     if "original" not in q:
         raise EditError("This question is as the run wrote it: there is nothing to put back.")
-    for member in qforms.MEMBERS:
+    for member in (*qforms.MEMBERS, *pathway.EXTRAS):
         q.pop(member, None)
     q.update(q.pop("original"))
     q.pop("edited", None), q.pop("verdict", None)

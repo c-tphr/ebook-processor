@@ -85,6 +85,16 @@ def test_put_back_after_two_edits_gives_the_runs_question(out):
     assert "original" not in back and back["status"] == wrote["status"]
 
 
+def test_put_back_takes_away_the_evidence_an_edit_gave(out):
+    """In a book without the pathway an edit may give a question evidence (--evidence); the run's question had none."""
+    wrote = question(out, "c0001-p1")
+    change_run(out, lambda book, state: editing.edit(state, book, "c0001-p1", {"accounts_for": ["The boat came at noon.", "It brought oil."]}))
+    assert "A well-supported answer accounts for:" in (out / "fixture.cards.tsv").read_text(encoding="utf-8")
+    change_run(out, lambda book, state: editing.restore(state, "c0001-p1"))
+    assert question(out, "c0001-p1") == wrote
+    assert "A well-supported answer accounts for:" not in (out / "fixture.cards.tsv").read_text(encoding="utf-8")
+
+
 def test_the_answer_key_can_be_corrected_but_a_question_keeps_its_kind(out):
     choice = question(out, "c0002-p1")
     assert choice["form"] == "choice"

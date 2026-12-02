@@ -409,7 +409,8 @@ def as_before(jobs, jid, q) -> list:
     """A card's passage as Practice made it before a question kept its paragraphs: from the book's own words."""
     book, store = jobs.book(jid), notes.load(jobs.folder(jid))
     out = []
-    for _, block in hq.passage_refs(book, q):
+    sd = next(d for d in book.book.spine if d.index == q["chapter"] and d.doc is not None)
+    for block in (b for b in sd.blocks if b.start < q["end"] and q["start"] < b.end):
         place = book.blocks.get(block.ref)
         marks = list(notes.marked(store, *place)) if place else []
         if not marks:
@@ -443,7 +444,7 @@ def test_a_card_from_a_highlight_is_shown_without_reading_the_book(app, monkeypa
     h2 = highlight(jobs, jid, second["chapter"], second["start"] + 2, second["start"] + 5)
     mine = next(q for q in jobs.write_question(jid, h2["id"], "My own question?", "My own answer.")["questions"] if q["by"] == "you")
     kept = {q["id"]: q for q in hq.questions(notes.load(jobs.folder(jid)))}
-    assert hq.kept_passage(kept[by_model["id"]]) and "passage" not in kept[mine["id"]]
+    assert kept[by_model["id"]]["passage"] and "passage" not in kept[mine["id"]]
     expected = {qid: as_before(jobs, jid, kept[qid]) for qid in kept}
     assert all(any(run["h"] for p in shown for run in p) for shown in expected.values())
     opened: list[str] = []
@@ -458,7 +459,7 @@ def test_a_card_from_a_highlight_is_shown_without_reading_the_book(app, monkeypa
     assert {qid: shown for qid, (shown, _) in seen.items()} == expected
     assert seen[by_model["id"]][1] == 0 or seen[mine["id"]][1] == 0   # whichever came first, the model's needed no reading
     assert len(opened) == 1                                           # the reader's question, once, to work its paragraphs out
-    assert hq.kept_passage(next(q for q in hq.questions(notes.load(jobs.folder(jid))) if q["id"] == mine["id"]))
+    assert next(q for q in hq.questions(notes.load(jobs.folder(jid))) if q["id"] == mine["id"])["passage"]
     opened.clear()
     later = web.Jobs(jobs.data, backend_factory=stand.backend)
     assert {qid: later.passage(jid, qid) for qid in kept} == expected and opened == []

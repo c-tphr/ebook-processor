@@ -293,8 +293,8 @@ class Study:
         store = notes.load(self.folder(job_id)) if kept is None else kept
         mine = next((q for q in hq.questions(store) if q["id"] == pid), None)
         if mine is not None:  # made from a highlight: the paragraphs the highlight lies in
-            refs = hq.kept_passage(mine)
-            if refs is None:  # the question keeps no usable ``passage``: worked out once, and kept
+            refs = mine.get("passage")
+            if refs is None:  # written by the reader: worked out once, and kept
                 refs = hq.passage_of(self.book(job_id).book, mine)
                 self._keep_passage(job_id, pid, refs)
         else:
@@ -330,7 +330,7 @@ class Study:
         with self.lock:
             store = notes.load(folder)
             q = next((q for q in hq.questions(store) if q["id"] == pid), None)
-            if q is not None and hq.kept_passage(q) is None:
+            if q is not None and "passage" not in q:
                 q["passage"] = refs
                 write_json(folder / notes.FILE, store, sync=True)
 

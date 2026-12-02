@@ -12,7 +12,7 @@ the checkpoint.
 
 Everything here works on the state of a finished run (``work/state.json``), which is what the outputs are built
 from; ``runner.change_run`` applies a change and builds them again. Three things call a model, each only when the
-reader asks: a rewrite to a wish (``rewrite``), an independent check of an edited question (``check``), and the
+reader asks: a rewrite to a wish (``rewrite``), an independent check of a question (``check``), and the
 choice of the paragraphs an added question rests on (``choose_passage``).
 """
 
@@ -37,8 +37,8 @@ from .errors import UserError
 
 PASSAGES = ("section", "pick", "model_review", "model")  # how an added question gets its passage
 ORIGINAL = ("prompt", "answer", "supporting_paragraphs", "status", "checks", "criteria", "citations", "evidence", "problem",
-            "suggested_fix", "minor_note", "revision_refused", *qforms.MEMBERS, *pathway.EXTRAS)  # what restore puts back
-SHOWN = 160  # characters of a paragraph in the list to pick from
+            "suggested_fix", "minor_note", "revision_refused", *qforms.MEMBERS, *pathway.EXTRAS)  # what an edit may change, and restore puts back
+SHOWN = 160  # characters of a paragraph in the editor's lists of paragraphs
 
 
 class EditError(UserError, ValueError):
@@ -121,7 +121,6 @@ def _passage(given: Any, inside: list[str], default: list[str]) -> list[str]:
 
 
 def view(book: Book, state: dict[str, Any], qid: str) -> dict[str, Any]:
-    """A question as the editor shows it."""
     q = find(state, qid)
     section = section_of(state, q["section"])
     return {"id": q["id"], "section": {"id": section["id"], "label": section["label"]},
@@ -131,7 +130,6 @@ def view(book: Book, state: dict[str, Any], qid: str) -> dict[str, Any]:
             "left_out_because": q["problem"] if q["status"] in ("failed", "withdrawn") else "",
             "verdict": q.get("verdict"), "supporting_paragraphs": q["supporting_paragraphs"],
             "paragraphs": paragraphs(book, state, section["id"], q["supporting_paragraphs"]),
-            # the graduated pathway: what the question carries of it, and whether it was a quick check
             **{k: q[k] for k in ("reasoning", "accounts_for", "cue") if q.get(k)},
             "earlier": _earlier(book, q), "promoted_from": q.get("promoted_from")}
 
@@ -164,10 +162,6 @@ def quick_check_view(book: Book, state: dict[str, Any], eid: str) -> dict[str, A
             "paragraphs": paragraphs(book, state, section["id"], c["supporting_paragraphs"])}
 
 
-# --------------------------------------------------------------------------
-# Changes
-
-
 def edit(state: dict[str, Any], book: Book, qid: str, raw: dict[str, Any]) -> dict[str, Any]:
     """Change a question's wording, the members of its form, and with ``supporting_paragraphs`` its passage. Its
     form stays what it is. A question that had been left out is kept from now on: it is the reader's."""
@@ -180,7 +174,7 @@ def edit(state: dict[str, Any], book: Book, qid: str, raw: dict[str, Any]) -> di
     made = _wording({"question": raw.get("question", q["prompt"]), "answer": raw.get("answer", q["answer"]),
                      "form": {**qforms.members(q), **members}}, {b.ref for b in blocks},
                     _passage(raw.get("supporting_paragraphs"), inside, q["supporting_paragraphs"]))
-    if "accounts_for" in raw or "cue" in raw:  # the pathway: the evidence a good answer accounts for, and the cue
+    if "accounts_for" in raw or "cue" in raw:
         more = pathway.extras({"accounts_for": raw.get("accounts_for", q.get("accounts_for")), "cue": raw.get("cue", q.get("cue"))}, one_line)
         more.update(reasoning=q.get("reasoning", ""), earlier_paragraphs=list(q.get("earlier_paragraphs") or []))
         wrong = pathway.extras_problems({**made, **more}, set(more["earlier_paragraphs"]))
@@ -283,10 +277,6 @@ def promote(state: dict[str, Any], book: Book, eid: Any, raw: Any = None) -> dic
     sort_questions(state)
     c["promoted"] = q["id"]
     return q
-
-
-# --------------------------------------------------------------------------
-# With a model, on request
 
 
 def check(backend: Backend, book: Book, state: dict[str, Any], qid: str, settings: Settings,

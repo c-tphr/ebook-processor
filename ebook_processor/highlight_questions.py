@@ -12,14 +12,19 @@ The questions live with the highlights, in ``notes.json``, under ``questions``. 
     chapter, start, end, text
                 where the highlighted words are and what they say, as they were when the question was made
     question, answer
+                and, for a question that is not open, ``form`` and its members (``forms``)
     status      proposed: waiting for the reader to accept it
                 held: accepted automatically but failed its check; waiting for the reader, with ``problem``
                 accepted
-    by          "model" or "you"
+    by          "model" or "you"; ``model`` names the model that wrote it, or is None
     ask         for an accepted question: "checkpoint" (asked at the end of ``section`` in the reader) or
                 "practice" (a card from the start)
     section     the id of the section the highlight begins in, or None
     checked     None, or what the independent check said: {"passed", "criteria", "problem"}
+    created, accepted
+                when it was made and accepted (None until it is)
+    passage     the paragraphs it rests on (``passage_of``); a question the reader writes gets them the first time
+                it is shown
 """
 
 from __future__ import annotations
@@ -45,10 +50,6 @@ from .errors import UserError
 
 class QuestionError(UserError, ValueError):
     """A request about a question cannot be carried out; the message says why."""
-
-
-# --------------------------------------------------------------------------
-# The store
 
 
 def questions(store: dict[str, Any]) -> list[dict[str, Any]]:
@@ -204,10 +205,6 @@ def practice_prompts(manifest: dict[str, Any], store: dict[str, Any]) -> dict[st
             for q in accepted(store) if q["ask"] == "practice"}
 
 
-# --------------------------------------------------------------------------
-# The text around a highlight
-
-
 def around(book: ReadingBook, manifest: dict[str, Any], chapter: int, start: int, end: int) -> dict[str, Any]:
     """The section a highlight begins in, as blocks of its document: ``doc``, ``blocks``, ``first`` and ``last``
     (indexes into the document's blocks), ``section`` (id and label), and ``marked``, the blocks the highlight
@@ -237,10 +234,6 @@ def passage_of(parsed: Book, q: dict[str, Any]) -> list[dict[str, str]]:
     book."""
     sd = next((d for d in parsed.spine if d.index == q["chapter"] and d.doc is not None), None)
     return [{"ref": b.ref, "text": " ".join(b.words)} for b in (sd.blocks if sd else []) if b.start < q["end"] and q["start"] < b.end]
-
-
-# --------------------------------------------------------------------------
-# The model
 
 
 def system(settings: Settings, steer: Steer | None = None) -> str:

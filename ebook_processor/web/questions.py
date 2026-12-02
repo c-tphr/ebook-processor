@@ -26,16 +26,8 @@ from ..store import write_json
 from ..errors import UserError
 from .common import ApiError, _text, fault
 
-# The locks, as in every part of ``Jobs``: a book's lock (``self.booked(id)``) is taken first, the library's lock
-# (``self.lock``) second and for moments only, never across a call to a model or while a book's files are built. The
-# whole rule is in ``Jobs.__init__`` (server.py).
-
 
 class Questions:
-    """What ``Jobs`` does with a book's questions (see editing.py and highlight_questions.py)."""
-
-    # ---- changing a book's own questions (see editing.py)
-
     def _editable(self, job_id: str) -> dict[str, Any]:
         with self.lock:
             if not self.editable(job_id):
@@ -67,7 +59,7 @@ class Questions:
         """The run's settings, a backend for a call the reader asked for, and what the reader wanted from the book."""
         job = self.get(job_id)
         settings = Settings.from_json(job["settings"])
-        return settings, usage.Counted(self._backend(settings, roles), self.data), self._run_steer(job)  # outside a run
+        return settings, usage.Counted(self._backend(settings, roles), self.data), self._run_steer(job)  # counted in usage.json
 
     def _editor(self, job_id: str) -> RunEditor:
         """The steps of every change to the book's questions (run_editor.py), with this app's locks around them:
@@ -95,9 +87,6 @@ class Questions:
         return self.book_question(job_id, qid)
 
     def add_question(self, job_id: str, raw: dict[str, Any]) -> dict[str, Any]:
-        """A question of the reader's own. ``passage`` says how it gets its paragraphs when none are given: the
-        whole section, or the model's choice, which with ``model_review`` comes back for the reader to confirm
-        (``{"review": [...]}``) before anything is kept."""
         made = self._editor(job_id).add(raw)
         if "review" in made:
             return made
@@ -163,15 +152,9 @@ class Questions:
         return self.book_question(job_id, qid)
 
     def rewrite_question(self, job_id: str, qid: str, raw: dict[str, Any]) -> dict[str, Any]:
-        """A model's rewrite of a question to the reader's wish, for the reader to take or change. ``qid`` may be
-        a quick check's: it is then rewritten as the practice question the reader is making of it, and with
-        ``convert`` in one of the forms of the book's practice questions."""
         return self._editor(job_id).rewrite(qid, raw)
 
-    # ---- the graduated pathway: a quick check kept for Practice (see pathway.py)
-
     def quick_check(self, job_id: str, eid: str) -> dict[str, Any]:
-        """A quick check as the window that promotes it shows it."""
         return self._editor(job_id).quick_check(eid)
 
     def promote_quick_check(self, job_id: str, eid: str, raw: dict[str, Any]) -> dict[str, Any]:
@@ -182,8 +165,6 @@ class Questions:
             with self.lock:
                 self._new_card(job_id, made["id"])
         return self.book_question(job_id, made["id"])
-
-    # ---- questions from highlights (see highlight_questions.py)
 
     def question_settings(self) -> Settings:
         """The models that write and check these questions: the Add a book defaults of the settings window."""

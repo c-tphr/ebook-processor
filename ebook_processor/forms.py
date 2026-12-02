@@ -31,7 +31,7 @@ from typing import Any, Callable
 
 FORMS = ("open", "choice", "truefalse", "cloze")
 NAMES = {"open": "open question", "choice": "multiple choice", "truefalse": "true or false", "cloze": "fill in the blank"}
-GRADED = FORMS[1:]  # the forms the app grades
+GRADED = FORMS[1:]
 MEMBERS = ("form", "choices", "correct", "truth", "accept")
 
 GAP = "____"
@@ -39,7 +39,7 @@ TF_PREFIX = "True or false: "
 CHOICES = 4
 CHOICE_MAX = 150  # characters of one choice
 STATEMENT_MAX = 280  # a true-or-false statement: with ``TF_PREFIX`` it still fits the firmware's question
-BLANK_MAX = 60  # the missing words
+BLANK_MAX = 60  # characters of the missing words, and of each other wording that counts
 ALSO_ACCEPT = 4  # other wordings of the missing words that count
 EXPLANATION_MAX = 400  # with the right answer before it, it still fits the firmware's answer
 
@@ -63,20 +63,17 @@ def members(q: dict[str, Any]) -> dict[str, Any]:
 
 
 def as_prompt(q: dict[str, Any]) -> dict[str, Any]:
-    """The wording of a record that names its text ``question``, as a record with ``prompt`` holds it: ``prompt``,
-    ``answer`` and the members of its form."""
     return {"prompt": q["question"], "answer": q["answer"], **members(q)}
 
 
 def as_question(q: dict[str, Any]) -> dict[str, Any]:
-    """The other way: the wording of a record with ``prompt``, as ``question``, ``answer`` and the members of its
-    form."""
     return {"question": q["prompt"], "answer": q["answer"], **members(q)}
 
 
 def _order(seed: str, count: int) -> list[int]:
-    """An order for the choices that depends only on the question's words, so that it is the same every time the
-    outputs are built. The model tends to put the right choice in the same place; this takes that away."""
+    """An order for the choices that depends only on the question's words. The model tends to put the right
+    choice in the same place; this takes that away. A reply read twice gives the same order, so that a revision
+    that repeats a failed question is seen as the same question (``pipeline.read_revisions``)."""
     order = list(range(count))
     random.Random(int.from_bytes(hashlib.sha256(seed.encode("utf-8")).digest()[:8], "big")).shuffle(order)
     return order
@@ -175,14 +172,15 @@ def _sentence(text: str) -> str:
 
 
 def as_text(q: dict[str, Any], prompt: str | None = None, answer: str | None = None) -> tuple[str, str]:
-    """Any question as a plain question and answer that a reader can grade themselves against."""
+    """Any question as a plain question and answer that a reader can grade themselves against. ``prompt`` and
+    ``answer`` stand for the record's own, for a record that names its text ``question``."""
     prompt = q["prompt"] if prompt is None else prompt
     answer = q["answer"] if answer is None else answer
     form = form_of(q)
     if form == "open":
         return prompt, answer
     shown = TF_PREFIX + prompt if form == "truefalse" else prompt
-    if form == "truefalse" and re.match(r"(?i)(true|false)\b", answer):  # an explanation that opens with the verdict
+    if form == "truefalse" and re.match(r"(?i)(true|false)\b", answer):  # the verdict is not said twice
         return shown, answer
     return shown, f"{_sentence(key(q))} {answer}".strip()
 
@@ -198,10 +196,6 @@ def model_lines(q: dict[str, Any]) -> list[str]:
     if form == "cloze":
         return ["Form: fill in the blank", f"Missing words: {q['accept'][0]}"] + [f"Also accepted: {a}" for a in q["accept"][1:]]
     return []
-
-
-# --------------------------------------------------------------------------
-# In the firmware-format book
 
 
 def to_x(q: dict[str, Any]) -> dict[str, Any] | None:

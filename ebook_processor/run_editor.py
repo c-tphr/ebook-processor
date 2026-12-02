@@ -20,7 +20,7 @@ from typing import Any, Callable
 
 from . import editing
 
-QUICK_CHECK_ID = re.compile(r"s\d+-e\d+")  # s0001-e1; a practice question is c0001-p1
+QUICK_CHECK_ID = re.compile(r"s\d+-e\d+")
 
 
 class RunEditor:
@@ -28,24 +28,17 @@ class RunEditor:
                  change: Callable[..., Any], models: Callable[[dict[str, Any], tuple[str, ...]], tuple[Any, Any, Any]]):
         self.look, self.change, self.models = look, change, models
 
-    # ---- looks
-
     def question(self, qid: str) -> dict[str, Any]:
-        """A question as the editor shows it (``editing.view``)."""
         return self.look(lambda book, state: editing.view(book, state, qid))
 
     def quick_check(self, eid: str) -> dict[str, Any]:
-        """A quick check as the window that promotes it shows it."""
         return self.look(lambda book, state: editing.quick_check_view(book, state, eid))
 
     def paragraphs(self, sid: str) -> dict[str, Any]:
-        """A section and its paragraphs, for choosing a passage."""
         def read(book: Any, state: dict[str, Any]) -> dict[str, Any]:
             section = editing.section_of(state, sid)
             return {"section": {"id": section["id"], "label": section["label"]}, "paragraphs": editing.paragraphs(book, state, sid)}
         return self.look(read)
-
-    # ---- changes
 
     def edit(self, qid: str, raw: dict[str, Any]) -> None:
         self.change(lambda book, state: editing.edit(state, book, qid, raw))
@@ -71,15 +64,12 @@ class RunEditor:
         return self.change(lambda book, state: editing.add(state, book, raw.get("section"), raw))
 
     def promote(self, eid: str, raw: dict[str, Any]) -> dict[str, Any]:
-        """A quick check kept for Practice: gives the new question's record."""
         return self.change(lambda book, state: editing.promote(state, book, eid, raw))
-
-    # ---- the model's help
 
     def check(self, qid: str) -> dict[str, Any]:
         """The independent check of one question, as the run made it; the verdict is kept with the question."""
         def ask(book: Any, state: dict[str, Any]) -> tuple[str, dict[str, Any]]:
-            was = editing.wording_of(editing.find(state, qid))  # an unknown id is refused before a model is looked for
+            was = editing.wording_of(editing.find(state, qid))
             settings, backend, steer = self.models(state, ("check",))
             return was, editing.check(backend, book, state, qid, settings, steer)
         was, verdict = self.look(ask)  # on a copy: the run is written below
@@ -87,7 +77,7 @@ class RunEditor:
         return verdict
 
     def rewrite(self, qid: str, raw: dict[str, Any]) -> dict[str, Any]:
-        """A model's rewrite of a question to the reader's wish, for the reader to take or change. ``qid`` may be an
+        """A model's rewrite of a question to the reader's wish, for the reader to take or change. ``qid`` may be a
         quick check's: it is then rewritten as the practice question the reader is making of it, and with
         ``convert`` in one of the forms of the book's practice questions."""
         def ask(book: Any, state: dict[str, Any]) -> dict[str, Any]:

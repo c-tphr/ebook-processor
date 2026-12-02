@@ -2,8 +2,8 @@
 
 A book prepared with ``Settings.quick_checks`` set to ``attention`` or ``linked`` has questions of two roles.
 
-A **practice question** is what a book's question has always been: asked at the checkpoint at the end of its
-section and then a card in Practice. In the pathway it can carry more:
+A **practice question** is asked at the checkpoint at the end of its section and is then a card in Practice, as
+in every book. In the pathway it can carry more:
 
     reasoning            the kind of reasoning a higher-order question asks for (``REASONING``), or "" for recall
     earlier_paragraphs   paragraphs before its section that its answer also draws on (``supporting_paragraphs``
@@ -13,7 +13,7 @@ section and then a card in Practice. In the pathway it can carry more:
     cue                  ``{"prompt", "answer"}``: a short recall prompt for "Help me recall", written for a
                          higher-order question that no quick check supports
 
-An **quick check** is asked inside a section, right after the paragraph ``after``, to help the reader keep
+A **quick check** is asked inside a section, right after the paragraph ``after``, to help the reader keep
 their attention on the text. It is never graded and never a card, unless the reader promotes it. The run keeps
 them in ``state["quick_checks"]``, each shaped like a question, with:
 
@@ -49,7 +49,7 @@ REASONING_WORDS = {
     "example": "give an example", "evaluate": "evaluate a claim",
 }
 REASONING = tuple(REASONING_WORDS)
-EXTRAS = ("reasoning", "earlier_paragraphs", "accounts_for", "cue")  # what a practice question may carry
+EXTRAS = ("reasoning", "earlier_paragraphs", "accounts_for", "cue")
 
 CHECK_PROMPT_MAX = 200  # characters of a quick check, and of a cue
 CHECK_ANSWER_MAX = 300  # ... and of its answer
@@ -73,10 +73,6 @@ def _refs(value: Any) -> list[str]:
         if isinstance(r, str) and r.strip() and r.strip() not in seen:
             seen.append(r.strip())
     return seen
-
-
-# --------------------------------------------------------------------------
-# What a model's reply holds, as it is kept
 
 
 def extras(raw: Any, clean: Callable[[Any], str]) -> dict[str, Any]:
@@ -183,7 +179,8 @@ def check_from(raw: Any, wording: dict[str, Any], mode: str) -> dict[str, Any]:
 
 
 def brief_problems(c: dict[str, Any]) -> list[str]:
-    """A quick check is brief."""
+    """What makes a quick check too long: its answer, and the question of an open or a multiple-choice one (a
+    statement is held to the limits of its form only)."""
     out = []
     if qforms.form_of(c) in ("open", "choice") and len(c["prompt"]) > CHECK_PROMPT_MAX:
         out.append(f"the question has {len(c['prompt'])} characters; a quick check is brief, at most {CHECK_PROMPT_MAX}")
@@ -221,10 +218,6 @@ def check_problems(c: dict[str, Any], blocks: list[Any], mode: str) -> list[str]
     return out
 
 
-# --------------------------------------------------------------------------
-# What a model is shown of a question's role
-
-
 def model_lines(q: dict[str, Any], questions: dict[str, dict[str, Any]] | None = None) -> list[str]:
     """A question's role and the pathway's members, as a checker or a reviser is shown them. ``questions`` are the
     run's practice questions by id, for the ones a quick check supports."""
@@ -253,12 +246,9 @@ def after_lines(q: dict[str, Any]) -> list[str]:
     return lines
 
 
-# --------------------------------------------------------------------------
-# For the app's reader
-
-
 def load(folder: Path) -> dict[str, Any] | None:
-    """The pathway of a book as ``outputs`` wrote it, or None for a book that has none."""
+    """The pathway of a book as ``outputs`` wrote it, or None for a book that has none or whose file cannot be
+    used."""
     try:
         doc = json.loads((folder / FILE).read_text(encoding="utf-8"))
     except (OSError, ValueError):

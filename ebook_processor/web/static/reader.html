@@ -659,8 +659,8 @@ function pageView() {
     screen = Math.max(0, Math.min(screens - 1, screen));
     cols.style.transform = `translateX(${-screen * step}px)`;
   }
-  const where = () => { const b = blocks.find((x) => x.s >= screen); return b ? (b.s === screen ? b.w : Math.max(pos.word, 0)) : pos.word; };
-  function settle(forward) { const b = blocks.filter((x) => x.s === screen)[0]; setPos(pos.chapter, b ? b.w : pos.word, forward); }
+  const where = () => { const b = blocks.find((x) => x.s === screen); return b ? b.w : pos.word; };   // the first paragraph that starts on the page
+  function settle(forward) { setPos(pos.chapter, where(), forward); }
   async function next() {
     if (reread && ends.get(reread.section.id) === screen) return endReread();
     // what stops the reader on this page, in reading order: a question inside a section, a checkpoint at its end

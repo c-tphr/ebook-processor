@@ -40,7 +40,6 @@ KIND_WORDS = {"open": "an open question", "choice": "a multiple-choice question"
 PASSAGE_WORDS = {"section": "section", "model": "model", "model-review": "model_review", "model_review": "model_review"}
 
 
-
 class LibraryBook:
     """A book of the library, asked through the app's routes. The library is reached when the first request is
     sent, and ``release`` lets go of it: a command does not hold the library while a person writes in an editor."""
@@ -175,7 +174,6 @@ def opened(args: argparse.Namespace) -> Iterator[Any]:
         raise
     finally:
         book.release()
-
 
 
 def say(args: argparse.Namespace, text: str) -> None:
@@ -531,7 +529,6 @@ def through_editor(book: Any, text: str, apply: Callable[[str], Any], nothing: s
     return result
 
 
-
 def add_wording_options(p: argparse.ArgumentParser, evidence: bool) -> None:
     g = p.add_argument_group("the wording (without these the question opens in your editor)")
     g.add_argument("--question", metavar="TEXT", help="the question; for true or false and fill in the blank, the statement "
@@ -600,7 +597,6 @@ def flat(shown: dict[str, Any], made: dict[str, Any] | None = None) -> dict[str,
 def no_editor(what: str) -> int:
     note(f"This is not a terminal, so no editor is started. {what}")
     return EXIT_INPUT
-
 
 
 def cmd_questions(args: argparse.Namespace) -> int:
@@ -940,7 +936,6 @@ def cmd_keep(args: argparse.Namespace) -> int:
             return EXIT_OK
         where = "It is a card in Practice now." if book.in_practice else "It is kept as a practice question."
         return _done(args, kept, f"Kept {args.id} as the question {kept['id']}. {where}")
-
 
 
 def _common(p: argparse.ArgumentParser) -> None:

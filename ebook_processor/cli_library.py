@@ -169,7 +169,6 @@ def steered(plan: dict[str, Any], saved: dict[str, Any]) -> bool:
     return bool(plan.get("purpose") or about or plan.get("style", saved.get("steer_style") or ""))
 
 
-
 class Follower:
     """Prints what happens to the books a command started, asks the reader what the app would ask, and ends when
     every one of them has ended or waits for another day."""
@@ -367,7 +366,6 @@ def print_trial(data: dict[str, Any]) -> None:
     print(f"\n{count} question{'s' if count != 1 else ''} in {len(data['sections'])} section{'s' if len(data['sections']) != 1 else ''}.")
 
 
-
 def unasked_reading(args: argparse.Namespace) -> None:
     """Refuse a run whose --purpose the model would read with nobody there to confirm the reading, unless the
     command says what to do with it: the reading decides which sections get questions."""
@@ -456,7 +454,6 @@ def add_one(library: Library, name: str, options: dict[str, Any], plan: dict[str
     for said in added.get("warnings") or []:  # a book not in English is said (it is not refused)
         note(f"{path.name}: {said}")
     return added
-
 
 
 def state_of(job: dict[str, Any]) -> str:

@@ -380,7 +380,6 @@ def _how(args: argparse.Namespace) -> dict[str, Any]:
             "title": args.title or None, "author": args.author or None}
 
 
-
 def converted(path: Path, args: argparse.Namespace) -> sources.Made:
     """A file that is no EPUB, as the EPUB that is processed in its place."""
     try:

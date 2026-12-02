@@ -141,6 +141,7 @@ class Jobs(Library, Runs, Study, Questions, NotesFolder):
             elif job["status"] in library_entry.GOING:  # the server stopped while this ran
                 # held back, so that the books of a batch that was under way go on with one press
                 job.update(status="stopped", message="The app was closed during this run. Press Continue.", held=True)
+                self._store(job)
             elif job["status"] == "done" and (path.parent / "work" / BUILDING).is_file():
                 # a build of its files was cut off: some may be new and some old, so the next download builds again
                 job["exports_stale"] = int(job.get("exports_stale") or 0) + 1

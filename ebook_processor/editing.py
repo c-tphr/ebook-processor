@@ -298,19 +298,17 @@ def promote(state: dict[str, Any], book: Book, eid: Any, raw: Any = None) -> dic
 
 def check(backend: Backend, book: Book, state: dict[str, Any], qid: str, settings: Settings,
           steer: Steer | None = None) -> dict[str, Any]:
-    """The independent check of one question, as the run's own questions were checked. The verdict is kept with
-    the question and changes nothing else about it: ``{"passed", "at", "criteria", "problem", "minor_note"}``."""
+    """The independent check of one question, as the run's own questions were checked: its verdict,
+    ``{"passed", "at", "criteria", "problem", "suggested_fix", "minor_note"}``, which ``keep_verdict`` keeps."""
     q = find(state, qid)
     entry, criteria = check_one(backend, book, {**_item(book, section_of(state, q["section"])), "judge_break": False, "questions": [q]}, settings, steer)
     if entry is None:
         raise BackendError("the check gave no verdict for this question")
     passed = all(criteria.values())
-    q["verdict"] = {"passed": passed, "at": now(), "criteria": criteria,
-                    "problem": "" if passed else clean_text(entry.get("problem")) or "The check gave no reason.",
-                    "suggested_fix": "" if passed else clean_text(entry.get("suggested_fix")),
-                    "minor_note": clean_text(entry.get("minor_note")) if passed else ""}
-    q["checks"] = q.get("checks", 0) + 1
-    return q["verdict"]
+    return {"passed": passed, "at": now(), "criteria": criteria,
+            "problem": "" if passed else clean_text(entry.get("problem")) or "The check gave no reason.",
+            "suggested_fix": "" if passed else clean_text(entry.get("suggested_fix")),
+            "minor_note": clean_text(entry.get("minor_note")) if passed else ""}
 
 
 def wording_of(q: dict[str, Any]) -> str:
@@ -325,7 +323,7 @@ def keep_verdict(state: dict[str, Any], qid: str, verdict: dict[str, Any], was: 
     if wording_of(q) != was:
         raise EditError("This question was changed while it was being checked. Check it again.")
     q["verdict"] = verdict
-    q["checks"] = q.get("checks", 0) + 1
+    q["checks"] += 1
     return verdict
 
 

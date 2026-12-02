@@ -260,14 +260,20 @@ def test_a_check_on_request_gives_a_verdict_and_removes_nothing(out):
             reply["prompts"][0].update(one_right_answer=False, problem="A wrong choice is also right.", suggested_fix="Change it.")
             return reply
 
+    def checked(backend, settings):  # as the app does it: the verdict, then kept with the question
+        def ask(book, state):
+            was = editing.wording_of(editing.find(state, "c0002-p1"))
+            return editing.keep_verdict(state, "c0002-p1", editing.check(backend, book, state, "c0002-p1", settings), was)
+        return change_run(out, ask, build=False)
+
     backend = Doubting().backend()
-    verdict = change_run(out, lambda book, state: editing.check(backend, book, state, "c0002-p1", from_options(density="short")), build=False)
+    verdict = checked(backend, from_options(density="short"))
     assert "one_right_answer" in backend.calls[-1]["system"]                    # the question's own kind is known to the check
     assert verdict["passed"] is False and verdict["problem"] == "A wrong choice is also right." and verdict["criteria"]["one_right_answer"] is False
     kept = question(out, "c0002-p1")
     assert kept["status"] == "edited" and kept["verdict"] == verdict and shown(out, "c0002-p1")["kept"] is True
     assert shown(out, "c0002-p1")["verdict"]["passed"] is False
-    passed = change_run(out, lambda book, state: editing.check(Script().backend(), book, state, "c0002-p1", ALL), build=False)
+    passed = checked(Script().backend(), ALL)
     assert passed["passed"] is True and passed["problem"] == ""
     change_run(out, lambda book, state: editing.edit(state, book, "c0002-p1", {"answer": "Changed again."}))
     assert "verdict" not in question(out, "c0002-p1")                             # a verdict is about the wording it saw

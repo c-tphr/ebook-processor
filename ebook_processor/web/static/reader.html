@@ -1307,11 +1307,12 @@ async function questionChanged(change) {
   }
   refreshPreviews(); drawFoot(); save();
 }
+const FORM_CSS = { box: "one", row: "acts", cancel: "link", error: "why" };   // the reader's classes for the forms of forms.js
 // A question from a highlight is reworded where it is met, in the form of the notebook; its grade and its card stay.
 function rewordOwn(p) {
   const q = NB.questions.find((x) => x.id === p.id), inside = stage.querySelector(".cp .in");
   if (!q || !inside) return;
-  const made = QForms.ownForm({ question: q, css: { box: "one", row: "acts", cancel: "link", error: "why" }, stopKeys: true,
+  const made = QForms.ownForm({ question: q, css: FORM_CSS, stopKeys: true,
     onCancel: () => drawCp(),
     onSave: async (read) => { const refused = await questionTry("/" + q.id, { method: "PUT", json: read }); if (!refused) drawCp(); return refused; } });
   put(inside, h("div", { class: "head" }, h("span", { class: "m" }, "The question from your highlight"), h("span", { class: "m" }, "Its grade and its card stay")), made.el);
@@ -1368,7 +1369,7 @@ function questionPanel(hid) {         // a highlight's questions: to accept, rew
   const x = NB.highlights.find((it) => it.id === hid);
   if (!x) return closeDrawer();
   // the form of a question of any form (QForms.ownForm); a new one of the reader's own is open. A refusal stays in it.
-  const form = (q, onSave) => QForms.ownForm({ question: q, css: { box: "one", row: "acts", cancel: "link", error: "why" }, stopKeys: true,
+  const form = (q, onSave) => QForms.ownForm({ question: q, css: FORM_CSS, stopKeys: true,
     onCancel: () => questionPanel(hid), onSave }).el;
   const one = (q) => {
     const box = h("div", { class: "one", "data-q": q.id });
@@ -1394,7 +1395,7 @@ function questionPanel(hid) {         // a highlight's questions: to accept, rew
         if (!mine.length) return send("").then((refused) => { if (refused) failed(refused); });
         // another one: with a word on what should be different, if you like (QForms.wish)
         const wish = QForms.wish({ fieldId: "hq-wish", placeholder: "What should be different? (optional)", stopKeys: true,
-          css: { box: "one", row: "acts", save: "primary", cancel: "link", error: "why" }, onCancel: () => questionPanel(hid), onSend: send });
+          css: { ...FORM_CSS, save: "primary" }, onCancel: () => questionPanel(hid), onSend: send });
         put(own, wish.el); wish.focus();
       } }, mine.length ? "Another" : "Make a question"),
       h("button", { class: "link", onclick: () => put(own, form(null, (written) => questionTry("", { method: "POST", json: { highlight: hid, ...written } }))) }, "Write my own"),

@@ -1,10 +1,41 @@
 /* The notebook of one book: its highlights, notes and checkpoint answers, and the questions made from highlights.
 
    A part of the library page (index.html), in a file of its own. It is an ordinary script that shares the page's
-   names: h, api, put, $, md and the rest are defined in index.html, and the page calls showNotebook(id). The reader
+   names: h, api, put, $ and the rest are defined in index.html, and the page calls showNotebook(id). The reader
    beside the notebook (sideOpen and the rest) stays in index.html: route() and the settings listener use it. */
-/* global $, h, api, put, fmt, kv, day, band, md, lost, found, later, failed, info, timer, nbReload:writable, nbShow:writable, nbTidy:writable, sideTell, sideFits, sideOpen, titled */
+/* global $, h, api, put, fmt, kv, day, band, lost, found, later, failed, info, timer, nbReload:writable, nbShow:writable, nbTidy:writable, sideTell, sideFits, sideOpen, titled */
 "use strict";
+function mdInline(text) {
+  const out = [], re = /(`[^`]+`)|(\*\*[^*]+\*\*)|(\*[^*\s][^*]*\*)|(\b_[^_\s][^_]*_\b)|(\[[^\]]+\]\((https?:\/\/[^)\s]+)\))/g;
+  let last = 0, m;
+  while ((m = re.exec(text))) {
+    if (m.index > last) out.push(text.slice(last, m.index));
+    const t = m[0];
+    if (m[1]) out.push(h("code", {}, t.slice(1, -1)));
+    else if (m[2]) out.push(h("strong", {}, mdInline(t.slice(2, -2))));
+    else if (m[3] || m[4]) out.push(h("em", {}, mdInline(t.slice(1, -1))));
+    else out.push(h("a", { href: m[6], target: "_blank", rel: "noopener noreferrer" }, t.slice(1, t.indexOf("](") )));
+    last = m.index + t.length;
+  }
+  if (last < text.length) out.push(text.slice(last));
+  return out;
+}
+function md(text) {                     // a small, safe Markdown: paragraphs, lists, quotes, code, emphasis, links
+  const root = h("div", { class: "md" }), lines = text.split("\n"), item = /^\s*([-*+]|\d+[.)])\s+/, special = /^(#{1,4}\s|>|```|\s*([-*+]|\d+[.)])\s)/;
+  for (let i = 0; i < lines.length;) {
+    const line = lines[i];
+    if (!line.trim()) { i++; continue; }
+    if (line.startsWith("```")) { const buf = []; i++; while (i < lines.length && !lines[i].startsWith("```")) buf.push(lines[i++]); i++; root.append(h("pre", {}, buf.join("\n"))); continue; }
+    const head = line.match(/^(#{1,4})\s+(.*)$/);
+    if (head) { root.append(h("h" + Math.min(6, head[1].length + 3), {}, mdInline(head[2]))); i++; continue; }
+    if (line.startsWith(">")) { const buf = []; while (i < lines.length && lines[i].startsWith(">")) buf.push(lines[i++].replace(/^>\s?/, "")); root.append(h("blockquote", {}, md(buf.join("\n")))); continue; }
+    if (item.test(line)) { const list = h(/^\s*\d/.test(line) ? "ol" : "ul"); while (i < lines.length && item.test(lines[i])) list.append(h("li", {}, mdInline(lines[i++].replace(item, "")))); root.append(list); continue; }
+    const para = h("p");
+    for (let n = 0; i < lines.length && lines[i].trim() && (n === 0 || !special.test(lines[i])); n++, i++) { if (n) para.append(h("br")); para.append(...mdInline(lines[i])); }
+    root.append(para);
+  }
+  return root;
+}
 async function showNotebook(id) {
   const app = $("app"), body = h("div", { class: "nb" });
   put(app, h("a", { class: "back m", href: "#/run/" + id }, "← Book page"), body);

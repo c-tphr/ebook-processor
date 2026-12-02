@@ -656,6 +656,8 @@ function pageView() {
     screen = Math.max(0, Math.min(screens - 1, screen));
     cols.style.transform = `translateX(${-screen * step}px)`;
   }
+  // The checkpoints of the sections that end on an earlier page are behind the reader, as rearm() has it for the other views.
+  const behindPage = () => { handled = new Set(sectionsIn(pos.chapter).filter((s) => (ends.get(s.id) ?? -1) < screen).map((s) => s.id)); };
   const where = () => { const b = blocks.find((x) => x.s === screen); return b ? b.w : pos.word; };   // the first paragraph that starts on the page
   function settle(forward) { setPos(pos.chapter, where(), forward); }
   async function next() {
@@ -675,11 +677,11 @@ function pageView() {
     if (screen < screens - 1) { screen++; show(); settle(true); } else await nextChapter(1);
   }
   async function prev() {
-    if (screen > 0) { screen--; show(); settle(false); handled = new Set(sectionsIn(pos.chapter).filter((s) => (ends.get(s.id) ?? -1) < screen).map((s) => s.id)); }
+    if (screen > 0) { screen--; show(); settle(false); behindPage(); }
     else if (await nextChapter(-1)) view.toEnd();
   }
   layout();
-  handled = new Set(sectionsIn(pos.chapter).filter((s) => (ends.get(s.id) ?? -1) < screen).map((s) => s.id));
+  behindPage();
   const relayout = () => { layout(); drawFoot(); };   // the foot says the new count of pages
   for (const img of cols.querySelectorAll("img")) img.addEventListener("load", relayout, { once: true });
   wire(cols);
@@ -691,7 +693,7 @@ function pageView() {
   }
   return { next, prev, where, reveal, relayout, label: () => `page ${screen + 1} of ${screens}`,
     refit() { if (size !== `${pv.clientWidth} ${pv.clientHeight}`) relayout(); },
-    toEnd() { screen = screens - 1; show(); settle(false); handled = new Set(sectionsIn(pos.chapter).filter((s) => (ends.get(s.id) ?? -1) < screen).map((s) => s.id)); } };
+    toEnd() { screen = screens - 1; show(); settle(false); behindPage(); } };
 }
 
 /* ---------- scroll view ---------- */

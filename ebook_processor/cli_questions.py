@@ -36,11 +36,10 @@ from typing import Any, Callable, Iterator
 from urllib.parse import quote
 
 from . import client, editing, runner
-from .cli_library import EXIT_INPUT, EXIT_OK, ask
+from .cli_library import EXIT_INPUT, EXIT_OK, ask, failed_words, note
 from . import forms as qforms
 from .llm import BackendError, find_program
 from .pipeline import STATE_FILE, PipelineError
-from .prompts import CRITERIA_WORDS
 from .run_editor import QUICK_CHECK_ID, RunEditor
 from .settings import Settings
 from .steer import Steer
@@ -214,10 +213,6 @@ def say(args: argparse.Namespace, text: str) -> None:
     print(text, file=sys.stderr if getattr(args, "json", False) else sys.stdout)
 
 
-def note(text: str) -> None:
-    print(text, file=sys.stderr, flush=True)
-
-
 def print_json(value: Any) -> None:
     print(json.dumps(value, ensure_ascii=False, indent=1))
 
@@ -230,10 +225,6 @@ def _block(label: str, text: Any, pad: str) -> str:
     """A labelled text; the lines after its first stand under it."""
     lines = str(text or "").splitlines() or [""]
     return f"{pad}{label}: " + ("\n" + pad + "  ").join(lines)
-
-
-def _failed(criteria: list[str]) -> str:
-    return "; ".join(CRITERIA_WORDS.get(c, c) for c in criteria)
 
 
 def _sentence(text: Any) -> str:
@@ -276,7 +267,7 @@ def _verdict_lines(verdict: dict[str, Any] | None, pad: str) -> list[str]:
         return []
     if verdict.get("passed"):
         return [f"{pad}You had it checked: it passed." + (f" Remark: {verdict['minor_note']}" if verdict.get("minor_note") else "")]
-    failed = _failed([c for c, ok in (verdict.get("criteria") or {}).items() if not ok])
+    failed = failed_words([c for c, ok in (verdict.get("criteria") or {}).items() if not ok])
     out = [f"{pad}You had it checked, and the check objects" + (f" ({failed})" if failed else "") + f": {verdict.get('problem', '')}"]
     if verdict.get("suggested_fix"):
         out.append(f"{pad}The check suggests: {verdict['suggested_fix']}")
@@ -296,7 +287,7 @@ def _whose(q: dict[str, Any]) -> list[str]:
 def listed_state(q: dict[str, Any], pad: str) -> list[str]:
     """The state of a practice question, as a row of the review has it."""
     if q["status"] == "failed":
-        first = f"Left out: it failed the check ({_failed(q['failed_criteria']) or 'no criterion is named'}). {q.get('problem') or ''}".rstrip()
+        first = f"Left out: it failed the check ({failed_words(q['failed_criteria']) or 'no criterion is named'}). {q.get('problem') or ''}".rstrip()
     elif q["status"] == "withdrawn":
         first = f"Left out: it was withdrawn. {q.get('problem') or ''}".rstrip()
     elif q.get("removed"):
@@ -332,7 +323,7 @@ def print_listed_quick_checks(c: dict[str, Any]) -> None:
     where.append(f"Kept for Practice as {c['promoted']}." if c.get("promoted") else "Not kept for Practice.")
     print("      " + " ".join(where))
     if not c["kept"]:
-        why = "it was withdrawn" if c["status"] == "withdrawn" else f"it failed the check ({_failed(c['failed_criteria']) or 'no criterion is named'})"
+        why = "it was withdrawn" if c["status"] == "withdrawn" else f"it failed the check ({failed_words(c['failed_criteria']) or 'no criterion is named'})"
         print(f"      Left out: {why}. {c.get('problem') or ''}".rstrip())
 
 
@@ -881,7 +872,7 @@ def cmd_check(args: argparse.Namespace) -> int:
     elif verdict.get("passed"):
         print(f"The check passed {args.id}." + (f" Remark: {verdict['minor_note']}" if verdict.get("minor_note") else ""))
     else:
-        failed = _failed([c for c, ok in (verdict.get("criteria") or {}).items() if not ok])
+        failed = failed_words([c for c, ok in (verdict.get("criteria") or {}).items() if not ok])
         print(f"The check objects to {args.id}" + (f": {failed}." if failed else "."))
         print(_block("Why", verdict.get("problem"), "  "))
         if verdict.get("suggested_fix"):

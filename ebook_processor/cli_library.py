@@ -342,6 +342,11 @@ def say_firmware_checks(report: dict[str, Any]) -> None:
         print("  The firmware-format book did not pass all its structure checks; the report says which.")
 
 
+def failed_words(criteria: list[str]) -> str:
+    """The criteria a question failed, in the words the reader is shown."""
+    return "; ".join(CRITERIA_WORDS.get(c, c) for c in criteria)
+
+
 def print_trial(data: dict[str, Any]) -> None:
     """The questions of a chapter that was tried, with what the check said of each one it did not pass."""
     for s in data["sections"]:
@@ -349,7 +354,7 @@ def print_trial(data: dict[str, Any]) -> None:
         for q in s["questions"]:
             print(f"  Q  {q['question']}{'' if q['kept'] else '  [left out]'}\n  A  {q['answer']}")
             if not q["kept"]:
-                why = "; ".join(CRITERIA_WORDS.get(k, k) for k in q.get("failed_criteria") or [])
+                why = failed_words(q.get("failed_criteria") or [])
                 print("     Why: " + ". ".join(part for part in (why.capitalize(), q.get("problem") or "") if part))
             elif q.get("minor_note"):
                 print(f"     The check remarks: {q['minor_note']}")

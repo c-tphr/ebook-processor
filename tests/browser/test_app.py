@@ -414,3 +414,28 @@ def test_the_keyboard_stays_on_stop_and_the_kind_list_stays_open_while_a_run_goe
     finally:
         model.go.set()
         app.close()
+
+
+def test_what_is_typed_on_a_books_page_outlives_a_filter_undo_and_a_rebuild(page: Page, book: App):
+    """The book's page was drawn anew whole for a filter of its questions, for Undo changes and after a rebuild: the
+    text typed under What you want, not yet saved, was lost, and a filter chosen with the keyboard lost it."""
+    page.goto(f"{book.url}/#/run/{book.id}")
+    page.locator(".files .file").first.wait_for()
+    typed = page.locator("#purpose")
+    typed.fill("Typed and not yet saved.")
+    page.get_by_role("button", name="Left out", exact=False).focus()
+    page.keyboard.press("Enter")
+    expect(page.get_by_role("button", name="Left out", exact=False)).to_have_attribute("aria-pressed", "true")
+    assert page.evaluate("() => document.activeElement.textContent").startswith("Left out")
+    page.get_by_role("button", name="All", exact=False).first.focus()
+    page.keyboard.press("Enter")
+    page.locator(".q input[type=checkbox]:not([disabled])").first.uncheck()
+    page.locator("#sticky-reset").click()
+    page.locator(".q input[type=checkbox]:not([disabled])").first.uncheck()
+    try:
+        with page.expect_response("**/api/jobs/*/review"):
+            page.locator("#sticky-go").click()
+        expect(page.locator("#sticky")).not_to_have_class("sticky on")
+        expect(typed).to_have_value("Typed and not yet saved.")
+    finally:
+        book.call("POST", f"/jobs/{book.id}/rebuild", json_body={"removed": []})   # the book is shared with the other tests

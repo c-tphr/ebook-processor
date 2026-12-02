@@ -1691,13 +1691,15 @@ async function showRun(id) {
     }
     return map;
   }
+  let wanting = null;                   // the band of what you want, made once: what is typed in it outlives the draws
   function drawDone() {
     const r = job.report, c = r.counts;
     const all = review.sections.flatMap((s) => s.questions);
     const notes = [...(r.notes || []), ...(r.warnings || [])];
     const list = h("div");
     const filters = [["all", `All ${all.length}`], ["out", `Left out ${all.filter((q) => !q.can_keep).length}`],
-      ["remarks", `With remarks ${all.filter((q) => q.minor_note).length}`]];
+      ["remarks", `With remarks ${all.filter((q) => q.minor_note).length}`]].map(([k, t]) =>
+      [k, h("button", { type: "button", "aria-pressed": String(view.filter === k), onclick: () => { view.filter = k; drawList(); } }, t)]);
     put(body,
       h("div", { class: "stats" },
         [[c.questions, "Questions"], [c.checkpoints, "Checkpoints"], [c.sections, "Sections"], [c.left_out, "Left out"]].map(([n, t]) =>
@@ -1726,26 +1728,30 @@ async function showRun(id) {
           return h("div", { class: "file" }, h("b", {}, title), h("small", {}, name ? what : "Not written. The report says why."),
             name ? h("a", { class: "btn", href: `/api/jobs/${id}/files/${encodeURIComponent(name)}`, download: name }, "Download") : null);
         }))),
-      wantsBand(),
+      wanting = wanting || wantsBand(),
       band("Questions",
         h("p", { class: "lede" }, "Untick any question you do not want, then rebuild. Rebuilding takes seconds and does not call a model. Edit changes a question's wording, its answer key or its passage, and Add a question writes one of your own for a section; both apply at once, here and in the reader, Practice and the files."),
-        h("div", { class: "filters", role: "group", "aria-label": "Show" }, filters.map(([k, t]) =>
-          h("button", { type: "button", "aria-pressed": String(view.filter === k), onclick: () => { view.filter = k; drawDone(); } }, t))),
+        h("div", { class: "filters", role: "group", "aria-label": "Show" }, filters.map(([, button]) => button)),
         list));
-    let chapter = null;
-    for (const s of review.sections) {
-      const qs = s.questions.filter((q) => view.filter === "all" || (view.filter === "out" ? !q.can_keep : !!q.minor_note));
-      if (!qs.length && view.filter !== "all") continue;
-      if (s.chapter !== chapter) { chapter = s.chapter; list.append(h("div", { class: "chap m" }, chapter)); }
-      list.append(h("section", { class: "section", id: "sec-" + s.id },
-        h("header", {}, h("b", {}, s.label), h("span", { class: "row" },
-          h("span", { class: "m mute raw" }, `${s.id} / ${s.first_paragraph}–${s.last_paragraph.split("-")[1]} / ${fmt(s.words || 0)} words`),
-          h("button", { class: "text", type: "button", style: "padding:0", "aria-label": "Add a question to " + s.label, onclick: () => QForms.openAdder({ job: id, section: s.id, onChange: changed }) }, "Add a question"))),
-        s.natural_boundary === false ? h("p", { class: "note" }, "The checker doubted this section's break: " + s.boundary_note) : null,
-        qs.length ? qs.map(question) : h("p", { class: "note" }, "No questions for this section."),
-        view.filter === "all" || view.filter === "out" ? quick_checks(s) : null));
+    function drawList() {               // a filter draws the questions alone: the keyboard stays on its button
+      for (const [k, button] of filters) button.setAttribute("aria-pressed", String(view.filter === k));
+      put(list);
+      let chapter = null;
+      for (const s of review.sections) {
+        const qs = s.questions.filter((q) => view.filter === "all" || (view.filter === "out" ? !q.can_keep : !!q.minor_note));
+        if (!qs.length && view.filter !== "all") continue;
+        if (s.chapter !== chapter) { chapter = s.chapter; list.append(h("div", { class: "chap m" }, chapter)); }
+        list.append(h("section", { class: "section", id: "sec-" + s.id },
+          h("header", {}, h("b", {}, s.label), h("span", { class: "row" },
+            h("span", { class: "m mute raw" }, `${s.id} / ${s.first_paragraph}–${s.last_paragraph.split("-")[1]} / ${fmt(s.words || 0)} words`),
+            h("button", { class: "text", type: "button", style: "padding:0", "aria-label": "Add a question to " + s.label, onclick: () => QForms.openAdder({ job: id, section: s.id, onChange: changed }) }, "Add a question"))),
+          s.natural_boundary === false ? h("p", { class: "note" }, "The checker doubted this section's break: " + s.boundary_note) : null,
+          qs.length ? qs.map(question) : h("p", { class: "note" }, "No questions for this section."),
+          view.filter === "all" || view.filter === "out" ? quick_checks(s) : null));
+      }
+      if (!list.children.length) list.append(h("p", { class: "empty" }, "Nothing to show here."));
     }
-    if (!list.children.length) list.append(h("p", { class: "empty" }, "Nothing to show here."));
+    drawList();
     drawSticky();
   }
   // The graduated pathway: the questions the reader meets inside this section. They are not graded and not kept,

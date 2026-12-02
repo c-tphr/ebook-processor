@@ -23,7 +23,6 @@ LATER = dt.date(2026, 12, 1)  # the library was made on 20 November 2026
 def library(tmp_path):
     copy = tmp_path / "library"
     shutil.copytree(LIBRARY, copy)
-    (copy / "ebook-processor-notes" / "Inbox").mkdir(exist_ok=True)  # its maker leaves it empty, and git keeps no empty folder
     return copy
 
 

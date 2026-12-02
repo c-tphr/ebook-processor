@@ -1,9 +1,10 @@
 """Make ``tests/data/library``: a library of today, kept as test data.
 
 ``tests/test_library_of_today.py`` opens it with the tool as it is now. It is made with the stand-in for the model
-and through the app's own routes, and committed. A change of a stored shape makes it again, in the same commit:
+and through the app's own routes, and committed. A change of a stored shape makes it again, in the same commit,
+from the repository's folder:
 
-    python3 tests/data/make_library.py
+    python3 -m tests.data.make_library
 
 Two runs of it on one version make the same library but for its ids and its times.
 
@@ -17,7 +18,7 @@ It holds no text of a real book: only the tests' own made-up books. What it hold
 - reading states with places, answers, grades, a question started over and answers of several tries;
 - Practice cards in several states; highlights, a note on one, and a question made from a highlight;
 - saved settings with every name of the Add form (``add_...``), and Practice settings;
-- a notes folder with an idea note and an accepted question made from it.
+- a notes folder with an idea note, an accepted question made from it, and a quick note written in the reader.
 """
 
 from __future__ import annotations
@@ -25,25 +26,16 @@ from __future__ import annotations
 import datetime as dt
 import json
 import shutil
-import sys
 import urllib.parse
 from pathlib import Path
 
-HERE = Path(__file__).resolve().parent
-sys.path.insert(0, str(HERE.parents[1]))
+from tests import messenger
+from tests.paths import FIXTURE, LIBRARY, PREPARED
+from tests.scripted import Script, ScriptedBackend
+from tests.sources.makers import MARKDOWN, body
+from tests.webapp import start_web_app
 
-from ebook_processor import client  # noqa: E402
-from tests.scripted import ScriptedBackend  # noqa: E402
-from tests import messenger  # noqa: E402
-from tests.paths import FIXTURE, PREPARED  # noqa: E402
-from tests.scripted import Script  # noqa: E402
-from tests.sources.makers import MARKDOWN, body  # noqa: E402
-from tests.webapp import start_web_app  # noqa: E402
-
-LIBRARY = HERE / "library"
-BOOKS = LIBRARY / "books"          # the library's folder: --data
 TODAY = dt.date(2026, 11, 20)      # the day the library was made; the test opens it on a later day
-NOTE_TEXT = "A rule removes the daily decision."
 
 SETTINGS = {  # every name of the Add form, and the other saved settings
     "add_density": "short", "add_max_questions": 6, "add_kind": "narrative", "add_content": "text", "add_rounds": 2,
@@ -55,39 +47,29 @@ SETTINGS = {  # every name of the Add form, and the other saved settings
 }
 
 
-def notes_model(role: str, system: str, prompt: str, schema: dict) -> dict:
-    """The stand-in for the notes folder's calls (as ``tests/test_vault_web.py`` has it)."""
-    from ebook_processor import assist
-
-    need = schema.get("required", [])
-    if "question" in need:
-        return {"question": "Why does a fixed rule make a daily duty easier to keep?",
-                "answer": "It removes the decision that would otherwise be made each day."}
-    return {**{c: True for c in assist.CHECKS}, "stands_alone": True, "problem": ""}
-
-
 def model(settings):
-    """The runs' stand-in: the messenger's for its book, the plain one for the others, and the notes' calls."""
+    """The runs' stand-in: the messenger's for its book, the plain one for the rest."""
     letter, plain = messenger.script(), Script()
-
-    def reply(role, system, prompt, schema):
-        if NOTE_TEXT in prompt:  # a call of the notes folder, about the idea note
-            return notes_model(role, system, prompt, schema)
-        chosen = letter if "Tomas" in prompt or "Forged" in prompt else plain
-        return chosen.reply(role, system, prompt, schema)
-    return ScriptedBackend(reply)
+    return ScriptedBackend(lambda role, system, prompt, schema: (letter if "Tomas" in prompt or "Forged" in prompt else plain)
+                           .reply(role, system, prompt, schema))
 
 
-def make() -> None:
-    if LIBRARY.exists():
-        shutil.rmtree(LIBRARY)
-    app = start_web_app(BOOKS, model=model, today=TODAY)
+def make(library: Path) -> None:
+    """Make the library in the folder ``library``, which must not exist; its books are in ``library / "books"``."""
+    books = library / "books"
+    app = start_web_app(books, model=model, today=TODAY)
     try:
         call = app.call
 
         def ok(reply, *statuses):
             assert reply.status in (statuses or (200, 201, 204)), (reply.status, reply.data)
             return reply.data
+
+        def confirmed(job_id: str) -> None:
+            """The saved wishes are read first, and the reader confirms the reading."""
+            assert app.wait(job_id)["status"] == "asking"
+            ok(call("POST", f"/api/jobs/{job_id}/reading", json={"action": "confirm"}))
+            assert app.wait(job_id)["status"] == "done"
 
         ok(call("PUT", "/api/settings", json=SETTINGS))
         ok(call("PUT", "/api/practice/settings", json={"new_per_day": 15, "fuzz": False}))
@@ -96,12 +78,7 @@ def make() -> None:
         query = urllib.parse.urlencode({"name": "The Forged Letter.epub", "settings": json.dumps(
             {"density": "short", "forms": "open,choice", "quick_checks": "linked", "quick_check_forms": "open"}),
             "plan": json.dumps({"purpose": "Who knew that the letter was forged?"})})
-        letter = ok(call("POST", "/api/jobs?" + query, body=messenger.book()))["id"]
-        job = app.wait(letter)
-        if job["status"] == "asking":
-            ok(call("POST", f"/api/jobs/{letter}/reading", json={"action": "confirm"}))
-            job = app.wait(letter)
-        assert job["status"] == "done", job
+        confirmed(ok(call("POST", "/api/jobs?" + query, body=messenger.book()))["id"])
 
         # 2. the almanac, plainly
         query = urllib.parse.urlencode({"name": "fixture.epub", "settings": json.dumps({"density": "short", "quick_checks": "none",
@@ -114,11 +91,7 @@ def make() -> None:
         query = urllib.parse.urlencode({"name": "lamps.md", "settings": json.dumps({"density": "short", "quick_checks": "none",
                                                                                    "forms": "open"})})
         article = ok(call("POST", "/api/jobs?" + query, body=(MARKDOWN + "\n\n" + body(600)).encode("utf-8")))["id"]
-        job = app.wait(article)
-        if job["status"] == "asking":  # the saved wishes are read first, and the reader confirms the reading
-            ok(call("POST", f"/api/jobs/{article}/reading", json={"action": "confirm"}))
-            job = app.wait(article)
-        assert job["status"] == "done", job
+        confirmed(article)
         ok(call("POST", f"/api/jobs/{article}/type", json={"type": "article"}))
 
         # 4. the almanac as a prepared book made elsewhere
@@ -128,19 +101,19 @@ def make() -> None:
         state = ok(call("GET", f"/api/jobs/{almanac}/reading"))
         state["overrides"]["wpm"] = 320
         state.update(position={"chapter": 3, "word": 40, "mode": "page"}, x_attempts=[
-            {"id": "c0001-p1", "at": "2026-11-18T10:00:00", "grade": "incorrect", "text": "The mail boat.", "where": "read"},
-            {"id": "c0001-p1", "at": "2026-11-18T10:02:00", "grade": "correct", "text": "The supply boat.", "where": "read"},
-            {"id": "c0002-p1", "at": "2026-11-18T10:05:00", "grade": "correct", "text": "", "where": "read"},
-            {"id": "c0003-p1", "at": "2026-11-18T10:09:00", "grade": "skipped", "text": "", "where": "read"}],
+            {"id": "c0001-p1", "at": "2026-11-18T10:00:00", "grade": "incorrect", "text": "The mail boat."},
+            {"id": "c0001-p1", "at": "2026-11-18T10:02:00", "grade": "correct", "text": "The supply boat."},
+            {"id": "c0002-p1", "at": "2026-11-18T10:05:00", "grade": "correct", "text": ""},
+            {"id": "c0003-p1", "at": "2026-11-18T10:09:00", "grade": "skipped", "text": ""}],
             grades={"c0001-p1": {"first": "incorrect", "at": "2026-11-18T10:00:00"},
                     "c0002-p1": {"first": "correct", "at": "2026-11-18T10:05:00"}})
         ok(call("PUT", f"/api/jobs/{almanac}/reading", json=state))
         ok(call("POST", f"/api/jobs/{almanac}/book-questions/c0002-p1/restart", json={}))   # started over
         # the imported book, read a little with one answer
         state = ok(call("GET", f"/api/jobs/{imported}/reading"))
-        state.update(position={"chapter": 2, "word": 233, "mode": "rsvp"}, x_attempts=[
-            {"id": "c0001-p1", "at": "2026-11-19T08:00:00", "grade": "correct", "text": "", "where": "read"}],
-            grades={"c0001-p1": {"first": "correct", "at": "2026-11-19T08:00:00"}})
+        state.update(position={"chapter": 2, "word": 233, "mode": "rsvp"},
+                     x_attempts=[{"id": "c0001-p1", "at": "2026-11-19T08:00:00", "grade": "correct", "text": ""}],
+                     grades={"c0001-p1": {"first": "correct", "at": "2026-11-19T08:00:00"}})
         ok(call("PUT", f"/api/jobs/{imported}/reading", json=state))
 
         # Practice: cards learned, forgotten and reviewed
@@ -160,32 +133,33 @@ def make() -> None:
         qid = written["questions"][-1]["id"]
         ok(call("PUT", f"/api/jobs/{almanac}/questions/{qid}", json={"accept": True}))
 
-        # the notes folder: an idea note, and a question from it accepted into Practice
+        # the notes folder: an idea note, a question from it accepted into Practice, and a quick note in the inbox
         note = ok(call("POST", "/api/vault/notes", json={"title": "A duty is kept by rule",
-                                                         "body": f"The keeper lights the lamp whatever the weather. {NOTE_TEXT}\n"}))
+                                                         "body": "The keeper lights the lamp whatever the weather. A rule removes the daily decision.\n"}))
         asked = ok(call("POST", "/api/assist/questions", json={"note": note["id"]}))
         ok(call("PUT", f"/api/assist/questions/{asked['questions'][0]['id']}", json={"accept": True}))
+        ok(call("POST", "/api/vault/notes", json={"kind": "quick", "body": "Ask who rows the supply boat in winter.\n",
+                                                  "where": {"job": almanac, "chapter": 2, "word": 61}}))
         ok(call("GET", "/api/vault"))  # the notes folder writes the file of every book that has highlights or notes
     finally:
         app.close()
-    for leftover in LIBRARY.rglob("*.tmp-*"):
-        leftover.unlink()
     # The Anki decks are about 60 KB each and are built again from a book's state: the almanac keeps its own, the
     # two other books leave theirs out, so that the library stays small.
-    for deck in BOOKS.glob("*/*.anki.apkg"):
+    for deck in books.glob("*/*.anki.apkg"):
         if deck.parent.name != almanac:
             deck.unlink()
-    size = sum(p.stat().st_size for p in LIBRARY.rglob("*") if p.is_file())
-    print(f"Made {LIBRARY} ({size // 1024} KB): {', '.join(sorted(p.name for p in BOOKS.iterdir() if p.is_dir()))}")
 
 
 if __name__ == "__main__":
     import os
+    import tempfile
 
     from tests.helpers import install_guard
 
-    install_guard()  # as in the tests: no real model can be started, and nothing is downloaded
-    os.environ.setdefault("EBOOK_PROCESSOR_HOME", str(HERE / ".records"))   # the app's record goes nowhere real
-    client.DEFAULT_DATA = BOOKS
-    make()
-    shutil.rmtree(HERE / ".records", ignore_errors=True)
+    install_guard(data=LIBRARY / "books")  # as in the tests: no real model, no download, no web, no real library
+    with tempfile.TemporaryDirectory() as records:
+        os.environ["EBOOK_PROCESSOR_HOME"] = records   # the app's record goes nowhere real
+        shutil.rmtree(LIBRARY, ignore_errors=True)
+        make(LIBRARY)
+    size = sum(p.stat().st_size for p in LIBRARY.rglob("*") if p.is_file())
+    print(f"Made {LIBRARY} ({size // 1024} KB)")

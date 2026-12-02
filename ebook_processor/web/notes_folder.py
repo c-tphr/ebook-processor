@@ -27,8 +27,9 @@ from .common import CITED, NOTES_FOLDER, ApiError, _text, home_path
 
 class NotesFolder:
     @staticmethod
-    def _folder_setting(value: Any) -> str:
-        if not isinstance(value, str) or not value.strip() or len(value) > 400:
+    def _folder_setting(value: str) -> str:
+        """The notes folder as it is kept: a text the settings table took, as a full path on this computer."""
+        if not value.strip():
             raise ApiError(HTTPStatus.BAD_REQUEST, "The notes folder is a path on this computer.")
         path = home_path(value.strip(), "Give the notes folder as a full path, such as " + str(Path.home() / NOTES_FOLDER))
         if path.exists() and not path.is_dir():

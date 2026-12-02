@@ -605,8 +605,10 @@ class Run:
         return completion
 
     def asked_again(self, role: str, where: dict[str, Any], why: str, message: str) -> None:
-        """Record that a part or a batch is sent again because its reply could not be used: ``where`` is
-        ``{"part": key}`` or ``{"batch": ids}``, ``why`` the first problem, ``chars`` the size of what is sent."""
+        """Record, before the call, that a part or a batch is sent again because its reply could not be used:
+        ``where`` is ``{"part": key}`` or ``{"batch": ids}``, ``why`` the first problem, ``chars`` the size of what is
+        sent. Made before the call, the record holds a retry that ends the run; a stop seen just before the call
+        leaves the record of a send that did not happen."""
         with self.lock:
             self.state["usage"].setdefault("again", []).append(
                 {"role": role, **where, "why": " ".join(why.split())[:300], "chars": len(message)})

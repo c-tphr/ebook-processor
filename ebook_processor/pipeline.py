@@ -856,16 +856,13 @@ class Run:
             self.warn(f"Part {key}: the model returned no usable division after {DRAFT_ATTEMPTS} attempts "
                       f"({structural[0]}). It was cut into sections by length, without questions.")
             return fallback_ranges(groups, self.settings)
-        drop = {(r, k) for r, k, _ in flaws if k is not None}
-        if not drop:  # what is left is no reason to leave a question out
-            return ranges
-        flaws = [f for f in flaws if f[1] is not None]
-        fault = {(r, k): m for r, k, m in flaws}
+        flaws = [f for f in flaws if f[1] is not None]  # the others are no reason to leave a question out
+        drop = {(r, k): m for r, k, m in flaws}
         gone: set[str] = set()
         for r, entry in enumerate(ranges):
             if entry["kind"] == "section":
                 # kept apart, with the fault, for the report; they are no questions of the run
-                entry["dropped"] = [{"prompt": q.get("prompt", ""), "answer": q.get("answer", ""), "fault": fault[(r, k)]}
+                entry["dropped"] = [{"prompt": q["prompt"], "answer": q["answer"], "fault": drop[(r, k)]}
                                     for k, q in enumerate(entry["prompts"]) if (r, k) in drop]
                 gone.update(q["key"] for k, q in enumerate(entry["prompts"]) if (r, k) in drop and q.get("key"))
                 entry["prompts"] = [q for k, q in enumerate(entry["prompts"]) if (r, k) not in drop]

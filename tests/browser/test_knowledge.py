@@ -963,3 +963,19 @@ def test_a_project_name_being_typed_outlives_finished_and_a_quick_note(page: Pag
     box.press("ControlOrMeta+Enter")
     expect(page.locator("#nz-inbox")).to_contain_text("buy wicks")
     expect(name).to_have_value("A talk on fog")
+
+
+def test_a_quick_note_sent_again_while_its_save_is_on_its_way_is_made_once(page: Page, book: App, vault: Path):
+    page.goto(book.url + "/#/notes")
+    page.wait_for_selector(".nz-cols")
+    held: list = []
+    page.route("**/api/vault/notes", lambda route: held.append(route) if route.request.method == "POST" else route.continue_())
+    page.keyboard.press("Control+.")
+    page.get_by_role("textbox", name="Quick note").fill("one thought")
+    page.keyboard.press("ControlOrMeta+Enter")
+    page.keyboard.press("ControlOrMeta+Enter")                                 # again, while the app has not answered
+    page.wait_for_timeout(500)                                                 # what the page sends reaches the route
+    assert len(held) == 1
+    held[0].continue_()
+    expect(page.locator(".notice")).to_contain_text("Quick note saved")
+    assert [p.name.endswith(" one thought.md") for p in (vault / "Inbox").iterdir()] == [True]

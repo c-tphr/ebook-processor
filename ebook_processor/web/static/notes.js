@@ -243,6 +243,7 @@ function capture(where) {
   async function save() {
     const text = area.value.trim();
     if (!text) return box.close();
+    if (button.disabled) return;        // Ctrl + Enter again while the note is on its way would make it twice
     button.disabled = true;
     try {
       const made = await call("/vault/notes", { method: "POST", json: { kind: "quick", body: text + "\n", where: place || undefined } });

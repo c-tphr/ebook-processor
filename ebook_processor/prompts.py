@@ -615,11 +615,11 @@ def revise_message(book: Book, items: list[dict[str, Any]], settings: Settings,
             parts += [f"OTHER QUESTION OF THIS SECTION (do not change or repeat it): {q['prompt']}"]
         parts += earlier_view(book, item["failed"], settings, images)
         for q in item["failed"]:
-            failed = [c for c in (*CRITERIA, ONE_RIGHT) if q.get("criteria", {}).get(c) is False]
+            failed = [c for c in (*CRITERIA, ONE_RIGHT) if q["criteria"].get(c) is False]
             parts += [*question_lines(q, f"QUESTION TO FIX [{q['id']}]", questions=practice),
                       f"Failed: {', '.join(failed) or 'see the finding'}",
-                      f"Checker's finding: {q.get('problem') or '(none given)'}",
-                      f"Suggested fix: {q.get('suggested_fix') or '(none given)'}"]
+                      f"Checker's finding: {q['problem'] or '(none given)'}",
+                      f"Suggested fix: {q['suggested_fix'] or '(none given)'}"]
         parts.append("")
     return "\n".join(parts)
 

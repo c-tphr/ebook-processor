@@ -1557,7 +1557,7 @@ async function showRun(id) {
         h("p", { class: "lede" }, `“${chapter.title}”, ${fmt(chapter.words)} words, written and checked as the whole book would be. Nothing else has been processed.`
           + (whole ? ` At this rate the whole book would get about ${fmt(whole)} questions.` : "")),
         h("div", { id: "tried" }, t.sections.map((s) => h("section", { class: "section" },
-          h("header", {}, h("b", {}, s.label), h("span", { class: "m mute raw" }, `${fmt(s.words || 0)} words`)),
+          h("header", {}, h("b", {}, s.label), h("span", { class: "m mute raw" }, `${fmt(s.words)} words`)),
           s.questions.length ? s.questions.map((q) => h("div", { class: "q plain" + (q.kept ? "" : " off") }, h("div", {},
             h("div", { class: "qt", style: "cursor:auto" }, QForms.plain(q).question), QForms.choices(q), h("div", { class: "at" }, q.answer),
             !q.kept ? h("p", { class: "note" }, "Left out: it failed its check. " + (q.problem || "")) : q.minor_note ? h("p", { class: "note" }, "Checker's remark: " + q.minor_note) : null)))

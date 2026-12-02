@@ -177,6 +177,22 @@ def test_a_quick_second_press_after_a_checkpoint_does_not_change_the_view(reader
     assert reader.state()["mode"] == "scroll"
 
 
+def test_a_quick_second_c_after_a_checkpoint_does_not_open_the_contents(reader: Reader):
+    """c is Correct's other key, and c alone opens the contents."""
+    reader.open("2:0", "page")
+    reader.read_to_checkpoint()
+    reader.answer("Correct")
+    reader.page.locator(".cp").get_by_role("button", name="Reveal answer").click()
+    reader.page.keyboard.press("c")                          # grades the last question and closes the checkpoint
+    reader.page.keyboard.press("c")                          # pressed once more by mistake
+    state = reader.state()
+    assert state["checkpoint"] is None and not state["drawer"]
+    reader.page.wait_for_timeout(700)
+    reader.dismiss_offer()
+    reader.key("c")                                          # a moment later the key opens the contents again
+    assert reader.state()["drawer"]
+
+
 def test_rsvp_shows_a_picture_where_the_words_stand_and_says_what_to_do_below(reader: Reader, page: Page):
     figure = page.request.get(f"{reader.app.url}/api/jobs/{reader.app.id}/book/chapter/2").json()
     at = next(a for kind, a, b in figure["markers"] if kind == "IMAGE")

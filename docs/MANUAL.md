@@ -290,7 +290,7 @@ Without options, `question edit`, `add` and `keep` open the question in your edi
 At the end of each section the reader stops for its **checkpoint**, one question at a time:
 
 1. The question is shown with the answer hidden. You may type what you recall.
-2. **Reveal answer**, then mark yourself **Correct** (key c or 2) or **Incorrect** (key x or 1). For a moment after the checkpoint closes, 1, 2 and 3 do nothing, so that a second press does no harm.
+2. **Reveal answer**, then mark yourself **Correct** (key c or 2) or **Incorrect** (key x or 1). For a moment after the checkpoint closes, 1, 2, 3 and c do nothing, so that a second press does no harm.
 3. After Incorrect you can reread the section and come back to the question, or continue.
 4. **Skip question** and **Skip checkpoint** grade nothing.
 

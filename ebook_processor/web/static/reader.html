@@ -259,7 +259,7 @@ const chapters = new Map();           // chapter index -> { html, words, flags, 
 let mode = "page", pos = { chapter: 0, word: 0 };
 let handled = new Set();              // sections whose checkpoint is behind the reader on this pass
 let cp = null;                        // the open checkpoint: { section, index, all, revealed, missed, text, given, givenAt, order, help, resume }
-let cpClosed = 0;                     // when the last checkpoint closed: a quick second press of 1, 2 or 3 does not change the view
+let cpClosed = 0;                     // when the last checkpoint closed: a quick second press of 1, 2, 3 or c is not a key of the reader
 let reread = null;                    // a reread after a missed answer: { section, held: the checkpoint to go back to }
 let behind = new Set();               // quick checks behind the reader on this pass, as `handled` is for checkpoints
 let qc = null;                        // the quick check that is open: { check, section, revealed, given, order, place, resume, revisits, onward }
@@ -1613,7 +1613,7 @@ addEventListener("keydown", (e) => {
     else if (e.key === "n") editPlace();
     return;
   }
-  if ((e.key === "1" || e.key === "2" || e.key === "3") && Date.now() - cpClosed < 600) return;   // a second press meant for the checkpoint
+  if (["1", "2", "3", "c"].includes(e.key) && Date.now() - cpClosed < 600) return;   // a second press meant for the checkpoint
   stage.querySelector(".offer")?.remove();
   if (e.key === "ArrowRight" || e.key === "PageDown") { e.preventDefault(); view.next(); }
   else if (e.key === "ArrowLeft" || e.key === "PageUp") { e.preventDefault(); view.prev(); }

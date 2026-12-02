@@ -289,14 +289,18 @@ def propose_message(book: ReadingBook, place: dict[str, Any], highlight: dict[st
 def propose(backend: Backend, book: ReadingBook, manifest: dict[str, Any], store: dict[str, Any],
             highlight: dict[str, Any], settings: Settings, steer: Steer | None = None,
             instruction: str = "") -> dict[str, Any]:
-    """Ask the model for a question about a highlight: ``{"question", "answer", "model"}``. ``steer`` is what the
-    reader wants from the book; ``instruction`` is their wish for this one question. Raises ``BackendError`` when
-    the model cannot be reached or does not answer usably."""
+    """Ask the model for a question about a highlight (``ask``). ``steer`` is what the reader wants from the book;
+    ``instruction`` is their wish for this one question."""
     place = around(book, manifest, highlight["chapter"], highlight["start"], highlight["end"])
     section = next((s for s in manifest["sections"] if s["id"] == place["section"]["id"]), None)
     asked = [q["question"] for q in of_highlight(store, highlight["id"])] + [p["prompt"] for p in (section or {}).get("prompts", [])]
-    message = propose_message(book, place, highlight, asked, settings, instruction)
+    return ask(backend, system(settings, steer), propose_message(book, place, highlight, asked, settings, instruction), settings)
 
+
+def ask(backend: Backend, system: str, message: str, settings: Settings) -> dict[str, Any]:
+    """Ask a model for one question, on a highlight or on a note: its wording as ``formed`` gives it, and
+    ``model``. A reply that cannot be used is sent back once, with what is wrong with it; ``BackendError`` when
+    the second cannot be used either, or the model cannot be reached."""
     def read(done: Completion) -> dict[str, Any]:
         data = done.data if isinstance(done.data, dict) else {}
         try:
@@ -305,18 +309,13 @@ def propose(backend: Backend, book: ReadingBook, manifest: dict[str, Any], store
             if qforms.form_of(form) not in settings.forms:
                 raise QuestionError(f"the form {qforms.NAMES[qforms.form_of(form)]} is not allowed; the allowed forms are "
                                     + ", ".join(qforms.NAMES[f] for f in settings.forms))
-            return {**formed(question, data.get("answer"), form), "form": form, "model": done.model}
+            return {**formed(question, data.get("answer"), form), "model": done.model}
         except QuestionError as exc:
             raise Unusable([str(exc)]) from exc
 
-    return ask_with_retry(backend, role="draft", system=system(settings, steer), message=message, schema=prompts.question_schema(settings),
+    return ask_with_retry(backend, role="draft", system=system, message=message, schema=prompts.question_schema(settings),
                           model=settings.model, read=read, feedback=lambda wrong: prompts.problem_block(wrong[0]),
-                          failed=could_not_be_used)
-
-
-def could_not_be_used(wrong: list[str]) -> str:
-    """What is said when a model's second try at one question cannot be used either."""
-    return f"the model's question could not be used: {wrong[0]}"
+                          failed=lambda wrong: f"the model's question could not be used: {wrong[0]}")
 
 
 def check(backend: Backend, book: ReadingBook, manifest: dict[str, Any], q: dict[str, Any], settings: Settings,

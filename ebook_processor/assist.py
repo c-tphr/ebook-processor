@@ -31,8 +31,7 @@ from typing import Any
 from . import forms as qforms
 from . import highlight_questions as hq
 from . import prompts
-from .asking import Unusable, ask_with_retry
-from .llm import Backend, Completion
+from .llm import Backend
 from .store import load_json, now
 from .prep.checkpoints import ANSWER_MAX_CHARS, PROMPT_MAX_CHARS
 from .settings import Settings, instruction
@@ -307,23 +306,7 @@ def propose(backend: Backend, vault: Vault, note: Note, asked: list[str], settin
     if asked:
         parts += ["", "ALREADY ASKED"] + [f"- {a}" for a in asked]
     parts += ["", "Write one question about the idea of this note, with its reference answer. Reply with the JSON object only."]
-
-    def read(done: Completion) -> dict[str, Any]:
-        data = done.data if isinstance(done.data, dict) else {}
-        try:
-            question = hq.clean(data.get("question"), "a question", PROMPT_MAX_CHARS)
-            # a member the reply left out is None here: it becomes "", and the reply is sent back with what is missing
-            form = {} if settings.open_only else qforms.from_model(data, question, lambda text: _flat(str(text or "")))
-            if qforms.form_of(form) not in settings.forms:
-                raise hq.QuestionError(f"the form {qforms.NAMES[qforms.form_of(form)]} is not allowed; the allowed forms are "
-                                       + ", ".join(qforms.NAMES[f] for f in settings.forms))
-            return {**hq.formed(question, data.get("answer"), form), "model": done.model}
-        except hq.QuestionError as exc:
-            raise Unusable([str(exc)]) from exc
-
-    return ask_with_retry(backend, role="draft", system=system(settings), message="\n".join(parts), schema=prompts.question_schema(settings),
-                          model=settings.model, read=read, feedback=lambda wrong: prompts.problem_block(wrong[0]),
-                          failed=hq.could_not_be_used)
+    return hq.ask(backend, system(settings), "\n".join(parts), settings)
 
 
 def check(backend: Backend, vault: Vault, note: Note, q: dict[str, Any], settings: Settings) -> dict[str, Any]:

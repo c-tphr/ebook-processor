@@ -13,6 +13,7 @@ from http import HTTPStatus
 from typing import Any
 
 from .. import editing, notes, preferences, reading, srs, usage
+from .. import forms as qforms
 from .. import highlight_questions as hq
 from .. import steer as steering
 from ..llm import BackendCancelled, UsageLimitError
@@ -300,7 +301,7 @@ class Questions:
                     (h for h in store["highlights"] if h["chapter"] == highlight["chapter"] and h["start"] <= highlight["start"] < h["end"]), None)
                 if now_h is None or cancel.is_set():
                     return
-                q = hq.add(store, manifest, now_h, made["question"], made["answer"], "model", made["model"], made["form"],
+                q = hq.add(store, manifest, now_h, made["question"], made["answer"], "model", made["model"], qforms.members(made),
                            passage=hq.passage_of(parsed, now_h))  # from the highlight as it is now, which may have grown
                 write_json(folder / notes.FILE, store, sync=True)
                 asked = copy.deepcopy(q)

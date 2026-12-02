@@ -254,10 +254,19 @@ def test_a_command_that_starts_while_the_app_reads_the_library_finds_the_app(tmp
 def test_a_command_that_took_the_mark_before_an_app_wrote_its_record_hands_its_work_to_the_app(tmp_path, monkeypatch):
     """The command looks for an app once more once it has the mark, before it reads the library: an app that wrote its
     record after the command's first look may have read the library before the mark was there. Held open here: the
-    command waits after taking the mark until the app's record is written."""
+    command waits after taking the mark until the app's record is written. The command does not read the library:
+    the one reading is the app's."""
+    from ebook_processor.web import server
+
     data = tmp_path / "data"
     taken, go_on = threading.Event(), threading.Event()
-    real_take = running.take_lock
+    real_take, real_make = running.take_lock, server.make_server
+    readings: list[str] = []
+
+    def make(*args, **kwargs):
+        readings.append(threading.current_thread().name)
+        return real_make(*args, **kwargs)
+    monkeypatch.setattr(server, "make_server", make)
 
     def take(folder: Path, port: int) -> bool:
         got = real_take(folder, port)
@@ -278,6 +287,7 @@ def test_a_command_that_took_the_mark_before_an_app_wrote_its_record_hands_its_w
         go_on.set()
         command.join(30)
         assert opened == {"how": "app"} and not (data / running.LOCK).exists()
+        assert readings == [serving.name]
     finally:
         go_on.set()
         stop_app(serving)

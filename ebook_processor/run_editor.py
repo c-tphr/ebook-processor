@@ -15,7 +15,6 @@ a tool is not ready.
 
 from __future__ import annotations
 
-import copy
 import re
 from typing import Any, Callable
 
@@ -49,32 +48,31 @@ class RunEditor:
     # ---- changes
 
     def edit(self, qid: str, raw: dict[str, Any]) -> None:
-        self.change(lambda book, state: editing.edit(state, book, qid, raw) and None)
+        self.change(lambda book, state: editing.edit(state, book, qid, raw))
 
     def restore(self, qid: str) -> None:
-        self.change(lambda book, state: editing.restore(state, qid) and None)
+        self.change(lambda book, state: editing.restore(state, qid))
 
     def delete(self, qid: str) -> None:
-        self.change(lambda book, state: editing.delete(state, qid) and None)
+        self.change(lambda book, state: editing.delete(state, qid))
 
     def add(self, raw: dict[str, Any]) -> dict[str, Any]:
         """A question of the reader's own. ``passage`` says how it gets its paragraphs when none are given: the
         whole section, or the model's choice, which with ``model_review`` comes back for the reader to confirm
         (``{"review": [...]}``) before anything is kept. Otherwise gives the new question's record."""
-        mode = raw.get("passage") if raw.get("passage") in editing.PASSAGES else "section"
-        if raw.get("supporting_paragraphs") is None and mode in ("model", "model_review"):
+        if raw.get("supporting_paragraphs") is None and raw.get("passage") in ("model", "model_review"):
             def choose(book: Any, state: dict[str, Any]) -> list[str]:
                 settings, backend, _ = self.models(state, ("draft",))
                 return editing.choose_passage(backend, book, state, raw.get("section"), raw, settings)
             chosen = self.look(choose)
-            if mode == "model_review":
+            if raw["passage"] == "model_review":
                 return {"review": chosen}
             raw = {**raw, "supporting_paragraphs": chosen}
-        return self.change(lambda book, state: copy.deepcopy(editing.add(state, book, raw.get("section"), raw)))
+        return self.change(lambda book, state: editing.add(state, book, raw.get("section"), raw))
 
     def promote(self, eid: str, raw: dict[str, Any]) -> dict[str, Any]:
         """A quick check kept for Practice: gives the new question's record."""
-        return self.change(lambda book, state: copy.deepcopy(editing.promote(state, book, eid, raw)))
+        return self.change(lambda book, state: editing.promote(state, book, eid, raw))
 
     # ---- the model's help
 

@@ -316,6 +316,14 @@ def test_a_chapter_is_tried_and_the_command_says_how_to_go_on(form, capsys):
     assert run(FIXTURE, FIXTURE, "--try-chapter", "1", data=form) == 1 and "one book" in capsys.readouterr().err
 
 
+def test_with_yes_a_tried_chapter_is_printed_and_the_book_waits(form, monkeypatch, capsys):
+    Terminal(monkeypatch)                                                   # a person at a terminal, who is not asked
+    assert run(FIXTURE, *SHORT, "--try-chapter", "suggested", "--yes", data=form) == 0
+    said = capsys.readouterr()
+    book = books(form)[0]
+    assert book["status"] == "tried" and f"continue {book['id']}' processes the whole book" in said.out
+
+
 def test_at_a_terminal_the_reader_says_what_follows_a_tried_chapter(form, monkeypatch, capsys):
     # another chapter, then other wishes (their reading is confirmed), then leave it
     terminal = Terminal(monkeypatch, "t 99", "t 3", "w", "More about the weather.", "", "", "q")

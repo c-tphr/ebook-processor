@@ -379,7 +379,7 @@ def process(args: argparse.Namespace, text: Any, is_address: Any) -> int:
             note("The app goes on with " + ("them" if len(ids) > 1 else "it") + ". 'ebook-processor library' shows how far it is.")
             return EXIT_INPUT if failed else EXIT_OK
         # several books: nobody is asked book by book, so a reading of the reader's wishes is used as it is made
-        status = Follower(library, ids, args, onward=several or bool(args.yes), ask=not several).run()
+        status = Follower(library, ids, args, ask=not several).run()
         return status or (EXIT_INPUT if failed else EXIT_OK)
 
 

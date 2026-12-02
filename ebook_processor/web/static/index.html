@@ -1685,13 +1685,13 @@ async function showRun(id) {
           h("div", { class: "filters", role: "group", style: "margin:0" }, [["all", "All"], ["missed", "Missed on the first try"], ["reached", "Met while reading"]].map(([k, t]) =>
             h("button", { type: "button", "aria-pressed": String(r.cards === k), onclick: async (e) => {
               e.target.disabled = true;
-              try { job = await api(`/jobs/${id}/rebuild`, { method: "POST", json: { cards: k } }); drawHead(); await loadReview(); } catch (err) { failed(err); }
+              try { job = await api(`/jobs/${id}/rebuild`, { method: "POST", json: { cards: k } }); drawHead(); await loadReview(); } catch (err) { e.target.disabled = false; failed(err); }
             } }, t)))) : null,
         h("div", { class: "row", style: "margin-bottom:16px" }, h("span", { class: "m" }, "A page of questions before each section, in the book with visible checkpoints"),
           h("div", { class: "filters", role: "group", style: "margin:0" }, [[false, "Off"], [true, "On"]].map(([v, t]) =>
             h("button", { type: "button", "aria-pressed": String(!!r.preview === v), onclick: async (e) => {
               e.target.disabled = true;
-              try { job = await api(`/jobs/${id}/rebuild`, { method: "POST", json: { preview: v } }); drawHead(); await loadReview(); } catch (err) { failed(err); }
+              try { job = await api(`/jobs/${id}/rebuild`, { method: "POST", json: { preview: v } }); drawHead(); await loadReview(); } catch (err) { e.target.disabled = false; failed(err); }
             } }, t)))),
         h("div", { class: "files" }, FILES.map(([key, title, what]) => {
           const name = r.files[key];

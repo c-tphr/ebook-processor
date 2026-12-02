@@ -439,3 +439,16 @@ def test_what_is_typed_on_a_books_page_outlives_a_filter_undo_and_a_rebuild(page
         expect(typed).to_have_value("Typed and not yet saved.")
     finally:
         book.call("POST", f"/jobs/{book.id}/rebuild", json_body={"removed": []})   # the book is shared with the other tests
+
+
+def test_a_refused_rebuild_gives_its_button_back(page: Page, book: App):
+    """A choice of the files (the cards, the page of questions) that the app refused stayed pressed and dead: it could
+    not be pressed again before the page was opened anew."""
+    page.goto(f"{book.url}/#/run/{book.id}")
+    page.locator(".files .file").first.wait_for()
+    page.route("**/api/jobs/*/rebuild", lambda route: route.fulfill(status=409, content_type="application/json",
+                                                                   body=json.dumps({"error": "The run is busy."})))
+    on = page.get_by_role("button", name="On", exact=True)
+    on.click()
+    expect(page.locator(".notice")).to_contain_text("The run is busy.")
+    expect(on).to_be_enabled()

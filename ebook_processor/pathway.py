@@ -108,7 +108,7 @@ def read_cues(reply: Any, wanted: dict[str, dict[str, Any]],
             continue
         prompt, answer = clean(entry.get("cue_prompt")), clean(entry.get("cue_answer"))
         found = _short_problems(prompt, answer, f"{qid}: the cue's question", f"{qid}: the cue's answer")
-        if not found and " ".join(answer.lower().split()) == " ".join(str(wanted[qid].get("answer", "")).lower().split()):
+        if not found and " ".join(answer.lower().split()) == " ".join(wanted[qid]["answer"].lower().split()):
             found.append(f"{qid}: the cue's answer is the question's own answer; ask for one fact the question builds on")
         if found:
             problems += found
@@ -224,7 +224,7 @@ def model_lines(q: dict[str, Any], questions: dict[str, dict[str, Any]] | None =
     if is_quick_check(q):
         lines = [f"Role: quick check, asked inside the section right after [{q['after']}]. The reader has read the "
                  "section only up to there."]
-        for qid in q.get("supports") or []:
+        for qid in q["supports"]:
             target = (questions or {}).get(qid)
             if target is not None:
                 lines.append(f"It supports the practice question [{qid}]: {target['prompt']} / Answer: {target['answer']}")

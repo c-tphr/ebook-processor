@@ -185,7 +185,7 @@ class Follower:
     def __init__(self, library: Library, ids: list[str], args: argparse.Namespace, onward: bool = False, ask: bool = True):
         """``onward``: a chapter that was tried is followed by the whole book when nobody is asked. ``ask``: the
         reader is asked at a terminal; without it, as with ``--yes`` or in a script, a reading is used as it is."""
-        self.library, self.ids, self.args, self.onward = library, list(ids), args, onward
+        self.library, self.ids, self.onward = library, list(ids), onward
         self.last: dict[str, Any] = {}       # the last event printed of each book
         self.shown: str | None = None        # the book whose progress is being printed
         self.asked = ask and sys.stdin.isatty() and not args.yes

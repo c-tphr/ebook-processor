@@ -11,7 +11,8 @@ import pytest
 from ebook_processor import llm, usage
 from ebook_processor.llm import BackendCancelled, BackendError, Completion
 from ebook_processor.pipeline import Cancelled
-from ebook_processor.runner import run_book
+from ebook_processor.runner import run_book, trial_dir, try_chapter
+from ebook_processor.settings import from_options
 from ebook_processor.web import server as web
 from tests.helpers import SHORT, state_of
 from tests.paths import FIXTURE
@@ -124,6 +125,35 @@ def test_a_run_stopped_between_two_tries_of_a_part_keeps_what_the_first_cost(tmp
     usage = state_of(tmp_path / "out")["usage"]
     assert len(backend.calls) == (2 if when == "during the second try" else 1)
     assert usage["calls"] == usage["by_role"]["draft"]["calls"] == 1
+
+
+def test_a_run_whose_totals_have_no_failed_tries_continues_and_is_taken_over_as_a_trial(tmp_path):
+    """The runs of the kept library (tests/data/library) have no failed tries, calls asked again or longest call in
+    their totals. Such a run stopped in the middle is continued, and such a trial is taken over by the whole book."""
+    def without_them(folder):
+        path = folder / "work" / "state.json"
+        state = json.loads(path.read_text(encoding="utf-8"))
+        for member in ("failed", "again", "longest_seconds"):
+            del state["usage"][member]
+        path.write_text(json.dumps(state), encoding="utf-8")
+
+    script = Script()
+
+    def limited(role, system, prompt, schema):
+        if role == "check":
+            raise llm.UsageLimitError("Claude's usage limit is reached (resets 3pm).")
+        return script.reply(role, system, prompt, schema)
+    settings = from_options(density="short", jobs=1)
+    try:
+        run_book(FIXTURE, tmp_path / "stopped", settings, backend=ScriptedBackend(limited))
+    except llm.UsageLimitError:
+        pass
+    without_them(tmp_path / "stopped")
+    assert run_book(FIXTURE, tmp_path / "stopped", settings, backend=script.backend())["complete"]
+    try_chapter(FIXTURE, tmp_path / "book", settings, 3, backend=Script().backend())
+    without_them(trial_dir(tmp_path / "book"))
+    run_book(FIXTURE, tmp_path / "book", settings, backend=Script().backend())
+    assert state_of(tmp_path / "book")["carried"] == ["d03"]
 
 
 def test_a_failed_try_is_counted_in_one_way_in_a_run_and_in_the_library(tmp_path):

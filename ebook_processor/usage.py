@@ -50,7 +50,9 @@ def failed_totals() -> dict[str, Any]:
 def count_failed(usage: dict[str, Any], tries: Sequence[Completion]) -> None:
     """Add failed tries of a call to a run's ``failed``, or to a day's counts of ``usage.json``. A try whose cost
     the tool did not say (Codex) is counted in ``unpriced``, which is there only once there is one."""
-    failed = usage["failed"]
+    if not tries:
+        return
+    failed = usage.setdefault("failed", failed_totals())
     for t in tries:
         failed["calls"] += 1
         failed["cost_usd"] = round(failed["cost_usd"] + t.cost_usd, 6)

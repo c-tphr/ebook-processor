@@ -439,7 +439,7 @@ def problem_of(qid: str, problems: list[str]) -> str:
 
 def count_call(usage: dict[str, Any], role: str, completion: Completion) -> None:
     count_failed(usage, completion.failed)
-    usage["longest_seconds"] = round(max(usage["longest_seconds"], completion.seconds), 1)
+    usage["longest_seconds"] = round(max(usage.get("longest_seconds", 0.0), completion.seconds), 1)
     for target in (usage, usage["by_role"].setdefault(role, totals())):
         count_answer(target, completion)
     if not completion.priced:  # Codex: the tool reports no price, so the total covers the other calls only
@@ -457,17 +457,17 @@ def add_usage(usage: dict[str, Any], other: dict[str, Any]) -> None:
         target["seconds"] = round(target["seconds"] + source["seconds"], 1)
 
     add(usage, other)
-    usage["longest_seconds"] = max(usage["longest_seconds"], other["longest_seconds"])
+    usage["longest_seconds"] = max(usage["longest_seconds"], other.get("longest_seconds", 0.0))
     for version, n in other.get("instructions", {}).items():
         seen = usage.setdefault("instructions", {})
         seen[version] = seen.get(version, 0) + n
-    usage["again"].extend(other["again"])
-    failed = usage["failed"]
+    usage["again"].extend(other.get("again", []))
+    failed, more = usage["failed"], other.get("failed", failed_totals())
     for key in ("calls", "input_tokens", "output_tokens"):
-        failed[key] += other["failed"][key]
-    if other["failed"].get("unpriced"):
-        failed["unpriced"] = failed.get("unpriced", 0) + other["failed"]["unpriced"]
-    failed["cost_usd"] = round(failed["cost_usd"] + other["failed"]["cost_usd"], 6)
+        failed[key] += more[key]
+    if more.get("unpriced"):
+        failed["unpriced"] = failed.get("unpriced", 0) + more["unpriced"]
+    failed["cost_usd"] = round(failed["cost_usd"] + more["cost_usd"], 6)
     for role, per in other["by_role"].items():
         add(usage["by_role"].setdefault(role, totals()), per)
     if other.get("unpriced_calls"):
@@ -607,7 +607,7 @@ class Run:
         """Record that a part or a batch is sent again because its reply could not be used: ``where`` is
         ``{"part": key}`` or ``{"batch": ids}``, ``why`` the first problem, ``chars`` the size of what is sent."""
         with self.lock:
-            self.state["usage"]["again"].append(
+            self.state["usage"].setdefault("again", []).append(
                 {"role": role, **where, "why": " ".join(why.split())[:300], "chars": len(message)})
 
     def ask_twice(self, role: str, system: str, schema: dict[str, Any], ids: Iterable[str],

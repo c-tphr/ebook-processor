@@ -29,8 +29,6 @@ import random
 import re
 from typing import Any, Callable
 
-from .errors import UserError
-
 FORMS = ("open", "choice", "truefalse", "cloze")
 NAMES = {"open": "open question", "choice": "multiple choice", "truefalse": "true or false", "cloze": "fill in the blank"}
 GRADED = FORMS[1:]  # the forms the app grades
@@ -46,25 +44,6 @@ ALSO_ACCEPT = 4  # other wordings of the missing words that count
 EXPLANATION_MAX = 400  # with the right answer before it, it still fits the firmware's answer
 
 _GAPS = re.compile(r"_{3,}")
-
-
-class FormError(UserError, ValueError):
-    """Forms that cannot be used."""
-
-
-def clean_forms(value: Any) -> tuple[str, ...]:
-    """The allowed forms from a list or a comma-separated text, in the fixed order. ``all`` is every form."""
-    if isinstance(value, str):
-        value = [v for v in re.split(r"[,\s]+", value.strip()) if v]
-    if not isinstance(value, (list, tuple)) or not all(isinstance(v, str) for v in value):
-        raise FormError("the forms of question are a list of: " + ", ".join(FORMS))
-    wanted = set(FORMS) if "all" in value else set(value)
-    unknown = sorted(wanted - set(FORMS))
-    if unknown:
-        raise FormError(f"unknown form of question: {', '.join(unknown)} (the forms are {', '.join(FORMS)})")
-    if not wanted:
-        raise FormError("allow at least one form of question")
-    return tuple(f for f in FORMS if f in wanted)
 
 
 def form_of(q: dict[str, Any]) -> str:

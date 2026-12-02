@@ -2,11 +2,12 @@
 
 from __future__ import annotations
 
+import re
 from dataclasses import asdict, dataclass, fields
 from pathlib import Path
 from typing import Any
 
-from .forms import FORMS, FormError, clean_forms
+from .forms import FORMS
 from .errors import UserError
 
 INSTRUCTIONS_VERSION = "2.5"  # 2.5: the quick checks have their name in the instructions
@@ -37,6 +38,21 @@ QUICK_CHECKS = ("none", "attention", "linked")  # see ``pathway``
 
 class SettingsError(UserError, ValueError):
     """An option has a value that cannot be used."""
+
+
+def clean_forms(value: Any) -> tuple[str, ...]:
+    """The allowed forms from a list or a comma-separated text, in the fixed order. ``all`` is every form."""
+    if isinstance(value, str):
+        value = [v for v in re.split(r"[,\s]+", value.strip()) if v]
+    if not isinstance(value, (list, tuple)) or not all(isinstance(v, str) for v in value):
+        raise SettingsError("the forms of question are a list of: " + ", ".join(FORMS))
+    wanted = set(FORMS) if "all" in value else set(value)
+    unknown = sorted(wanted - set(FORMS))
+    if unknown:
+        raise SettingsError(f"unknown form of question: {', '.join(unknown)} (the forms are {', '.join(FORMS)})")
+    if not wanted:
+        raise SettingsError("allow at least one form of question")
+    return tuple(f for f in FORMS if f in wanted)
 
 
 @dataclass(frozen=True)
@@ -76,11 +92,8 @@ class Settings:
         if self.effort is not None and self.effort not in EFFORTS:
             raise SettingsError(f"effort must be one of {', '.join(EFFORTS)}")
         for forms, what in ((self.forms, "the forms of question"), (self.quick_check_forms, "the forms of a quick check")):
-            try:
-                if clean_forms(forms) != tuple(forms):
-                    raise FormError(f"{what} are given in this order, each once: {', '.join(FORMS)}")
-            except FormError as exc:
-                raise SettingsError(str(exc)) from exc
+            if clean_forms(forms) != tuple(forms):
+                raise SettingsError(f"{what} are given in this order, each once: {', '.join(FORMS)}")
         if self.quick_checks not in QUICK_CHECKS:
             raise SettingsError(f"quick checks must be one of {', '.join(QUICK_CHECKS)}")
         if not 1 <= self.jobs <= 8:
@@ -138,7 +151,7 @@ def from_options(density: str | None = None, section_words: str | None = None, *
         if name in values:
             try:
                 values[name] = clean_forms(values[name])
-            except FormError as exc:
+            except SettingsError as exc:
                 raise SettingsError(str(exc) if name == "forms" else f"quick checks: {exc}") from exc
     if section_words:
         low, sep, high = section_words.partition("-")

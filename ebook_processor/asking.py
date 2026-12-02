@@ -18,7 +18,7 @@ from . import forms as qforms
 from . import prompts
 from .llm import Backend, BackendError, Completion
 from .prep.epub import Book
-from .settings import Settings
+from .settings import Settings, clean_forms
 from .steer import Steer
 
 
@@ -51,7 +51,7 @@ def with_form(settings: Settings, q: dict[str, Any]) -> Settings:
     """The settings with the question's own form among the allowed ones. A form that was allowed when the question
     was written may not be allowed now, and a check must know the forms."""
     form = qforms.form_of(q)
-    return settings if form in settings.forms else replace(settings, forms=qforms.clean_forms([*settings.forms, form]))
+    return settings if form in settings.forms else replace(settings, forms=clean_forms([*settings.forms, form]))
 
 
 def check_one(backend: Backend, book: Book, item: dict[str, Any], settings: Settings,

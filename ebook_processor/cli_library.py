@@ -21,7 +21,7 @@ from .client import Library, LibraryError
 from .web import library_entry
 from .prompts import CRITERIA_WORDS
 from .pipeline import PipelineError
-from .settings import Settings, SettingsError, from_options
+from .settings import Settings, SettingsError, clean_forms, from_options
 
 EXIT_OK, EXIT_INPUT, EXIT_STOPPED = 0, 1, 3
 
@@ -555,11 +555,7 @@ def _value(name: str, value: str) -> Any:
     if name in CHOICES and value not in CHOICES[name]:
         raise SettingsError(f"{name} is one of: {', '.join(CHOICES[name])}")
     if key in ("forms", "quick_check_forms"):
-        from .forms import FormError, clean_forms
-        try:
-            return ",".join(clean_forms(value))
-        except FormError as exc:
-            raise SettingsError(str(exc)) from exc
+        return ",".join(clean_forms(value))
     return value
 
 

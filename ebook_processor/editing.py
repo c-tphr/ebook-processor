@@ -30,7 +30,7 @@ from .llm import Backend, BackendError, Completion
 from .pipeline import (BookIndex, clean_text, kept, one_line, new_question, next_checkpoint, normal_question, question_problems,
                        sort_questions)
 from .store import now
-from .prep.epub import Block, Book, SpineDoc
+from .prep.epub import Block, Book
 from .settings import Settings
 from .steer import INSTRUCTION_MAX, Steer
 from .errors import UserError
@@ -66,9 +66,11 @@ def section_of(state: dict[str, Any], sid: Any) -> dict[str, Any]:
     raise EditError("There is no section with this id in the book.")
 
 
-def blocks_of(book: Book, section: dict[str, Any]) -> tuple[SpineDoc, list[Block], int, int]:
+def _item(book: Book, section: dict[str, Any]) -> dict[str, Any]:
+    """A section as a task shows it (``prompts.section_view``): its document, its blocks, and the indexes of the
+    first and the last of them in the document."""
     sd, first, last = BookIndex(book).span(section)
-    return sd, sd.blocks[first : last + 1], first, last
+    return {"doc": sd, "section": section, "blocks": sd.blocks[first : last + 1], "first": first, "last": last}
 
 
 def citable(blocks: list[Block]) -> list[Block]:
@@ -79,10 +81,10 @@ def citable(blocks: list[Block]) -> list[Block]:
 def paragraphs(book: Book, state: dict[str, Any], sid: str, cited: list[str] | None = None) -> list[dict[str, Any]]:
     """A section's paragraphs as the reader picks among them: reference, how the paragraph begins, and whether a
     question cites it."""
-    sd, blocks, _, _ = blocks_of(book, section_of(state, sid))
+    item = _item(book, section_of(state, sid))
     out = []
-    for b in citable(blocks):
-        text = " ".join(sd.words[b.start : b.end])
+    for b in citable(item["blocks"]):
+        text = " ".join(item["doc"].words[b.start : b.end])
         out.append({"ref": b.ref, "text": text if len(text) <= SHOWN else text[: SHOWN - 1].rstrip() + "…",
                     "words": b.word_count, "cited": b.ref in (cited or [])})
     return out
@@ -166,7 +168,7 @@ def edit(state: dict[str, Any], book: Book, qid: str, raw: dict[str, Any]) -> di
     members = raw.get("form") if isinstance(raw.get("form"), dict) else {}
     if members.get("form", qforms.form_of(q)) != qforms.form_of(q):
         raise EditError("A question keeps its kind. Take it out and add one of the other kind.")
-    _, blocks, _, _ = blocks_of(book, section_of(state, q["section"]))
+    blocks = _item(book, section_of(state, q["section"]))["blocks"]
     inside = [b.ref for b in citable(blocks)]
     made = _wording({"question": raw.get("question", q["prompt"]), "answer": raw.get("answer", q["answer"]),
                      "form": {**qforms.members(q), **members}}, {b.ref for b in blocks},
@@ -225,7 +227,7 @@ def add(state: dict[str, Any], book: Book, sid: Any, raw: dict[str, Any]) -> dic
     """A question of the reader's own for a section, of any form. Without ``supporting_paragraphs`` its passage is
     the whole section."""
     section = section_of(state, sid)
-    _, blocks, _, _ = blocks_of(book, section)
+    blocks = _item(book, section)["blocks"]
     inside = [b.ref for b in citable(blocks)]
     if not inside:
         raise EditError("This section has no text a question could rest on.")
@@ -264,7 +266,7 @@ def promote(state: dict[str, Any], book: Book, eid: Any, raw: Any = None) -> dic
     if any(q["id"] == c.get("promoted") and kept(q) for q in state["questions"]):
         raise EditError("This question is already kept for Practice.")
     section = section_of(state, c["section"])
-    _, blocks, _, _ = blocks_of(book, section)
+    blocks = _item(book, section)["blocks"]
     inside = [b.ref for b in citable(blocks)]
     raw = raw if isinstance(raw, dict) else {}
     members = raw.get("form") if isinstance(raw.get("form"), dict) else {}
@@ -287,18 +289,12 @@ def promote(state: dict[str, Any], book: Book, eid: Any, raw: Any = None) -> dic
 # With a model, on request
 
 
-def _item(book: Book, state: dict[str, Any], q: dict[str, Any]) -> dict[str, Any]:
-    section = section_of(state, q["section"])
-    sd, blocks, first, last = blocks_of(book, section)
-    return {"doc": sd, "section": section, "blocks": blocks, "first": first, "last": last}
-
-
 def check(backend: Backend, book: Book, state: dict[str, Any], qid: str, settings: Settings,
           steer: Steer | None = None) -> dict[str, Any]:
     """The independent check of one question, as the run's own questions were checked. The verdict is kept with
     the question and changes nothing else about it: ``{"passed", "at", "criteria", "problem", "minor_note"}``."""
     q = find(state, qid)
-    entry, criteria = check_one(backend, book, {**_item(book, state, q), "judge_break": False, "questions": [q]}, settings, steer)
+    entry, criteria = check_one(backend, book, {**_item(book, section_of(state, q["section"])), "judge_break": False, "questions": [q]}, settings, steer)
     if entry is None:
         raise BackendError("the check gave no verdict for this question")
     passed = all(criteria.values())
@@ -356,7 +352,7 @@ def rewrite(backend: Backend, book: Book, state: dict[str, Any], qid: str, wish:
         raise EditError("Say what should be different.")
     if len(wish) > INSTRUCTION_MAX:
         raise EditError(f"the wish can hold {INSTRUCTION_MAX} characters")
-    item = _item(book, state, q)
+    item = _item(book, section_of(state, q["section"]))
     inside = {b.ref for b in item["blocks"]}
     current = {k: v for k, v in q.items() if k not in ("after", "supports", "purpose", "promoted")}
     if draft:
@@ -403,12 +399,11 @@ def choose_passage(backend: Backend, book: Book, state: dict[str, Any], sid: Any
                    settings: Settings) -> list[str]:
     """Have the model say which paragraphs of a section the reader's question rests on. Returns their references,
     in reading order; all of the section's when the model names none of them."""
-    section = section_of(state, sid)
-    sd, blocks, first, last = blocks_of(book, section)
-    inside = [b.ref for b in citable(blocks)]
-    made = _wording(raw, {b.ref for b in blocks}, inside)
-    item = {"doc": sd, "section": section, "blocks": blocks, "first": first, "last": last, "question": made}
-    done = backend.complete(role="passage", system=prompts.PASSAGE_SYSTEM, prompt=prompts.passage_message(book, item, settings),
+    item = _item(book, section_of(state, sid))
+    inside = [b.ref for b in citable(item["blocks"])]
+    made = _wording(raw, {b.ref for b in item["blocks"]}, inside)
+    done = backend.complete(role="passage", system=prompts.PASSAGE_SYSTEM,
+                            prompt=prompts.passage_message(book, {**item, "question": made}, settings),
                             schema=prompts.PASSAGE_SCHEMA, model=settings.model)
     named = done.data.get("supporting_paragraphs") if isinstance(done.data, dict) else None
     chosen = [r for r in inside if r in {str(x).strip() for x in (named if isinstance(named, list) else [])}]

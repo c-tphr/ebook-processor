@@ -106,7 +106,7 @@ def make(library: Path) -> None:
             grades={"c0001-p1": {"first": "incorrect", "at": "2026-11-18T10:00:00"},
                     "c0002-p1": {"first": "correct", "at": "2026-11-18T10:05:00"}})
         ok(call("PUT", f"/api/jobs/{almanac}/reading", json=state))
-        ok(call("POST", f"/api/jobs/{almanac}/book-questions/c0002-p1/restart", json={}))   # started over
+        ok(call("POST", f"/api/jobs/{almanac}/book-questions/c0002-p1/restart", json={}))
         # the imported book, read a little with one answer
         state = ok(call("GET", f"/api/jobs/{imported}/reading"))
         state.update(position={"chapter": 2, "word": 233, "mode": "rsvp"},

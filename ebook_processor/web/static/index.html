@@ -360,7 +360,6 @@ function putNew(el, ...kids) {
 // The next look of the view on show, in place of any other: two looks on their way at once (a new order, a press, the
 // tab back in view) then go on as one.
 const later = (look, ms) => { clearTimeout(timer); timer = setTimeout(look, ms); };
-// A plain click on a link the page follows itself; with a modifier key the browser follows its address.
 // A press that sends: while its request, and the page's look after it, are on their way, another press of the same
 // button does nothing (the app would refuse it, or do it twice). The button is not disabled: it would lose the keyboard.
 const sending = new WeakSet();
@@ -370,6 +369,7 @@ const pressing = (send) => async (e) => {
   sending.add(button);
   try { await send(e); } finally { sending.delete(button); }
 };
+// A plain click on a link the page follows itself; with a modifier key the browser follows its address.
 const plainClick = (e) => { if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button > 0) return false; e.preventDefault(); return true; };
 const fmt = (n) => Number(n).toLocaleString("en");
 const kv = (key, value) => h("div", { class: "kv" }, h("span", {}, key), h("i"), h("b", {}, value));
@@ -1421,7 +1421,6 @@ async function showRun(id) {
     lastStatus = job.status;
     if (job.status === "queued" || job.status === "running") later(poll, 1500);
   }
-  // A press on the run's state: sent once, then the page looks at the run again.
   const tell = (path, body, method = "POST") => pressing(async () => {
     try {
       await api(`/jobs/${id}${path}`, { method, json: body });

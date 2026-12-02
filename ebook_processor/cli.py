@@ -314,10 +314,16 @@ def print_summary(report: dict[str, Any], out_dir: Path) -> None:
     cli_library.say_firmware_checks(report)
 
 
+def _about(e: dict[str, Any]) -> str:
+    """The estimate's sections and questions, each a range, or one number where both ends are the same."""
+    def span(low: int, high: int, word: str) -> str:
+        return cli_library.count_of(low, word) if low == high else f"{low} to {high} {word}s"
+    return f"about {span(*e['sections'], 'section')} and {span(*e['questions'], 'question')}"
+
+
 def estimate_line(book: Any, settings: Settings, steered: bool) -> str:
     e = steering.estimate([c["words"] for c in steering.chapter_list(book)], settings, steered)
-    line = (f"{e['words']:,} words: about {e['sections'][0]} to {e['sections'][1]} sections and {e['questions'][0]} to "
-            f"{e['questions'][1]} questions (at most {settings.max_questions} at a checkpoint)")
+    line = f"{e['words']:,} words: {_about(e)} (at most {settings.max_questions} at a checkpoint)"
     line += f". That maximum allows up to {e['ceiling']:,}"
     if e["usual"] < settings.max_questions:
         line += (f"; for sections of this length the model seldom writes more than about {e['usual']} at a checkpoint"
@@ -541,8 +547,7 @@ def cmd_estimate(args: argparse.Namespace) -> int:
     if len(books) > 1:
         words = [c["words"] for book, _ in books for c in steering.chapter_list(book)]
         e = steering.estimate(words, settings, steered)
-        print(f"\nTogether: {e['words']:,} words, about {e['sections'][0]} to {e['sections'][1]} sections and "
-              f"{e['questions'][0]} to {e['questions'][1]} questions.")
+        print(f"\nTogether: {e['words']:,} words, {_about(e)}.")
     print("The model decides both within your limits, so this is a range."
           + ("" if steered else " With a statement of what you want from the book, the parts that bear on it may get more."))
     for book, named in books:

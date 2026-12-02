@@ -55,6 +55,15 @@ def test_the_command_line_estimates_and_lists_the_chapters(capsys):
     assert "about 3 to 4 sections" in out and "(at most 8 at a checkpoint)" in out and "    3      608 words  The Fog Season" in out
 
 
+def test_an_estimate_whose_ends_are_the_same_says_one_number(tmp_path, capsys):
+    essay = tmp_path / "essay.md"
+    essay.write_text(MARKDOWN + "\n\n" + body(600), encoding="utf-8")
+    assert cli.main(["estimate", str(FIXTURE), str(essay)]) == 0
+    out = capsys.readouterr().out
+    assert "1,400 words: about 3 sections and 4 to 9 questions" in out and "801 words: about 1 section and 1 to 3 questions" in out
+    assert "Together: 2,201 words, about 4 sections and 5 to 12 questions." in out and " to 1 section" not in out
+
+
 def test_the_end_of_the_input_at_a_reading_starts_nothing(tmp_path, monkeypatch, capsys):
     script = Script()
     roles: list[str] = []

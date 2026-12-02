@@ -143,7 +143,7 @@ ebook-processor estimate path/to/Book.epub --density short --max-questions 5
 
 It prints about how many sections and questions the options lead to, and the book's chapters with the numbers `--try-chapter` takes. No model is called.
 
-`--try-chapter N` writes and checks the questions of one chapter only. At a terminal, the command then asks what follows: the whole book (the chapter is taken over as it is), another chapter, the same chapter with other wishes, or nothing for now. In a script, or with `--yes`, it prints the questions and ends; `ebook-processor continue BOOK` processes the whole book later.
+`--try-chapter N` writes and checks the questions of one chapter only. For a book of the library, the command then asks at a terminal what follows: the whole book (the chapter is taken over as it is), another chapter, the same chapter with other wishes, or nothing for now. In a script, or with `--yes`, it prints the questions and ends; `ebook-processor continue BOOK` processes the whole book later. A run with `-o` only prints the questions; the same command without `--try-chapter` processes the whole book, and takes the chapter over as it is.
 
 Several files in one command run one after another, in the order given. Nobody is asked anything between them, so `--purpose` needs `--yes` or `--no-reading` with it, and a chapter cannot be tried.
 

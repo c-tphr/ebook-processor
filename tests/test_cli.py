@@ -125,7 +125,6 @@ def test_the_command_line_estimates_and_processes_a_file(tmp_path: Path, capsys,
     assert cli.main(["estimate", str(tmp_path / "none.md")]) == 1
     (tmp_path / "tiny.txt").write_text("too short")
     assert cli.main(["estimate", str(tmp_path / "tiny.txt")]) == 1 and "too short to make questions" in capsys.readouterr().err
-    assert runner.default_out_dir(essay) == tmp_path / "my_essay-processed"
 
     out_dir = tmp_path / "my_essay-processed"
     assert cli.main([str(essay), "-o", str(out_dir)]) == 0

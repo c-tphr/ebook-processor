@@ -46,7 +46,7 @@ from .prep.limits import MAX_PROMPTS, book_limits
 from .sources.language import book_warnings
 from .llm import UsageLimitError
 from .runner import ready_backend
-from .runner import default_out_dir, rebuild, run_book, trial_dir, try_chapter, work_dir
+from .runner import rebuild, run_book, trial_dir, try_chapter, work_dir
 from .web.common import suggested_chapter
 from .store import write_bytes, write_text
 from .settings import CONTENT_MODES, DENSITIES, EFFORTS, QUICK_CHECKS, KINDS, MAX_QUESTIONS, Settings, SettingsError, from_options
@@ -432,29 +432,20 @@ def converted(path: Path, args: argparse.Namespace) -> sources.Made:
         raise PipelineError(str(exc)) from exc
 
 
-def fetched(url: str, args: argparse.Namespace, out_dir: Path | None) -> tuple[sources.Made, Path]:
-    """The page at a web address as an EPUB, and the folder of its run. The page is kept in that folder, and a
-    later run with the same address reads it from there: the same page gives the same EPUB, so a run that was
-    stopped goes on, whatever the site shows by then."""
-    how = _how(args)
+def fetched(url: str, args: argparse.Namespace, out_dir: Path) -> sources.Made:
+    """The page at a web address as an EPUB. The page is kept in the run's folder, and a later run with the same
+    address reads it from there: the same page gives the same EPUB, so a run that was stopped goes on, whatever
+    the site shows by then."""
+    kept = out_dir / "source" / "page.json"
     try:
-        kept = out_dir / "source" / "page.json" if out_dir is not None else None
-        page = None
-        if kept is not None and kept.is_file():
-            page = _kept_page(kept, url)
+        page = _kept_page(kept, url)
         if page is None:
             print(f"Fetching {url} ...", file=sys.stderr, flush=True)
             page = sources.fetch_page(url)
-            if out_dir is None:  # the folder is named after the piece, which only the page tells
-                made = sources.convert_page(page, **how)
-                out_dir = (Path.cwd() / f"{Path(made.name).stem}-processed").resolve()
-                again = _kept_page(out_dir / "source" / "page.json", url)
-                page = again or page
-        if not (out_dir / "source" / "page.json").is_file() or _kept_page(out_dir / "source" / "page.json", url) is None:
             write_bytes(out_dir / "source" / page.name, page.data)
-            write_text(out_dir / "source" / "page.json", json.dumps({"asked": url, "url": page.url, "name": page.name, "charset": page.charset,
-                                                                     "fetched": page.fetched}, indent=1))
-        return _say(sources.convert_page(page, **how)), out_dir
+            write_text(kept, json.dumps({"asked": url, "url": page.url, "name": page.name, "charset": page.charset,
+                                         "fetched": page.fetched}, indent=1))
+        return _say(sources.convert_page(page, **_how(args)))
     except (sources.SourceError, OSError) as exc:
         raise PipelineError(str(exc)) from exc
 
@@ -499,12 +490,12 @@ def process_into_folder(args: argparse.Namespace) -> int:
         args.try_chapter = _chapter_number(args.try_chapter)  # None for the word 'suggested'
     cancel = threading.Event()
     made = None
+    out_dir = args.output.resolve()
     if is_address(args.epub):
-        made, out_dir = fetched(args.epub, args, args.output.resolve() if args.output else None)
+        made = fetched(args.epub, args, out_dir)
         given = args.epub
     else:
         path = Path(args.epub)
-        out_dir = (args.output or default_out_dir(path)).resolve()
         epub = path.resolve()
         if not epub.is_file():
             raise PipelineError(f"{epub} does not exist")

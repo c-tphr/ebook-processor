@@ -11,7 +11,7 @@ from pathlib import Path
 from typing import Any, Callable, Iterable
 
 from . import forms as qforms
-from . import pathway, sources
+from . import pathway
 from .bookinfo import chapter_titles
 from .exports import CARD_CHOICES
 from .llm import PROVIDERS, Backend, Backends, ClaudeCodeBackend, CodexBackend, Completion, Connection, service_urls
@@ -23,11 +23,6 @@ from .prep.limits import MAX_PROMPTS, MAX_PROMPTS_PER_CHECKPOINT
 from .settings import Settings
 from .steer import Steer
 from .store import now, write_json
-
-
-def default_out_dir(epub: Path) -> Path:
-    known = epub.name.lower().endswith(".epub") or sources.is_source(epub.name)
-    return epub.resolve().parent / f"{epub.stem if known else epub.name}-processed"
 
 
 def work_dir(out_dir: Path) -> Path:

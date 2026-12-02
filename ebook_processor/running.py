@@ -286,10 +286,11 @@ def computer() -> dict[str, str]:
 class Presence:
     """The mark of this computer in a library, renewed while the app or the command works in it.
 
-    ``claim`` at the start: a mark of another computer whose counter moves stops the start; one that does not move
-    in ``WATCH`` seconds was left by a crash or a closed laptop, and is taken over. ``start`` renews the mark from
-    a thread, so that the other computer sees this one at work. ``stop`` removes the mark. Only whether a counter
-    moves is compared: the clocks of two computers never are.
+    ``watch`` at the start: a mark of another computer whose counter moves stops the start; one that does not move
+    in ``WATCH`` seconds was left by a crash or a closed laptop, and is taken over. It comes before anything else
+    in the folder is judged: the files there may be that computer's. ``claim`` watches and writes this computer's
+    mark. ``start`` renews the mark from a thread, so that the other computer sees this one at work. ``stop``
+    removes the mark. Only whether a counter moves is compared: the clocks of two computers never are.
 
     Two computers started within the delay of the sync program do not see each other's mark in time, and both
     start: the check is made once, at the start."""
@@ -315,6 +316,10 @@ class Presence:
         return found
 
     def claim(self) -> None:
+        self.watch()
+        self.write()
+
+    def watch(self) -> None:
         others = self.marks()
         if others:
             name = next(iter(others.values())).get("name") or "another computer"
@@ -329,7 +334,6 @@ class Presence:
                 Path(path).unlink(missing_ok=True)
             self.say(f"The library was left open on the computer '{name}', with no sign of work there since: "
                      "it is taken over.")
-        self.write()
 
     def write(self) -> None:
         self.beat += 1

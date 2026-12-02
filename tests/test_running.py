@@ -461,6 +461,19 @@ def test_a_mark_in_a_conflicted_copy_is_read_as_a_mark(quick, tmp_path):
         stop.set()
 
 
+def test_a_command_refused_for_another_computer_leaves_the_mark_of_that_computers_command(quick, tmp_path):
+    """A sync program brings the mark of a command that works on the other computer. Its process and its port are
+    that computer's: judged here they look gone, and a removal here is synced back there."""
+    data = tmp_path / "data"
+    stop = beating(foreign(data))
+    try:
+        there = mark(data, 2 ** 22 + 12345, free_port())       # a process number no process here has
+        assert run("library", data=data) == 1
+        assert there.exists()
+    finally:
+        stop.set()
+
+
 def test_this_computers_own_mark_from_a_crash_does_not_block(quick, tmp_path, capsys):
     data = tmp_path / "data"
     data.mkdir()

@@ -134,6 +134,8 @@ def open_library(data: Path | None = None, own: bool = False, say: Callable[[str
     one started meanwhile runs books, and the command must not take the library beside it. ``say`` is told when it
     waits."""
     data = (data or DEFAULT_DATA).expanduser().resolve()
+    presence = running.Presence(data, "command", say or _note)
+    presence.watch()  # the library may be open on another computer, whose marks this one cannot judge
     told = False
     while True:
         holder = running.lock_holder(data)
@@ -152,9 +154,8 @@ def open_library(data: Path | None = None, own: bool = False, say: Callable[[str
             if not running.take_lock(data, server.server_address[1]):
                 server.server_close()  # another command took the library in the same moment
                 continue
-            presence = running.Presence(data, "command", say or _note)
             try:
-                presence.claim()  # the library may be open on another computer
+                presence.write()
                 make_server(data, "127.0.0.1", 0, claude={"ok": True, "version": ""}, models=[], server=server)
             except BaseException:
                 presence.stop()

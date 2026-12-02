@@ -24,11 +24,10 @@ from typing import Any, Callable
 
 from ebook_processor.web import server as web
 from tests.paths import FIXTURE, PREPARED
-from tests.scripted import Script
+from tests.scripted import Script, fresh
 
 HEADERS = {"X-Ebook-Processor": "1"}   # the app's own pages send this; without it the app refuses every change
 ACTIVE = ("queued", "running")
-FRESH = "fresh"                        # the default stand-in for the model: a new Script for every run
 
 
 def settled(look: Callable[[], dict[str, Any]], seconds: float = 60.0) -> dict[str, Any]:
@@ -210,7 +209,7 @@ class Calls:
         return getattr(self.app, name)
 
 
-def start_web_app(data: Path, *, model: Any = FRESH, today: dt.date | Callable[[], dt.date] | None = None,
+def start_web_app(data: Path, *, model: Any = fresh, today: dt.date | Callable[[], dt.date] | None = None,
                   claude: dict[str, Any] | None = None, models: list[dict[str, Any]] | None = None, **more: Any) -> WebApp:
     """Start an app whose library is the folder ``data``. The caller closes it.
 
@@ -221,13 +220,7 @@ def start_web_app(data: Path, *, model: Any = FRESH, today: dt.date | Callable[[
     the tools; by default it says Claude Code is ready, so nothing looks for the real tool. What else is given
     goes to ``make_server``."""
     script = model if isinstance(model, Script) else None
-    if model == FRESH:
-        factory: Any = lambda settings: Script().backend()  # noqa: E731
-    elif script is not None:
-        factory = lambda settings: script.backend()  # noqa: E731
-    else:
-        factory = model
-    server = web.make_server(data, "127.0.0.1", 0, backend_factory=factory,
+    server = web.make_server(data, "127.0.0.1", 0, backend_factory=model if script is None else lambda settings: script.backend(),
                              claude={"ok": True, "version": "test"} if claude is None else claude,
                              models=[] if models is None else models, **more)
     app = WebApp(server, data, script)

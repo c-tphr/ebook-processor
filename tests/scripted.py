@@ -316,3 +316,8 @@ class Script:
         return {"exclusions": [{"index": int(m.group(1)), "acceptable": not self.reject_exclusions,
                                 "evidence": "It is a title page." if not self.reject_exclusions
                                 else "It holds the author's own text."} for m in EXCLUDED_RE.finditer(prompt)]}
+
+
+def fresh(settings: Any) -> ScriptedBackend:
+    """A backend of a new ``Script`` for each run: what a test gets that names no stand-in of its own."""
+    return Script().backend()

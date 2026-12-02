@@ -21,7 +21,7 @@ import pytest  # noqa: E402
 
 from tests.helpers import install_guard  # noqa: E402
 from tests.paths import PREPARED  # noqa: E402
-from tests.scripted import Script  # noqa: E402
+from tests.scripted import fresh  # noqa: E402
 from tests.webapp import WebApp, start_web_app  # noqa: E402
 
 
@@ -56,7 +56,7 @@ def guards(tmp_path_factory):
         patch.setenv("no_proxy", "*")
         patch.setenv("NO_PROXY", "*")
         patch.setenv("GIT_ALLOW_PROTOCOL", "file")
-        patch.setattr(runner, "BACKEND_FACTORY", lambda settings: Script().backend())
+        patch.setattr(runner, "BACKEND_FACTORY", fresh)
         _new_home(patch, tmp_path_factory)
         yield
 

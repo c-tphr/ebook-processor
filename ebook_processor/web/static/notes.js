@@ -272,8 +272,7 @@ function install({ where, button } = {}) {
 
 /* ---------- one note ---------- */
 // options: id, or draft { kind, body, sources: [link], cited: [source] } for a note that is made on its first save;
-// compact (a narrow column: one column, sources above the text); close() adds a Close button; related: false leaves
-// out the list of related notes, model: false what asks a model (connections, questions);
+// compact (a narrow column: one column, sources above the text); close() adds a Close button;
 // onOpen(id) another note is asked for; onPlace(source, event) a place in a book; onTag(tag); onGone(); onState(note).
 function mount(root, options) {
   const opts = options || {};
@@ -421,7 +420,7 @@ function mount(root, options) {
             el("button", { type: "button", class: "quiet", title: "Cite this passage where the cursor is", onclick: () => editor && editor.insert(`[[${r.book}#^${r.block}]]`) }, "Cite"),
             r.job && r.go ? el("a", { href: `/read/${r.job}?go=${r.go.chapter}:${r.go.word}`, onclick: (e) => { if (opts.onPlace) opts.onPlace(r, e); } }, "Open in the book") : null)))));
     }
-    if (note && !readOnly() && note.kind !== "project" && opts.model !== false) parts.push(connectionsPart(), questionsPart());
+    if (note && !readOnly() && note.kind !== "project") parts.push(connectionsPart(), questionsPart());
     more.replaceChildren(...parts);
     if (had && had.isConnected && document.activeElement !== had) { had.focus(); if (caret) had.setSelectionRange(caret[0], caret[1]); }
   }
@@ -460,7 +459,7 @@ function mount(root, options) {
   }
   // Questions made from this note, for Practice: proposed by a model and checked against the note, or your own.
   async function loadQuestions() {
-    if (!note || readOnly() || note.kind === "project" || opts.model === false) return;
+    if (!note || readOnly() || note.kind === "project") return;
     try { quest = await call("/assist/questions?" + query({ note: note.id })); } catch (e) { return; }
     if (!closed) drawAside();
   }
@@ -513,7 +512,7 @@ function mount(root, options) {
   }
   // What else in the folder is about the same thing: asked when the note opens and after each save.
   async function findRelated() {
-    if (closed || !editor || readOnly() || opts.related === false || (note && note.kind === "project")) return;
+    if (closed || !editor || readOnly() || (note && note.kind === "project")) return;
     const mine = ++relatedTurn, sources = note ? note.sources : (draft && draft.cited) || [];
     const text = [title.value, editor.getText(), ...sources.map((x) => x.text || "")].join("\n");
     try {
@@ -613,7 +612,6 @@ function mount(root, options) {
     } catch (e) {
       if (dead) return;
       shell.replaceChildren(...[el("p", { class: "nt-err", role: "alert" }, e.message), opts.close ? el("p", {}, el("button", { type: "button", onclick: () => opts.close() }, "Close")) : null].filter(Boolean));
-      if (e.status === 404 && opts.onMissing) opts.onMissing();
       return;
     }
     if (dead) return;
@@ -635,7 +633,7 @@ function mount(root, options) {
     findRelated(); loadQuestions();
     watching = setInterval(look, 4000);
     addEventListener("focus", look);
-    if (opts.focus !== false && !readOnly()) editor.focus(draft ? "start" : undefined);
+    if (!readOnly()) editor.focus(draft ? "start" : undefined);
   }
 
   /* -- saving -- */

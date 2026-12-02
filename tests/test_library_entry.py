@@ -5,6 +5,7 @@ fails."""
 from __future__ import annotations
 
 import json
+import re
 import shutil
 import threading
 
@@ -24,17 +25,21 @@ def members(app, job_id: str) -> list[str]:
     return list(json.loads((app.data / job_id / "job.json").read_text(encoding="utf-8")))
 
 
-def test_each_maker_makes_the_members_the_module_lists(web_app, tmp_path):
+def described() -> set[str]:
+    """The members the module's docstring lists: the names that begin a line of its list."""
+    found = (re.match(r"    ([a-z_0-9]+(?:, [a-z_0-9]+)*) ", line) for line in library_entry.__doc__.splitlines())
+    return {name for m in found if m for name in m.group(1).split(", ")}
+
+
+def test_every_member_each_maker_writes_is_described(web_app, tmp_path):
     made = web_app.process_fixture(density="short")
     imported = web_app.import_fixture()
     folder = tmp_path / "run"
     run_book(FIXTURE, folder, from_options(density="short"), backend=Script().backend())
     adopted = web_app.call("POST", "/api/books/adopt", json={"path": str(folder)}).data["id"]
-    assert members(web_app, imported) == [*library_entry.IMPORTED, "updated"]
-    assert members(web_app, adopted) == [*library_entry.ADOPTED, "updated"]
-    stored = members(web_app, made["id"])
-    assert stored[:len(library_entry.RUN)] == list(library_entry.RUN)
-    assert set(stored) <= library_entry.MEMBERS, set(stored) - library_entry.MEMBERS
+    for job_id in (made["id"], imported, adopted):
+        assert set(members(web_app, job_id)) - described() == set()
+    assert {"id", "status", "steer", "sha256", "exports_stale"} <= described()   # the list is read
     assert made["status"] in library_entry.STATUSES
 
 

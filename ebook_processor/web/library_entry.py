@@ -1,8 +1,8 @@
 """An entry of the library: ``job.json`` on disk, ``Jobs.jobs[id]`` in memory, and most of ``GET /api/jobs/<id>``.
 
 Its statuses and their groups, the three makers of an entry, and the list of its members are here, in one place.
-A member added to an entry gets its line in ``MEMBERS`` (``tests/test_library_entry.py`` compares what each maker
-makes with it).
+A member added to an entry gets its line in the list below: ``tests/test_library_entry.py`` reads the names there
+and fails on a member an entry holds that the list does not name.
 
 The members, with what each holds:
 
@@ -49,16 +49,6 @@ GOING = (QUEUED, RUNNING)            # a thread of the app is working on it, or 
 WAITING = (ASKING, TRIED)            # it waits for its reader: to confirm a reading, or after a trial chapter
 ENDED = (DONE, STOPPED, FAILED)      # nothing more happens by itself
 CONTINUABLE = (STOPPED, FAILED)      # "Continue" starts it again
-
-# What each maker writes, in the order it writes them. Other members come later in an entry's life.
-RUN = ("id", "file", "title", "created", "type", "origin", "status", "message", "stage", "done", "total", "words",
-       "settings", "events", "counts", "steer", "chapters", "read_as", "confirmed", "spent", "reading_state", "trial",
-       "sha256")
-ADOPTED = RUN
-IMPORTED = ("id", "file", "title", "created", "status", "message", "stage", "done", "total", "words", "settings",
-            "events", "kind", "counts", "sha256")
-LATER = ("updated", "held", "without_ereader", "confirmed_for", "again", "exports_stale")
-MEMBERS = frozenset(RUN) | frozenset(IMPORTED) | frozenset(LATER)
 
 
 def new_run(job_id: str, name: str, title: str, kind: str, origin: Any, words: int, settings: dict[str, Any],

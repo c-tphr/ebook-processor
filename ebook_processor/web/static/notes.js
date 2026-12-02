@@ -745,8 +745,8 @@ function mount(root, options) {
     if (e.key !== "Enter") return;
     e.preventDefault();
     if (note && note.kind === "quick" && kindNow() === "quick") return promote();
+    rename(true);                      // first: the blur that follows then finds nothing more to send
     if (editor) editor.focus();        // at once: what is typed next belongs to the text
-    rename(true);
   });
   title.addEventListener("blur", () => { rename(); });
   async function promote() {

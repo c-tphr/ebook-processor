@@ -1141,3 +1141,18 @@ def test_words_left_in_the_quick_note_box_go_along_to_the_reader_until_they_are_
     Reader(page, book).open("2:0")
     page.keyboard.press("Control+.")
     expect(box).to_have_value("")
+
+
+def test_a_title_changed_with_enter_is_sent_once(page: Page, book: App, vault: Path):
+    note = make(book, title="Old name", body="Body.")
+    page.goto(f"{book.url}/#/notes/{note['id']}")
+    page.wait_for_selector(".cm-content")
+    saved(page)
+    sent: list[dict] = []
+    page.on("request", lambda r: sent.append(r.post_data_json) if r.method == "PUT" and "/vault/notes/" in r.url else None)
+    page.get_by_label("Title").fill("New name")
+    with page.expect_response(lambda r: r.request.method == "PUT" and "/vault/notes/" in r.url):
+        page.get_by_label("Title").press("Enter")
+    saved(page)                                                         # a second save would follow the first at once
+    assert [s.get("title") for s in sent] == ["New name"]
+    assert (vault / "New name.md").is_file()

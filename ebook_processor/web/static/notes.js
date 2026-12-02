@@ -349,7 +349,7 @@ function mount(root, options) {
         if (back) save(named && note ? { title: named } : undefined); else dropText();
         editor.focus();
       };
-      return notice.replaceChildren(el("div", { class: "nt-note" }, el("span", {}, note ? "What you typed here was not saved." : "What you typed in a new note was not saved."),
+      return notice.replaceChildren(el("div", { class: "nt-note" }, el("span", {}, (note ? "What you typed here was not saved." : "What you typed in a new note was not saved.") + " Choose one to go on writing."),
         el("button", { type: "button", class: "primary", onclick: () => answer(true) }, "Put it back"),
         el("button", { type: "button", onclick: () => answer(false) }, "Discard")));
     }

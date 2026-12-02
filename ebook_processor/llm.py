@@ -88,7 +88,7 @@ PROVIDERS = {"claude": "Claude Code", "codex": "Codex"}
 def split_model(spec: str | None) -> tuple[str, str | None]:
     """Which tool a model setting names, and the model to ask that tool for (``None``: the tool's own default).
 
-    ``codex:gpt-6.1-sol`` and ``claude:opus`` say it outright; ``codex`` and ``claude`` alone mean that tool's
+    ``codex:`` or ``claude:`` before a model's name says it outright; ``codex`` and ``claude`` alone mean that tool's
     default model. Without a prefix, a name that starts with ``gpt-`` goes to Codex and anything else to Claude
     Code, which is also where no setting at all goes.
     """

@@ -253,3 +253,21 @@ def test_a_question_finished_while_the_reader_loads_is_shown(reader: Reader, pag
     page.route(f"**/api/jobs/{book.id}/notes", notes_first_then_the_question)
     reader.open("2:0", "scroll")
     page.wait_for_function("() => NB.questions.length === 1", timeout=10000)
+
+
+def test_the_notebooks_presses_made_twice_send_once(page: Page, book: App):
+    """A double click on "Propose a question for each ..." and on a question's Discard sends one request: the second
+    would be refused, in a notice."""
+    book.call("PUT", "/settings", json_body={"hq_review": "wait"})
+    for start, end in ((3, 14), (61, 80)):
+        book.call("POST", f"/jobs/{book.id}/notes/highlight", json_body={"chapter": 2, "start": start, "end": end})
+    sent: list[str] = []
+    page.on("request", lambda r: sent.append(r.method + " " + r.url.split("/questions")[-1]) if r.method in ("POST", "DELETE") and "/questions" in r.url else None)
+    page.goto(f"{book.url}/#/notebook/{book.id}")
+    page.get_by_role("button", name="Propose a question for each", exact=False).dblclick()
+    expect(page.locator(".nb .ans[data-status=proposed]")).to_have_count(2, timeout=15000)
+    page.locator(".nb .ans[data-status=proposed]").first.get_by_role("button", name="Discard").dblclick()
+    expect(page.locator(".nb .ans[data-status=proposed]")).to_have_count(1)
+    page.wait_for_timeout(300)
+    assert [s.split(" ")[0] for s in sent] == ["POST", "DELETE"]
+    expect(page.locator(".notice.bad, .notice")).to_have_count(0)

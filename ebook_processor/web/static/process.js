@@ -128,9 +128,10 @@ async function showProcess(params) {
     try { cited = await Notes.cite(i.job, i.block); } catch (e) { return App.notice(e.message, { bad: true }); }
     write({ draft: { kind: "idea", body: `${i.words ? i.words.trim() : ""}\n\nSource: ${cited.link}\n`, sources: [cited.link], cited: [cited] } });
   }
-  async function addTo(i, note, open) {
+  async function addTo(pressed, i, note, open) {   // the pressed button waits: a second press would be refused
+    pressed.disabled = true;
     const got = await post("/process/add", i.kind === "quick" ? { note: note.id, quick: i.id } : { note: note.id, job: i.job, block: i.block });
-    if (!got) return;
+    if (!got) { pressed.disabled = false; return; }
     Notes.toast(i.kind === "quick" ? `Its words were added to “${got.title}”. The quick note is in the trash.` : `Added to “${got.title}” as a source.`);
     if (open) { write({ id: got.id }); load(); }
     else { chosen = ordered().find((x) => x !== i && x.id !== i.id) || null; state.item = chosen ? chosen.id : ""; keep(); await load(); }
@@ -140,8 +141,8 @@ async function showProcess(params) {
     if (!i) return put(pane, h("p", { class: "empty" }, "Choose something on the left. Each item ends in one of three ways: you write an idea note from it, you add it to a note you have, or you set it aside."));
     const targets = h("div", { id: "pz-targets" }), find = h("input", { type: "text", "aria-label": "Find a note to add this to", placeholder: "Find a note by its title", autocomplete: "off" });
     const target = (n, why) => h("div", { class: "pz-to" }, h("b", {}, n.title), h("span", { class: "row" },
-      h("button", { class: "text", type: "button", onclick: () => addTo(i, n, false) }, i.kind === "quick" ? "Add its words" : "Add as a source"),
-      h("button", { class: "text", type: "button", onclick: () => addTo(i, n, true) }, "Open and write")), why ? h("small", {}, why) : null);
+      h("button", { class: "text", type: "button", onclick: (e) => addTo(e.currentTarget, i, n, false) }, i.kind === "quick" ? "Add its words" : "Add as a source"),
+      h("button", { class: "text", type: "button", onclick: (e) => addTo(e.currentTarget, i, n, true) }, "Open and write")), why ? h("small", {}, why) : null);
     const shares = (n) => (n.shares && n.shares.length ? "shares: " + n.shares.join(", ") : n.tags && n.tags.length ? "shares a tag" : "");
     let asked = 0;
     async function offer() {            // related notes while the box is empty; notes by title while something is typed in it

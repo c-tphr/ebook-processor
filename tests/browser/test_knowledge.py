@@ -906,3 +906,25 @@ def test_an_older_answer_of_the_process_list_is_not_kept_while_a_note_is_written
     page.wait_for_timeout(500)
     expect(tabs).to_have_text(["Waiting 1", "Processed 0", "Set aside 1"])
     expect(page.locator(f"#pz-{first}")).to_have_count(0)
+
+
+def test_put_back_and_add_its_words_pressed_twice_send_once(page: Page, book: App, vault: Path):
+    """A double click on Put back in the trash, and on Add its words in Process, sends one request: the second would be
+    refused, in a notice."""
+    sent: list[str] = []
+    page.on("request", lambda r: sent.append(r.url.split("/api/")[-1]) if r.url.endswith(("/trash/restore", "/process/add")) else None)
+    gone = make(book, title="Gone for now", body="Text.\n")
+    book.call("DELETE", f"/vault/notes/{gone['id']}")
+    page.goto(book.url + "/#/notes/trash")
+    page.get_by_role("button", name="Put back").dblclick()
+    expect(page.get_by_label("Title")).to_have_value("Gone for now")
+    make(book, title="Target note", body="The start.\n")
+    make(book, kind="quick", body="Wicks are trimmed at dawn.")
+    page.goto(book.url + "/#/notes/process")
+    page.locator(".pz-item", has_text="Wicks").first.click()
+    page.get_by_label("Find a note to add this to").fill("Target")
+    page.get_by_role("button", name="Add its words").first.dblclick()
+    expect(page.locator(".notice[data-at=notes]")).to_contain_text("Its words were added")
+    page.wait_for_timeout(500)
+    assert sent == ["vault/trash/restore", "process/add"]
+    expect(page.locator(".notice.bad")).to_have_count(0)

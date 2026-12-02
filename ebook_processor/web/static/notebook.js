@@ -47,7 +47,9 @@ async function showNotebook(id) {
   const call = async (path, options) => { const failed = await send(`/jobs/${id}/notes${path}`, options); if (failed) return failed; await load(); sideTell({ ep: "notes" }); return null; };
   // a change to the questions made from highlights: asked for, accepted, reworded, discarded
   const ask = async (path, options) => { const failed = await send(`/jobs/${id}/questions${path}`, options); if (failed) return failed; await load(); return null; };
-  const once = async (request) => { const failed = await request; if (failed) Notes.toast(failed); };   // a press with no form to keep
+  // A press with no form to keep. Its button waits for the answer, so that a second press is not sent (the app would
+  // refuse it, in a notice); a page drawn anew after the answer replaces it.
+  const once = async (pressed, request) => { pressed.disabled = true; const failed = await request(); if (failed) { pressed.disabled = false; Notes.toast(failed); } };
   async function load() {
     const y = window.scrollY;
     clearTimeout(timer);
@@ -143,10 +145,10 @@ async function showNotebook(id) {
       typed.map((t) => h("p", {}, h("span", { class: "hang m mute" }, "Answered"), t)), h("p", {}, h("span", { class: "hang m mute" }, "Reference"), QForms.plain(q).answer),
       q.status === "held" ? h("p", { class: "note" }, "It was to be accepted without asking you, but did not pass its check: " + q.problem) : null,
       h("div", { class: "row" },
-        q.status !== "accepted" ? h("button", { class: "text", onclick: () => once(ask("/" + q.id, { method: "PUT", json: { accept: true } })) }, "Accept") : null,
+        q.status !== "accepted" ? h("button", { class: "text", onclick: (e) => once(e.currentTarget, () => ask("/" + q.id, { method: "PUT", json: { accept: true } })) }, "Accept") : null,
         h("button", { class: "text", onclick: edit }, "Reword"),
         hid && q.status !== "accepted" ? h("button", { class: "text", disabled: asks.pending.includes(hid), onclick: () => another(hid) }, "Another") : null,
-        h("button", { class: "text", onclick: () => { if (q.status !== "accepted" || confirm("Remove this question, and its place in practice?")) once(ask("/" + q.id, { method: "DELETE" })); } }, q.status === "accepted" ? "Remove" : "Discard"),
+        h("button", { class: "text", onclick: (e) => { if (q.status !== "accepted" || confirm("Remove this question, and its place in practice?")) once(e.currentTarget, () => ask("/" + q.id, { method: "DELETE" })); } }, q.status === "accepted" ? "Remove" : "Discard"),
         q.status === "accepted" ? h("span", { class: "m mute" }, q.ask === "checkpoint" && !q.first ? "Asked at the end of its section" : "In practice") : null)); };
     function edit() { box.dataset.open = "1"; put(box, wording(q, (changed) => ask("/" + q.id, { method: "PUT", json: changed }), show)); }
     show();
@@ -180,9 +182,9 @@ async function showNotebook(id) {
     } });
     return made.el;
   }
-  function removeHighlight(i) {         // its accepted questions may stay without it: asked each time
+  function removeHighlight(pressed, i) {   // its accepted questions may stay without it: asked each time
     const questions = QForms.confirmRemoveHighlight(i.note, i.questions.filter((q) => q.status === "accepted").length);
-    if (questions) once(call(`/item/${i.id}?questions=${questions}`, { method: "DELETE" }));
+    if (questions) once(pressed, () => call(`/item/${i.id}?questions=${questions}`, { method: "DELETE" }));
   }
   function item(i) {
     if (i.type === "question") return h("div", { id: "nb-kept-" + i.id }, h("div", { class: "quote" }, h("a", { ...openAt(i.chapter, i.word), title: "Open in the reader" }, i.text)), asked(i, null));
@@ -192,10 +194,10 @@ async function showNotebook(id) {
     const close = () => { delete own.dataset.open; put(own); };
     return h("div", { id: "nb-" + i.id }, h("div", { class: "quote" }, h("a", { ...openAt(i.chapter, i.word), title: "Open in the reader" }, i.text)),
       slot("item-" + i.id, i.note, (v) => call(`/item/${i.id}`, { method: "PUT", json: { text: v } }), "Add a note", () => [
-        h("button", { class: "text", disabled: writing, onclick: () => (i.questions.length ? another(i.id) : once(ask("/propose", { method: "POST", json: { highlight: i.id } }))) }, i.questions.length ? "Another question" : "Make a question"),
+        h("button", { class: "text", disabled: writing, onclick: (e) => (i.questions.length ? another(i.id) : once(e.currentTarget, () => ask("/propose", { method: "POST", json: { highlight: i.id } }))) }, i.questions.length ? "Another question" : "Make a question"),
         h("button", { class: "text", onclick: () => { own.dataset.open = "1"; put(own, wording(null, (written) => ask("", { method: "POST", json: { highlight: i.id, ...written } }), close)); } }, "Write my own"),
         h("button", { class: "text", title: "Start a note of your own from this highlight", onclick: () => { location.hash = "#/notes/new?" + new URLSearchParams({ job: id, block: i.id }); } }, "Idea note"),
-        h("button", { class: "text", onclick: () => removeHighlight(i) }, "Remove highlight")]),
+        h("button", { class: "text", onclick: (e) => removeHighlight(e.currentTarget, i) }, "Remove highlight")]),
       i.questions.map((q) => asked(q, i.id)), own,
       writing ? h("p", { class: "m mute", style: "margin:10px 0 0" }, "Writing a question") : null,
       asks.failed[i.id] ? h("p", { class: "note" }, "A question could not be written: " + asks.failed[i.id]) : null);
@@ -224,7 +226,7 @@ async function showNotebook(id) {
     // highlights that have no question yet: what "propose" covers, for the book and for each chapter
     const bare = (c) => [...c.loose, ...c.sections.flatMap((s) => s.items)].filter((i) => i.type === "highlight" && !i.questions.length && !asks.pending.includes(i.id)).length;
     const all = data.chapters.reduce((sum, c) => sum + bare(c), 0), running = batch && batch.running;
-    const propose = (count, json, label) => count && !running ? h("button", { class: "text", onclick: () => once(ask("/propose", { method: "POST", json })) }, label) : null;
+    const propose = (count, json, label) => count && !running ? h("button", { class: "text", onclick: (e) => once(e.currentTarget, () => ask("/propose", { method: "POST", json })) }, label) : null;
     titled(data.title);
     put(body,
       h("div", { class: "title" }, h("h1", {}, data.title),
@@ -235,7 +237,7 @@ async function showNotebook(id) {
             h("a", { class: "btn", href: `/api/jobs/${id}/notebook.md?answers=0`, download: "" }, "Without checkpoint answers"),
             h("a", { class: "btn", href: "/read/" + id }, "Read")))),
       running ? h("div", { class: "msg", id: "nb-batch" }, `Writing questions for your highlights: ${batch.done} of ${batch.total}. `,
-        h("button", { class: "text", onclick: () => once(ask("/stop", { method: "POST" })) }, "Stop")) : null,
+        h("button", { class: "text", onclick: (e) => once(e.currentTarget, () => ask("/stop", { method: "POST" })) }, "Stop")) : null,
       batch && batch.error ? h("div", { class: "msg" }, "The questions were not all written: " + batch.error) : null,
       band("The book", target({ on: "book" }, data.note && data.note.text, "Add a note on the book"),
         propose(all, { book: true }, `Propose a question for each of the ${all} highlight${all === 1 ? "" : "s"} that has none`)),

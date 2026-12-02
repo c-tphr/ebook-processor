@@ -1242,9 +1242,11 @@ async function showTrash() {
     try { ({ notes: rows } = await api("/vault/trash")); } catch (e) { return put(list, h("p", { class: "msg err" }, e.message)); }
     put(list, rows.length ? h("div", { class: "nz-list", style: "margin-top:26px" }, rows.map((n) => h("div", { class: "nz-row" },
       h("b", {}, noteName(n)),
-      h("span", { class: "when" }, h("button", { type: "button", onclick: async () => {
+      h("span", { class: "when" }, h("button", { type: "button", onclick: async (e) => {
+        const pressed = e.currentTarget;
+        pressed.disabled = true;          // a second press would be refused: the note is back already
         try { const back = await api("/vault/trash/restore", { method: "POST", json: { name: n.name } }); location.hash = "#/notes/" + encodeURIComponent(back.id); }
-        catch (e) { failed(e); }
+        catch (err) { pressed.disabled = false; failed(err); }
       } }, "Put back")),
       h("span", { class: "sub" }, (Notes.KINDS[n.kind] || n.kind) + (n.untitled ? "" : n.excerpt ? " / " + n.excerpt.slice(0, 160) : "")))))
       : h("p", { class: "empty" }, "The trash is empty."));

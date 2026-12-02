@@ -344,15 +344,15 @@ def confirm(steer: Steer, reading: dict[str, Any], answers: list[tuple[str, str]
 def estimate(doc_words: list[int], settings: Settings, steered: bool = False) -> dict[str, Any]:
     """About how many sections and questions a run gives, from the lengths of the book's documents.
 
-    The model decides both within the reader's limits, so this is a range. Its numbers come from real runs:
-    sections fall around the middle of the target length, and a section gets one or two questions plus one for
-    every 350 to 900 of its words (more where the reader's purpose bears on it), never more than the limit.
+    The model decides both within the reader's limits, so this is a range: sections fall around the middle of the
+    target length, and a section gets one or two questions plus one for every 350 to 900 of its words (more where
+    the reader's purpose bears on it), never more than the limit. ``tests/test_steer.py`` holds the counts of
+    sections and questions the range must take in.
 
     The limit is a cap. What the model writes for a section follows the section's length, so a limit above that
-    changes the estimate no further. In
-    real runs of one chapter without a steer, limits of 4, 5, 6 and 8 gave 10, 10, 8 and 10 questions. ``usual``
-    says where that point lies (the most questions a checkpoint usually gets at this section length), and
-    ``ceiling`` is what the limit allows when every checkpoint is full, which does move with every value.
+    changes the estimate no further. ``usual`` says where that point lies (the most questions a checkpoint usually
+    gets at this section length), and ``ceiling`` is what the limit allows when every checkpoint is full, which
+    does move with every value.
     """
     low_s = high_s = 0
     middle = (settings.min_words + settings.max_words) / 2

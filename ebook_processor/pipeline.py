@@ -133,9 +133,10 @@ def plan_units(book: Book, settings: Settings, only: set[int] | None = None, ski
         words = words_of(sd.blocks) if sd.is_xhtml and (only is None or sd.index in only) else 0
         if not words:  # pictures only: nothing to ask about, and no section can hold it alone
             continue
-        carried, long = sd.prefix in skip, words > settings.part_words * 1.4
+        carried = sd.prefix in skip  # the documents on either side of it are not drafted as neighbours
+        long = words > settings.part_words * 1.4
         if batch and (carried or long or total + words > settings.part_words):
-            units.append(Unit(batch, False))  # the documents on either side of a carried one are not neighbours
+            units.append(Unit(batch, False))
             batch, total = [], 0
         if carried:
             continue
@@ -662,7 +663,8 @@ class Run:
         return out[::-1] or None
 
     def parallel(self, jobs: list[Callable[[], None]]) -> None:
-        """Run the jobs side by side; the first failure stops the rest and is raised."""
+        """Run the jobs side by side. After the first failure no job that is waiting starts; the jobs running end
+        their step, and then the first failure is raised."""
         if not jobs:
             return
         stop = threading.Event()

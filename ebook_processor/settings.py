@@ -33,7 +33,7 @@ CONTENT_MODES = ("prose", "text", "figures")
 KINDS = ("auto", "expository", "narrative", "technical")
 MAX_QUESTIONS = 8  # the highest limit a checkpoint's questions can be given
 EFFORTS = ("low", "medium", "high", "xhigh", "max")
-QUICK_CHECKS = ("none", "attention", "linked")  # see ``pathway``
+QUICK_CHECKS = ("none", "attention", "linked")
 
 
 class SettingsError(UserError, ValueError):

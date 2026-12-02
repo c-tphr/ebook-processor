@@ -850,7 +850,8 @@ function showLibrary() {
     }
     if (!runs.isConnected) return;
     found();
-    const last = jobs.filter((j) => j.reading).sort((a, b) => readTime(b) - readTime(a) || 0)[0];
+    const byRead = jobs.slice().sort((a, b) => readTime(b) - readTime(a) || 0);   // never read: last, in their order
+    const last = byRead.find((j) => j.reading);
     if (last) {
       const r = last.reading;
       putNew(hero,
@@ -889,8 +890,7 @@ function showLibrary() {
       } }, `Continue all ${held.length}`)) : null);
     narrow.querySelector("label").hidden = jobs.length < 2;
     const ordered = order === "title" ? jobs.slice().sort((a, b) => (a.title || "").localeCompare(b.title || ""))
-      : order === "read" ? jobs.slice().sort((a, b) => readTime(b) - readTime(a) || 0)   // never read: last, in their order
-        : jobs;                         // as the app gives them: newest first
+      : order === "read" ? byRead : jobs;   // as the app gives them: newest first
     const titles = new Map();
     for (const j of jobs) titles.set(j.title, (titles.get(j.title) || 0) + 1);
     const shown = ordered.filter((j) => !only || j.type === only);
@@ -912,7 +912,7 @@ const keyed = (r) => { const el = r.make(); el.dataset.key = r.key; el.dataset.s
 // "29 November, 09:16" in the local time: under a title the library holds more than once, it tells the entries apart.
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 const dayMonth = (iso) => { const d = new Date(iso); return `${d.getDate()} ${MONTHS[d.getMonth()]}`; };   // "12 November", local
-const added = (iso) => { const d = new Date(iso); return `added ${d.getDate()} ${MONTHS[d.getMonth()]}, ${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`; };
+const added = (iso) => { const d = new Date(iso); return `added ${dayMonth(iso)}, ${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`; };
 function runRow(j, labelled, repeated) {
   const r = j.reading, c = j.counts;
   const share = j.status === "running" && j.total ? ` (${Math.round(100 * (j.done || 0) / j.total)}%)` : "";

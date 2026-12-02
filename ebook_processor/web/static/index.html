@@ -1022,13 +1022,13 @@ function lit(text, words) {             // a text with the words that were searc
   if (!found.length) return [text];
   return text.split(new RegExp("(" + found.join("|") + ")", "gi")).map((part, i) => (i % 2 ? h("mark", {}, part) : part));
 }
-function noteRow(n, words) {
-  const name = n.untitled ? (n.excerpt ? n.excerpt.split(/\s+/).slice(0, 12).join(" ") : "An empty note") : n.title;
+const noteName = (n) => (n.untitled ? (n.excerpt ? n.excerpt.split(/\s+/).slice(0, 12).join(" ") : "An empty note") : n.title);
+function noteRow(n, words = []) {
   const sub = n.snippet != null ? n.snippet : n.untitled ? "" : n.excerpt;
   return h("a", { class: "nz-row", href: "#/notes/" + encodeURIComponent(n.id) },
-    h("b", {}, lit(name, words || [])),
+    h("b", {}, lit(noteName(n), words)),
     h("span", { class: "when m mute" }, n.kind !== "idea" ? h("span", { class: "lab quiet", style: "margin-right:10px" }, Notes.KINDS[n.kind] || n.kind) : null, day(n.modified)),
-    sub ? h("span", { class: "sub" }, lit(sub, words || [])) : null,
+    sub ? h("span", { class: "sub" }, lit(sub, words)) : null,
     n.tags.length ? h("span", { class: "tags" }, n.tags.map((t) => "#" + t).join("  ")) : null);
 }
 async function showNotes(params) {
@@ -1213,7 +1213,7 @@ async function showTimeline() {
   const app = $("app"), body = h("div"), more = h("div", { class: "actions" });
   put(app, h("a", { class: "back m", href: "#/notes" }, "← Notes"), h("div", { class: "title" }, h("h1", {}, "Timeline"),
     h("p", { style: "margin:0;max-width:46ch" }, "What you wrote and what you marked, day by day. A note shows on the day it was made, and again on the day of its last change.")), body, more);
-  const note = (n) => h("a", { class: "n", href: "#/notes/" + encodeURIComponent(n.id) }, n.untitled ? (n.excerpt.split(/\s+/).slice(0, 12).join(" ") || "An empty note") : n.title);
+  const note = (n) => h("a", { class: "n", href: "#/notes/" + encodeURIComponent(n.id) }, noteName(n));
   const group = (label, rows, count) => (rows.length ? h("div", { class: "tl-group" }, h("span", { class: "m" }, `${label} ${count}`), rows.map(note),
     count > rows.length ? h("span", { class: "m mute" }, `and ${fmt(count - rows.length)} more`) : null) : null);   // a day shows 200 of a kind at most
   const dayOf = (d) => { const at = new Date(d.day + "T12:00:00"); return h("h3", {}, at.toLocaleDateString("en", { day: "numeric", month: "long", year: "numeric" }), h("small", {}, at.toLocaleDateString("en", { weekday: "long" }))); };
@@ -1267,7 +1267,7 @@ async function showTrash() {
     let rows;
     try { ({ notes: rows } = await api("/vault/trash")); } catch (e) { return put(list, h("p", { class: "msg err" }, e.message)); }
     put(list, rows.length ? h("div", { class: "nz-list", style: "margin-top:26px" }, rows.map((n) => h("div", { class: "nz-row" },
-      h("b", {}, n.untitled ? (n.excerpt.split(/\s+/).slice(0, 12).join(" ") || "An empty note") : n.title),
+      h("b", {}, noteName(n)),
       h("span", { class: "when" }, h("button", { type: "button", onclick: async () => {
         try { const back = await api("/vault/trash/restore", { method: "POST", json: { name: n.name } }); location.hash = "#/notes/" + encodeURIComponent(back.id); }
         catch (e) { failed(e); }

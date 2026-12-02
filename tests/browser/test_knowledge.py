@@ -1145,6 +1145,27 @@ def test_words_left_in_the_quick_note_box_go_along_to_the_reader_until_they_are_
     expect(box).to_have_value("")
 
 
+def test_the_quick_note_box_keeps_its_words_as_they_are_typed_and_lets_them_go_when_saved(page: Page, book: App, vault: Path):
+    page.goto(book.url + "/#/notes")
+    page.locator(".nz-cols").wait_for()
+    page.keyboard.press("Control+.")
+    page.keyboard.type("typed, and the page loaded again")
+    page.reload()                                                       # the box was never closed
+    page.locator(".nz-cols").wait_for()
+    page.keyboard.press("Control+.")
+    box = page.get_by_role("textbox", name="Quick note")
+    expect(box).to_have_value("typed, and the page loaded again")
+    # what a page that comes next in this tab would find, taken the moment the note is said to be saved
+    page.evaluate("""() => { window.atSave = "not yet";
+        new MutationObserver((_, seen) => {
+          if (!(document.querySelector(".notice")?.textContent || "").includes("Quick note saved")) return;
+          window.atSave = sessionStorage.getItem("ep-quick-note"); seen.disconnect();
+        }).observe(document.body, { childList: true, subtree: true, characterData: true }); }""")
+    box.press("ControlOrMeta+Enter")
+    expect(page.locator(".notice")).to_contain_text("Quick note saved")
+    assert page.evaluate("() => window.atSave") is None
+
+
 def test_a_title_changed_with_enter_is_sent_once(page: Page, book: App, vault: Path):
     note = make(book, title="Old name", body="Body.")
     page.goto(f"{book.url}/#/notes/{note['id']}")

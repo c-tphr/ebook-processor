@@ -246,6 +246,7 @@ function capture(where) {
     try {
       const made = await call("/vault/notes", { method: "POST", json: { kind: "quick", body: text + "\n", where: place || undefined } });
       area.value = "";
+      try { sessionStorage.removeItem("ep-quick-note"); } catch (e) { /* no storage */ }
       box.close();
       tell("made", made);
       toast("Quick note saved to the inbox.", "Open", () => Notes.open(made.id));
@@ -253,10 +254,10 @@ function capture(where) {
   }
   area.addEventListener("keydown", (e) => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); e.stopPropagation(); save(); } });
   box.addEventListener("click", (e) => { if (e.target === box) box.close(); });
-  box.addEventListener("close", () => {    // what was typed is kept for the next time, also on another page of this tab
-    try { sessionStorage.setItem("ep-quick-note", area.value); } catch (e) { /* no storage: not kept */ }
-    box.remove(); captureBox = null;
-  });
+  // what is typed is kept for the next time, also on another page of this tab, as it is typed: the close event comes
+  // a moment after close(), and a page left at once would not see it
+  area.addEventListener("input", () => { try { sessionStorage.setItem("ep-quick-note", area.value); } catch (e) { /* no storage: not kept */ } });
+  box.addEventListener("close", () => { box.remove(); captureBox = null; });
   document.body.append(box);
   box.showModal();
   area.focus(); area.setSelectionRange(area.value.length, area.value.length);

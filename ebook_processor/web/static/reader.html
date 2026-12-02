@@ -1600,9 +1600,8 @@ addEventListener("keydown", (e) => {
     return;
   }
   if (cp && cp.help) {                  // "Help me recall" is open over a checkpoint's question
-    const it = cp.help.items[cp.help.index];
     if (typing || e.ctrlKey || e.metaKey || e.altKey) return;
-    if (QForms.form(it) !== "open" && cpAsk && !cp.help.given) { if (cpAsk.key(e)) e.preventDefault(); return; }
+    if (cpAsk && !cp.help.given) { if (cpAsk.key(e)) e.preventDefault(); return; }
     if (e.key === "Enter" && !e.target.closest("button")) { e.preventDefault(); (stage.querySelector("#cp-help-reveal") || stage.querySelector("#cp-more") || stage.querySelector("#cp-back"))?.click(); }
     else if (e.key === "Escape") { cp.help = null; drawCp(); }
     return;

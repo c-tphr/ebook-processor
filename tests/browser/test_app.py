@@ -289,6 +289,9 @@ def test_a_new_order_while_the_list_is_asked_for_leaves_one_look_going(page: Pag
     app, model, job = running(tmp_path)
     try:
         app.add_fixture(density="short")                               # a second book waits in line: the order is offered
+        # The tab counts as hidden, so that a focus event of the window (a browser may send one to a new page) starts
+        # no look of its own: only the looks of the timers are counted.
+        page.add_init_script("Object.defineProperty(document, 'visibilityState', { get: () => 'hidden' });")
         page.clock.install()
         page.goto(app.url + "/#/")
         expect(page.locator("#app .run")).to_have_count(2)

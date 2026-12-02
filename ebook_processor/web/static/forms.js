@@ -17,11 +17,11 @@
      QForms.choices(q)               the choices as a list with the right one marked, for pages that only show
      QForms.reference(q), QForms.several(q)   what stands beside an open question's recall once it is revealed
      QForms.ownForm(options)         the form for a question the reader writes (question null) or rewords, with Save
-                                     and Cancel and a line for a refusal: { el, fields, focus() }. onSave(read) returns
+                                     and Cancel and a line for a refusal: { el, focus() }. onSave(read) returns
                                      a promise of null (kept) or of the app's sentence (refused: the form stays as it is);
                                      read() gives { question, answer } and, for a question that is not open, `form`
      QForms.wish(options)            the field for what should be different in another question, with Write it and
-                                     Cancel, Enter and Escape: { el, field, focus() }; onSend(text) as onSave
+                                     Cancel, Enter and Escape: { el, focus() }; onSend(text) as onSave
      QForms.confirmRemoveHighlight(note, kept)   asks before a highlight goes: "keep", "remove" or null
      QForms.openEditor({ job, id, onChange })      a window to change one of a book's own questions: its wording,
                                      its answer key and its passage, with the model's rewrite to a wish, a check on
@@ -232,7 +232,7 @@ function ownForm({ question = null, onSave, onCancel, css = {}, stopKeys = false
   save.onclick = sending([save, cancel], line, focus, () => onSave(fields.read()));
   const box = el("div", { class: css.box || "" }, fields.el, el("div", { class: css.row || "row", style: css.rowStyle || null }, save, cancel), line);
   if (stopKeys) box.addEventListener("keydown", (e) => e.stopPropagation());   // typing here is not a key of the page
-  return { el: box, fields, focus };
+  return { el: box, focus };
 }
 function wish({ onSend, onCancel, placeholder, limit = 300, rowId = null, fieldId = null, css = {}, stopKeys = false }) {
   const field = el("input", { type: "text", id: fieldId, "aria-label": "What should be different", maxlength: limit, placeholder, style: css.fieldStyle || null });
@@ -247,7 +247,7 @@ function wish({ onSend, onCancel, placeholder, limit = 300, rowId = null, fieldI
     if (e.key === "Escape") onCancel();
   });
   const box = el("div", { id: rowId, class: css.box || null }, el("div", { class: css.row || "row", style: css.rowStyle || null }, field, write, cancel), line);
-  return { el: box, field, focus: () => field.focus() };
+  return { el: box, focus: () => field.focus() };
 }
 
 // What stands beside the reader's own recall once an open question is revealed. A question that several answers

@@ -1,9 +1,5 @@
 """The reader's part of the local web app: a book as the reader shows it, the reader's place and grades, the
-highlights and notes of a book, and practice.
-
-This is one of the parts the class ``Jobs`` of ``server.py`` is put together from. Its methods use the fields that
-``Jobs.__init__`` makes, and the methods of the other parts, through ``self``. It does not import ``server.py``.
-"""
+highlights and notes of a book, and practice."""
 
 from __future__ import annotations
 

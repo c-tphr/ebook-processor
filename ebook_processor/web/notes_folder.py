@@ -1,9 +1,5 @@
 """The notes folder's part of the local web app: the folder and each book's file in it, the notes as the pages show
-them, processing what was marked, and the model's help with notes.
-
-This is one of the parts the class ``Jobs`` of ``server.py`` is put together from. Its methods use the fields that
-``Jobs.__init__`` makes, and the methods of the other parts, through ``self``. It does not import ``server.py``.
-"""
+them, processing what was marked, and the model's help with notes."""
 
 from __future__ import annotations
 

@@ -1,9 +1,5 @@
 """The questions' part of the local web app: changing a book's own questions, and the questions written from
-highlights.
-
-This is one of the parts the class ``Jobs`` of ``server.py`` is put together from. Its methods use the fields that
-``Jobs.__init__`` makes, and the methods of the other parts, through ``self``. It does not import ``server.py``.
-"""
+highlights."""
 
 from __future__ import annotations
 

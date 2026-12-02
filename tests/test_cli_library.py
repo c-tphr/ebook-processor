@@ -150,6 +150,19 @@ def test_a_file_that_is_in_the_library_unfinished_is_not_added_twice(tmp_path, m
     assert run(FIXTURE, *SHORT, "--again", data=data) == 3 and len(books(data)) == 2
 
 
+def test_a_file_whose_name_the_library_keeps_otherwise_is_not_added_twice(tmp_path, monkeypatch, capsys):
+    """The library keeps 'Book #1.epub' as 'Book _1.epub'; the check compares the name it keeps."""
+    data = tmp_path / "data"
+    monkeypatch.setattr(runner, "BACKEND_FACTORY", Limited(UsageLimitError("The usage limit is reached.")))
+    runner.BACKEND_FACTORY.go.set()
+    book = tmp_path / "Book #1.epub"
+    book.write_bytes(FIXTURE.read_bytes())
+    assert run(book, *SHORT, data=data) == 3
+    capsys.readouterr()
+    assert run(book, *SHORT, data=data) == 1
+    assert "is in the library already" in capsys.readouterr().err and len(books(data)) == 1
+
+
 # --------------------------------------------------------------------------
 # The saved settings are where a command starts
 

@@ -1455,7 +1455,7 @@ async function showRun(id) {
   const worded = (text) => (job.type === "article" ? text.replace(/\bbook\b/g, "article") : text);   // an article is not called a book where it shows
   put(app, h("a", { class: "back m", href: "#/" }, "← Library"), head, kept, body);
   // a file of the reader's work that could not be read: it was copied aside before anything was written over it
-  const drawKept = () => put(kept, ...(job.unreadable || []).map((k) => h("p", { class: "msg err kept-aside" },
+  const drawKept = () => put(kept, ...job.unreadable.map((k) => h("p", { class: "msg err kept-aside" },
     `Some of this book's ${k.what} could not be read. A copy of the file is kept as ${k.copy} in the book's folder.`)));
 
   async function poll() {
@@ -1594,10 +1594,10 @@ async function showRun(id) {
           h("button", { class: "text", type: "button", style: "margin-left:auto", onclick: () => { if (confirm("Process without your wishes? The questions will be on each section's own main ideas.")) go("/reading", { action: "without" }); } }, "Go on without them")))));
   }
   function wants(extra) {               // the box for why you read this book, as it is kept with the book
-    const st = job.steer || {};
+    const st = job.steer;
     const text = h("textarea", { id: "purpose", "aria-label": "What you want from this book", placeholder: PURPOSE_HINT, maxlength: (info.limits || {}).text || 2000 });
-    text.value = st.purpose || "";
-    const use = h("input", { type: "checkbox", checked: st.interests !== false });
+    text.value = st.purpose;
+    const use = h("input", { type: "checkbox", checked: st.interests });
     return { text, use, read: () => ({ purpose: text.value, interests: use.checked, ...extra }),
       box: h("div", {}, text, AppSettings.values.steer_about ? h("label", { class: "tick" }, use, h("span", {}, "Also use what Settings says about me and my work")) : null) };
   }
@@ -1682,8 +1682,8 @@ async function showRun(id) {
     for (const s of review.sections) {
       if (chapter !== null && s.chapter !== chapter) map.append(h("i", { class: "gap" }));
       chapter = s.chapter;
-      map.append(h("div", { class: "col", style: `--w:${Math.max(1, s.words || 1)}` }, h("a", { class: "sec" + (s.questions.length ? "" : " bare"), href: "#",
-        title: `${s.label} / ${fmt(s.words || 0)} words / ${s.questions.length} question${s.questions.length === 1 ? "" : "s"}`,
+      map.append(h("div", { class: "col", style: `--w:${Math.max(1, s.words)}` }, h("a", { class: "sec" + (s.questions.length ? "" : " bare"), href: "#",
+        title: `${s.label} / ${fmt(s.words)} words / ${s.questions.length} question${s.questions.length === 1 ? "" : "s"}`,
         "aria-label": s.label,
         onclick: (e) => { e.preventDefault(); if (view.filter !== "all") { view.filter = "all"; drawDone(); }
           document.getElementById("sec-" + s.id)?.scrollIntoView({ behavior: "smooth", block: "start" }); } }),
@@ -1743,7 +1743,7 @@ async function showRun(id) {
         if (s.chapter !== chapter) { chapter = s.chapter; list.append(h("div", { class: "chap m" }, chapter)); }
         list.append(h("section", { class: "section", id: "sec-" + s.id },
           h("header", {}, h("b", {}, s.label), h("span", { class: "row" },
-            h("span", { class: "m mute raw" }, `${s.id} / ${s.first_paragraph}–${s.last_paragraph.split("-")[1]} / ${fmt(s.words || 0)} words`),
+            h("span", { class: "m mute raw" }, `${s.id} / ${s.first_paragraph}–${s.last_paragraph.split("-")[1]} / ${fmt(s.words)} words`),
             h("button", { class: "text", type: "button", style: "padding:0", "aria-label": "Add a question to " + s.label, onclick: () => QForms.openAdder({ job: id, section: s.id, onChange: changed }) }, "Add a question"))),
           s.natural_boundary === false ? h("p", { class: "note" }, "The checker doubted this section's break: " + s.boundary_note) : null,
           qs.length ? qs.map(question) : h("p", { class: "note" }, "No questions for this section."),

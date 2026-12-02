@@ -8,10 +8,11 @@ from __future__ import annotations
 import datetime as dt
 import json
 import shutil
+import stat
 
 import pytest
 
-from ebook_processor import preferences
+from ebook_processor import cli, preferences
 from tests.paths import LIBRARY
 
 LATER = dt.date(2026, 12, 1)  # the library was made on 20 November 2026
@@ -94,6 +95,24 @@ def test_the_settings_come_back_as_stored(app, library):
     shown = app.call("GET", "/api/settings").data
     assert {k: shown.get(k) for k in stored} == stored
     assert {k for k in stored if k.startswith("add_")} == {f"add_{name}" for name in preferences.RUN_KEYS}
+
+
+def as_kept(folder) -> dict[str, tuple[bytes | None, int]]:
+    """Every file under ``folder`` with its bytes and mode, and every folder with its mode. An outline cache is left
+    out: it holds the time of its book's file, which a checkout of the repository sets anew, and it is written
+    again when the two differ."""
+    return {str(p.relative_to(folder)): (p.read_bytes() if p.is_file() else None, stat.S_IMODE(p.stat().st_mode))
+            for p in sorted(folder.rglob("*")) if p.name != "outline.json"}
+
+
+def test_a_start_and_the_commands_that_only_read_change_no_file(library, make_web_app, capsys):
+    before = as_kept(library)
+    make_web_app(data=library / "books", today=LATER, model=None).close()
+    assert as_kept(library) == before
+    for argv in (["library"], ["library", "--json"], ["defaults"], ["questions", "Forged"],
+                 ["question", "show", "Forged", "c0001-p1"], ["question", "show", "Forged", "s0001-e1"]):
+        assert cli.main([*argv, "--data", str(library / "books")]) == 0, (argv, capsys.readouterr())
+        assert as_kept(library) == before, argv
 
 
 def test_the_kept_library_is_small():

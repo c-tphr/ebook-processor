@@ -547,16 +547,22 @@ def process_into_folder(args: argparse.Namespace) -> int:
             return EXIT_OK
     except KeyboardInterrupt:
         cancel.set()
-        print(f"\nStopped. The run is saved in {out_dir}; give the same command again to continue.", file=sys.stderr)
-        return EXIT_STOPPED
+        return _stopped(out_dir, "\nStopped.", " ")
     except (Cancelled, UsageLimitError) as exc:
-        print(f"\nStopped: {exc or 'on request'}\nThe run is saved in {out_dir}; give the same command again to "
-              "continue.", file=sys.stderr)
-        return EXIT_STOPPED
+        return _stopped(out_dir, f"\nStopped: {exc}", "\n")
     except EpubError as exc:
         raise PipelineError(str(exc)) from exc
     print_summary(report, out_dir)
     return EXIT_OK
+
+
+def _stopped(out_dir: Path, said: str, then: str) -> int:
+    """Say that a run in a folder stopped, and that it is saved when it is: a stop during the reading of the
+    reader's wishes comes before the run's first step, and leaves nothing to continue."""
+    if any((work_dir(folder) / STATE_FILE).is_file() for folder in (out_dir, trial_dir(out_dir))):
+        said += then + f"The run is saved in {out_dir}; give the same command again to continue."
+    print(said, file=sys.stderr)
+    return EXIT_STOPPED
 
 
 def _book_of(name: str, args: argparse.Namespace) -> tuple[Any, str]:

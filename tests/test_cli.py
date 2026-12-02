@@ -77,6 +77,14 @@ def test_the_end_of_the_input_at_a_reading_starts_nothing(tmp_path, monkeypatch,
     assert not (tmp_path / "out" / "work" / "state.json").exists()
 
 
+def test_a_stop_before_anything_was_saved_does_not_say_that_the_run_is_saved(tmp_path, monkeypatch, capsys):
+    out_dir = tmp_path / "out"
+    Terminal(monkeypatch, "", "q")
+    assert cli.main([str(FIXTURE), "-o", str(out_dir), "--purpose", "How the lamp is kept."]) == 3
+    said = capsys.readouterr().err
+    assert "Stopped: nothing was started" in said and "is saved" not in said and not out_dir.exists()
+
+
 def test_the_command_line_shows_the_reading_and_tries_a_chapter(tmp_path, monkeypatch, capsys):
     script = Script()
     monkeypatch.setattr(runner, "BACKEND_FACTORY", lambda settings: type("B", (), {

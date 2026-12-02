@@ -166,7 +166,7 @@ button:disabled { opacity: 0.4; cursor: not-allowed; }
 .cp .ref p { margin: 8px 0 0; font: 18px/1.5 var(--serif); white-space: pre-wrap; }
 .cp .freq { margin-top: 28px; padding-top: 10px; border-top: 1px solid var(--ghost); display: flex; gap: 12px; align-items: center; flex-wrap: wrap; color: var(--mute); }
 .lab { display: inline-block; font: 11px/1 var(--mono); letter-spacing: 0.05em; text-transform: uppercase; padding: 4px 6px; border: 1px solid var(--ink); white-space: nowrap; }
-.lab.inv { background: var(--ink); color: var(--paper); } .lab.blue { background: var(--blue); border-color: var(--blue); color: var(--on-blue); }
+.lab.inv { background: var(--ink); color: var(--paper); }
 kbd { font: 11px/1 var(--mono); border: 1px solid currentColor; padding: 2px 4px; margin-left: 6px; opacity: 0.7; }
 
 /* drawer */
@@ -189,12 +189,10 @@ kbd { font: 11px/1 var(--mono); border: 1px solid currentColor; padding: 2px 4px
 .notebox .text { max-width: 44em; margin: 0 auto; font-size: 16px; } .notebox .text p { text-indent: 0; }
 .empty { color: var(--mute); padding: 30px 0; text-align: center; }
 @media (max-width: 720px) { .cp .two { grid-template-columns: 1fr; } .cp .two > div + div { border-left: 0; border-top: 1px solid var(--ink); } .top .where span { display: none; } }
-@media (prefers-reduced-motion: no-preference) { .pv .cols { transition: none; } }
 /* beside the notebook: the same text, for looking a passage up. No book title, no map, no checkpoints. */
 body.pane .shell { max-width: none; border: 0; padding: 0 16px; }
 body.pane #back, body.pane #t-book, body.pane #b-rev, body.pane #b-notes, body.pane #b-set { display: none; }
 body.pane .top { padding: 10px 0; } body.pane .top .where span { display: block; }
-body.pane .foot { grid-template-columns: minmax(0, 1fr) auto; }
 body.pane .sv { padding-top: 20px; }
 .text .aim { animation: aim 2.4s ease-out; }
 /* questions from highlights: the panel in the drawer, and the quiet notice */

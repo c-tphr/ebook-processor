@@ -503,7 +503,7 @@ document.head.append(el("style", {}, `
 .qf-edit { display: grid; gap: 8px; }
 .qf-edit input[type=text] { font: inherit; font-size: 15px; color: var(--ink); background: var(--sheet); border: 1px solid var(--ink); border-radius: 0; padding: 8px 10px; width: 100%; min-width: 0; }
 .qf-edit > .qf-cap { margin-top: 4px; }
-.qf-rows-edit { display: grid; gap: 6px; } .qf-edit > .qf-cap, .qf-rows-edit > .m { font: 11.5px/1.5 var(--mono); letter-spacing: 0.05em; text-transform: uppercase; color: var(--mute); }
+.qf-rows-edit { display: grid; gap: 6px; } .qf-edit > .qf-cap, .qf-rows-edit > .m, .qf-verdict p .m, .qf-key .m { font: 11.5px/1.5 var(--mono); letter-spacing: 0.05em; text-transform: uppercase; color: var(--mute); }
 .qf-row { display: flex; gap: 10px; align-items: center; } .qf-row label { display: inline-flex; gap: 6px; align-items: center; margin-right: 14px; cursor: pointer; }
 .qf-gap { display: inline-block; min-width: 4.5em; border-bottom: 0.12em solid currentColor; margin: 0 0.15em; text-align: center; line-height: 1.05; }
 .qf-gap.on { min-width: 0; padding: 0 0.2em; color: var(--blue); border-bottom-color: var(--blue); }
@@ -520,7 +520,6 @@ document.head.append(el("style", {}, `
 .qf-verdict .qf-mark { display: block; font: 12px/1.4 var(--mono); letter-spacing: 0.08em; text-transform: uppercase; margin-bottom: 8px; }
 .qf-verdict.right .qf-mark { color: var(--blue); }
 .qf-verdict p { margin: 6px 0 0; display: grid; grid-template-columns: 124px minmax(0, 1fr); gap: 12px; align-items: baseline; text-wrap: pretty; }
-.qf-verdict p .m, .qf-key .m { font: 11.5px/1.5 var(--mono); letter-spacing: 0.05em; text-transform: uppercase; color: var(--mute); }
 .qf-evidence { margin: 4px 0 14px; padding-left: 1.2em; } .qf-evidence li { margin: 3px 0; text-wrap: pretty; }
 .qf-list { margin: 6px 0 0; padding-left: 1.6em; list-style: upper-alpha; }
 .qf-list li { margin: 2px 0; color: var(--mute); } .qf-list li.right { color: var(--ink); font-weight: 600; }

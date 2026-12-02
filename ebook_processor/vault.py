@@ -933,7 +933,7 @@ class Vault:
                     and ("value" not in g or _same_value(g["value"], s["value"])) for g, s in zip(given, incoming)):
                 return list(note.props)
             raise VaultError(f"This note's properties hold '{twice}' twice. Keep one of the two in another program, "
-                             "such as Obsidian, then change its properties here.")
+                             "such as Obsidian, then change its properties here.", code="key_twice")
         out: dict[str, Prop] = {}
         for item in incoming:
             if not isinstance(item, dict) or not isinstance(item.get("key"), str):

@@ -230,6 +230,37 @@ def test_a_note_changed_in_another_program_is_not_written_over(page: Page, book:
     assert "Typed again." in text and "A third line." not in text and "A second line from Obsidian." in text
 
 
+def test_a_note_whose_file_holds_a_key_twice_keeps_its_text_saved_after_a_refused_change(page: Page, book: App, vault: Path):
+    """The app cannot change properties that hold a key twice, and says what to do; what the reader types is saved
+    before the refusal and after it, and the properties stay as the file has them."""
+    vault.mkdir(parents=True)
+    path = vault / "Twice.md"                                    # written before the app first looks at the folder
+    block = "---\nid: n7777aaaa\nkind: idea\ncreated: 2026-01-01T00:00:00Z\ntags: {a: 1}\ntags: [b]\n---\n"
+    path.write_text(block + "As first written.", encoding="utf-8")
+    page.goto(f"{book.url}/#/notes/n7777aaaa")
+    page.wait_for_selector(".cm-content")
+    saved(page)
+
+    def type_at_the_end(text: str) -> None:
+        page.locator(".cm-content").click()
+        page.keyboard.press("ControlOrMeta+End")
+        page.keyboard.type(text)
+        page.keyboard.press("ControlOrMeta+s")
+    type_at_the_end(" Typed into it.")
+    saved(page)
+    assert path.read_text(encoding="utf-8") == block + "As first written. Typed into it."
+    page.get_by_role("button", name="Properties").click()
+    page.get_by_label("Name of a new property").fill("status")
+    page.get_by_label("Value of the new property").fill("draft")
+    page.get_by_role("button", name="Add a property").click()
+    expect(page.locator(".nt-err")).to_have_text("This note's properties hold 'tags' twice. Keep one of the two in another "
+                                                 "program, such as Obsidian, then change its properties here.")
+    expect(page.get_by_label("status", exact=True)).to_have_count(0)            # the rows are the file's again
+    type_at_the_end(" Typed after the refusal.")
+    saved(page)
+    assert path.read_text(encoding="utf-8") == block + "As first written. Typed into it. Typed after the refusal."
+
+
 def test_properties_rename_trash_and_the_folder_in_settings(page: Page, book: App, vault: Path, tmp_path: Path):
     old = make(book, title="Old name", body="The note itself.")
     make(book, title="A linker", body="It points at [[Old name]] and [[Old name|the same]].")

@@ -383,8 +383,8 @@ def print_trial(data: dict[str, Any]) -> None:
 
 
 def takes_saved(args: argparse.Namespace, saved: dict[str, Any], options: dict[str, Any], plan: dict[str, Any]) -> bool:
-    """Whether a saved setting changes what the run gets: an option, a text about the reader, or whether their
-    reading is shown first. The file also holds settings of the pages and marks of the app, which a run does not take."""
+    """Whether the run takes a saved setting: an option, a text about the reader, or whether their reading is shown
+    first. The file also holds settings of the pages and marks of the app, which a run does not take."""
     interests = plan.get("interests") is not False
     return (options != run_options(args, {}) or reader_texts(saved, interests, plan) != reader_texts({}, interests, plan)
             or ("confirm" not in plan and saved.get("steer_confirm") is False and steered(plan, saved)))

@@ -352,7 +352,7 @@ _TRUTH = re.compile(r"The statement is:(.*)", re.I)
 _MEMBER = {"choice": "choices", "truefalse": "truth", "cloze": "accept"}
 _TITLES = {"question": "Question:", "answer": "Answer:", "choices": "Choices:", "truth": "The statement is:", "accept": "Accepted answers:",
            "evidence": "Evidence:", "passage": "Passage:"}
-HELP_LINES = "Lines that start with # are help and are left out."
+HELP_SENTENCE = "Lines that start with # are help and are left out."
 
 
 def layout(q: dict[str, Any], kind: str, help_lines: list[str], passage: list[str] | None, evidence: list[str] | None,
@@ -698,7 +698,7 @@ def cmd_edit(args: argparse.Namespace) -> int:
             return no_editor("Say what to change with options: --question, --answer, --passage, and for its kind --choice with --correct, "
                              "--true or --false, --accept. 'ebook-processor question edit --help' explains them.")
         else:
-            text = layout(shown, kind, [f"{HELP_LINES} Save and close to apply. An empty file changes nothing.",
+            text = layout(shown, kind, [f"{HELP_SENTENCE} Save and close to apply. An empty file changes nothing.",
                                         f"The question {args.id}, {KIND_WORDS[kind]} of the section {shown['section']['id']} ({shown['section']['label']})."],
                           shown["supporting_paragraphs"], list(shown["accounts_for"]) if shown.get("accounts_for") else None, shown["paragraphs"])
             inside = [p["ref"] for p in shown["paragraphs"]]
@@ -751,7 +751,7 @@ def cmd_add(args: argparse.Namespace) -> int:
             draft = {"question": "", "answer": args.answer or "", **{k: v for k, v in members.items() if k != "form"}}
             by_model = mode in ("model", "model_review") and picked is None
             passage = None if by_model else picked if picked is not None else inside if mode == "section" else []
-            text = layout(draft, kind, [f"{HELP_LINES} Save and close to add the question. An empty file adds nothing.",
+            text = layout(draft, kind, [f"{HELP_SENTENCE} Save and close to add the question. An empty file adds nothing.",
                                         f"A new question, {KIND_WORDS[kind]}, for the section {listed['section']['id']} ({listed['section']['label']})."],
                           passage, None, listed["paragraphs"],
                           "The model chooses the paragraphs the answer rests on. To name them yourself, add a part 'Passage:' with one reference a line."
@@ -857,7 +857,7 @@ def cmd_rewrite(args: argparse.Namespace) -> int:
                   f"can differ. To keep these words, give them to 'ebook-processor question edit {args.book} {args.id}'.")
             return EXIT_OK
         evidence = shown.get("accounts_for") or made.get("accounts_for")
-        text = layout(draft, kind, [f"{HELP_LINES} This is the model's rewrite. Change it if you like.",
+        text = layout(draft, kind, [f"{HELP_SENTENCE} This is the model's rewrite. Change it if you like.",
                                     "Save and close to keep it. Empty the file to keep the question as it was.",
                                     f"The question {args.id}, {KIND_WORDS[kind]} of the section {shown['section']['id']} ({shown['section']['label']})."],
                       made["supporting_paragraphs"], list(made.get("accounts_for") or []) if evidence else None, shown["paragraphs"])
@@ -912,7 +912,7 @@ def cmd_keep(args: argparse.Namespace) -> int:
         else:
             inside = [p["ref"] for p in shown["paragraphs"]]
             passage = [r for r in draft["supporting_paragraphs"] if r in inside] or inside
-            text = layout(draft, kind, [f"{HELP_LINES} Change the question if you like.",
+            text = layout(draft, kind, [f"{HELP_SENTENCE} Change the question if you like.",
                                         "Save and close to keep it for Practice. Empty the file to keep nothing.",
                                         f"The quick check {args.id} of the section {shown['section']['id']} ({shown['section']['label']}), "
                                         f"as {KIND_WORDS[kind]}."], passage, None, shown["paragraphs"])

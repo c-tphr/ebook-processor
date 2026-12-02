@@ -467,6 +467,8 @@ function checksOf(s) {                // the ones the reader's setting lets thro
   return all.filter((c) => order.indexOf(c.id) % 2 === 0 || (revisit && revisit.check.id === c.id));
 }
 const pending = (s) => checksOf(s).filter((c) => !S.x_checks[c.id]);
+// The paragraph a quick check follows, of a chapter's paragraphs: the one that ends at its word, else the last before it.
+const followed = (els, c) => els.find((x) => +x.dataset.w + +x.dataset.n === c.at) || els.filter((x) => +x.dataset.w < c.at).pop();
 const checkById = (id) => { for (const s of book.sections) for (const c of s.checks || []) if (c.id === id) return c; return null; };
 // "Help me recall" at a checkpoint: the quick checks that support a practice question, whether or not the
 // reader met them, or else the cue written for it.
@@ -643,7 +645,7 @@ function pageView() {
     const endAt = (el) => { const rs = el.getClientRects(); return pageOf(rs[rs.length - 1] || el.getBoundingClientRect(), left); };
     quick = new Map();
     for (const s of sectionsIn(pos.chapter)) for (const c of s.checks || []) {
-      const el = els.find((x) => +x.dataset.w + +x.dataset.n === c.at) || els.filter((x) => +x.dataset.w < c.at).pop();
+      const el = followed(els, c);
       if (el) quick.set(c.id, endAt(el));
     }
     screens = Math.max(1, Math.ceil((Math.round(cols.scrollWidth / colStep + 0.4)) / n));
@@ -709,10 +711,10 @@ function scrollView() {
   addPreviews(text);
   rearm(pos.word);
   const gates = [];
-  const all = [...text.querySelectorAll("[data-w]")];
+  const blocks = [...text.querySelectorAll("[data-w]")];
   for (const s of PANE ? [] : sectionsIn(pos.chapter)) {
     for (const c of s.checks || []) {   // a quick check stands after the paragraph it follows
-      let el = all.find((x) => +x.dataset.w + +x.dataset.n === c.at) || all.filter((x) => +x.dataset.w < c.at).pop();
+      let el = followed(blocks, c);
       if (!el) continue;
       while (el.parentElement !== text && /^(UL|OL|DL|TABLE|TBODY|THEAD|TFOOT|TR|FIGURE)$/.test(el.parentElement.tagName)) el = el.parentElement;
       const gate = h("div", { class: "gate quick", "data-check": c.id, hidden: true });
@@ -753,7 +755,6 @@ function scrollView() {
     sv.querySelector(".chapnav").style.display = clip ? "none" : "";
   }
   drawGates();
-  const blocks = [...text.querySelectorAll("[data-w]")];
   let target = blocks[0];
   for (const b of blocks) if (+b.dataset.w <= pos.word) target = b;
   if (target && +target.dataset.w > 0) sv.scrollTop = target.offsetTop - text.offsetTop + 20; else sv.scrollTop = 0;

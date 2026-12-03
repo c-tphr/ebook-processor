@@ -761,6 +761,34 @@ def test_a_book_of_a_command_that_was_killed_is_held_back_and_the_app_continues_
     assert app.wait(job_id)["status"] == "done"
 
 
+def test_a_book_cut_off_by_a_crash_is_continued_in_an_app_started_beside_a_later_command(tmp_path, make_web_app):
+    """The command that starts next writes the entry of the book that was cut off as stopped. An app started while
+    that command works reads the entries from the disk: a book still written as running would be the command's to it,
+    and could not be continued."""
+    data = tmp_path / "data"
+    first, gate = command(tmp_path, FIXTURE, *SHORT, "--data", data)
+    try:
+        called(gate, first)
+    finally:
+        first.kill()                                                        # as a power cut: its book stays written as running
+        first.wait(10)
+    cut_off = next(p.parent.name for p in data.glob("*/job.json"))
+    (tmp_path / "two").mkdir()
+    second, gate = command(tmp_path / "two", FIXTURE, *SHORT, "--again", "--data", data)
+    try:
+        called(gate, second)
+        app = make_web_app(data)
+        seen = app.call("GET", f"/api/jobs/{cut_off}").data
+        assert seen["status"] == "stopped" and seen["held"] and not seen["elsewhere"], seen
+        assert app.call("POST", f"/api/jobs/{cut_off}/continue", json={}).status == 200
+        gate.touch()
+        second.communicate(timeout=90)
+        assert app.wait(cut_off)["status"] == "done"
+    finally:
+        second.kill()
+        second.wait(10)
+
+
 def test_a_mark_left_by_a_command_that_is_gone_is_removed(tmp_path, capsys):
     data = tmp_path / "data"
     data.mkdir()

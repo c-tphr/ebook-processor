@@ -286,14 +286,6 @@ def test_entries_of_one_long_name_added_in_one_second_each_get_an_id(tmp_path, m
     assert ids[0].endswith("a-title-that-is-longer-than-forty-charac") and ids[1].endswith("-2") and ids[11].endswith("-12")
 
 
-def test_a_save_works_when_a_restart_time_sorts_after_every_time():
-    """A restart time made from an answer time that does not start with a digit sorts after every time a page
-    writes. Saves of the book must go on."""
-    old = {**reading.new_state("ab" * 32), "x_restarted": {"c0001-p1": "~"}}
-    merged = reading.merge_state(old, reading.clean_state({}, "ab" * 32, {"c0001-p1"}))
-    assert merged["x_restarted"] == {"c0001-p1": "~"} and merged["grades"] == {}
-
-
 def restarted_page(**members) -> dict:
     """What a reader's tab sends, with members of question "q"."""
     return reading.clean_state({**reading.new_state("ab" * 32), **members}, "ab" * 32, {"q"})

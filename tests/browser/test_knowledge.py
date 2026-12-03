@@ -930,17 +930,14 @@ def test_a_project_name_being_typed_outlives_finished_and_a_quick_note(page: Pag
 def test_a_quick_note_sent_again_while_its_save_is_on_its_way_is_made_once(page: Page, book: App, vault: Path):
     page.goto(book.url + "/#/notes")
     page.wait_for_selector(".nz-cols")
-    held: list = []
-    page.route("**/api/vault/notes", lambda route: held.append(route) if route.request.method == "POST" else route.continue_())
+    saves = Held(page, "**/api/vault/notes", method="POST")
     page.keyboard.press("Control+.")
     page.get_by_role("textbox", name="Quick note").fill("one thought")
     page.keyboard.press("ControlOrMeta+Enter")
     page.keyboard.press("ControlOrMeta+Enter")                                 # again, while the app has not answered
-    while not held:
-        page.wait_for_timeout(20)
-    held[0].continue_()
+    saves.wait().go()
     expect(page.locator(".notice")).to_contain_text("Quick note saved")
-    assert len(held) == 1                                                     # a second save would be held here by now
+    assert saves.came == 1                                                    # a second save would be held here by now
     assert [p.name.endswith(" one thought.md") for p in (vault / "Inbox").iterdir()] == [True]
 
 

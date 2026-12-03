@@ -137,14 +137,11 @@ def unreadable_and_old(path: Path) -> bool:
         return False
 
 
-def servers(but: int | None = None) -> list[dict[str, Any]]:
-    """The apps that are running now, by their records; ``but`` is the port of a record left out, unjudged (the
-    caller's own). A record is removed only when its app is shown to be gone (``gone``), or when it cannot be read
-    and is not being written."""
+def servers() -> list[dict[str, Any]]:
+    """The apps that are running now, by their records. A record is removed only when its app is shown to be gone
+    (``gone``), or when it cannot be read and is not being written."""
     out = []
     for path in sorted((home() / "servers").glob("[!.]*.json")):  # not a temporary file of a write (store.py)
-        if but is not None and path == record_path(but):
-            continue
         try:
             record = json.loads(path.read_text(encoding="utf-8"))
             if not isinstance(record, dict):

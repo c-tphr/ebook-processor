@@ -18,7 +18,6 @@ from ebook_processor.web import library_entry
 from ebook_processor.web import server as web
 from tests.paths import FIXTURE, PREPARED
 from tests.scripted import Script
-from tests.webapp import start_web_app
 
 
 def members(app, job_id: str) -> list[str]:
@@ -125,51 +124,6 @@ def test_a_refused_import_or_add_leaves_no_folder(jobs, monkeypatch):
     with pytest.raises(OSError):
         jobs.import_prepared("fixture.prepared.epub", PREPARED.read_bytes())
     assert [p.name for p in jobs.data.iterdir() if p.is_dir() and p.name[:1].isdigit()] == [] and jobs.listing() == []
-
-
-def test_a_book_a_command_started_after_the_app_read_it_is_left_to_the_command(web_app):
-    """A command that takes the library's mark before an app writes its record, and continues a book after the app
-    has read it as stopped: the app took the book for its own and ran it beside the command."""
-    data = web_app.data
-    stopped = web_app.process_fixture(density="short")["id"]
-    killed = web_app.process_fixture(density="short")["id"]
-    web_app.close()
-    for job_id, status in ((stopped, "stopped"), (killed, "running")):
-        entry = json.loads((data / job_id / "job.json").read_text(encoding="utf-8"))
-        (data / job_id / "job.json").write_text(json.dumps({**entry, "status": status}), encoding="utf-8")
-    app = start_web_app(data)
-    try:
-        (data / "terminal.json").write_text(json.dumps({"pid": 1, "port": 1}), encoding="utf-8")   # a command's mark
-        entry = json.loads((data / stopped / "job.json").read_text(encoding="utf-8"))
-        (data / stopped / "job.json").write_text(json.dumps({**entry, "status": "queued"}), encoding="utf-8")   # it continued the book
-        refused = app.call("POST", f"/api/jobs/{stopped}/continue")
-        assert refused.status == 409 and "command in a terminal" in refused.data["error"]
-        # a run the app itself was closed on is still the app's to continue
-        assert app.call("POST", f"/api/jobs/{killed}/continue").status == 200
-        assert app.wait(killed)["status"] == "done"
-    finally:
-        app.close()
-
-
-def test_continue_all_passes_over_the_book_a_command_has_taken(web_app):
-    """Continue all answered 409 at the command's book, and the held books after it were not continued."""
-    data = web_app.data
-    ids = sorted(web_app.process_fixture(density="short")["id"] for _ in range(3))
-    web_app.close()
-    for job_id in ids:   # the app was closed while the three ran: the next start holds them back
-        entry = json.loads((data / job_id / "job.json").read_text(encoding="utf-8"))
-        (data / job_id / "job.json").write_text(json.dumps({**entry, "status": "running"}), encoding="utf-8")
-    app = start_web_app(data)
-    try:
-        (data / "terminal.json").write_text(json.dumps({"pid": 1, "port": 1}), encoding="utf-8")   # a command's mark
-        entry = json.loads((data / ids[0] / "job.json").read_text(encoding="utf-8"))
-        (data / ids[0] / "job.json").write_text(json.dumps({**entry, "status": "queued"}), encoding="utf-8")   # it took the first
-        answer = app.call("POST", "/api/jobs/continue")
-        assert answer.status == 200 and answer.data["continued"] == ids[1:]
-        assert [app.wait(job_id)["status"] for job_id in ids[1:]] == ["done", "done"]
-        assert json.loads((data / ids[0] / "job.json").read_text(encoding="utf-8"))["status"] == "queued"   # as the command left it
-    finally:
-        app.close()
 
 
 def test_a_question_accepted_in_the_app_while_a_command_builds_the_book_is_not_lost(tmp_path, monkeypatch):

@@ -448,18 +448,13 @@ class Runs:
                                            "when it can go on, here or for every waiting book in the library.")
 
     def continue_held(self) -> list[str]:
-        """Start again every run that was held back, in the order the books were added. Returns the ids started."""
-        started = []
+        """Start again every run that was held back, in the order the books were added. Returns their ids."""
         with self.lock:
             ids = [j["id"] for j in sorted(self.jobs.values(), key=lambda j: j["created"])
                    if j.get("held") and library_entry.can_continue(j) and j["id"] not in self.cancels]
             for job_id in ids:
-                try:
-                    self.start(job_id)
-                except ApiError:  # a command in a terminal has taken this book: it is the command's to continue
-                    continue
-                started.append(job_id)
-        return started
+                self.start(job_id)
+        return ids
 
     def stop_all(self, wait: float = 5.0) -> None:
         """The app is ending: give up every model call, so that no model process is left behind and the runs save

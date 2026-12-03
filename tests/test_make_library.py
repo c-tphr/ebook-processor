@@ -4,10 +4,11 @@ Both have the same files, and each file has the same content once what changes f
 steady: a book's id (the time the book was added, and the number after its name, which a second book of the same
 name gets only when it is added in the same second), a quick note's name (the time it was written), every time
 written in a file, the day of the make, a time in nanoseconds, an id made at random (its letters are kept), a
-run's id and a SHA-256. A JSON file is compared value by value, a note or another text file line by line, and an
-EPUB or an Anki deck by the names of its members, the text of each text member and the size of each other member.
-A dict keyed by ids made at random keeps how many members it has. So a change of a stored shape or of a stored
-value that did not make the kept library again fails here."""
+run's id and a SHA-256. Two books of one name are told apart by the order in which they were added. A JSON file is
+compared value by value, a note or another text file line by line, and an EPUB or an Anki deck by the names of its
+members, the text of each text member and the size of each other member. A dict keyed by ids made at random keeps
+how many members it has. So a change of a stored shape or of a stored value that did not make the kept library
+again fails here, and the failure names every file that differs."""
 
 from __future__ import annotations
 
@@ -31,62 +32,74 @@ CHANGING = [
 ]
 
 
-def steady_text(text: str, day: str) -> str:
+def steady_text(text: str, day: str, books: dict[str, str]) -> str:
+    for book in sorted(books, key=len, reverse=True):  # "...-fixture-2" first: "...-fixture" is part of it
+        text = text.replace(book, books[book])
     for pattern, steady in CHANGING:
         text = pattern.sub(steady, text)
     return text.replace(day, "<day of the make>")      # the usage of the app is kept by the day of the computer
 
 
-def steady(value: Any, day: str) -> Any:
+def steady(value: Any, day: str, books: dict[str, str]) -> Any:
     if isinstance(value, dict):
-        keys = [steady_text(k, day) for k in value]
-        members = [steady(v, day) for v in value.values()]
+        keys = [steady_text(k, day, books) for k in value]
+        members = [steady(v, day, books) for v in value.values()]
         if len(set(keys)) < len(keys):                  # keyed by ids made at random, whose order is the ids'
             return sorted(json.dumps(pair, sort_keys=True) for pair in zip(keys, members))
         return dict(zip(keys, members))
     if isinstance(value, list):
-        return [steady(v, day) for v in value]
+        return [steady(v, day, books) for v in value]
     if isinstance(value, str):
-        return steady_text(value, day)
+        return steady_text(value, day, books)
     if isinstance(value, int) and not isinstance(value, bool) and value > 10**18:
         return "<time in nanoseconds>"                  # when a file was written (``reading.OUTLINE_FILE``)
     return value
 
 
-def members(data: bytes, day: str) -> list[str]:
+def members(data: bytes, day: str, books: dict[str, str]) -> list[str]:
     found = []
     with zipfile.ZipFile(io.BytesIO(data)) as archive:
         for info in archive.infolist():
             body = archive.read(info)
             try:
-                found.append(f"{info.filename}:\n{steady_text(body.decode('utf-8'), day)}")
+                found.append(f"{info.filename}:\n{steady_text(body.decode('utf-8'), day, books)}")
             except UnicodeDecodeError:
                 found.append(f"{info.filename}: {len(body)} bytes")
     return found
 
 
-def content(library: Path) -> list[tuple[str, str]]:
-    """Each file by its name: two books of one name have one name here, and each keeps its own content."""
-    made = next(p.name for p in (library / "books").iterdir() if re.match(r"\d{8}-\d{6}-", p.name))
-    day = f"{made[:4]}-{made[4:6]}-{made[6:8]}"
-    found = []
+def content(library: Path) -> dict[str, str]:
+    """Each file by its name. Two books of one name are told apart by the order in which they were added, the
+    order of their ids: the second is "<made>-name (2)", in the names of its files and in what files hold."""
+    ids = sorted(p.name for p in (library / "books").iterdir() if re.match(r"\d{8}-\d{6}-", p.name))
+    day = f"{ids[0][:4]}-{ids[0][4:6]}-{ids[0][6:8]}"
+    books: dict[str, str] = {}
+    seen: dict[str, int] = {}
+    for book in ids:
+        name = steady_text(book, day, {})
+        seen[name] = seen.get(name, 0) + 1
+        books[book] = f"{name} ({seen[name]})" if seen[name] > 1 else name
+    found = {}
     for path in library.rglob("*"):
         if not path.is_file():
             continue
         data = path.read_bytes()
         if path.suffix == ".json":
-            kept: Any = steady(json.loads(data), day)
+            kept: Any = steady(json.loads(data), day, books)
         elif path.suffix in (".epub", ".apkg"):
-            kept = members(data, day)
+            kept = members(data, day, books)
         else:
-            kept = steady_text(data.decode("utf-8"), day).splitlines()
-        found.append((steady_text("/".join(path.relative_to(library).parts), day), json.dumps(kept, sort_keys=True, indent=1)))
-    return sorted(found)
+            kept = steady_text(data.decode("utf-8"), day, books).splitlines()
+        name = steady_text("/".join(path.relative_to(library).parts), day, books)
+        assert name not in found, f"two files of the library are {name}"
+        found[name] = json.dumps(kept, sort_keys=True, indent=1)
+    return found
 
 
 def test_the_kept_library_is_what_its_maker_makes(tmp_path):
     make_library.make(tmp_path / "library")
     made, kept = content(tmp_path / "library"), content(LIBRARY)
-    assert [name for name, _ in made] == [name for name, _ in kept]
-    for (name, mine), (_, theirs) in zip(made, kept):
-        assert mine == theirs, f"{name} is not what the maker makes: make the kept library again"
+    assert sorted(made) == sorted(kept)
+    differ = sorted(name for name in kept if made[name] != kept[name])
+    for name in differ:
+        assert made[name] == kept[name], f"{name} is not what the maker makes (all that differ: {differ}): make the kept library again"

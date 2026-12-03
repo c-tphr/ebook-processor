@@ -243,16 +243,14 @@ class Handler(BaseHTTPRequestHandler):
         except ENDED:
             pass
         except Exception as exc:  # noqa: BLE001  the last resort: a fault of the tool
-            try:
-                if disk_full(exc):
-                    self._disk_full(parts)
-                elif isinstance(exc, UserError):
-                    status, body = answer_for(exc)
-                    self.send_json(body, status)
-                else:
-                    self.send_json({"error": fault(exc)}, HTTPStatus.INTERNAL_SERVER_ERROR)
-            except ENDED:
-                pass
+            # An error answer written to a page that has left raises ENDED, which AppServer.handle_error passes over
+            if disk_full(exc):
+                self._disk_full(parts)
+            elif isinstance(exc, UserError):
+                status, body = answer_for(exc)
+                self.send_json(body, status)
+            else:
+                self.send_json({"error": fault(exc)}, HTTPStatus.INTERNAL_SERVER_ERROR)
 
     def _disk_full(self, parts: list[str]) -> None:
         """A write under this request found the disk full. A book's files may now be partly old and partly new:
@@ -657,8 +655,9 @@ class AppServer(ThreadingHTTPServer):
         self.server_name, self.server_port = self.server_address[:2]
 
     def handle_error(self, request: Any, client_address: Any) -> None:
-        # A page can end its connection before its request is read; the read then raises outside dispatch, and the
-        # standard server would print the error with its traceback in the terminal as if the app had failed.
+        # A page can end its connection at any point of a request: while the app reads it, while http.server writes
+        # its own error answer (such as 400 or 501), or while dispatch writes an error answer. The standard server would
+        # print the error with its traceback in the terminal as if the app had failed.
         if not isinstance(sys.exc_info()[1], ENDED):
             super().handle_error(request, client_address)
 

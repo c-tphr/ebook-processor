@@ -91,6 +91,7 @@ Every module of `ebook_processor/`, by part. `tests/test_docs.py` fails when a m
 | Module | What it holds |
 | --- | --- |
 | `ebook_processor/store.py` | Writes through a temporary file, files readable by the owner's account only, the loading of a stored JSON file, the copy aside of a file that cannot be used |
+| `ebook_processor/applog.py` | The library's log (`ebook-processor.log`): what is written of a request, a run, a call of a model, a fault and an error of a page; the lock of the file that lets the app and a command write it at once; the cut back to its newest part; the copy that Settings gives |
 | `ebook_processor/preferences.py` | The saved settings of the pages: every name of `reader-settings.json`, its default and the values it may take |
 
 ### Other sources than EPUB
@@ -158,7 +159,7 @@ The pages are hand-written, with no build step and no framework, in `ebook_proce
 | --- | --- |
 | `index.html` | The library page: the library, the Add form, a book's page, Practice, the notebook and the Notes area |
 | `reader.html` | The reader. Opened with `?pane=1` in a frame, it is the reader beside the notebook |
-| `base.js` | `App`: the element builder, the call to the app, the notices |
+| `base.js` | `App`: the element builder, the call to the app, the notices, and the report of a page's errors to the log |
 | `settings.js` | `AppSettings`: the settings window of every page |
 | `forms.js` | `QForms`: the forms of a question, on both pages |
 | `notes.js` | `Notes`: a note's page, the Quick note box |
@@ -203,7 +204,11 @@ The pages ask the app for JSON and draw it. The members a page reads are collect
 
 ### Errors
 
-An error meant for the user is a `UserError`: a command prints its message and ends with status 1, the app answers with its status and code, and a page shows its sentence. Any other exception is a fault of the tool.
+An error meant for the user is a `UserError`: a command prints its message and ends with status 1, the app answers with its status and code, and a page shows its sentence. Any other exception is a fault of the tool: `common.fault` prints it with its traceback and writes it to the log.
+
+### The log
+
+`Jobs.log` (`applog.Log`) writes the library's log. `Handler.send` writes each request just before its answer, `common.fault` each fault, `Runs` the start, steps and end of each run, and `applog.Logged` wraps every backend the app makes, so that each call of a model is written. A page reports its errors with `POST /api/log` (`base.js`), behind the same header check as every change, and Settings copies the log with `GET /api/log`. What the log never holds is said in `applog.py`; `tests/test_applog.py` gives the app marked text in every place a reader writes and finds none of it in the log. Writing takes no lock of the library or of a book, and a write that fails stops nothing.
 
 ## Stored shapes
 

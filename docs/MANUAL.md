@@ -21,6 +21,7 @@ For a person who uses ebook-processor. It describes everything you can do with t
 - [The notes folder](#the-notes-folder)
 - [The models](#the-models)
 - [How a book is processed](#how-a-book-is-processed)
+- [The log](#the-log)
 - [Things to know](#things-to-know)
 
 ## What a book gives
@@ -172,7 +173,7 @@ Every page has a **Settings** button. It opens one window with a tab for each pa
 
 | Tab | What it holds |
 | --- | --- |
-| General | The colours (as the system, light, dark), keeping the computer awake, the version and where your books are kept |
+| General | The colours (as the system, light, dark), keeping the computer awake, the version with its commit, where your books are kept, and the button that copies the log (see [The log](#the-log)) |
 | Add a book | What the Add form and the commands start from |
 | Your questions | What the models are told about you and how you like questions; whether you are shown how your wishes were read; how a question you add yourself gets its passage |
 | Reader | Typeface, size, line spacing, column width, the view a new book opens in, how many quick checks are asked, question previews, and what happens to a question you ask for on a highlight |
@@ -419,6 +420,25 @@ In `figures` mode Claude Code may read files under the folder of the book's pict
 The rules the models follow are in `ebook_processor/instructions/`: `drafter.md` and `checker.md` for the questions, `reading.md` for reading your wishes, `highlight.md` for a question on a highlight, and the `pathway_*.md` files for quick checks.
 
 Every question is written to make sense on a card weeks later, with only the book's title and chapter beside it. The kind of book (`--kind`: expository, narrative, technical, or `auto`) changes what is asked; for a narrative, an answer never reveals what happens later.
+
+## The log
+
+The app keeps a small log of what it does: `ebook-processor.log` in the library's folder. It is always written, by the app and by a command that works in the library by itself. There is nothing to switch on.
+
+When something goes wrong, open Settings, General, and press **Copy the log of the last 10 minutes**. Paste what it copies into your message to whoever helps you. When the browser gives the app no clipboard (at another address than this computer's, over plain http), the log is shown in a box, selected, for you to copy.
+
+What the log holds:
+
+- each start of the app or of a command: the exact version (the commit of the git checkout the tool is installed from, its branch, and whether its files were changed), Python, the system, and the versions of Claude Code and Codex;
+- each request of the pages and of the commands: its address, its answer, the app's sentence when the answer is an error, and how long it took;
+- each run: when it started, each of its steps with how long it took, and how it ended;
+- each call of a model: the tool, the step, how long it took, how it ended (answered, stopped, the usage limit, an error of the tool), and the tokens where the tool counts them;
+- each unexpected error, with where in the code it happened;
+- the errors of the pages: a script error, a promise that no code waits for, and a request that got no answer.
+
+What it never holds: the text of your books, notes, highlights, questions or answers; what you write about yourself or want from a book; what you search for; a title you give a note; and anything sent to a model or received from one. Of an address it keeps the ids, numbers and fixed words; any other value is written as `…`. The names of books, files and notes appear where the app's own messages name them, and a book's id holds the first words of its title or of its file's name.
+
+When the file reaches 2 MB it is cut back to its newest megabyte, which is some hours of use. The copy covers the last 10 minutes. It folds what is older than one minute: the same request, call of a model or error, made again and again, is one line with how many times and the time of the last. No error is left out, and the last minute is shown line by line. A log that cannot be written (a full disk, a folder that cannot be written) stops nothing, and the copy says how many lines were lost.
 
 ## Things to know
 

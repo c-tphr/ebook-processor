@@ -36,7 +36,7 @@ The tests are meant to show whether a change did what it should and broke nothin
 
 The owner is not asked about restructuring, a removal, a change of tests or documents, or a mend whose test fails without it and passes with it.
 
-A request is made when it comes up, as one short message: what changed, at most three steps, what to look for, and what to send back when it is wrong. It is also a line under "Waiting on `beta`" in [docs/OWNER-CHECKS.md](docs/OWNER-CHECKS.md), which goes when the owner has answered. A change that needs such a request is made last in its piece of work where that is possible, because every change after it waits with it.
+A request is made when it comes up, as one short message: what changed, at most three steps, what to look for, and what to send back when it is wrong: what was seen, and the log copied with **Copy the log of the last 10 minutes** in Settings, General. It is also a line under "Waiting on `beta`" in [docs/OWNER-CHECKS.md](docs/OWNER-CHECKS.md), which goes when the owner has answered. A change that needs such a request is made last in its piece of work where that is possible, because every change after it waits with it.
 
 ## How to check your work
 

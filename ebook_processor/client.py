@@ -20,6 +20,9 @@ from . import preferences, running
 from .errors import UserError
 
 DEFAULT_DATA = Path.home() / "ebook-processor-runs"
+# The command this process runs ("process", "question add"), as the log's start line names it: its words only, as
+# the rest of the command line may hold a title or a question.
+command = ""
 
 
 class LibraryError(UserError):
@@ -74,6 +77,7 @@ class Library:
             return
         try:
             server.jobs.stop_all(wait=5.0)  # a run still going saves itself as stopped
+            server.jobs.log.stop(f"the command ebook-processor {command}")
             server.shutdown()
             server.server_close()
         finally:
@@ -124,7 +128,8 @@ def open_library(data: Path | None = None, own: bool = False, say: Callable[[str
                 continue
             try:
                 presence.write()
-                make_server(data, "127.0.0.1", 0, claude={"ok": True, "version": ""}, models=[], server=server)
+                make_server(data, "127.0.0.1", 0, claude={"ok": True, "version": ""}, models=[], server=server,
+                            how=f"the command ebook-processor {command}, with a server of its own")
             except BaseException:
                 presence.stop()
                 server.server_close()

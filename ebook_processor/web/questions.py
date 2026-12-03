@@ -292,7 +292,7 @@ class Questions:
             with self.lock:
                 asking["failed"][hid] = str(exc)
         except Exception as exc:  # noqa: BLE001 a fault of the tool: say so instead of leaving the request "being written"
-            said = fault(exc)
+            said = fault(exc, self.log, f"a question written from a highlight of {job_id}")
             with self.lock:
                 asking["failed"][hid] = said
         finally:

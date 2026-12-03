@@ -639,6 +639,7 @@ def main(argv: list[str] | None = None) -> int:
     if argv and argv[0] not in parser.commands and not argv[0].startswith("-"):
         argv.insert(0, "process")
     args = parser.parse_args(argv)
+    client.command = " ".join(filter(None, [args.command, getattr(args, "question_command", None)]))
     try:
         return args.func(args)
     except SettingsError as exc:

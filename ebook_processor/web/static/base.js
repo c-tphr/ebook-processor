@@ -7,6 +7,9 @@
                                   app's message, its `status` and its `data`. An answer that worked but cannot be
                                   read is thrown too, and written to the console with its path and the error.
      App.outlives(body)           whether a request with this body can be sent with `keepalive`
+     App.report(kind, message, stack)  write an error of the page to the app's log (POST /api/log). Script errors,
+                                  promises rejected with no one to catch them and requests that got no answer are
+                                  reported here by themselves.
      App.put(el, ...kids)         put these children in place of the element's own; arrays are flattened, and null
                                   and false are left out.
      App.notice(text, options)    a quiet notice at the edge of the window, in place of an alert: what failed, or
@@ -36,7 +39,12 @@ window.App = (() => {
     const headers = { "X-Ebook-Processor": "1", ...(options.headers || {}) };
     if (options.json !== undefined) { options.body = JSON.stringify(options.json); headers["Content-Type"] = "application/json"; }
     if (options.keepalive && options.body && !outlives(options.body)) options.keepalive = false;
-    const response = await fetch("/api" + path, { ...options, headers });
+    let response;
+    try { response = await fetch("/api" + path, { ...options, headers }); } catch (error) {
+      if (error && error.name !== "AbortError") report("no answer", `${options.method || "GET"} /api${path.split("?")[0]}: ${error.message}`);
+      throw error;
+    }
+    if (waiting.length) send();   // the app answers again: what could not be reported before goes now
     let data;
     try { data = await response.json(); } catch (error) {
       // A body that cannot be parsed was cut off on its way. Thrown even for a 2xx status: a caller that went on
@@ -50,6 +58,44 @@ window.App = (() => {
     if (!response.ok) throw Object.assign(new Error(data.error || response.statusText), { status: response.status, data });
     return data;
   }
+  // What goes wrong in a page goes to the app's log, which Settings copies for a person to send. Each error is
+  // reported once a page, and at most 30, so that one that repeats in a loop does not fill the log. Nothing is
+  // reported while the page goes away: its requests are then cut off, which is no error. One report is sent at a
+  // time, in order; one the app could not take waits for its next answer.
+  const reported = new Set(), waiting = [];
+  let leaving = false, sending = false;
+  addEventListener("pagehide", () => { leaving = true; });
+  addEventListener("pageshow", () => { leaving = false; });
+  function report(kind, message, stack) {
+    const key = kind + " " + message;
+    if (leaving || reported.has(key) || reported.size >= 30) return;
+    reported.add(key);
+    waiting.push({ kind, message: String(message).slice(0, 1000), stack: String(stack || "").slice(0, 4000),
+      page: location.pathname + location.search + location.hash, at: Date.now() });
+    send();
+  }
+  async function send() {
+    if (sending) return;
+    sending = true;
+    try {
+      while (waiting.length) {
+        const { at, ...one } = waiting[0];
+        await fetch("/api/log", { method: "POST", keepalive: true,
+          headers: { "X-Ebook-Processor": "1", "Content-Type": "application/json" }, body: JSON.stringify({ ...one, ago: Date.now() - at }) });
+        waiting.shift();   // taken, or refused: a refused report would be refused again
+      }
+    } catch { /* the app does not answer: the reports wait */ } finally { sending = false; }
+  }
+  addEventListener("error", (event) => {   // an image that does not load is no error of the code: its event does not reach the window
+    const where = event.filename ? ` (${new URL(event.filename, location.href).pathname}:${event.lineno}:${event.colno})` : "";
+    report("script error", (event.message || "an error with no message") + where, event.error && event.error.stack);
+  });
+  addEventListener("unhandledrejection", (event) => {
+    const reason = event.reason;
+    // An error answer of the app is written by the app itself, with its sentence where that holds nothing of a book.
+    if (reason && reason.status) report("unhandled rejection", `an error answer of the app (${reason.status}) that no code caught`, reason.stack);
+    else report("unhandled rejection", reason && reason.message || String(reason), reason && reason.stack);
+  });
   const style = document.createElement("style");
   style.textContent = `.notice { position: fixed; right: 18px; bottom: 18px; z-index: 60; max-width: min(420px, calc(100vw - 36px));
     background: var(--ink, #121212); color: var(--paper, #ebebeb); padding: 10px 14px; display: flex; gap: 14px; align-items: center;
@@ -71,5 +117,5 @@ window.App = (() => {
     return box;
   }
   const put = (el, ...kids) => el.replaceChildren(...kids.flat(Infinity).filter((k) => k != null && k !== false));
-  return { h, api, put, notice, outlives };
+  return { h, api, put, notice, outlives, report };
 })();

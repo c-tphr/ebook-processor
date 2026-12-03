@@ -33,6 +33,7 @@ import urllib.parse
 from pathlib import Path
 from unittest import mock
 
+from ebook_processor import applog
 from ebook_processor.web import study
 from tests import messenger
 from tests.paths import FIXTURE, LIBRARY, PREPARED
@@ -164,6 +165,8 @@ def make(library: Path) -> None:
     for deck in books.glob("*/*.anki.apkg"):
         if deck.parent.name != almanac:
             deck.unlink()
+    # The log tells what this make did, at what time: no stored shape, and different at every make.
+    (books / applog.FILE).unlink()
 
 
 if __name__ == "__main__":

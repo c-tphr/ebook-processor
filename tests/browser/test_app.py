@@ -475,6 +475,8 @@ def test_the_progress_of_a_run_is_kept_over_a_look_that_changes_nothing(page: Pa
     try:
         page.goto(f"{app.url}/#/run/{job}")
         expect(page.get_by_role("button", name="Stop", exact=True)).to_be_visible()
+        # The run shows "Starting" until it reaches its first step, and the look that brings the step changes the band
+        expect(page.locator(".steps span.on")).to_have_text("Draft", ignore_case=True)
         page.evaluate("() => { window.kept = document.querySelector('.steps').closest('.band'); }")
         with page.expect_response(lambda r: r.url.endswith(f"/api/jobs/{job}")):
             pass                                                       # the next look of the run

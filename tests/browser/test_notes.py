@@ -54,7 +54,7 @@ def test_the_notebook_shows_what_was_marked_and_opens_its_place_beside_itself(re
     expect(page.locator(".nb .flash")).to_have_count(1)
     # looking a passage up does not move the place in the book, and the pane can be put away
     frame.locator("#modes button", has_text="Pages").click()
-    frame.wait_for_function("() => mode === 'page'")
+    expect(frame.locator("#modes button[aria-pressed=true]")).to_have_text(["Pages"])
     assert book.reading()["position"] == before
     frame.locator("#b-close").click()
     expect(page.locator(".side")).to_have_count(0)

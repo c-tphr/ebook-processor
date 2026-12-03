@@ -91,4 +91,4 @@ def test_a_press_on_a_mode_is_not_lost_when_the_top_bar_is_drawn_meanwhile(reade
     page.locator(".nb .quote a").first.click()
     frame = side(page)
     press_while_the_bar_is_drawn(page, frame, frame.locator("#modes button", has_text="Pages"))
-    frame.wait_for_function("() => mode === 'page'", timeout=5000)
+    expect(frame.locator("#modes button[aria-pressed=true]")).to_have_text(["Pages"], timeout=5000)

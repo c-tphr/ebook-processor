@@ -1,5 +1,5 @@
 [build-system]
-requires = ["setuptools>=68"]
+requires = ["setuptools>=77"]  # the first that reads `license` as an SPDX expression
 build-backend = "setuptools.build_meta"
 
 [project]
@@ -7,7 +7,7 @@ name = "ebook-processor"
 dynamic = ["version"]  # the one place it is written is ebook_processor/__init__.py
 description = "Add retrieval-practice checkpoints to a book or an article and export the questions for spaced repetition."
 readme = "README.md"
-license = { text = "MIT" }
+license = "MIT"
 requires-python = ">=3.10"
 dependencies = [
     "jsonschema>=4.18,<5",

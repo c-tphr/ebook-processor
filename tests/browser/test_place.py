@@ -64,8 +64,7 @@ def test_a_view_opened_at_a_word_keeps_that_word_and_rsvp_starts_from_it(page: P
     assert page.evaluate("() => [mode, pos.chapter, pos.word]") == [view, 1, word]
     settle(page)
     assert page.evaluate("() => [pos.word, S.position.word, S.position.mode]") == [word, word, view]
-    page.evaluate("() => save(true)")
-    page.wait_for_function("(w) => fetch(`/api/jobs/${ID}/reading`).then((r) => r.json()).then((s) => s.position.word === w)", arg=word)
+    page.wait_for_function("(w) => fetch(`/api/jobs/${ID}/reading`).then((r) => r.json()).then((s) => s.position.word === w)", arg=word)   # the page's own save
     if view != "rsvp":
         page.locator("#modes button", has_text="RSVP").click()
         page.wait_for_function("() => mode === 'rsvp' && !!view")

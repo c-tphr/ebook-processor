@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import time
+
 from playwright.sync_api import Page, expect
 
 from tests.browser.helpers import Reader, setting_saved
@@ -218,21 +220,24 @@ def test_a_large_reading_state_is_still_saved(reader: Reader, page: Page):
     first = reader.sections(2)[0]["prompts"][0]
     page.evaluate("""(id) => {
         for (let i = 0; i < 40; i++) S.x_attempts.push({ id, at: `2026-12-01T10:${String(i).padStart(2, "0")}:00`, grade: "incorrect", text: "x".repeat(3000) });
-        save(true);
     }""", first)
+    reader.key("ArrowRight")                                   # a turn of the page, which the page saves shortly after
     page.wait_for_function("() => sentAttempts.size === 40")
     assert len(reader.app.reading()["x_attempts"]) == 40
-    page.evaluate("(id) => { S.x_attempts.push({ id, at: '2026-12-01T11:00:00', grade: 'correct', text: 'short' }); save(true, true); }", first)
-    page.wait_for_function("() => sentAttempts.size === 41")   # only the new answer is sent: the app keeps the others
-    kept = reader.app.reading()["x_attempts"]
+    page.evaluate("(id) => { S.x_attempts.push({ id, at: '2026-12-01T11:00:00', grade: 'correct', text: 'short' }); }", first)
+    page.goto(reader.app.url + "/")                            # the page is left: its last save outlives it
+    until = time.monotonic() + 5
+    while len(kept := reader.app.reading()["x_attempts"]) < 41 and time.monotonic() < until:
+        time.sleep(0.05)
     assert len(kept) == 41 and kept[-1]["text"] == "short" and len(kept[0]["text"]) == 3000
 
 
 def test_a_save_that_does_not_arrive_is_said_and_tried_again(reader: Reader, page: Page):
     reader.open("2:0", "page")
     page.route("**/api/jobs/*/reading", lambda route: route.abort() if route.request.method == "PUT" else route.continue_())
-    page.evaluate("() => { save(true); }")
-    page.evaluate("() => { save(true); }")
+    for _ in range(2):                                         # two turns of the page, whose saves do not arrive
+        with page.expect_event("requestfailed", lambda r: r.method == "PUT"):
+            page.keyboard.press("ArrowRight")
     expect(page.locator("#unsaved")).to_contain_text("not being saved")
     page.unroute("**/api/jobs/*/reading")
     expect(page.locator("#unsaved")).to_have_count(0, timeout=9000)   # the page tries again by itself

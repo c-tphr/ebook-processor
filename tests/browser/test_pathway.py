@@ -17,7 +17,7 @@ from playwright.sync_api import Page, expect
 from playwright.sync_api import TimeoutError as PlaywrightTimeout
 
 from tests import messenger
-from tests.browser.helpers import PICTURES, READY, App, setting_saved
+from tests.browser.helpers import PICTURES, READY, App, Reader, setting_saved
 from tests.webapp import WebApp, start_web_app
 
 ROAD, FORGERY, GATE = "s0001-e1", "s0001-e2", "s0001-e3"   # the quick checks of the book prepared for attention
@@ -73,6 +73,7 @@ class Reading:
 
     def __init__(self, page: Page, app: App, view: str = "page"):
         self.page, self.app = page, app
+        self.reader = Reader(page, app)          # follows the page's saves
         page.goto(f"{app.url}/read/{app.id}")
         page.wait_for_function(READY)
         if view != "page":
@@ -96,9 +97,7 @@ class Reading:
         raise AssertionError(f"nothing stopped the reader: {self.state()}")
 
     def saved(self) -> dict[str, Any]:
-        self.page.evaluate("() => save(true)")
-        self.page.wait_for_timeout(300)
-        return self.app.reading()
+        return self.reader.saved()
 
 
 def test_a_question_is_asked_after_the_passage_it_is_about_and_completing_it_gives_no_grade(page: Page, prepared):

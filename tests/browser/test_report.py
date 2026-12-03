@@ -20,7 +20,7 @@ def test_the_report_names_a_request_the_app_holds_and_where_its_thread_waits(rea
     started = time.monotonic()
     with book.web.jobs.lock:                               # the library's lock, held by the test: the save waits for it
         with page.expect_request("**/api/jobs/*/reading") as sent:
-            page.evaluate("() => { save(true); }")
+            page.locator("#modes button", has_text="Page").click()   # a change of view, which the page saves shortly after
         assert sent.value.method == "PUT"
         deadline = time.monotonic() + 30
         while True:                                        # until the save's thread waits at the lock

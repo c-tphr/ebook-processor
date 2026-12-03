@@ -28,7 +28,8 @@ from tests.scripted import fresh
 from tests.webapp import WebApp, start_web_app
 
 collect_ignore = [] if importlib.util.find_spec("playwright") and importlib.util.find_spec("pytest_playwright") else ["browser"]
-# Now, so that code run as the test files are collected, and every process started from here, has them too.
+# Now: code run as the test files are collected has them too, and so does every process started from here with
+# this environment.
 FAKES = Path(tempfile.mkdtemp(prefix="ebook-processor-tests-"))
 atexit.register(shutil.rmtree, FAKES, ignore_errors=True)   # the session's end is not reached after --collect-only or a refusal at collection
 fakes_first_on_path(FAKES)
@@ -62,13 +63,14 @@ def guards(tmp_path_factory):
     caught by the code; one met as the tests were collected fails the session here. The processes that
     ``tests/helpers.py`` and ``tests/prep`` start put the same guards in place.
 
-    Every process, also one started without the guards, finds programs of the models' names first on PATH, which
-    fail, and the test that started one fails (``FAKES``). It has a home of the tests, where the tool finds its
-    default library and its record, and a proxy that answers nothing for what it asks of the web
-    (``away_from_the_person``). Such a process can still look a name up: nothing short of the guards stops that.
-    git takes only repositories in folders. A test that needs a program of the models' names starts a stand-in of
-    its own, by its path (``tests/programs.py``). Every backend the tool makes is the stand-in for the model
-    (``runner.BACKEND_FACTORY``)."""
+    A process started with this process's environment, also one without the guards, finds programs of the models'
+    names first on PATH, which fail, and the test that started one fails (``FAKES``). It has a home of the tests,
+    where the tool finds its default library and its record, and a proxy that answers nothing for what it asks of
+    the web (``away_from_the_person``). Without the guards it can still look a name up and open a connection
+    itself, and start a program by its full path. A process given a PATH of its own does not find the failing
+    programs, and one given an environment of its own has none of this. git takes only repositories in folders. A
+    test that needs a program of the models' names starts a stand-in of its own, by its path
+    (``tests/programs.py``). Every backend the tool makes is the stand-in for the model (``runner.BACKEND_FACTORY``)."""
     from ebook_processor import awake, client, runner
     from ebook_processor.prep import epubcheck
 

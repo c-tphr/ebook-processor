@@ -37,9 +37,10 @@ HERE_ONLY = "localhost,127.0.0.1,::1"
 
 
 def fakes_first_on_path(folder: Path) -> None:
-    """Put programs named claude and codex first on PATH, for this process and every process it starts: each
-    leaves a mark in ``folder / "started"`` and fails. The tool finds both by their names on PATH, so a process
-    that did not put the guards in place (one a test starts, or code run as the tests are collected) finds these."""
+    """Put programs named claude and codex first on PATH, for this process and every process started with its
+    environment: each leaves a mark in ``folder / "started"`` and fails. The tool finds both by their names on
+    PATH, so a process a test starts that did not put the guards in place finds these. A process given a PATH of
+    its own does not, nor does a program started by its full path."""
     (folder / "started").mkdir(parents=True, exist_ok=True)
     for name in ("claude", "codex"):
         make_program(folder, name, f"import os, pathlib, sys\npathlib.Path({str(folder / 'started')!r}, f'{name} {{os.getpid()}}').touch()\n"
@@ -49,11 +50,13 @@ def fakes_first_on_path(folder: Path) -> None:
 
 
 def away_from_the_person(home: Path) -> None:
-    """Give this process, and every process it starts, a home of the tests and a proxy that answers nothing. The
-    tool takes its default library and its record from the home (``client.DEFAULT_DATA``, ``running.home``), so a
-    process that did not put the guards in place finds no library of the person who runs the tests either. A program
-    that asks the web through a proxy, as urllib, git and curl do, asks a closed port of this computer; this
-    computer itself is asked directly. git takes only repositories in folders. What the tests need of the real home stays where it is: the caches (EPUBCheck;
+    """Give this process, and every process started with its environment, a home of the tests and a proxy that
+    answers nothing. The tool takes its default library and its record from the home (``client.DEFAULT_DATA``,
+    ``running.home``), so a process that did not put the guards in place finds no library of the person who runs
+    the tests either. A program that asks the web through a proxy, as urllib, git and curl do, asks a closed port
+    of this computer; this computer itself is asked directly. A process given an environment of its own has
+    neither: on Linux, with no HOME, Python takes the real home from the system's list of users. git takes only
+    repositories in folders. What the tests need of the real home stays where it is: the caches (EPUBCheck;
     Playwright's browsers, which macOS keeps under ``~/Library``) and Python's packages of the user."""
     real = Path.home()
     kept = {"XDG_CACHE_HOME": str(real / ".cache"), "PYTHONUSERBASE": site.getuserbase()}

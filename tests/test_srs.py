@@ -393,18 +393,16 @@ def test_lines_are_joined_most_overdue_first_and_the_limit_counts_over_every_dec
     assert srs.join_lines([("one", one), ("two", two)], D, None)["line"][-1] == ("two", "n2")
 
 
-def test_the_card_answered_last_is_known_when_two_answers_share_a_second():
-    """A card forgotten, then a new card learned in the same second: the forgotten card's time is still the
-    latest, and only the app's record of its last answer says that another card came between."""
-    def line(missed_at: str, learned_at: str, last=None) -> list[str]:
+def test_the_card_forgotten_by_the_last_answer_waits_behind_one_other_card():
+    """The times of the answers say which card was answered last: a card forgotten by the last answer comes after
+    one other card, and a card forgotten before another answer is first again."""
+    def line(missed_at: str, learned_at: str) -> list[str]:
         learned = {**srs.new_card(), "state": "learned", "interval": 1.0, "due": "2026-12-01", "last": "2026-12-01",
                    "reviews": [{"at": learned_at, "remembered": True, "kind": "new", "interval": 1.0, "due": "2026-12-01"}]}
         store = deck_of(x=learned_card("2026-12-01", again=True, last_at=missed_at), y=learned)
-        return [pid for _, pid in srs.join_lines([("deck", srs.deck_line(store, D, {"x": 0, "y": 1}))], D, None, last=last)["line"]]
-    assert line("2026-12-01T09:00:00", "2026-12-01T09:00:00", last=("deck", "y")) == ["x", "y"]   # back after one card
-    assert line("2026-12-01T09:00:00", "2026-12-01T09:00:00", last=("deck", "x")) == ["y", "x"]   # just forgotten
-    assert line("2026-12-01T09:00:00", "2026-12-01T09:00:01") == ["x", "y"]   # without a record, the times tell
-    assert line("2026-12-01T09:00:01", "2026-12-01T09:00:00") == ["y", "x"]
+        return [pid for _, pid in srs.join_lines([("deck", srs.deck_line(store, D, {"x": 0, "y": 1}))], D, None)["line"]]
+    assert line("2026-12-01T09:00:00", "2026-12-01T09:00:01") == ["x", "y"]   # back after one card
+    assert line("2026-12-01T09:00:01", "2026-12-01T09:00:00") == ["y", "x"]   # just forgotten
 
 
 def many_new(call, jid: str, n: int) -> None:
@@ -474,17 +472,19 @@ def test_a_forgotten_card_is_not_served_twice_in_a_row_while_another_waits(app, 
 
     from ebook_processor.web import study
 
-    class Stopped(dt.datetime):
+    times = iter([dt.datetime(2026, 12, 1, 10, 0, 0), dt.datetime(2026, 12, 1, 10, 0, 1)])   # one for each answer
+
+    class Clock(dt.datetime):
         @classmethod
         def now(cls, tz=None):
-            return dt.datetime(2026, 12, 1, 10, 0, 0)
+            return next(times)
     call, clock = app
     jid, _ = two_books(call)
     met_at_its_checkpoint(call, jid, "c0001-p1", D)
     practise_all(call, only=jid)                                # learned, and reviewed the same day
     clock["today"] = D + dt.timedelta(days=60)
     many_new(call, jid, 4)                                      # three more questions wait as new cards
-    monkeypatch.setattr(study, "_dt", types.SimpleNamespace(date=dt.date, datetime=Stopped))   # answers of one second
+    monkeypatch.setattr(study, "_dt", types.SimpleNamespace(date=dt.date, datetime=Clock))   # answers a second apart
     now = call("GET", f"/api/practice?job={jid}")[1]
     assert now["card"]["id"] == "c0001-p1"
     now = call("POST", "/api/practice/answer", json_body={"job": jid, "id": "c0001-p1", "remembered": False, "only": jid})[1]

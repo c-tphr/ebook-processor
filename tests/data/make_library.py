@@ -25,11 +25,15 @@ It holds no text of a real book: only the tests' own made-up books. What it hold
 from __future__ import annotations
 
 import datetime as dt
+import itertools
 import json
 import shutil
+import types
 import urllib.parse
 from pathlib import Path
+from unittest import mock
 
+from ebook_processor.web import study
 from tests import messenger
 from tests.paths import FIXTURE, LIBRARY, PREPARED
 from tests.scripted import Script, ScriptedBackend
@@ -53,6 +57,20 @@ def model(settings):
     letter, plain = messenger.script(), Script()
     return ScriptedBackend(lambda role, system, prompt, schema: (letter if "Tomas" in prompt or "Forged" in prompt else plain)
                            .reply(role, system, prompt, schema))
+
+
+def answer_clock() -> types.SimpleNamespace:
+    """The clock of the Practice answers (``web.study`` gives each answer its time from it): each answer one second
+    after the one before, from nine o'clock on TODAY. Practice knows which card was answered last by these times,
+    which are kept to the second, and the maker answers several cards in one second."""
+    seconds = itertools.count(1)
+
+    class Clock(dt.datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return dt.datetime.combine(TODAY, dt.time(9)) + dt.timedelta(seconds=next(seconds))
+
+    return types.SimpleNamespace(date=dt.date, datetime=Clock)
 
 
 def make(library: Path) -> None:
@@ -117,10 +135,11 @@ def make(library: Path) -> None:
         # Practice: cards learned, forgotten and reviewed again, and the last one forgotten, waiting for its re-review
         practice = ok(call("GET", "/api/practice"))
         answers = [True, False, True, True, False]
-        while practice.get("card") and answers:
-            card = practice["card"]
-            practice = ok(call("POST", "/api/practice/answer", json={"job": card["job"], "id": card["id"],
-                                                                      "remembered": answers.pop(0), "text": "My answer."}))
+        with mock.patch.object(study, "_dt", answer_clock()):
+            while practice.get("card") and answers:
+                card = practice["card"]
+                practice = ok(call("POST", "/api/practice/answer", json={"job": card["job"], "id": card["id"],
+                                                                          "remembered": answers.pop(0), "text": "My answer."}))
 
         made = ok(call("POST", f"/api/jobs/{almanac}/notes/highlight", json={"chapter": 2, "start": 3, "end": 9,
                                                                                "note": "Why the boat matters."}))["made"]

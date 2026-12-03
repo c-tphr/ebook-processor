@@ -196,9 +196,7 @@ class Study:
             with self.lock:
                 others = [self.folder(j) for j in self.jobs if j != only] + [self.data / assist.FOLDER]
             elsewhere = sum(srs.new_today(srs.load(folder), today) for folder in others if (folder / srs.FILE).is_file())
-        answered = self.last_answer
-        last = (answered["job"], answered["pid"]) if answered is not None else None
-        return decks, srs.join_lines(lines, today, settings["new_per_day"], elsewhere, last)
+        return decks, srs.join_lines(lines, today, settings["new_per_day"], elsewhere)
 
     def practice(self, only: str | None = None, first: tuple[str, str] | None = None) -> dict[str, Any]:
         """What to practise now, across every book or in one: the counts and the next card. ``first``: a card to

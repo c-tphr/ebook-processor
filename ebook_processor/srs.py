@@ -354,13 +354,12 @@ def deck_line(store: dict[str, Any], today: _dt.date, order: dict[str, int]) -> 
 
 
 def join_lines(lines: list[tuple[str, dict[str, Any]]], today: _dt.date, new_per_day: int | None,
-               done_elsewhere: int = 0, last: tuple[str, str] | None = None) -> dict[str, Any]:
+               done_elsewhere: int = 0) -> dict[str, Any]:
     """The line of Practice across decks: ``lines`` holds ``(deck, deck_line(...))`` in the order of the
     library. Due cards come first, the most overdue first; then the re-reviews, forgotten longest ago first; then
     new cards, as many as the day's limit leaves; then same-day first reviews; then the new cards that wait for
     their first review. The day's limit counts the new cards shown today in every deck: ``done_elsewhere`` are
     those of decks not in ``lines`` (Practice of one book). A new card already shown today needs no room again.
-    ``last``: the card of the last answer in Practice, ``(deck, pid)``, when the app took that answer itself.
     Gives the counts across decks (``offered``: the cards the line holds) and the line as ``(deck, pid)``."""
     total = {"due": 0, "again": 0, "new": 0, "cards": 0, "next_due": None, "next_count": 0}
     kinds: dict[str, list[tuple[str, str, str, str]]] = {"due": [], "new": [], "again": [], "first": [], "later": []}
@@ -383,14 +382,12 @@ def join_lines(lines: list[tuple[str, dict[str, Any]]], today: _dt.date, new_per
         + sorted(kinds["first"], key=lambda t: t[1]) + later
     # The card just forgotten does not come straight back while another card waits: one other card comes between,
     # so that its answer has to be recalled and is not still in view. With several forgotten cards they already
-    # take turns. Answers are stamped to the second, so two answers of one second have the same time: the card
-    # answered last is ``last`` when it is known, and the one with the latest time otherwise.
+    # take turns.
     answered = {(deck, pid): seen for deck, line in lines for pid, seen in line["last"].items()}
     latest = max((at for at, _ in answered.values()), default="")
     if len(line) > 1:
-        first = (line[0][2], line[0][3])
-        at, missed = answered.get(first, ("", False))
-        if missed and (first == last if last is not None else at == latest):
+        at, missed = answered.get((line[0][2], line[0][3]), ("", False))
+        if missed and at == latest:
             line[0], line[1] = line[1], line[0]
     total["learned_today"] = len(kinds["first"])  # learned today, waiting for the first review: not "due"
     total["due"] -= len(kinds["first"])

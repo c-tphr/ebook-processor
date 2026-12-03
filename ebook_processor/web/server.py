@@ -56,6 +56,10 @@ DOWNLOADS = {".epub": "application/epub+zip", ".apkg": "application/octet-stream
              ".tsv": "text/tab-separated-values; charset=utf-8", ".md": "text/markdown; charset=utf-8"}
 LOCAL_HOSTS = {"localhost", "127.0.0.1", "[::1]", "::1"}
 CSRF_HEADER = "X-Ebook-Processor"  # a page of another site cannot send this header: no change is made without it
+# The page ended the connection (it was closed, or left) before its answer was written. Each system names this its
+# own way: Windows raises ConnectionAbortedError where others raise a broken pipe or a reset. The fourth
+# ConnectionError, a refused connection, comes only from a connection the app opens itself, so it is a fault.
+ENDED = (BrokenPipeError, ConnectionAbortedError, ConnectionResetError)
 
 
 class Jobs(Library, Runs, Study, Questions, NotesFolder):
@@ -235,16 +239,19 @@ class Handler(BaseHTTPRequestHandler):
                 if origin not in self.hosts and not (_is_address(origin) and origin == host):
                     raise self.refuse("this request did not come from the app's own page")
             self.route(method, parts, parse_qs(url.query))
-        except (BrokenPipeError, ConnectionResetError):
+        except ENDED:
             pass
         except Exception as exc:  # noqa: BLE001  the last resort: a fault of the tool
-            if disk_full(exc):
-                self._disk_full(parts)
-            elif isinstance(exc, UserError):
-                status, body = answer_for(exc)
-                self.send_json(body, status)
-            else:
-                self.send_json({"error": fault(exc)}, HTTPStatus.INTERNAL_SERVER_ERROR)
+            try:
+                if disk_full(exc):
+                    self._disk_full(parts)
+                elif isinstance(exc, UserError):
+                    status, body = answer_for(exc)
+                    self.send_json(body, status)
+                else:
+                    self.send_json({"error": fault(exc)}, HTTPStatus.INTERNAL_SERVER_ERROR)
+            except ENDED:
+                pass
 
     def _disk_full(self, parts: list[str]) -> None:
         """A write under this request found the disk full. A book's files may now be partly old and partly new:
@@ -257,10 +264,7 @@ class Handler(BaseHTTPRequestHandler):
                     self.jobs._store(job)
                 except OSError:
                     pass  # the mark stays in memory: it is written with the entry's next change
-        try:
-            self.send_json({"error": DISK_FULL, "code": "disk_full"}, INSUFFICIENT_STORAGE)
-        except (BrokenPipeError, ConnectionResetError):
-            pass
+        self.send_json({"error": DISK_FULL, "code": "disk_full"}, INSUFFICIENT_STORAGE)
 
     def do_GET(self) -> None:
         self.dispatch("GET")

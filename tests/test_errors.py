@@ -8,6 +8,7 @@ import importlib
 import inspect
 import json
 import pkgutil
+from http import HTTPStatus
 
 import pytest
 
@@ -110,6 +111,30 @@ def test_a_fault_of_the_tool_is_said_as_one(web_app, monkeypatch, capsys):
     answer = web_app.call("GET", "/api/jobs")
     assert answer.status == 500 and answer.data["error"] == "Unexpected error: KeyError('x')"
     assert "Traceback" in capsys.readouterr().err                    # printed where the app runs, for a report
+
+
+@pytest.mark.parametrize("ended", [BrokenPipeError, ConnectionAbortedError, ConnectionResetError])
+@pytest.mark.parametrize("refused", [False, True], ids=["answer", "refusal"])
+def test_a_page_that_left_before_its_answer_is_no_fault_of_the_tool(ended, refused, web_app, monkeypatch, capsys):
+    """The page ended the connection while the app wrote its answer, or its refusal: the write raises the error
+    that the system gives for it. No 500 is tried on the ended connection, and nothing is printed."""
+    from ebook_processor.web import server
+
+    if refused:
+        def refuse():
+            raise UserError("Not now.", status=409)
+        monkeypatch.setattr(web_app.jobs, "listing", refuse)
+    real, tried = server.Handler.send, []
+
+    def send(self, data, kind, status=HTTPStatus.OK, *more, **how):
+        tried.append(int(status))
+        if len(tried) == 1:
+            raise ended("the page has gone")
+        return real(self, data, kind, status, *more, **how)
+    monkeypatch.setattr(server.Handler, "send", send)
+    with pytest.raises(ConnectionError):                              # the connection is closed with no answer
+        web_app.call("GET", "/api/jobs")
+    assert tried == [409 if refused else 200] and capsys.readouterr().err == ""
 
 
 def test_a_code_goes_with_the_sentence(web_app, monkeypatch):

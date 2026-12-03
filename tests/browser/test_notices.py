@@ -94,8 +94,11 @@ def test_the_reader_beside_the_notebook_keeps_its_highlights_when_an_answer_is_c
     page.locator(".nb .quote a").first.click()
     frame = side(page)
     page.route("**/api/jobs/*/notes", lambda route: route.fulfill(status=200, content_type="application/json", body=CUT_SHORT))
+    entry = page.locator(".nb .quote").first.locator("xpath=..")
+    entry.get_by_role("button", name="Add a note", exact=True).click()
+    entry.locator("textarea").fill("A note.")
     with page.expect_response("**/api/jobs/*/notes"):
-        page.evaluate("() => sideTell({ ep: 'notes' })")                    # as the notebook says that a note changed
+        entry.get_by_role("button", name="Save").click()                  # the notebook tells the reader beside that a note changed
     page.wait_for_timeout(300)   # the answer is read
     assert frame.evaluate("() => { paint(); return [NB.highlights.length, NB.notes.length]; }") == [1, 0]
 

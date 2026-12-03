@@ -151,6 +151,9 @@ def two_commands_take_turns(tmp_path: Path) -> None:
     both end well."""
     data = tmp_path / "data"
     (tmp_path / "one").mkdir(), (tmp_path / "two").mkdir()
+    # The computer has its id, as after any earlier use of the tool. Two first uses in one instant make an id each,
+    # and one command then takes the other for a command on another computer.
+    running.computer()
     first, gate = command(tmp_path / "one", FIXTURE, *SHORT, "--data", data)
     second, _ = command(tmp_path / "two", FIXTURE, *SHORT, "--again", "--data", data)
     try:

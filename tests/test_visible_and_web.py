@@ -197,7 +197,9 @@ def test_instructions_carry_the_settings():
 def test_claude_code_is_called_without_tools_unless_figures_are_viewed(tmp_path):
     backend = ClaudeCodeBackend(effort="high")
     cmd = backend.command(tmp_path / "instructions.md", {"type": "object"}, "opus", None)
-    assert cmd[:2] == ["claude", "-p"] and cmd[cmd.index("--tools") + 1] == "" and "--allowedTools" not in cmd
+    # On Windows the program is given by its full path, as claude.cmd or claude.exe (llm.find_program)
+    assert Path(cmd[0]).stem == "claude" and cmd[1] == "-p"
+    assert cmd[cmd.index("--tools") + 1] == "" and "--allowedTools" not in cmd
     assert cmd[cmd.index("--system-prompt-file") + 1] == str(tmp_path / "instructions.md") and "--system-prompt" not in cmd
     assert cmd[cmd.index("--model") + 1] == "opus" and cmd[cmd.index("--effort") + 1] == "high"
     assert cmd[cmd.index("--setting-sources") + 1] == "" and "--no-session-persistence" in cmd

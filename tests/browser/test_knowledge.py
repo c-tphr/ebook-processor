@@ -108,7 +108,7 @@ def test_the_text_is_formatted_as_it_is_typed_and_links_open(page: Page, book: A
     expect(links.nth(0)).to_have_class("cm-wikilink cm-live")
     expect(content.locator(".cm-codeblock").nth(1)).to_have_text("[[not a link]]")
     # with the cursor in a construct, its marks are there to edit
-    page.evaluate("() => noteView.focus()")
+    content.locator(".cm-quote").click()                                        # a click in the text gives it the keyboard
     page.keyboard.press("ControlOrMeta+Home")
     expect(content.locator(".cm-h1")).to_have_text("# A heading")
     page.locator(".nt-status").click()

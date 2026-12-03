@@ -121,7 +121,6 @@ class Jobs(Library, Runs, Study, Questions, NotesFolder):
             elif job["status"] in library_entry.GOING:  # the server stopped while this ran
                 # held back, so that the books of a batch that was under way go on with one press
                 job.update(status="stopped", message="The app was closed during this run. Press Continue.", held=True)
-                self._store(job)
             elif job["status"] == "done" and (path.parent / "work" / BUILDING).is_file():
                 # a build of its files was cut off: some may be new and some old, so the next download builds again
                 job["exports_stale"] = int(job.get("exports_stale") or 0) + 1
@@ -716,18 +715,13 @@ def make_server(data: Path, host: str = "127.0.0.1", port: int = 8765, backend_f
     return server
 
 
-def _one_app(data: Path, records: list[dict[str, Any]]) -> None:
-    """Refuse to start beside another app of the same library: it would process its books a second time."""
-    for record in records:
-        if running.same_folder(record.get("data"), data):
-            raise PipelineError(f"The app is already running for this library, at http://localhost:{record['port']}/. "
-                                "Open that address, or stop that app first.")
-
-
 def serve(data: Path, host: str, port: int, open_browser: bool, notes_folder: Path | None = None,
           allow_hosts: list[str] | None = None) -> None:
     """``notes_folder`` points the app at a notes folder, as the field in Settings does; it is remembered."""
-    _one_app(data, running.servers())
+    for record in running.servers():  # a second app on one library would process its books a second time
+        if running.same_folder(record.get("data"), data):
+            raise PipelineError(f"The app is already running for this library, at http://localhost:{record['port']}/. "
+                                "Open that address, or stop that app first.")
     print(f"ebook-processor {__version__} is starting ...", flush=True)  # the tools are asked next: that can take a while
     presence = running.Presence(data, lambda text: print(text, flush=True))
     presence.claim()  # the library may be open on another computer: then this app does not start
@@ -738,12 +732,11 @@ def serve(data: Path, host: str, port: int, open_browser: bool, notes_folder: Pa
         raise PipelineError(f"the app cannot listen on port {port} ({exc.strerror or exc}). Is it already running? "
                             "Give --port to use another port.") from exc
     port = server.server_address[1]
-    # The record, which 'ebook-processor update' and the commands find the app by, comes before the library is read,
-    # as a command's mark does: a command that starts meanwhile either finds this record, or left its mark before.
+    # The record, which 'ebook-processor update' and the commands find the app by, comes before the tools are asked
+    # and the library is read: a command started in those seconds finds this app and sends its requests to it.
     record = running.write_record(host, port, data, *(allow_hosts or []))
     library: Jobs | None = None
     try:
-        _one_app(data, running.servers(but=port))  # once more: another app may have looked in the same moment
         make_server(data, host, port, shutdown_token=record["token"], allow_hosts=allow_hosts, server=server)
         library = server.jobs
         presence.start()

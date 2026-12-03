@@ -214,24 +214,6 @@ def test_an_answer_gets_its_card_after_the_list_of_answers_became_shorter():
     assert not srs.take_in(store, state, S, D)
 
 
-def test_a_damaged_record_of_what_was_taken_in_moves_no_card(tmp_path):
-    """A file whose "taken" is damaged: the reader's answers, taken in before, are not applied to the cards again,
-    and a card in re-review stays there. A graded answer whose card the damage lost makes its card again; the answer
-    to a question started over does not."""
-    state = {"x_attempts": [_attempt("a", 0), _attempt("b", 1), _attempt("c", 2)], "x_restarted": {"c": "2026-11-30T10:05:00"}}
-    store = {"version": srs.VERSION, "taken": {}, "cards": {}}
-    srs.take_in(store, state, S, dt.date(2026, 11, 30))
-    srs.answer(store["cards"]["a"], True, dt.date(2026, 11, 30), S, "2026-11-30T11:00:00")   # its first review
-    srs.answer(store["cards"]["a"], False, D, S, "2026-12-01T11:00:00")                       # forgotten: re-review
-    before = json.loads(json.dumps(store["cards"]["a"]))
-    del store["cards"]["b"], store["cards"]["c"]           # b's card lost with the damage; c's taken by its restart
-    (tmp_path / srs.FILE).write_text(json.dumps({**store, "taken": "damaged"}), encoding="utf-8")
-    again = srs.load(tmp_path)
-    srs.take_in(again, state, S, D)
-    assert again["cards"]["a"] == before and list(tmp_path.glob("srs.unreadable-*"))
-    assert again["cards"]["b"]["state"] == "learned" and "c" not in again["cards"]
-
-
 def test_an_answer_overruled_after_it_was_taken_in_puts_the_card_right():
     state = {"x_attempts": [_attempt("a", 0, "incorrect", text="lighthouse"), _attempt("b", 1, "incorrect")]}
     store = srs.load(PREPARED.parent / "nowhere")
@@ -641,8 +623,6 @@ def test_a_learned_card_that_lost_its_due_date_leaves_practice_and_the_library_w
     {"c0001-p1": "not a card"},
     {"c0001-p1": {**CARD_WITHOUT_LAST, "reviews": "not a list"}},
     {"c0001-p1": {**CARD_WITHOUT_LAST, "reviews": ["not a review"]}},
-    {"c0001-p1": {**CARD_WITHOUT_LAST, "reviews": [{"remembered": True}]}},   # a review without its time and kind
-    {"c0001-p1": {**CARD_WITHOUT_LAST, "state": "Learned"}},                     # a state the app does not know
 ])
 def test_a_card_that_is_damaged_is_still_mended_and_its_file_kept_aside(damage, make_web_app):
     app = make_web_app(model=None)

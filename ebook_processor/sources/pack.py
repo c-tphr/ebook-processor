@@ -1,9 +1,8 @@
 """Clean markup, its pictures and what is known of the piece, as an EPUB 3.
 
-The same input gives the same entries on every system, and the same bytes where zlib deflates alike: the dates
-inside the archive and the system named as its maker are fixed, and the identifier is made from the content. Another
-zlib can deflate the same text to other bytes; a run that was stopped is then carried on from the copy of its book
-that the run keeps, which holds the same entries (``cli.keep_source``).
+The same input gives the same bytes on every system where zlib deflates alike: the dates inside the archive and the
+system named as its maker are fixed, and the identifier is made from the content. A run that was stopped is carried
+on from the same file made again.
 """
 
 from __future__ import annotations

@@ -15,8 +15,10 @@ def test_selected_text_is_highlighted_and_kept(reader: Reader):
     assert " ".join(kept[0]["text"].split()) == " ".join(chosen["text"].split())
     painted = reader.page.evaluate("() => window.Highlight && CSS.highlights ? CSS.highlights.get('hl').size : null")
     assert painted is None or painted >= 1     # drawn in the text, where the browser can
-    # the same words are lit in RSVP, which shows the text another way
-    reader.page.evaluate("([c, w]) => jump(c, w)", [2, chosen["start"]])
+    # the same words are lit in RSVP, which shows the text another way: from the highlight, chosen in the Notes panel
+    reader.page.locator("#b-notes").click()
+    reader.page.locator("#drawer .marks a").first.click()
+    reader.page.wait_for_function("(w) => pos.word === w", arg=chosen["start"])
     reader.mode("rsvp")
     assert reader.page.locator(".rv .ctx .lit").count() >= 1
 

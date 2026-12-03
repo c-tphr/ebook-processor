@@ -222,7 +222,7 @@ def test_a_question_for_a_section_already_read_is_practised(reader: Reader, page
     reader.open("2:0", "scroll")
     highlight(reader, 2, 7)
     hid = reader.app.notes()["highlights"][0]["id"]
-    reader.page.evaluate("() => jump(3, 0)")       # read on, past the end of the section
+    reader.contents(3, 0)                          # read on, past the end of the section
     reader.saved()
     book.call("POST", f"/jobs/{book.id}/questions", json_body={"highlight": hid, "question": "Asked later, in practice?", "answer": "Yes."})
     page.goto(book.url + "/#/practice")
@@ -277,7 +277,7 @@ def test_a_question_being_reworded_in_practice_outlives_a_change_of_a_practice_s
     reader.open("2:0", "scroll")
     highlight(reader, 2, 7)
     hid = reader.app.notes()["highlights"][0]["id"]
-    reader.page.evaluate("() => jump(3, 0)")       # read on, past the end of the section
+    reader.contents(3, 0)                          # read on, past the end of the section
     reader.saved()
     book.call("POST", f"/jobs/{book.id}/questions", json_body={"highlight": hid, "question": "Asked later, in practice?", "answer": "Yes."})
     page.goto(book.url + "/#/practice")
@@ -300,7 +300,7 @@ def test_a_question_being_reworded_in_practice_keeps_the_keyboard_when_another_t
     reader.open("2:0", "scroll")
     highlight(reader, 2, 7)
     hid = reader.app.notes()["highlights"][0]["id"]
-    reader.page.evaluate("() => jump(3, 0)")       # read on, past the end of the section
+    reader.contents(3, 0)                          # read on, past the end of the section
     reader.saved()
     book.call("POST", f"/jobs/{book.id}/questions", json_body={"highlight": hid, "question": "Asked later, in practice?", "answer": "Yes."})
     other = page.context.new_page()

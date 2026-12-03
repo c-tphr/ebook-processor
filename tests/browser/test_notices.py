@@ -39,7 +39,10 @@ def test_a_setting_the_app_does_not_keep_is_said_and_taken_back(page: Page, book
     page.wait_for_function("() => AppSettings.values.theme !== undefined")
     before = page.evaluate("() => AppSettings.values.nb_beside")
     page.route("**/api/settings", lambda route: route.abort() if route.request.method == "PUT" else route.continue_())
-    page.evaluate("(v) => AppSettings.set('nb_beside', v)", not before)
+    page.locator("#b-settings").click()
+    page.locator("#stg-tab-notebook").click()
+    page.locator(".stg .st-row", has_text="Open a passage").get_by_role(
+        "button", name="In the full reader" if before else "Beside the notebook").click()
     expect(page.locator(".notice[role=alert]")).to_contain_text("The setting was not saved")
     assert page.evaluate("() => AppSettings.values.nb_beside") == before
     assert book.call("GET", "/settings").get("nb_beside", before) == before
@@ -51,7 +54,9 @@ def test_the_save_of_a_setting_outlives_its_page(page: Page, book: App):
       window.fetch = (url, options = {}) => { window.sent.push([options.method || "GET", String(url), options.keepalive === true]); return real(url, options); }; })()""")
     page.goto(f"{book.url}/#/")
     page.wait_for_function("() => AppSettings.values.theme !== undefined")
-    page.evaluate("() => AppSettings.set('read_checks', 'fewer')")
+    page.locator("#b-settings").click()
+    page.locator("#stg-tab-reader").click()
+    page.locator(".stg .st-row", has_text="Quick checks").get_by_role("button", name="Fewer").click()
     assert ["PUT", "/api/settings", True] in page.evaluate("() => window.sent")
 
 

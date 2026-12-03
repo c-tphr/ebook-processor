@@ -26,7 +26,12 @@ TWO_FRAMES = "() => new Promise((done) => requestAnimationFrame(() => requestAni
 # which takes the keyboard from a button that has it; a reader gets to such a button long after the pictures are there.
 PICTURES = "() => [...document.images].every((i) => i.complete)"
 SAVE = re.compile(r"^/api/jobs/[^/]+/reading$")   # the reader's save of its state
-QUIET = 0.25   # seconds with no save of the reader on its way, after which no save is taken to be coming
+# Whether the reader's state is the one its last save sent (``body``), every answer in it confirmed by the app: the
+# page has nothing left to save. A save sends only the answers the app has not confirmed, so they are compared apart.
+SENT = """(body) => {
+    const others = (s) => JSON.stringify({ ...s, x_attempts: null });
+    return body !== null && others(JSON.parse(body)) === others(S) && S.x_attempts.every((a) => sentAttempts.has(attemptKey(a)));
+}"""
 
 
 def two_questions(reply: dict[str, Any], prompt: str) -> dict[str, Any]:
@@ -100,7 +105,7 @@ class Reader:
         self.sent = 0                          # the page's requests so far
         self.on_way: dict[Request, int] = {}   # each request with no answer yet, by its number
         self.saving: set[Request] = set()      # the reader's saves with no answer yet
-        self.last_save = time.monotonic()      # when a save was last sent or answered
+        self.body: str | None = None           # what the reader's last save sent
         page.on("request", self._sent)
         page.on("requestfinished", self._ended)
         page.on("requestfailed", self._ended)
@@ -114,13 +119,11 @@ class Reader:
         self.on_way[request] = self.sent
         if self._save(request):
             self.saving.add(request)
-            self.last_save = time.monotonic()
+            self.body = request.post_data
 
     def _ended(self, request: Request) -> None:
         self.on_way.pop(request, None)
-        if request in self.saving:
-            self.saving.discard(request)
-            self.last_save = time.monotonic()
+        self.saving.discard(request)
 
     def settled(self, since: int, within: float = 1.0) -> None:
         """Wait until the requests the page sent after its ``since``-th have their answers, and two frames have been
@@ -184,11 +187,20 @@ class Reader:
     def dismiss_offer(self) -> None:
         self.page.evaluate("() => document.querySelector('.offer')?.remove()")
 
+    def contents(self, chapter: int, word: int = 0) -> None:
+        """Go to the start of a chapter or of a section by its row in the contents."""
+        since = self.sent
+        self.page.locator("#b-toc").click()
+        self.page.locator(f"#drawer .toc a[href$='?go={chapter}:{word}']").first.click()
+        self.page.wait_for_function("([c, w]) => pos.chapter === c && pos.word === w && !!view", arg=[chapter, word])
+        self.settled(since)
+
     def saved(self) -> dict[str, Any]:
-        """What the app has stored, once the page's pending save has gone out and no save of the reader has been on
-        its way for ``QUIET``: a save the page sends just after, which it must not, lands before the app is asked."""
-        self.page.evaluate("() => save(true)")    # its promise ends with the app's answer
-        while self.saving or time.monotonic() - self.last_save < QUIET:
+        """What the app has stored, once the page has sent its state with the save it makes shortly after a change
+        (``save`` in reader.html), and the app has answered it."""
+        until = time.monotonic() + 10
+        while self.saving or not self.page.evaluate(SENT, self.body):
+            assert time.monotonic() < until, "the reader did not save its state within 10 seconds"
             self.page.wait_for_timeout(20)
         return self.app.reading()
 

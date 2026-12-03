@@ -137,14 +137,11 @@ def unreadable_and_old(path: Path) -> bool:
         return False
 
 
-def servers(but: int | None = None) -> list[dict[str, Any]]:
-    """The apps that are running now, by their records; ``but`` is the port of a record left out, unjudged (the
-    caller's own). A record is removed only when its app is shown to be gone (``gone``), or when it cannot be read
-    and is not being written."""
+def servers() -> list[dict[str, Any]]:
+    """The apps that are running now, by their records. A record is removed only when its app is shown to be gone
+    (``gone``), or when it cannot be read and is not being written."""
     out = []
     for path in sorted((home() / "servers").glob("[!.]*.json")):  # not a temporary file of a write (store.py)
-        if but is not None and path == record_path(but):
-            continue
         try:
             record = json.loads(path.read_text(encoding="utf-8"))
             if not isinstance(record, dict):
@@ -207,24 +204,12 @@ WATCH = 60.0  # seconds a mark of another computer is watched before it is taken
 
 def computer() -> dict[str, str]:
     """This computer: a random id made once and kept in the tool's own folder, which tells apart two computers of
-    one name, and its name for people. The file is made with an exclusive create, so that two programs started
-    together on a new folder take one id: with an id each, one would take the other for another computer."""
+    one name, and its name for people."""
     path = home() / "computer-id"
     try:
-        path.parent.mkdir(parents=True, exist_ok=True)
-        with open(path, "x", encoding="utf-8") as made:
-            made.write(secrets.token_hex(8) + "\n")
+        cid = path.read_text(encoding="utf-8").strip()
     except OSError:
-        pass  # another program made it, or the folder cannot be written
-    cid, until = "", time.monotonic() + BEING_WRITTEN
-    while True:  # empty for a moment while the program that made it writes it
-        try:
-            cid = path.read_text(encoding="utf-8").strip()
-        except OSError:
-            break
-        if cid or time.monotonic() > until:
-            break
-        time.sleep(0.01)
+        cid = ""
     if not cid:
         cid = secrets.token_hex(8)
         try:

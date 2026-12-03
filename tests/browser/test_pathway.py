@@ -17,7 +17,7 @@ from playwright.sync_api import Page, expect
 from playwright.sync_api import TimeoutError as PlaywrightTimeout
 
 from tests import messenger
-from tests.browser.helpers import PICTURES, READY, App, setting_saved
+from tests.browser.helpers import PICTURES, READY, App, Reader, setting_saved
 from tests.webapp import WebApp, start_web_app
 
 ROAD, FORGERY, GATE = "s0001-e1", "s0001-e2", "s0001-e3"   # the quick checks of the book prepared for attention
@@ -68,12 +68,21 @@ def prepared(road: WebApp) -> Callable[[str], App]:
     return get
 
 
-class Reading:
-    """The reader page on the chapter, driven as a person would."""
+def quick_checks(page: Page, label: str) -> None:
+    """Choose how many quick checks are asked, in the Reader tab of the settings window, and close the window."""
+    page.locator("#b-set").click()
+    with setting_saved(page):
+        page.locator(".stg .st-row", has_text="Quick checks").get_by_role("button", name=label, exact=True).click()
+    page.locator(".stg header button").click()
 
-    def __init__(self, page: Page, app: App, view: str = "page"):
+
+class Reading:
+    """The reader page on the chapter, driven as a person would. ``at``: the place in the address it is opened at."""
+
+    def __init__(self, page: Page, app: App, view: str = "page", at: str | None = None):
         self.page, self.app = page, app
-        page.goto(f"{app.url}/read/{app.id}")
+        self.reader = Reader(page, app)          # follows the page's saves
+        page.goto(f"{app.url}/read/{app.id}" + (f"?go={at}" if at else ""))
         page.wait_for_function(READY)
         if view != "page":
             page.locator("#modes button", has_text={"scroll": "Scroll", "rsvp": "RSVP"}[view]).click()
@@ -96,9 +105,7 @@ class Reading:
         raise AssertionError(f"nothing stopped the reader: {self.state()}")
 
     def saved(self) -> dict[str, Any]:
-        self.page.evaluate("() => save(true)")
-        self.page.wait_for_timeout(300)
-        return self.app.reading()
+        return self.reader.saved()
 
 
 def test_a_question_is_asked_after_the_passage_it_is_about_and_completing_it_gives_no_grade(page: Page, prepared):
@@ -159,7 +166,7 @@ def test_the_reader_chooses_how_many_questions_are_asked_while_reading(page: Pag
     # the choice is kept with the app's settings, and the Reader tab of the settings window offers it too
     again = Reading(page, app)
     assert again.state()["setting"] == "off"
-    page.evaluate("() => AppSettings.open('reader')")
+    page.locator("#b-set").click()
     page.locator(".stg").get_by_role("button", name="All", exact=True).click()
     assert again.state()["setting"] == "all"
 
@@ -234,7 +241,7 @@ def test_with_links_the_check_hides_the_question_it_builds_toward_and_comes_back
 def test_help_is_a_cue_where_no_check_is_linked_and_is_there_without_any_check_being_met(page: Page, prepared):
     app = prepared("attention")
     reading = Reading(page, app)
-    page.evaluate("() => AppSettings.set('read_checks', 'off')")   # the reader meets none of the questions inside the section
+    quick_checks(page, "None")                                 # the reader meets none of the questions inside the section
     stop = reading.on()
     assert stop["question"] == REACTIONS and stop["met"] == {}
     page.locator("#cp-help").click()
@@ -247,7 +254,7 @@ def test_a_higher_order_question_without_help_says_that_it_has_no_recall_prompt(
     """The line of a question that builds on others, with no cue and no linked check."""
     app = prepared("attention")
     reading = Reading(page, app)
-    page.evaluate("() => AppSettings.set('read_checks', 'off')")
+    quick_checks(page, "None")
     page.evaluate("() => { for (const s of book.sections) for (const p of s.prompts) delete p.cue; }")   # as a run left it
     stop = reading.on()
     assert stop["question"] == REACTIONS
@@ -349,9 +356,9 @@ def test_the_scroll_view_stops_the_text_at_a_question_until_it_is_answered(page:
 
 
 def test_rsvp_pauses_for_a_question_and_plays_on_when_it_is_done(page: Page, prepared):
-    reading = Reading(page, prepared("attention"), "rsvp")
-    at = page.evaluate("() => book.sections[0].checks[0].at")
-    page.evaluate("(w) => { S.overrides.wpm = 900; return jump(1, w); }", at - 8)
+    app = prepared("attention")
+    at = app.call("GET", f"/jobs/{app.id}/book")["sections"][0]["checks"][0]["at"]
+    reading = Reading(page, app, "rsvp", at=f"1:{at - 8}")   # a few words before the question
     reading.key(" ")
     page.wait_for_function("() => !!qc", timeout=10000)
     state = reading.state()
@@ -448,15 +455,17 @@ def test_a_look_back_at_the_passage_always_ends(page: Page, prepared):
     assert reading.on()["question"] == REACTIONS               # and none of the others
     page.keyboard.press("Escape")
     # going somewhere else from the passage ends the look back too, and the place is the reader's again
-    page.evaluate("() => { delete S.x_checks['s0001-e1']; return AppSettings.set('read_checks', 'all'); }")
+    page.evaluate("() => { delete S.x_checks['s0001-e1']; }")   # the question unmet again: the page saves it as it is left
+    quick_checks(page, "All")
     again = Reading(page, reading.app)
-    page.evaluate("() => { cp = null; document.querySelector('.cp')?.remove(); delete S.active_checkpoint; return jump(book.chapters[0].index, 0); }")
+    chapter = page.evaluate("() => book.chapters[0].index")
+    again.reader.contents(chapter, 0)                          # back to the chapter's start, away from the checkpoint
     again.on()
     again.key("Enter")
     page.locator("#qc-back").click()
     page.wait_for_function("() => !!revisit && !qc")
     end = page.evaluate("() => book.sections[1].start")
-    page.evaluate("(w) => jump(book.chapters[0].index, w)", end)
+    again.reader.contents(chapter, end)                        # on to the next section
     state = again.state()
     assert not state["back"] and state["met"][ROAD]["revisits"] == 1 and state["word"] == end
     assert page.evaluate("() => S.position.word") == end

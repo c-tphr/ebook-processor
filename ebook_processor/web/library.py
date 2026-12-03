@@ -86,10 +86,7 @@ class Library:
         return job["status"] == "done" and not self.imported(job)
 
     def prepared(self, job_id: str) -> Path:
-        return self._prepared_of(self.jobs[job_id])
-
-    def _prepared_of(self, job: dict[str, Any]) -> Path:
-        return self.folder(job["id"]) / f"{stem_of(job['file'])}.prepared.epub"
+        return self.folder(job_id) / f"{stem_of(self.jobs[job_id]['file'])}.prepared.epub"
 
     def _readable(self, job_id: str) -> bool:
         job = self.jobs.get(job_id)
@@ -197,31 +194,10 @@ class Library:
                 self.elsewhere.clear()
 
     def _ours(self, job_id: str) -> None:
-        """Refuse to act on a book that a command in a terminal is processing. While another process holds the
-        library's mark, the book's entry is read again first: a command that took the mark before this app wrote its
-        record may have started the book after this app read it."""
-        with self.lock:  # what is found is written into the entries every request reads
-            if job_id not in self.elsewhere and job_id not in self.cancels and self._marked_by_another():
-                found = self._read_entry(self.folder(job_id) / "job.json")
-                if found is not None and found["status"] != self.jobs.get(job_id, {}).get("status") \
-                        and found["status"] in (*library_entry.GOING, *library_entry.WAITING):
-                    self.elsewhere.add(job_id)
-                    self.jobs[job_id] = found
-            if job_id in self.elsewhere:
-                raise ApiError(HTTPStatus.CONFLICT, "This book is being processed by a command in a terminal. It can be "
-                                                    "changed here when that command has finished with it.")
-
-    def _marked_by_another(self) -> bool:
-        """Whether another process than this one holds the library's mark, by the mark alone: unlike ``_terminal``
-        it asks nothing of that process, and so it may be asked under the library's lock. A mark that cannot be
-        read is one being written."""
-        try:
-            said = json.loads((self.data / running.LOCK).read_text(encoding="utf-8"))
-        except FileNotFoundError:
-            return False
-        except (OSError, ValueError):
-            return True
-        return not isinstance(said, dict) or said.get("pid") != os.getpid()
+        """Refuse to act on a book that a command in a terminal is processing."""
+        if job_id in self.elsewhere:
+            raise ApiError(HTTPStatus.CONFLICT, "This book is being processed by a command in a terminal. It can be "
+                                                "changed here when that command has finished with it.")
 
     def adopt(self, path: Path) -> dict[str, Any]:
         """Add a finished run that lies in a folder of its own (``ebook-processor process -o FOLDER``) as a full
@@ -286,11 +262,10 @@ class Library:
         return job
 
     def continue_run(self, job_id: str) -> None:
-        with self.lock:
-            self._ours(job_id)
-            if not library_entry.can_continue(self.get(job_id)):
-                raise ApiError(HTTPStatus.CONFLICT, "this run cannot be continued")
-            self.start(job_id)
+        self._ours(job_id)
+        if not library_entry.can_continue(self.get(job_id)):
+            raise ApiError(HTTPStatus.CONFLICT, "this run cannot be continued")
+        self.start(job_id)
 
     def review(self, job_id: str) -> dict[str, Any]:
         """Every section with its questions and the checker's verdicts, for the book's page."""
@@ -351,8 +326,7 @@ class Library:
         out["unreadable"] = self.kept_aside(self.folder(job["id"]))
         out["elsewhere"] = job["id"] in self.elsewhere  # a command in a terminal is processing it
         out["type"] = self.type_of(job)
-        # from the entry given: the book may have been deleted from the library since it was copied
-        out["can_read"] = job["status"] == "done" and self._prepared_of(job).is_file()
+        out["can_read"] = job["status"] == "done" and self.prepared(job["id"]).is_file()
         out.update(self._study(job["id"]) if out["can_read"] else {"reading": None, "practice": None, "notes": None})
         return out
 

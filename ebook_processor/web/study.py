@@ -15,7 +15,7 @@ from .. import highlight_questions as hq
 from ..errors import UserError
 from ..outputs import stem_of
 from ..store import stamp as stamp_of
-from ..store import keep_aside, write_json
+from ..store import write_json
 from .common import ApiError
 
 SRS_SETTINGS = "srs-settings.json"
@@ -146,10 +146,7 @@ class Study:
         """Keep the practice settings a page sent, and give them back as they are kept."""
         with self.lock:
             stored = self._srs_stored()
-            if not isinstance(stored, dict):
-                keep_aside(self.data / SRS_SETTINGS)  # copied before new settings are written over it
-                stored = {}
-            changed = srs.check_settings(raw, stored)
+            changed = srs.check_settings(raw, stored if isinstance(stored, dict) else {})
             write_json(self.data / SRS_SETTINGS, changed)
         return srs.clean_settings(changed)
 

@@ -182,16 +182,6 @@ def test_a_copy_of_another_file_of_the_library_is_not_called_the_settings(make_w
     assert "unreadable" not in app.call("GET", "/api/settings").data
 
 
-def test_practice_settings_that_cannot_be_read_are_copied_before_new_ones_are_saved(make_web_app):
-    """A Practice settings file that was not JSON was written over without a copy, as no other settings file is."""
-    app = make_web_app(model=None)
-    app.data.mkdir(parents=True, exist_ok=True)
-    (app.data / "srs-settings.json").write_text('{"new_per_day": 7', encoding="utf-8")
-    assert app.call("PUT", "/api/practice/settings", json={"new_per_day": 5}).status == 200
-    copies = list(app.data.glob("srs-settings.unreadable-*.json"))
-    assert [c.read_text(encoding="utf-8") for c in copies] == ['{"new_per_day": 7']
-
-
 def test_a_copy_cut_off_in_the_middle_leaves_no_short_file(tmp_path, monkeypatch):
     """The copy of a book's source EPUB was made with shutil.copyfile, and only when it was not there: a stop in the
     middle left a short file for good, and every later edit was refused."""

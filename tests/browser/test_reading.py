@@ -2,9 +2,21 @@
 
 from __future__ import annotations
 
+import time
+
 from playwright.sync_api import Page, expect
 
 from tests.browser.helpers import Reader, setting_saved
+
+
+def text_size(page: Page, size: int) -> None:
+    """Make the text this size with the buttons of the settings window's Reader tab, a pixel a press, and close it."""
+    page.locator("#b-set").click()
+    row = page.locator(".stg .st-row", has=page.get_by_role("button", name="Larger"))
+    while (now := int(row.locator(".n").inner_text().split()[0])) != size:
+        with setting_saved(page):
+            row.get_by_role("button", name="Larger" if now < size else "Smaller").click()
+    page.locator(".stg header button").click()
 
 
 def test_the_page_view_turns_pages_and_stops_at_the_end_of_a_section(reader: Reader):
@@ -218,21 +230,24 @@ def test_a_large_reading_state_is_still_saved(reader: Reader, page: Page):
     first = reader.sections(2)[0]["prompts"][0]
     page.evaluate("""(id) => {
         for (let i = 0; i < 40; i++) S.x_attempts.push({ id, at: `2026-12-01T10:${String(i).padStart(2, "0")}:00`, grade: "incorrect", text: "x".repeat(3000) });
-        save(true);
     }""", first)
+    reader.key("ArrowRight")                                   # a turn of the page, which the page saves shortly after
     page.wait_for_function("() => sentAttempts.size === 40")
     assert len(reader.app.reading()["x_attempts"]) == 40
-    page.evaluate("(id) => { S.x_attempts.push({ id, at: '2026-12-01T11:00:00', grade: 'correct', text: 'short' }); save(true, true); }", first)
-    page.wait_for_function("() => sentAttempts.size === 41")   # only the new answer is sent: the app keeps the others
-    kept = reader.app.reading()["x_attempts"]
+    page.evaluate("(id) => { S.x_attempts.push({ id, at: '2026-12-01T11:00:00', grade: 'correct', text: 'short' }); }", first)
+    page.goto(reader.app.url + "/")                            # the page is left: its last save outlives it
+    until = time.monotonic() + 5
+    while len(kept := reader.app.reading()["x_attempts"]) < 41 and time.monotonic() < until:
+        time.sleep(0.05)
     assert len(kept) == 41 and kept[-1]["text"] == "short" and len(kept[0]["text"]) == 3000
 
 
 def test_a_save_that_does_not_arrive_is_said_and_tried_again(reader: Reader, page: Page):
     reader.open("2:0", "page")
     page.route("**/api/jobs/*/reading", lambda route: route.abort() if route.request.method == "PUT" else route.continue_())
-    page.evaluate("() => { save(true); }")
-    page.evaluate("() => { save(true); }")
+    for _ in range(2):                                         # two turns of the page, whose saves do not arrive
+        with page.expect_event("requestfailed", lambda r: r.method == "PUT"):
+            page.keyboard.press("ArrowRight")
     expect(page.locator("#unsaved")).to_contain_text("not being saved")
     page.unroute("**/api/jobs/*/reading")
     expect(page.locator("#unsaved")).to_have_count(0, timeout=9000)   # the page tries again by itself
@@ -259,7 +274,7 @@ def test_a_move_made_while_the_previous_chapter_is_fetched_is_where_the_reader_s
             break
         page.wait_for_timeout(50)
     assert held, "the previous chapter was not asked for"
-    page.evaluate("() => jump(2, 0)")
+    reader.contents(2, 0)
     page.wait_for_function("() => pos.chapter === 2 && pos.word === 0")
     held[0].continue_()
     page.wait_for_function("() => chapters.has(1)")            # the held answer is in
@@ -270,8 +285,7 @@ def test_a_move_made_while_the_previous_chapter_is_fetched_is_where_the_reader_s
 def test_the_count_of_pages_follows_a_change_of_the_text_size(reader: Reader, page: Page):
     reader.open("2:0", "page")
     before = reader.state()["label"]
-    with setting_saved(page):
-        page.evaluate("() => AppSettings.set('size', 28)")
+    text_size(page, 28)
     page.wait_for_function("(was) => view.label() !== was", arg=before)
     expect(page.locator(".foot")).to_contain_text(reader.state()["label"])
 
@@ -282,8 +296,7 @@ def test_a_picture_in_rsvp_stays_on_show_when_the_text_size_changes(reader: Read
     reader.open(f"2:{at}", "rsvp")
     page.keyboard.press("Space")
     expect(page.locator(".rv .word.stop img")).to_be_visible()
-    with setting_saved(page):
-        page.evaluate("() => AppSettings.set('size', 22)")
+    text_size(page, 22)
     expect(page.locator(".rv .word.stop img")).to_be_visible()
     expect(page.locator(".rv .ctx .cue")).to_have_text("A picture: look, then press play")
 

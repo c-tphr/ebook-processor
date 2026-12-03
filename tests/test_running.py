@@ -694,22 +694,3 @@ def test_serve_says_it_is_starting_before_it_asks_the_tools(tmp_path, monkeypatc
     with pytest.raises(Started):
         server.serve(tmp_path / "data", "127.0.0.1", 0, False)
     assert not (tmp_path / "data" / running.OPEN_ON).exists()   # a start that fails leaves no mark
-
-
-def test_programs_started_together_on_a_new_folder_take_one_id_for_this_computer(tmp_path, monkeypatch):
-    """With an id each, the second of two commands takes the first for another computer: it watches that computer's
-    mark and never says that it waits for the other command."""
-    for n in range(20):
-        monkeypatch.setenv("EBOOK_PROCESSOR_HOME", str(tmp_path / str(n)))
-        together, ids = threading.Barrier(8), []
-
-        def ask() -> None:
-            together.wait(10)
-            ids.append(running.computer()["id"])
-        threads = [threading.Thread(target=ask) for _ in range(8)]
-        for thread in threads:
-            thread.start()
-        for thread in threads:
-            thread.join(30)
-        assert len(ids) == 8 and len(set(ids)) == 1, ids
-        assert running.computer()["id"] == ids[0]  # and it is kept

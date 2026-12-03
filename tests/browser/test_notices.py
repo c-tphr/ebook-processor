@@ -9,7 +9,7 @@ from http import HTTPStatus
 
 from playwright.sync_api import Page, Route, expect
 
-from tests.browser.helpers import SELECT, App, Reader, highlight, side
+from tests.browser.helpers import SELECT, App, Reader, highlight, open_highlight, side
 
 
 def test_a_refused_change_in_the_reader_is_said_in_a_notice(reader: Reader):
@@ -18,7 +18,7 @@ def test_a_refused_change_in_the_reader_is_said_in_a_notice(reader: Reader):
     page = reader.page
     page.route("**/api/jobs/*/notes/item/*", lambda route: route.fulfill(status=400, content_type="application/json",
                                                                           body=json.dumps({"error": "a note can hold 3 characters"})))
-    page.evaluate("() => editItem(NB.highlights[0])")
+    open_highlight(page)
     page.locator(".ed textarea").fill("A note.")
     page.locator(".ed button.primary").click()
     notice = page.locator(".notice[role=alert]")
@@ -80,7 +80,7 @@ def test_an_answer_cut_short_keeps_the_readers_highlights_and_is_said(reader: Re
     highlight(reader, 2, 7)
     page = reader.page
     page.route("**/api/jobs/*/notes/item/*", lambda route: route.fulfill(status=200, content_type="application/json", body=CUT_SHORT))
-    page.evaluate("() => editItem(NB.highlights[0])")
+    open_highlight(page)
     page.locator(".ed textarea").fill("A note.")
     page.locator(".ed button.primary").click()
     expect(page.locator(".notice[role=alert]")).to_contain_text("The app gave an unreadable answer.")

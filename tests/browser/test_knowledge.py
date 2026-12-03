@@ -12,7 +12,7 @@ import pytest
 from playwright.sync_api import Page, expect
 
 from ebook_processor import notetext
-from tests.browser.helpers import SELECT, App, Held, Reader
+from tests.browser.helpers import SELECT, App, Held, Reader, open_highlight
 
 BOOK = "The Lighthouse Keeper's Almanac"   # the session's book; a test elsewhere may add a second of the same title, filed as "... 2"
 
@@ -345,7 +345,7 @@ def test_an_idea_note_starts_from_a_highlight_beside_the_text(reader: Reader, va
     expect(page.locator("body")).not_to_have_class("noting")
     assert page.evaluate("() => document.querySelector('.shell').getBoundingClientRect().right") > wide
     # from the highlight's own panel, and with the key
-    page.evaluate("() => editItem(NB.highlights[0])")
+    open_highlight(page)
     page.locator("#d-body").get_by_role("button", name="Idea note").click()
     page.wait_for_selector(".np .cm-content")
     assert not reader.state()["drawer"]

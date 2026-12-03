@@ -278,6 +278,19 @@ def highlight(reader: Reader, first: int = 2, last: int = 7) -> dict:
     return chosen
 
 
+# The middle of the first line of each highlight drawn in the reader's text (CSS highlights "hl" and "hln")
+DRAWN = """() => [...(CSS.highlights.get("hl") || []), ...(CSS.highlights.get("hln") || [])]
+    .map((r) => r.getClientRects()[0]).filter(Boolean).map((b) => ({ x: b.left + b.width / 2, y: b.top + b.height / 2 }))"""
+
+
+def open_highlight(page: Page) -> None:
+    """Click on the first highlight drawn in the reader's text, as a person does to open its panel."""
+    drawn = page.evaluate(DRAWN)
+    assert drawn, "no highlight is drawn"
+    page.mouse.click(drawn[0]["x"], drawn[0]["y"])
+    page.locator(".ed textarea").wait_for()
+
+
 def side(page: Page):
     """The reader beside the notebook, once it has drawn."""
     for _ in range(100):                       # the frame is there before it has its address

@@ -11,7 +11,7 @@ from pathlib import Path
 import pytest
 from playwright.sync_api import Page, expect
 
-from tests.browser.helpers import App, Reader, highlight
+from tests.browser.helpers import App, Reader, highlight, open_highlight
 
 FOCUSED = """() => { const f = document.activeElement;
     return { tag: f.tagName, label: f.getAttribute("aria-label") || (f.labels && f.labels[0] ? f.labels[0].textContent : ""),
@@ -132,7 +132,7 @@ def test_make_a_question_in_the_reader_keeps_the_note_being_typed(reader: Reader
     reader.open("2:0", "scroll")
     highlight(reader, 2, 7)
     page = reader.page
-    page.evaluate("() => editItem(NB.highlights[0])")
+    open_highlight(page)
     page.locator(".ed textarea").click()
     page.keyboard.type("My note on these words.")
     page.locator(".hq button", has_text="Make a question").click()

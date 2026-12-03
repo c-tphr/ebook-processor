@@ -69,12 +69,12 @@ def prepared(road: WebApp) -> Callable[[str], App]:
 
 
 class Reading:
-    """The reader page on the chapter, driven as a person would."""
+    """The reader page on the chapter, driven as a person would. ``at``: the place in the address it is opened at."""
 
-    def __init__(self, page: Page, app: App, view: str = "page"):
+    def __init__(self, page: Page, app: App, view: str = "page", at: str | None = None):
         self.page, self.app = page, app
         self.reader = Reader(page, app)          # follows the page's saves
-        page.goto(f"{app.url}/read/{app.id}")
+        page.goto(f"{app.url}/read/{app.id}" + (f"?go={at}" if at else ""))
         page.wait_for_function(READY)
         if view != "page":
             page.locator("#modes button", has_text={"scroll": "Scroll", "rsvp": "RSVP"}[view]).click()
@@ -348,9 +348,9 @@ def test_the_scroll_view_stops_the_text_at_a_question_until_it_is_answered(page:
 
 
 def test_rsvp_pauses_for_a_question_and_plays_on_when_it_is_done(page: Page, prepared):
-    reading = Reading(page, prepared("attention"), "rsvp")
-    at = page.evaluate("() => book.sections[0].checks[0].at")
-    page.evaluate("(w) => { S.overrides.wpm = 900; return jump(1, w); }", at - 8)
+    app = prepared("attention")
+    at = app.call("GET", f"/jobs/{app.id}/book")["sections"][0]["checks"][0]["at"]
+    reading = Reading(page, app, "rsvp", at=f"1:{at - 8}")   # a few words before the question
     reading.key(" ")
     page.wait_for_function("() => !!qc", timeout=10000)
     state = reading.state()
@@ -449,13 +449,14 @@ def test_a_look_back_at_the_passage_always_ends(page: Page, prepared):
     # going somewhere else from the passage ends the look back too, and the place is the reader's again
     page.evaluate("() => { delete S.x_checks['s0001-e1']; return AppSettings.set('read_checks', 'all'); }")
     again = Reading(page, reading.app)
-    page.evaluate("() => { cp = null; document.querySelector('.cp')?.remove(); delete S.active_checkpoint; return jump(book.chapters[0].index, 0); }")
+    chapter = page.evaluate("() => book.chapters[0].index")
+    again.reader.contents(chapter, 0)                          # back to the chapter's start, away from the checkpoint
     again.on()
     again.key("Enter")
     page.locator("#qc-back").click()
     page.wait_for_function("() => !!revisit && !qc")
     end = page.evaluate("() => book.sections[1].start")
-    page.evaluate("(w) => jump(book.chapters[0].index, w)", end)
+    again.reader.contents(chapter, end)                        # on to the next section
     state = again.state()
     assert not state["back"] and state["met"][ROAD]["revisits"] == 1 and state["word"] == end
     assert page.evaluate("() => S.position.word") == end

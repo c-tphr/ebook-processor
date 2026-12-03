@@ -52,7 +52,7 @@ def test_a_highlights_question_reworded_in_practice_keeps_its_card(reader: Reade
     reader.open("2:0", "scroll")
     highlight(reader, 2, 7)
     hid = book.notes()["highlights"][0]["id"]
-    reader.page.evaluate("() => jump(3, 0)")
+    reader.contents(3, 0)
     reader.saved()
     made = book.call("POST", f"/jobs/{book.id}/questions", json_body={"highlight": hid, "question": "Asked later, in practice?", "answer": "Yes."})
     qid = next(q["id"] for q in made["questions"])

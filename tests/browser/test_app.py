@@ -75,7 +75,7 @@ def test_question_previews_show_what_is_unanswered_and_are_noted_with_the_answer
     reader.answer("skip")
     reader.dismiss_offer()
     reader.key("ArrowLeft")
-    reader.page.evaluate("() => jump(2, 0)")
+    reader.contents(2, 0)
     expect(page.locator(".pv .pre").first.locator("li")).to_have_count(1)   # the answered one is no longer previewed
     reader.saved()
     # RSVP opened at the section's start shows the questions, and one press of Space plays

@@ -187,6 +187,14 @@ class Reader:
     def dismiss_offer(self) -> None:
         self.page.evaluate("() => document.querySelector('.offer')?.remove()")
 
+    def contents(self, chapter: int, word: int = 0) -> None:
+        """Go to the start of a chapter or of a section by its row in the contents."""
+        since = self.sent
+        self.page.locator("#b-toc").click()
+        self.page.locator(f"#drawer .toc a[href$='?go={chapter}:{word}']").first.click()
+        self.page.wait_for_function("([c, w]) => pos.chapter === c && pos.word === w && !!view", arg=[chapter, word])
+        self.settled(since)
+
     def saved(self) -> dict[str, Any]:
         """What the app has stored, once the page has sent its state with the save it makes shortly after a change
         (``save`` in reader.html), and the app has answered it."""

@@ -264,7 +264,7 @@ def test_a_move_made_while_the_previous_chapter_is_fetched_is_where_the_reader_s
             break
         page.wait_for_timeout(50)
     assert held, "the previous chapter was not asked for"
-    page.evaluate("() => jump(2, 0)")
+    reader.contents(2, 0)
     page.wait_for_function("() => pos.chapter === 2 && pos.word === 0")
     held[0].continue_()
     page.wait_for_function("() => chapters.has(1)")            # the held answer is in

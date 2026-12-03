@@ -2,6 +2,12 @@
 
 For the owner. It lists what the tests show with stand-ins but nobody has confirmed in real use, with how to check each. An agent cannot do these: they need a real model, a real system, a real device or a real program. When a check is done, its line goes, and what it showed goes into the code or its tests.
 
+## Waiting on `beta`
+
+What was changed on `beta` and waits for a test by the owner before `main` follows. When and how such a request is made is in [AGENTS.md](../AGENTS.md).
+
+Nothing waits.
+
 ## With a real model
 
 | Check | How |

@@ -16,13 +16,27 @@ Two words from [GLOSSARY.md](GLOSSARY.md): a **quick check** is a brief question
 - **Never run `playwright install`.** Chromium is what is installed locally; WebKit, Firefox, Windows and macOS run in CI.
 - **No test is skipped, weakened, removed or run again to get green.** No wait is made longer in place of a cause. A green run must mean the code works.
 - **A cause is written as found only where a test or a run shows it.** A guess written as a cause misleads the next person.
-- **`main` and `beta` only on the owner's word. No force-push.** Other people's copies follow these branches (`ebook-processor update` and `beta`).
+- **`beta` follows the work, and `main` follows `beta`. No force-push.** The owner's own copy follows `beta` (`ebook-processor beta`); other people's copies follow `main` (`ebook-processor update`). Work goes to `beta`, without asking, once the whole suite and every CI job have passed on it. `main` is moved to `beta` as soon as nothing on `beta` waits for a test by the owner; while something waits, `main` stays before the first change that waits. A change that proves wrong is undone by a new commit.
 - **No model identifier in commits, code or documents.** They are not true for long, and they are not the project's business.
 - **Every edit of `ebook_processor/prep/` adds its line to `ebook_processor/prep/__init__.py`.** That file lists where the engine differs from its port, so that the two can be compared.
 - **`editor.js` is never edited by hand.** Change `editor/src/`, build it, and commit both: CI fails when the committed file is not the build.
 - **Python 3.10 is the oldest version supported.** CI runs the suite on 3.10.
 - **A change of a stored shape makes the kept library again** (`tests/data/make_library.py`) in the same commit, and keeps `tests/test_library_of_today.py` passing. A file of an older shape is refused with a plain sentence or passed over, never misread. A user's library must never become unreadable, and no place, answer, grade, card, highlight or note may be lost.
 - **The lock rule.** A book's lock first, the library's lock second, and no lock held across a call to a model (`tests/test_locks.py`). Otherwise the app can hang or lose a write.
+
+## When the owner is asked to test on `beta`
+
+The tests are meant to show whether a change did what it should and broke nothing. The owner is asked only when a person would notice the change and the tests cannot show its result, because it needs one of these:
+
+- a real model: the instructions, or how a model is called;
+- a system or a program the tests do not have: a Mac's sleep, the Safari app, a sync program, the real installers, the real messages of Claude Code and Codex;
+- a judgement of look, wording or feel: a new page or flow, a changed layout, a pause;
+- the owner's own data at its real size: the library, the notes folder, real sites and files;
+- a fault that only the owner's copy showed.
+
+The owner is not asked about restructuring, a removal, a change of tests or documents, or a mend whose test fails without it and passes with it.
+
+A request is made when it comes up, as one short message: what changed, at most three steps, what to look for, and what to send back when it is wrong. It is also a line under "Waiting on `beta`" in [docs/OWNER-CHECKS.md](docs/OWNER-CHECKS.md), which goes when the owner has answered. A change that needs such a request is made last in its piece of work where that is possible, because every change after it waits with it.
 
 ## How to check your work
 

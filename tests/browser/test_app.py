@@ -149,7 +149,7 @@ def test_a_file_of_the_readers_work_that_could_not_be_read_is_said_on_the_books_
 def test_a_wrong_press_in_practice_is_taken_back_with_u(page: Page, book: App):
     state = book.reading()
     state.update(position={"chapter": 3, "word": 0, "mode": "page"}, x_furthest={"chapter": 3, "word": 0},
-                 x_attempts=[{"id": qid, "at": "2026-11-20T10:00:00", "grade": "skipped", "text": "", "where": "read"}
+                 x_attempts=[{"id": qid, "at": "2026-11-20T10:00:00", "grade": "skipped", "text": ""}
                              for qid in ("c0001-p1", "c0002-p1")])
     book.call("PUT", f"/jobs/{book.id}/reading", json_body=state)
     page.goto(f"{book.url}/#/practice")
@@ -167,7 +167,7 @@ def test_a_wrong_press_in_practice_is_taken_back_with_u(page: Page, book: App):
 def test_practice_takes_the_keys_of_a_checkpoint_as_well(page: Page, book: App):
     state = book.reading()
     state.update(position={"chapter": 3, "word": 0, "mode": "page"}, x_furthest={"chapter": 3, "word": 0},
-                 x_attempts=[{"id": qid, "at": "2026-11-20T10:00:00", "grade": "skipped", "text": "", "where": "read"}
+                 x_attempts=[{"id": qid, "at": "2026-11-20T10:00:00", "grade": "skipped", "text": ""}
                              for qid in ("c0001-p1", "c0002-p1")])
     book.call("PUT", f"/jobs/{book.id}/reading", json_body=state)
     page.goto(f"{book.url}/#/practice")

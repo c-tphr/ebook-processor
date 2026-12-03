@@ -40,7 +40,9 @@ def fakes_first_on_path(folder: Path) -> None:
     """Put programs named claude and codex first on PATH, for this process and every process started with its
     environment: each leaves a mark in ``folder / "started"`` and fails. The tool finds both by their names on
     PATH, so a process a test starts that did not put the guards in place finds these. A process given a PATH of
-    its own does not, nor does a program started by its full path."""
+    its own does not, nor does a program started by its full path. On Windows these are ``.cmd`` scripts, and the
+    tool prefers an ``.exe`` anywhere on PATH (``llm.find_program``): such a process finds a real ``claude.exe`` or
+    ``codex.exe`` later on PATH first. In this process the guard refuses it (``real_tools``)."""
     (folder / "started").mkdir(parents=True, exist_ok=True)
     for name in ("claude", "codex"):
         make_program(folder, name, f"import os, pathlib, sys\npathlib.Path({str(folder / 'started')!r}, f'{name} {{os.getpid()}}').touch()\n"

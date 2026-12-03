@@ -64,7 +64,9 @@ def guards(tmp_path_factory):
     ``tests/helpers.py`` and ``tests/prep`` start put the same guards in place.
 
     A process started with this process's environment, also one without the guards, finds programs of the models'
-    names first on PATH, which fail, and the test that started one fails (``FAKES``). It has a home of the tests,
+    names first on PATH, which fail, and the test that started one fails (``FAKES``). On Windows these are ``.cmd``
+    scripts, and the tool prefers an ``.exe`` anywhere on PATH (``llm.find_program``), so without the guards it
+    finds a real ``claude.exe`` or ``codex.exe`` that comes later on PATH first. It has a home of the tests,
     where the tool finds its default library and its record, and a proxy that answers nothing for what it asks of
     the web (``away_from_the_person``). Without the guards it can still look a name up and open a connection
     itself, and start a program by its full path. A process given a PATH of its own does not find the failing

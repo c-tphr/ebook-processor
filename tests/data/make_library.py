@@ -114,9 +114,9 @@ def make(library: Path) -> None:
                      grades={"c0001-p1": {"first": "correct", "at": "2026-11-19T08:00:00"}})
         ok(call("PUT", f"/api/jobs/{imported}/reading", json=state))
 
-        # Practice: cards learned, forgotten and reviewed
+        # Practice: cards learned, forgotten and reviewed again, and the last one forgotten, waiting for its re-review
         practice = ok(call("GET", "/api/practice"))
-        answers = [True, False, True, True]
+        answers = [True, False, True, True, False]
         while practice.get("card") and answers:
             card = practice["card"]
             practice = ok(call("POST", "/api/practice/answer", json={"job": card["job"], "id": card["id"],

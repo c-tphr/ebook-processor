@@ -1,0 +1,152 @@
+{
+  "id": "20261203-090311-on-keeping-lamps",
+  "file": "On Keeping Lamps.epub",
+  "title": "On Keeping Lamps",
+  "created": "2026-12-03T09:03:11Z",
+  "type": "article",
+  "origin": {
+    "format": "markdown",
+    "url": "https://example.org/essays/lamps",
+    "site": "example.org",
+    "published": "2024-03-09",
+    "fetched": null,
+    "original": "lamps.md",
+    "sha256": "3c49fe239f6f531903ef6666fe8c5e5e9684fa22726c3eceb3dff8591be86e61"
+  },
+  "status": "done",
+  "message": "Finished",
+  "stage": "done",
+  "done": null,
+  "total": null,
+  "words": 801,
+  "settings": {
+    "min_words": 300,
+    "max_words": 1000,
+    "max_questions": 3,
+    "content": "text",
+    "kind": "auto",
+    "rounds": 3,
+    "model": null,
+    "checker_model": null,
+    "effort": null,
+    "jobs": 3,
+    "part_words": 10000,
+    "epubcheck": false,
+    "title_suffix": " (checkpoints)",
+    "preview": false,
+    "forms": [
+      "open"
+    ],
+    "quick_checks": "none",
+    "quick_check_forms": [
+      "open"
+    ]
+  },
+  "events": [
+    {
+      "time": "2026-12-03T09:03:11Z",
+      "stage": "reading",
+      "done": null,
+      "total": null,
+      "message": "Reading what you want from the book, with a look at each chapter"
+    },
+    {
+      "time": "2026-12-03T09:03:11Z",
+      "stage": "draft",
+      "message": "drafting 797 words in 1 part",
+      "done": 0,
+      "total": 797
+    },
+    {
+      "time": "2026-12-03T09:03:11Z",
+      "stage": "draft",
+      "message": "drafted d01",
+      "done": 797,
+      "total": 797
+    },
+    {
+      "time": "2026-12-03T09:03:11Z",
+      "stage": "draft",
+      "message": "drafted 5 sections and 5 questions",
+      "done": null,
+      "total": null
+    },
+    {
+      "time": "2026-12-03T09:03:11Z",
+      "stage": "check",
+      "message": "check 1: 5 questions in 5 sections",
+      "done": 0,
+      "total": 5
+    },
+    {
+      "time": "2026-12-03T09:03:11Z",
+      "stage": "check",
+      "message": "checked 5 of 5 questions",
+      "done": 5,
+      "total": 5
+    },
+    {
+      "stage": "build",
+      "message": "building the books, the deck and the report",
+      "done": null,
+      "total": null,
+      "time": "2026-12-03T09:03:11Z"
+    }
+  ],
+  "counts": {
+    "sections": 5,
+    "checkpoints": 5,
+    "questions": 5,
+    "passed": 5,
+    "unchecked": 0,
+    "revised": 0,
+    "edited": 0,
+    "added": 0,
+    "left_out": 0,
+    "failed": 0,
+    "withdrawn": 0,
+    "removed": 0,
+    "from_highlights": 0,
+    "words_in_sections": 797,
+    "words": 801,
+    "quick_checks": 0,
+    "quick_checks_left_out": 0,
+    "quick_checks_promoted": 0,
+    "higher_order": 0
+  },
+  "steer": {
+    "purpose": "",
+    "interests": true,
+    "about": "I keep a lighthouse on a small island.",
+    "style": "Short answers, please."
+  },
+  "chapters": [
+    {
+      "index": 1,
+      "doc": "d01",
+      "title": "On Keeping Lamps",
+      "words": 801
+    }
+  ],
+  "read_as": {
+    "focus": "The reader wants: I keep a lighthouse on a small island.",
+    "style": "Short answers.",
+    "chapters": [],
+    "cannot": "",
+    "gaps": "",
+    "questions": [
+      "Do you mean the lamp or the fog?"
+    ]
+  },
+  "confirmed": {
+    "focus": "The reader wants: I keep a lighthouse on a small island.",
+    "style": "Short answers.",
+    "chapters": []
+  },
+  "spent": [],
+  "reading_state": "confirmed",
+  "trial": null,
+  "sha256": "f87163d1fc26a4ccec166572776fdd450411c4ad01f96be0600d9a69904ceb18",
+  "updated": "2026-12-03T09:03:11Z",
+  "confirmed_for": "3c0778e12f06b973"
+}

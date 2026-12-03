@@ -1,0 +1,225 @@
+{
+  "format": "ebook-processor-report",
+  "version": 1,
+  "generated": "2026-12-03T09:03:11Z",
+  "tool_version": "0.1.0",
+  "complete": true,
+  "book": {
+    "title": "The Forged Letter",
+    "authors": [],
+    "language": "en",
+    "source_file": "The Forged Letter.epub",
+    "source_sha256": "d549c14d375fb83af9c125204ea40c6e28e1540f154eb4da4ba46d2c4ece7322",
+    "words": 652
+  },
+  "run_id": "dcfe57913a7bac3e",
+  "settings": {
+    "min_words": 300,
+    "max_words": 1000,
+    "max_questions": 3,
+    "content": "text",
+    "kind": "auto",
+    "rounds": 3,
+    "model": null,
+    "checker_model": null,
+    "effort": null,
+    "jobs": 3,
+    "part_words": 10000,
+    "epubcheck": false,
+    "title_suffix": " (checkpoints)",
+    "preview": false,
+    "forms": [
+      "open",
+      "choice"
+    ],
+    "quick_checks": "linked",
+    "quick_check_forms": [
+      "open"
+    ]
+  },
+  "steer": {
+    "confirmed": true,
+    "focus": "The reader wants: Who knew that the letter was forged?",
+    "style": "Short answers.",
+    "chapters": []
+  },
+  "instructions_version": "2.5",
+  "counts": {
+    "sections": 2,
+    "checkpoints": 2,
+    "questions": 2,
+    "passed": 2,
+    "unchecked": 0,
+    "revised": 0,
+    "edited": 0,
+    "added": 0,
+    "left_out": 0,
+    "failed": 0,
+    "withdrawn": 0,
+    "removed": 0,
+    "from_highlights": 0,
+    "words_in_sections": 652,
+    "words": 652,
+    "quick_checks": 1,
+    "quick_checks_left_out": 0,
+    "quick_checks_promoted": 0,
+    "higher_order": 1
+  },
+  "files": {
+    "prepared": "The Forged Letter.prepared.epub",
+    "visible": "The Forged Letter.checkpoints.epub",
+    "questions": "The Forged Letter.questions.json",
+    "tsv": "The Forged Letter.cards.tsv",
+    "anki": "The Forged Letter.anki.apkg",
+    "report": "The Forged Letter.report.md",
+    "report_json": "The Forged Letter.report.json"
+  },
+  "firmware_format_ok": true,
+  "cards": "all",
+  "structure_checks": [
+    {
+      "name": "open",
+      "title": "Both files open as EPUBs and every spine document parses",
+      "status": "pass",
+      "failures": []
+    },
+    {
+      "name": "source-hash",
+      "title": "The checkpoint file names the original's SHA-256, and the original was not changed",
+      "status": "pass",
+      "failures": []
+    },
+    {
+      "name": "checkpoint-item",
+      "title": "The package declares rsvp/checkpoints.json exactly once, as application/json",
+      "status": "pass",
+      "failures": []
+    },
+    {
+      "name": "checkpoint-file",
+      "title": "The checkpoint file passes its schema and cross-reference rules (unique ids, plain text)",
+      "status": "pass",
+      "failures": []
+    },
+    {
+      "name": "firmware-limits",
+      "title": "The checkpoint file is within the firmware's limits",
+      "status": "pass",
+      "failures": []
+    },
+    {
+      "name": "anchors",
+      "title": "Every section's two anchors exist once, in its chapter, as empty spans, in order, without overlap",
+      "status": "pass",
+      "failures": []
+    },
+    {
+      "name": "word-boundaries",
+      "title": "Every anchor sits between two words, outside tables and code blocks",
+      "status": "pass",
+      "failures": []
+    },
+    {
+      "name": "coverage",
+      "title": "Sections cover the body text; everything else is footnotes or listed excluded matter",
+      "status": "pass",
+      "failures": []
+    },
+    {
+      "name": "exclusions",
+      "title": "Excluded text is front, back or editorial matter, not the body of the book",
+      "status": "pass",
+      "failures": []
+    },
+    {
+      "name": "word-counts",
+      "title": "Every section's word_count equals the words between its anchors",
+      "status": "pass",
+      "failures": []
+    },
+    {
+      "name": "text-unchanged",
+      "title": "Every spine document has the original's words, flags, markers and footnote marks",
+      "status": "pass",
+      "failures": []
+    },
+    {
+      "name": "archive-unchanged",
+      "title": "Only the anchors, one manifest line and the checkpoint file differ from the original",
+      "status": "pass",
+      "failures": []
+    },
+    {
+      "name": "epubcheck",
+      "title": "EPUBCheck reports no errors",
+      "status": "not-run",
+      "failures": [
+        {
+          "code": "epubcheck-unavailable",
+          "location": "The Forged Letter.prepared.epub",
+          "message": "EPUBCheck could not be run (not asked for; run with the EPUBCheck option to include it); an unchecked file is not a pass"
+        }
+      ]
+    }
+  ],
+  "left_out": [],
+  "without_cue": [],
+  "dropped": [],
+  "minor_notes": [],
+  "unchecked": [],
+  "doubted_breaks": [],
+  "sections_without_questions": [],
+  "excluded": [],
+  "notes": [],
+  "warnings": [],
+  "usage": {
+    "calls": 3,
+    "cost_usd": 0.0,
+    "input_tokens": 0,
+    "output_tokens": 0,
+    "seconds": 0.0,
+    "by_role": {
+      "reading": {
+        "calls": 1,
+        "cost_usd": 0.0,
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "seconds": 0.0
+      },
+      "draft": {
+        "calls": 1,
+        "cost_usd": 0.0,
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "seconds": 0.0
+      },
+      "check": {
+        "calls": 1,
+        "cost_usd": 0.0,
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "seconds": 0.0
+      }
+    },
+    "models": {
+      "reading": "scripted",
+      "draft": "scripted",
+      "check": "scripted"
+    },
+    "again": [],
+    "longest_seconds": 0.0,
+    "failed": {
+      "calls": 0,
+      "cost_usd": 0.0,
+      "input_tokens": 0,
+      "output_tokens": 0
+    },
+    "instructions": {
+      "2.5": 2
+    }
+  },
+  "section_labels": {
+    "s0001": "The Council Road",
+    "s0002": "The Afternoon Vote"
+  }
+}

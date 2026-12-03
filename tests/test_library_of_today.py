@@ -66,6 +66,7 @@ def test_the_readers_place_answers_and_grades_are_there(app):
 def test_practice_answers(app):
     practice = app.call("GET", "/api/practice").data
     assert practice["counts"]["cards"] >= 4 and practice["card"] is not None
+    assert practice["counts"]["again"] == 1                # a card forgotten in Practice waits for its re-review
     card = practice["card"]
     answer = app.call("POST", "/api/practice/answer", json={"job": card["job"], "id": card["id"], "remembered": True})
     assert answer.status == 200

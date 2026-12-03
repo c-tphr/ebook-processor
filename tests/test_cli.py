@@ -5,12 +5,17 @@ stand-in programs they need. No test calls a model."""
 
 from __future__ import annotations
 
+import hashlib
+import io
 import json
+import tracemalloc
+import zipfile
+import zlib
 from pathlib import Path
 
 import pytest
 
-from ebook_processor import cli, preferences, runner
+from ebook_processor import cli, preferences, runner, sources
 from ebook_processor.runner import try_chapter
 from ebook_processor.steer import Steer
 from tests.helpers import Terminal, run
@@ -183,6 +188,158 @@ def test_the_command_line_estimates_and_processes_a_file(tmp_path: Path, capsys,
     assert (out_dir / "On Keeping Lamps.epub").stat().st_mtime_ns == made  # carried on, not made again
 
 
+def another_zlib(monkeypatch) -> None:
+    """Deflate as another zlib would: the fastest level gives other bytes for the text of these tests."""
+    deflate = zlib.compressobj
+
+    def another(level=zlib.Z_DEFAULT_COMPRESSION, *more, **how):
+        return deflate(1, *more, **how)
+    monkeypatch.setattr(zlib, "compressobj", another)
+
+
+def files_in(folder: Path) -> dict[str, bytes]:
+    return {str(p.relative_to(folder)): p.read_bytes() for p in sorted(folder.rglob("*")) if p.is_file()}
+
+
+def with_a_comment(data: bytes) -> bytes:
+    return data[:-2] + (5).to_bytes(2, "little") + b"hello"           # the archive's comment, empty before
+
+
+def with_a_name_not_in_utf8(data: bytes) -> bytes:
+    """The archive with the last name of its central directory flagged as UTF-8 and starting with a byte that UTF-8
+    does not have. Its size stays the same."""
+    damaged = bytearray(data)
+    at = damaged.rindex(b"PK\x01\x02")
+    damaged[at + 9] |= 0x08
+    damaged[at + 46] = 0xFF
+    return bytes(damaged)
+
+
+def run_sha256(folder: Path) -> str:
+    return json.loads((folder / "work" / "state.json").read_text(encoding="utf-8"))["source"]["sha256"]
+
+
+@pytest.mark.parametrize("where", ["a run", "a trial", "a kept page"])
+def test_a_stopped_run_goes_on_from_its_own_book_when_another_zlib_packs_it(tmp_path: Path, monkeypatch, capsys, the_web,
+                                                                             where) -> None:
+    """Another zlib (another build of Python, or a system that changed its zlib) deflates the same text to other
+    bytes, so the book made again has another SHA-256. The run goes on from the copy of its book that it keeps, which
+    holds the same entries, and writes that book in the folder again."""
+    essay = tmp_path / "my_essay.md"
+    essay.write_text(MARKDOWN + "\n\n" + body(600), encoding="utf-8")
+    out = tmp_path / "out"
+    given = [the_web + "/essay" if where == "a kept page" else str(essay), "-o", str(out), "--yes", "--no-reading"]
+    assert cli.main(given + (["--try-chapter", "1"] if where == "a trial" else [])) == 0
+    book = out / "On Keeping Lamps.epub"
+    first = book.read_bytes()
+    another_zlib(monkeypatch)
+    if where != "a kept page":
+        assert sources.convert(essay.name, essay.read_bytes(), folder=tmp_path).epub != first
+    book.unlink()
+    capsys.readouterr()
+    assert cli.main(given) == 0
+    assert book.read_bytes() == first and run_sha256(out) == hashlib.sha256(first).hexdigest()
+    assert ("taking over the chapter you tried" in capsys.readouterr().err) == (where == "a trial")
+
+
+@pytest.mark.parametrize("zlib_of_today", ["the same", "another"])
+def test_a_run_without_the_copy_of_its_book_is_judged_by_the_book_made_again(tmp_path: Path, monkeypatch, capsys,
+                                                                             zlib_of_today) -> None:
+    """The run writes the copy of its book before it first saves its state, and again when it goes on without one. A
+    copy removed by hand leaves the book made again: the same book goes on and the copy is written again; a book
+    that another zlib gave another SHA-256 is refused, and nothing in the folder changes."""
+    essay = tmp_path / "my_essay.md"
+    essay.write_text(MARKDOWN + "\n\n" + body(600), encoding="utf-8")
+    out = tmp_path / "out"
+    assert cli.main([str(essay), "-o", str(out)]) == 0
+    first = (out / "On Keeping Lamps.epub").read_bytes()
+    (out / "work" / "source.epub").unlink()
+    if zlib_of_today == "another":
+        another_zlib(monkeypatch)
+    before = files_in(out)
+    capsys.readouterr()
+    if zlib_of_today == "the same":
+        assert cli.main([str(essay), "-o", str(out)]) == 0 and (out / "work" / "source.epub").read_bytes() == first
+    else:
+        assert cli.main([str(essay), "-o", str(out)]) == 1
+        assert "holds a run of another book" in capsys.readouterr().err and files_in(out) == before
+
+
+@pytest.mark.parametrize("zlib_of_today", ["the same", "another"])
+@pytest.mark.parametrize("change", ["zipped again", "a comment", "a name not in UTF-8", "a large file", "removed"])
+def test_the_book_in_the_folder_changes_nothing_in_the_run(tmp_path: Path, monkeypatch, change, zlib_of_today) -> None:
+    """The book in the run's folder is for the reader, and other programs can write it again, damage it or replace
+    it. The run goes on from the book made again or from its own copy, and writes that book in the folder again. A
+    file of another size is written over without being read into memory."""
+    essay = tmp_path / "my_essay.md"
+    essay.write_text(MARKDOWN + "\n\n" + body(600), encoding="utf-8")
+    out = tmp_path / "out"
+    assert cli.main([str(essay), "-o", str(out)]) == 0
+    book = out / "On Keeping Lamps.epub"
+    first = book.read_bytes()
+    if change == "zipped again":
+        source, again = zipfile.ZipFile(io.BytesIO(first)), io.BytesIO()
+        with zipfile.ZipFile(again, "w", compresslevel=9) as z:              # today's dates, another level
+            for name in source.namelist():
+                z.writestr(name, source.read(name), zipfile.ZIP_STORED if name == "mimetype" else zipfile.ZIP_DEFLATED)
+        book.write_bytes(again.getvalue())
+    elif change == "a comment":
+        book.write_bytes(with_a_comment(first))
+    elif change == "a name not in UTF-8":
+        book.write_bytes(with_a_name_not_in_utf8(first))
+    elif change == "a large file":
+        with book.open("r+b") as f:
+            f.truncate(32 * 1024 * 1024)                                     # the book followed by zeros
+    else:
+        book.unlink()
+    if zlib_of_today == "another":
+        another_zlib(monkeypatch)
+    tracemalloc.start()
+    try:
+        assert cli.main([str(essay), "-o", str(out)]) == 0
+        peak = tracemalloc.get_traced_memory()[1]
+    finally:
+        tracemalloc.stop()
+    assert book.read_bytes() == first and peak < 8 * 1024 * 1024
+
+
+@pytest.mark.parametrize("change", ["a comment", "a name not in UTF-8"])
+def test_a_copy_of_the_book_changed_since_the_run_is_not_taken(tmp_path: Path, monkeypatch, capsys, change) -> None:
+    """A copy whose SHA-256 is no longer the run's is not the book the run was made from, and is not read as an
+    archive. With another zlib the run is judged by the book made again, and refused with a sentence."""
+    essay = tmp_path / "my_essay.md"
+    essay.write_text(MARKDOWN + "\n\n" + body(600), encoding="utf-8")
+    out = tmp_path / "out"
+    assert cli.main([str(essay), "-o", str(out)]) == 0
+    copy = out / "work" / "source.epub"
+    copy.write_bytes((with_a_comment if change == "a comment" else with_a_name_not_in_utf8)(copy.read_bytes()))
+    another_zlib(monkeypatch)
+    before = files_in(out)
+    capsys.readouterr()
+    assert cli.main([str(essay), "-o", str(out)]) == 1
+    assert "holds a run of another book" in capsys.readouterr().err and files_in(out) == before
+
+
+def test_a_run_s_book_with_an_entry_that_cannot_be_read_is_compared_without_a_traceback(tmp_path: Path, monkeypatch,
+                                                                                         capsys) -> None:
+    """The engine's load reads only the documents of a book, so a run can be made from an EPUB whose mimetype cannot
+    be read. When the text of that book is given to the folder with another zlib, the run's copy does not hold the
+    same entries, and the folder is refused with a sentence."""
+    essay = tmp_path / "my_essay.md"
+    essay.write_text(MARKDOWN + "\n\n" + body(600), encoding="utf-8")
+    given = tmp_path / "given" / "On Keeping Lamps.epub"
+    given.parent.mkdir()
+    made = sources.convert(essay.name, essay.read_bytes(), folder=tmp_path).epub
+    given.write_bytes(made.replace(b"application/epub+zip", b"applicatiom/epub+zip", 1))   # its CRC no longer holds
+    out = tmp_path / "out"
+    assert cli.main([str(given), "-o", str(out)]) == 0
+    another_zlib(monkeypatch)
+    before = files_in(out)
+    capsys.readouterr()
+    assert cli.main([str(essay), "-o", str(out)]) == 1
+    assert "holds a run of another book" in capsys.readouterr().err and files_in(out) == before
+
+
 def test_a_digit_that_is_no_number_is_refused_without_a_traceback(tmp_path: Path, monkeypatch, capsys) -> None:
     """'²' is a digit to str.isdigit, and int() cannot read it."""
     for argv in ([str(FIXTURE), "-o", str(tmp_path / "out"), "--try-chapter", "²"], [str(FIXTURE), "--try-chapter", "²"],
@@ -237,10 +394,10 @@ def test_the_command_line_takes_an_address(tmp_path: Path, the_web, capsys, monk
     assert (tmp_path / "whole" / "On Keeping Lamps.epub").stat().st_size != len(made)
 
 
-def test_another_source_given_the_folder_of_a_run_changes_nothing_in_it(tmp_path: Path, the_web, capsys) -> None:
-    def files(folder: Path) -> dict[str, bytes]:
-        return {str(p.relative_to(folder)): p.read_bytes() for p in sorted(folder.rglob("*")) if p.is_file()}
-
+@pytest.mark.parametrize("zlib_of_today", ["the same", "another"])
+def test_another_source_given_the_folder_of_a_run_changes_nothing_in_it(tmp_path: Path, the_web, capsys, monkeypatch,
+                                                                        zlib_of_today) -> None:
+    """With another zlib, the run's own copy of its book holds other entries than the book of the other source."""
     page, essay = tmp_path / "page", tmp_path / "essay"
     assert cli.main([the_web + "/essay", "-o", str(page)]) == 0
     first = tmp_path / "first.md"
@@ -248,11 +405,13 @@ def test_another_source_given_the_folder_of_a_run_changes_nothing_in_it(tmp_path
     assert cli.main([str(first), "-o", str(essay)]) == 0
     other = tmp_path / "other.md"                                           # the same title, other words
     other.write_text(MARKDOWN + "\n\n" + body(700), encoding="utf-8")
+    if zlib_of_today == "another":
+        another_zlib(monkeypatch)
     for given, folder in ((the_web + "/latin", page), (str(other), essay)):
-        before = files(folder)
+        before = files_in(folder)
         capsys.readouterr()
         assert cli.main([given, "-o", str(folder)]) == 1
-        assert "holds a run of another book" in capsys.readouterr().err and files(folder) == before
+        assert "holds a run of another book" in capsys.readouterr().err and files_in(folder) == before
 
 
 @pytest.mark.parametrize("damaged", ["{", '{"format": "ebook-processor-state", "version": 2}'])

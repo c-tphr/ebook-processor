@@ -7,6 +7,7 @@ Without it they are left out, and the rest of the suite runs as it is.
 the reader's side of the app opens it. ``the_web`` is a small web site on this computer, for the tests that give
 the app an address. Paths to the test data are in ``tests/paths.py``; small helpers in ``tests/helpers.py``."""
 
+import atexit
 import http.server
 import importlib.util
 import os
@@ -29,6 +30,7 @@ from tests.webapp import WebApp, start_web_app
 collect_ignore = [] if importlib.util.find_spec("playwright") and importlib.util.find_spec("pytest_playwright") else ["browser"]
 # Now, so that code run as the test files are collected, and every process started from here, has them too.
 FAKES = Path(tempfile.mkdtemp(prefix="ebook-processor-tests-"))
+atexit.register(shutil.rmtree, FAKES, ignore_errors=True)   # the session's end is not reached after --collect-only or a refusal at collection
 fakes_first_on_path(FAKES)
 away_from_the_person(FAKES / "home")
 install_guard(data=Path.home() / "ebook-processor-runs")
@@ -81,7 +83,6 @@ def guards(tmp_path_factory):
             (epubcheck, "_download"), (runner, "BACKEND_FACTORY"), (client, "DEFAULT_DATA"), (urllib.request, "getproxies")]} | {
             ("environment", name): os.environ.get(name) for name in (
                 "PATH", "HOME", "USERPROFILE", *PROXIES, "no_proxy", "NO_PROXY", "GIT_ALLOW_PROTOCOL", "EBOOK_PROCESSOR_HOME")}
-    shutil.rmtree(FAKES, ignore_errors=True)
 
 
 def _new_home(patch: pytest.MonkeyPatch, factory: pytest.TempPathFactory) -> None:

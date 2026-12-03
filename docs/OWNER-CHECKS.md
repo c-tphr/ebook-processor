@@ -49,6 +49,7 @@ For the owner. It lists what the tests show with stand-ins but nobody has confir
 | Check | How |
 | --- | --- |
 | The pages by eye: the labels, the More menu of the reader, the library's filter and order, the heads of the quick checks | Look at each page in a narrow and a wide window |
+| The search fields and lists in Safari: the library's filter beside its order list, and the other search fields. Safari draws these controls in its own way, and the tests can read only their colours, font and corners | Open each page in Safari, in a light and a dark window |
 | Long RSVP sessions, with checkpoints and stops at tables during playback | Read a chapter in RSVP |
 | Dragging in a project's outline outside Chromium, and the note editor on a phone or a tablet | Drag an entry in Firefox; open a note on a tablet through `--host` |
 | The graph, related notes and a large notes folder with a real folder of thousands of notes | Open the graph and a note's related notes on your folder |

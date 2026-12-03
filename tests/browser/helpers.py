@@ -251,25 +251,32 @@ class Held:
                 pass                                     # the page is closed already
 
 
-# Words [from, to) of the first paragraph on show: the left edge of the first and the right edge of the last, their
-# numbers in the chapter and their text. The page's own map of its words finds them: nothing on the page shows a
+# Words [from, to) of the first paragraph of the view with more than ``to`` words, on screen or not: the left edge of
+# the first and the right edge of the last, the words of these two that lie outside the window, the numbers of the
+# words in the chapter and their text. The page's own map of its words finds them: nothing on the page shows a
 # word's number. A drag stops at the letter boundary nearest the mouse, so from the middle of a word of one letter
 # it can stop before that word.
 WORDS = """([from, to]) => {
     const block = [...view_root.querySelectorAll("[data-kind=paragraph]")].find((b) => wordMap(b).length > to);
     const map = wordMap(block), range = document.createRange();
-    const boxes = (m) => { const r = document.createRange(); r.setStart(m.node, m.a); r.setEnd(m.endNode, m.b); return [...r.getClientRects()]; };
-    const first = boxes(map[from])[0], last = boxes(map[to - 1]).at(-1);
+    const span = (m) => { const r = document.createRange(); r.setStart(m.node, m.a); r.setEnd(m.endNode, m.b); return r; };
+    const first = [...span(map[from]).getClientRects()][0], last = [...span(map[to - 1]).getClientRects()].at(-1);
+    const a = { x: first.left, y: first.top + first.height / 2 }, b = { x: last.right, y: last.top + last.height / 2 };
+    const outside = (p) => p.x < 0 || p.x > innerWidth || p.y < 0 || p.y > innerHeight;
     range.setStart(map[from].node, map[from].a); range.setEnd(map[to - 1].endNode, map[to - 1].b);
-    return { first: { x: first.left, y: first.top + first.height / 2 }, last: { x: last.right, y: last.top + last.height / 2 },
+    return { first: a, last: b, outside: [[from, a], [to - 1, b]].filter(([, p]) => outside(p)).map(([k]) => span(map[k]).toString()),
              start: +block.dataset.w + from, end: +block.dataset.w + to, text: range.toString() };
 }"""
 
 
 def select(page: Page, first: int, last: int) -> dict[str, Any]:
-    """Select words [first, last) of the first paragraph on show by dragging the mouse over them, as a person does,
-    and wait for the tip the page then shows. Gives the words' numbers in the chapter and their text."""
+    """Select words [first, last) of the first paragraph of the view with more than ``last`` words by dragging the
+    mouse over them, as a person does, and wait for the tip the page then shows. Gives the words' numbers in the
+    chapter and their text. The words must be on screen: a scroll or a turn of the page to bring them there would
+    move the reader's place, which the reader saves and the tests read."""
     words = page.evaluate(WORDS, [first, last])
+    assert not words["outside"], (f"select(): the words {words['outside']} are outside the window, where a drag "
+                                  "cannot reach them; choose words that are on screen")
     page.mouse.move(words["first"]["x"], words["first"]["y"])
     page.mouse.down()
     page.mouse.move(words["last"]["x"], words["last"]["y"], steps=4)

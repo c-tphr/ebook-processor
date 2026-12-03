@@ -268,19 +268,23 @@ def setting_saved(page: Page):
     return page.expect_response(lambda r: r.request.method == "PUT" and r.url.split("?")[0].endswith("/api/settings"))
 
 
-def highlight(reader: Reader, first: int = 2, last: int = 7) -> dict:
-    """Highlight words of the first paragraph on show, and wait until the app's answer is drawn: one highlight more
-    than before. A wait for "a highlight" would let a second one go on with its answer still on its way."""
-    before = reader.page.evaluate("() => NB.highlights.length")
-    chosen = reader.page.evaluate(SELECT, [first, last])
-    reader.page.locator(".tip button", has_text="Highlight").click()
-    reader.page.wait_for_function("(n) => NB.highlights.length > n", arg=before)
-    return chosen
-
-
-# The middle of the first line of each highlight drawn in the reader's text (CSS highlights "hl" and "hln")
+# The middle of the first line of each part of the highlights drawn in the reader's text (CSS highlights "hl" and
+# "hln"): a highlight over words in more than one element is drawn in parts
 DRAWN = """() => [...(CSS.highlights.get("hl") || []), ...(CSS.highlights.get("hln") || [])]
     .map((r) => r.getClientRects()[0]).filter(Boolean).map((b) => ({ x: b.left + b.width / 2, y: b.top + b.height / 2 }))"""
+
+
+def highlight(reader: Reader, first: int = 2, last: int = 7) -> dict:
+    """Highlight words of the first paragraph on show with the tip's button, and wait for the app's answer and then
+    for more of the text drawn as highlighted than before. A wait for "a highlight" would let a second one go on with
+    its answer still on its way."""
+    page = reader.page
+    before = len(page.evaluate(DRAWN))
+    chosen = page.evaluate(SELECT, [first, last])
+    with page.expect_response(lambda r: r.request.method == "POST" and r.url.endswith("/notes/highlight")):
+        page.locator(".tip button", has_text="Highlight").click()
+    page.wait_for_function(f"(n) => ({DRAWN})().length > n", arg=before)
+    return chosen
 
 
 def open_highlight(page: Page) -> None:

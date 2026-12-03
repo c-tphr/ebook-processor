@@ -159,7 +159,7 @@ The pages are hand-written, with no build step and no framework, in `ebook_proce
 | --- | --- |
 | `index.html` | The library page: the library, the Add form, a book's page, Practice, the notebook and the Notes area |
 | `reader.html` | The reader. Opened with `?pane=1` in a frame, it is the reader beside the notebook |
-| `base.js` | `App`: the element builder, the call to the app, the notices |
+| `base.js` | `App`: the element builder, the call to the app, the notices, and the report of a page's errors to the log |
 | `settings.js` | `AppSettings`: the settings window of every page |
 | `forms.js` | `QForms`: the forms of a question, on both pages |
 | `notes.js` | `Notes`: a note's page, the Quick note box |
@@ -208,7 +208,7 @@ An error meant for the user is a `UserError`: a command prints its message and e
 
 ### The log
 
-`Jobs.log` (`applog.Log`) writes the library's log. `Handler.dispatch` writes each request, `common.fault` each fault, `Runs` the start, steps and end of each run, and `applog.Logged` wraps every backend the app makes, so that each call of a model is written. `POST /api/log` takes the report of an error of one of the app's pages, behind the same header check as every change, and `GET /api/log` gives the last 10 minutes of the log, shortened to be pasted. What the log never holds is said in `applog.py`; `tests/test_applog.py` gives the app marked text in every place a reader writes and finds none of it in the log. Writing takes no lock of the library or of a book, and a write that fails stops nothing.
+`Jobs.log` (`applog.Log`) writes the library's log. `Handler.dispatch` writes each request, `common.fault` each fault, `Runs` the start, steps and end of each run, and `applog.Logged` wraps every backend the app makes, so that each call of a model is written. A page reports its errors with `POST /api/log` (`base.js`), behind the same header check as every change, and Settings copies the log with `GET /api/log`. What the log never holds is said in `applog.py`; `tests/test_applog.py` gives the app marked text in every place a reader writes and finds none of it in the log. Writing takes no lock of the library or of a book, and a write that fails stops nothing.
 
 ## Stored shapes
 

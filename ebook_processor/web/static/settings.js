@@ -330,6 +330,9 @@ const CSS = `
 .stg .st-kv > b { font-weight: 400; text-align: right; overflow-wrap: anywhere; text-transform: none; }
 .stg .st-grid { margin-top: 18px; }
 .stg .err { border: 1px solid var(--ink); border-left-width: 8px; padding: 10px 14px; }
+.stg .st-said { margin: 12px 0 0; max-width: 62ch; }
+.stg .st-said:empty { display: none; }
+.stg .st-said textarea { margin-top: 10px; min-height: 220px; font: 12px/1.45 var(--mono); }
 @media (max-width: 640px) {
   .stg .cols { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
   .stg nav { flex-direction: row; border-right: 0; border-bottom: 1px solid var(--ink); padding: 0; }
@@ -349,10 +352,47 @@ function choice(key, options) {
 }
 const kv = (key, value) => el("div", { class: "st-kv" }, el("span", {}, key), el("i"), el("b", {}, value));
 
+// The exact version: the tool's, and the commit of the checkout it is installed from, with its branch
+const version = (i) => (i.version || "unknown") + (i.checkout ? `, commit ${i.checkout.commit} on ${i.checkout.branch || "no branch"}`
+  + (i.checkout.changed ? ", with changed files" : "") : "");
+
+// The log of the last ten minutes, on the clipboard. `ClipboardItem` is given the text still to come: Safari
+// allows the clipboard only in the click itself, not after a request. Without a clipboard (another computer's name
+// over plain http), the text is put in a box, selected, for the person to copy.
+function logCopy() {
+  const said = el("p", { class: "st-said", role: "status" });
+  const press = async () => {
+    said.replaceChildren("Copying ...");
+    const text = api("/log").then((r) => r.text);
+    text.catch(() => {});
+    try {
+      try {
+        await navigator.clipboard.write([new ClipboardItem({ "text/plain": text.then((t) => new Blob([t], { type: "text/plain" })) })]);
+      } catch (e) {
+        if (e && e.status) throw e;
+        await navigator.clipboard.writeText(await text);
+      }
+      said.replaceChildren("Copied: the log of the last 10 minutes is on the clipboard. Paste it into your message.");
+    } catch (e) {
+      if (e && e.status) { said.replaceChildren("The log could not be copied: " + e.message); return; }
+      let got;
+      try { got = await text; } catch (failed) { said.replaceChildren("The log could not be copied: " + failed.message); return; }
+      const box = el("textarea", { readonly: true, rows: 10, "aria-label": "The log of the last 10 minutes", value: got });
+      said.replaceChildren("This browser does not let the app use the clipboard here. The log is in the box below, selected: copy it with Ctrl+C (Cmd+C on a Mac).", box);
+      box.focus();
+      box.select();
+    }
+  };
+  return [el("p", { class: "lede", style: "margin-top:14px" }, "The app keeps a small log of what it does: its version, each request of its pages with its answer and how long it took, the steps of each run and each call of a model with how long it took, and the errors. "
+      + "It holds no text of your books, notes, highlights, questions or answers, nothing you wrote about yourself or what you want from a book, and nothing sent to a model or received from one. "
+      + "When something goes wrong, copy it and paste it into your message to whoever helps you."),
+    el("button", { type: "button", onclick: press }, "Copy the log of the last 10 minutes"), said];
+}
+
 const DRAW = {
   async general() {
     const about = el("div", {});
-    info().then((i) => about.replaceChildren(kv("Version", i.version || "unknown"), kv("Books are kept in", i.data || "unknown"),
+    info().then((i) => about.replaceChildren(kv("Version", version(i)), kv("Books are kept in", i.data || "unknown"),
       kv("Claude Code", i.claude && i.claude.ok ? i.claude.version.replace(/\s*\(.*/, "") + " / ready" : "not ready"),
       kv("Codex", !i.codex || !i.codex.installed ? "not installed" : !i.codex.ok ? "not signed in"
         : i.codex.version.replace(/^codex-cli\s*/, "") + " / ready" + (i.codex.models_note ? " / its models could not be listed" : ""))), () => {});
@@ -360,7 +400,8 @@ const DRAW = {
       row("Colours", choice("theme", [["system", "As the system"], ["light", "Light"], ["dark", "Dark"]]), "For every page of the app."),
       row("Keep the computer awake while books are processed", choice("keep_awake", [[true, "On"], [false, "Off"]]),
         "While a book is being processed the computer does not go to sleep, on battery too, so that a batch started in the evening is done by morning. The screen may still turn off."),
-      el("h4", {}, "About"), about];
+      el("h4", {}, "About"), about,
+      el("h4", {}, "When something goes wrong"), ...logCopy()];
   },
   async add() {
     const inf = await info();

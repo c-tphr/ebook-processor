@@ -6,7 +6,9 @@ For the owner. It lists what the tests show with stand-ins but nobody has confir
 
 What was changed on `beta` and waits for a test by the owner before `main` follows. When and how such a request is made is in [AGENTS.md](../AGENTS.md).
 
-Nothing waits.
+| Check | How |
+| --- | --- |
+| The log's button in Settings, General: its place and its words, and the copy in the Safari app | In Safari, open Settings and press **Copy the log of the last 10 minutes**, then paste into a message. The text starts with the version and holds what you did in the last minutes. If nothing was copied, send back what the window said |
 
 ## With a real model
 

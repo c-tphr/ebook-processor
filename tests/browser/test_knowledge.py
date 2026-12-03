@@ -1377,6 +1377,10 @@ def test_properties_put_back_go_over_those_changed_elsewhere_meanwhile(page: Pag
     page.evaluate("() => { location.hash = '#/notes'; }")
     kept(page, "n2222bbbb", "kept")
     page.unroute("**/api/vault/notes/*")
+    # The other program writes once the front page is shown. A file written in the instant the app lists the folder
+    # is read under the stamp of its half-written state, and a page that loads the note before the app's next look
+    # is then asked which version to keep.
+    page.locator(".nz-cols").wait_for()
     path.write_text(path.read_text(encoding="utf-8").replace("author: Ann\n", "author: Bob\nmood: calm\n"), encoding="utf-8")
     read_after_outside(book, "n2222bbbb", lambda got: {"key": "mood", "value": "calm"} in got["props"])
     put_back(page, book, "n2222bbbb")

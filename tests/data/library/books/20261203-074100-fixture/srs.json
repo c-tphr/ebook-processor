@@ -1,0 +1,61 @@
+{
+  "version": 1,
+  "taken": {
+    "c0001-p1@2026-11-18T10:00:00": "incorrect",
+    "c0001-p1@2026-11-18T10:02:00": "correct",
+    "c0002-p1@2026-11-18T10:05:00": "correct",
+    "c0003-p1@2026-11-18T10:09:00": "skipped"
+  },
+  "cards": {
+    "c0001-p1": {
+      "state": "learned",
+      "interval": 3.6,
+      "due": "2026-11-24",
+      "last": "2026-11-20",
+      "again": false,
+      "reviews": [
+        {
+          "at": "2026-11-18T10:00:00",
+          "remembered": false,
+          "kind": "checkpoint",
+          "interval": 0.0,
+          "due": null,
+          "text": "The mail boat."
+        },
+        {
+          "at": "2026-11-18T10:02:00",
+          "remembered": true,
+          "kind": "checkpoint",
+          "interval": 1.0,
+          "due": "2026-11-18",
+          "text": "The supply boat."
+        },
+        {
+          "at": "2026-11-20T07:41:00",
+          "remembered": true,
+          "kind": "review",
+          "interval": 3.6,
+          "due": "2026-11-24",
+          "text": "My answer."
+        }
+      ]
+    },
+    "c0003-p1": {
+      "state": "learned",
+      "interval": 1.0,
+      "due": "2026-11-20",
+      "last": "2026-11-20",
+      "again": false,
+      "reviews": [
+        {
+          "at": "2026-11-20T07:41:00",
+          "remembered": true,
+          "kind": "new",
+          "interval": 1.0,
+          "due": "2026-11-20",
+          "text": "My answer."
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,47 @@
+{
+  "version": 1,
+  "highlights": [
+    {
+      "id": "ha55b1b4e",
+      "chapter": 2,
+      "start": 3,
+      "end": 9,
+      "text": "The supply boat reached Gannet Rock",
+      "note": "Why the boat matters.",
+      "created": "2026-12-03T07:41:00Z",
+      "updated": "2026-12-03T07:41:00Z"
+    },
+    {
+      "id": "h19975fa8",
+      "chapter": 3,
+      "start": 10,
+      "end": 14,
+      "text": "in from the sea",
+      "note": "",
+      "created": "2026-12-03T07:41:00Z",
+      "updated": "2026-12-03T07:41:00Z"
+    }
+  ],
+  "notes": [],
+  "questions": [
+    {
+      "id": "hqa836c41a",
+      "highlight": "ha55b1b4e",
+      "chapter": 2,
+      "start": 3,
+      "end": 9,
+      "text": "The supply boat reached Gannet Rock",
+      "section": "s0001",
+      "question": "What reached Gannet Rock?",
+      "answer": "The supply boat.",
+      "status": "accepted",
+      "by": "you",
+      "model": null,
+      "ask": "checkpoint",
+      "checked": null,
+      "problem": "",
+      "created": "2026-12-03T07:41:00Z",
+      "accepted": "2026-12-03T07:41:00Z"
+    }
+  ]
+}

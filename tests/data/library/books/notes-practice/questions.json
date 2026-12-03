@@ -2,8 +2,8 @@
   "version": 1,
   "questions": [
     {
-      "id": "nqf5dbb4cf",
-      "note": "n7b0593fd",
+      "id": "nqffb41d90",
+      "note": "na971af87",
       "question": "What is claimed under \"A duty is kept by rule\"?",
       "answer": "The keeper lights the lamp whatever the weather.",
       "status": "accepted",
@@ -21,7 +21,7 @@
         "problem": ""
       },
       "made_from": "d93957c957e308e4",
-      "created": "2026-12-02T09:13:13Z"
+      "created": "2026-12-03T07:41:00Z"
     }
   ]
 }

@@ -1,0 +1,335 @@
+{
+  "format": "ebook-processor-questions",
+  "version": 1,
+  "generated": "2026-12-03T07:41:00Z",
+  "tool": {
+    "name": "ebook-processor",
+    "version": "0.1.0",
+    "instructions_version": "2.5"
+  },
+  "run_id": "35dfb08eb58c2789",
+  "book": {
+    "title": "On Keeping Lamps",
+    "authors": [
+      "Ione Hartwell"
+    ],
+    "language": "en",
+    "source_file": "On Keeping Lamps.epub",
+    "source_sha256": "f87163d1fc26a4ccec166572776fdd450411c4ad01f96be0600d9a69904ceb18",
+    "words": 801
+  },
+  "settings": {
+    "min_words": 300,
+    "max_words": 1000,
+    "max_questions": 3,
+    "content": "text",
+    "kind": "auto",
+    "rounds": 3,
+    "model": null,
+    "checker_model": null,
+    "effort": null,
+    "jobs": 3,
+    "part_words": 10000,
+    "epubcheck": false,
+    "title_suffix": " (checkpoints)",
+    "preview": false,
+    "forms": [
+      "open"
+    ],
+    "quick_checks": "none",
+    "quick_check_forms": [
+      "open"
+    ]
+  },
+  "sections": [
+    {
+      "id": "s0001",
+      "order": 1,
+      "chapter_href": "d001.xhtml",
+      "chapter": "On Keeping Lamps",
+      "label": "Section at d01-p001",
+      "first_paragraph": "d01-p001",
+      "last_paragraph": "d01-p004",
+      "word_count": 22,
+      "checkpoint": "c0001",
+      "natural_boundary": true,
+      "boundary_note": "Ends at a heading."
+    },
+    {
+      "id": "s0002",
+      "order": 2,
+      "chapter_href": "d001.xhtml",
+      "chapter": "On Keeping Lamps",
+      "label": "Section at d01-p005",
+      "first_paragraph": "d01-p005",
+      "last_paragraph": "d01-p008",
+      "word_count": 16,
+      "checkpoint": "c0002",
+      "natural_boundary": true,
+      "boundary_note": "Ends at a heading."
+    },
+    {
+      "id": "s0003",
+      "order": 3,
+      "chapter_href": "d001.xhtml",
+      "chapter": "On Keeping Lamps",
+      "label": "Section at d01-p009",
+      "first_paragraph": "d01-p009",
+      "last_paragraph": "d01-p012",
+      "word_count": 255,
+      "checkpoint": "c0003",
+      "natural_boundary": true,
+      "boundary_note": "Ends at a heading."
+    },
+    {
+      "id": "s0004",
+      "order": 4,
+      "chapter_href": "d001.xhtml",
+      "chapter": "On Keeping Lamps",
+      "label": "Section at d01-p013",
+      "first_paragraph": "d01-p013",
+      "last_paragraph": "d01-p016",
+      "word_count": 336,
+      "checkpoint": "c0004",
+      "natural_boundary": true,
+      "boundary_note": "Ends at a heading."
+    },
+    {
+      "id": "s0005",
+      "order": 5,
+      "chapter_href": "d001.xhtml",
+      "chapter": "On Keeping Lamps",
+      "label": "Section at d01-p017",
+      "first_paragraph": "d01-p017",
+      "last_paragraph": "d01-p018",
+      "word_count": 168,
+      "checkpoint": "c0005",
+      "natural_boundary": true,
+      "boundary_note": "Ends at a heading."
+    }
+  ],
+  "questions": [
+    {
+      "id": "c0001-p1",
+      "checkpoint": "c0001",
+      "section": "s0001",
+      "section_label": "Section at d01-p001",
+      "chapter_href": "d001.xhtml",
+      "chapter": "On Keeping Lamps",
+      "question": "What does the passage starting at d01-p002 of d001.xhtml say?",
+      "answer": "What d01-p002 says.",
+      "form": "open",
+      "order": 1,
+      "supporting_paragraphs": [
+        "d01-p002"
+      ],
+      "passage": [
+        {
+          "ref": "d01-p002",
+          "text": "A lamp is a promise made to strangers. See the almanac and the log."
+        }
+      ],
+      "status": "passed",
+      "check": {
+        "criteria": {
+          "supported_by_section": true,
+          "accepts_paraphrase": true,
+          "answerable_from_section": true,
+          "does_not_give_away_answer": true,
+          "stands_alone": true
+        },
+        "citations": [
+          "d01-p002"
+        ],
+        "evidence": "d01-p002 states it.",
+        "minor_note": "",
+        "times_checked": 1,
+        "revisions": 0
+      },
+      "result": null,
+      "reached": false,
+      "tags": [
+        "on-keeping-lamps",
+        "on-keeping-lamps::ch01"
+      ]
+    },
+    {
+      "id": "c0002-p1",
+      "checkpoint": "c0002",
+      "section": "s0002",
+      "section_label": "Section at d01-p005",
+      "chapter_href": "d001.xhtml",
+      "chapter": "On Keeping Lamps",
+      "question": "What does the passage starting at d01-p005 of d001.xhtml say?",
+      "answer": "What d01-p005 says.",
+      "form": "open",
+      "order": 2,
+      "supporting_paragraphs": [
+        "d01-p005"
+      ],
+      "passage": [
+        {
+          "ref": "d01-p005",
+          "text": "Put out at sunrise."
+        }
+      ],
+      "status": "passed",
+      "check": {
+        "criteria": {
+          "supported_by_section": true,
+          "accepts_paraphrase": true,
+          "answerable_from_section": true,
+          "does_not_give_away_answer": true,
+          "stands_alone": true
+        },
+        "citations": [
+          "d01-p005"
+        ],
+        "evidence": "d01-p005 states it.",
+        "minor_note": "",
+        "times_checked": 1,
+        "revisions": 0
+      },
+      "result": null,
+      "reached": false,
+      "tags": [
+        "on-keeping-lamps",
+        "on-keeping-lamps::ch01"
+      ]
+    },
+    {
+      "id": "c0003-p1",
+      "checkpoint": "c0003",
+      "section": "s0003",
+      "section_label": "Section at d01-p009",
+      "chapter_href": "d001.xhtml",
+      "chapter": "On Keeping Lamps",
+      "question": "What does the passage starting at d01-p009 of d001.xhtml say?",
+      "answer": "What d01-p009 says.",
+      "form": "open",
+      "order": 3,
+      "supporting_paragraphs": [
+        "d01-p009"
+      ],
+      "passage": [
+        {
+          "ref": "d01-p009",
+          "text": "A footnote follows."
+        }
+      ],
+      "status": "passed",
+      "check": {
+        "criteria": {
+          "supported_by_section": true,
+          "accepts_paraphrase": true,
+          "answerable_from_section": true,
+          "does_not_give_away_answer": true,
+          "stands_alone": true
+        },
+        "citations": [
+          "d01-p009"
+        ],
+        "evidence": "d01-p009 states it.",
+        "minor_note": "",
+        "times_checked": 1,
+        "revisions": 0
+      },
+      "result": null,
+      "reached": false,
+      "tags": [
+        "on-keeping-lamps",
+        "on-keeping-lamps::ch01"
+      ]
+    },
+    {
+      "id": "c0004-p1",
+      "checkpoint": "c0004",
+      "section": "s0004",
+      "section_label": "Section at d01-p013",
+      "chapter_href": "d001.xhtml",
+      "chapter": "On Keeping Lamps",
+      "question": "What does the passage starting at d01-p013 of d001.xhtml say?",
+      "answer": "What d01-p013 says.",
+      "form": "open",
+      "order": 4,
+      "supporting_paragraphs": [
+        "d01-p013"
+      ],
+      "passage": [
+        {
+          "ref": "d01-p013",
+          "text": "The keeper lit the lamp at dusk and wrote the hour in the log. The keeper lit the lamp at dusk and wrote the hour in the log. The keeper lit the lamp at dusk and wrote the hour in the log. The keeper lit the lamp at dusk and wrote the hour in the log. The keeper lit the lamp at dusk and wrote the hour in the log. The keeper lit the lamp at dusk and wrote the hour in the log."
+        }
+      ],
+      "status": "passed",
+      "check": {
+        "criteria": {
+          "supported_by_section": true,
+          "accepts_paraphrase": true,
+          "answerable_from_section": true,
+          "does_not_give_away_answer": true,
+          "stands_alone": true
+        },
+        "citations": [
+          "d01-p013"
+        ],
+        "evidence": "d01-p013 states it.",
+        "minor_note": "",
+        "times_checked": 1,
+        "revisions": 0
+      },
+      "result": null,
+      "reached": false,
+      "tags": [
+        "on-keeping-lamps",
+        "on-keeping-lamps::ch01"
+      ]
+    },
+    {
+      "id": "c0005-p1",
+      "checkpoint": "c0005",
+      "section": "s0005",
+      "section_label": "Section at d01-p017",
+      "chapter_href": "d001.xhtml",
+      "chapter": "On Keeping Lamps",
+      "question": "What does the passage starting at d01-p017 of d001.xhtml say?",
+      "answer": "What d01-p017 says.",
+      "form": "open",
+      "order": 5,
+      "supporting_paragraphs": [
+        "d01-p017"
+      ],
+      "passage": [
+        {
+          "ref": "d01-p017",
+          "text": "The keeper lit the lamp at dusk and wrote the hour in the log. The keeper lit the lamp at dusk and wrote the hour in the log. The keeper lit the lamp at dusk and wrote the hour in the log. The keeper lit the lamp at dusk and wrote the hour in the log. The keeper lit the lamp at dusk and wrote the hour in the log. The keeper lit the lamp at dusk and wrote the hour in the log."
+        }
+      ],
+      "status": "passed",
+      "check": {
+        "criteria": {
+          "supported_by_section": true,
+          "accepts_paraphrase": true,
+          "answerable_from_section": true,
+          "does_not_give_away_answer": true,
+          "stands_alone": true
+        },
+        "citations": [
+          "d01-p017"
+        ],
+        "evidence": "d01-p017 states it.",
+        "minor_note": "",
+        "times_checked": 1,
+        "revisions": 0
+      },
+      "result": null,
+      "reached": false,
+      "tags": [
+        "on-keeping-lamps",
+        "on-keeping-lamps::ch01"
+      ]
+    }
+  ],
+  "left_out": [],
+  "excluded": []
+}

@@ -7,7 +7,11 @@ from __future__ import annotations
 import importlib
 import inspect
 import json
+import os
 import pkgutil
+import socket
+import struct
+import threading
 from http import HTTPStatus
 
 import pytest
@@ -135,6 +139,34 @@ def test_a_page_that_left_before_its_answer_is_no_fault_of_the_tool(ended, refus
     with pytest.raises(ConnectionError):                              # the connection is closed with no answer
         web_app.call("GET", "/api/jobs")
     assert tried == [409 if refused else 200] and capsys.readouterr().err == ""
+
+
+@pytest.mark.parametrize("fault", [False, True], ids=["reset", "fault"])
+def test_a_page_that_left_before_its_request_was_read_prints_nothing(fault, web_app, monkeypatch, capsys):
+    """The page sends part of a request and resets the connection: the app's read raises, before any route, the
+    error the system gives for it, and the terminal shows nothing. Any other error there is still printed."""
+    from ebook_processor.web import server
+
+    def broken(self):
+        raise RuntimeError("the request cannot be read")
+    if fault:
+        monkeypatch.setattr(server.Handler, "parse_request", broken)
+    shut, done = web_app.server.shutdown_request, threading.Event()
+
+    def shutdown_request(request):
+        shut(request)
+        done.set()                     # the server handled the connection's error before it shuts the connection
+    monkeypatch.setattr(web_app.server, "shutdown_request", shutdown_request)
+    with socket.create_connection(("127.0.0.1", web_app.port)) as conn:
+        if fault:
+            conn.sendall(b"GET /api/jobs HTTP/1.0\r\n\r\n")
+        else:
+            conn.sendall(b"GET /api/jo")
+            linger = struct.pack("HH" if os.name == "nt" else "ii", 1, 0)    # on, for 0 seconds; two shorts on Windows
+            conn.setsockopt(socket.SOL_SOCKET, socket.SO_LINGER, linger)      # so that the close resets the connection
+    assert done.wait(10)
+    err = capsys.readouterr().err
+    assert ("RuntimeError: the request cannot be read" in err) if fault else err == ""
 
 
 def test_a_code_goes_with_the_sentence(web_app, monkeypatch):

@@ -14,6 +14,7 @@ from http import HTTPStatus
 from concurrent.futures import ThreadPoolExecutor
 import socket
 import socketserver
+import sys
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any
@@ -654,6 +655,12 @@ class AppServer(ThreadingHTTPServer):
             self.socket.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
         socketserver.TCPServer.server_bind(self)
         self.server_name, self.server_port = self.server_address[:2]
+
+    def handle_error(self, request: Any, client_address: Any) -> None:
+        # A page can end its connection before its request is read; the read then raises outside dispatch, and the
+        # standard server would print the error with its traceback in the terminal as if the app had failed.
+        if not isinstance(sys.exc_info()[1], ENDED):
+            super().handle_error(request, client_address)
 
 
 def attachment(name: str) -> str:

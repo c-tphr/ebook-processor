@@ -147,18 +147,27 @@ class Handler(BaseHTTPRequestHandler):
     shutdown_token: str | None = None
     # The names this app answers to; None when it was told to listen on another address than this computer.
     hosts: set[str] | None = LOCAL_HOSTS
-    # What the log writes of the answer, set anew for each request (``dispatch``): its status (None until one is
-    # sent), its error sentence, and whether the request is left out (a page's report, which writes its own entry)
-    answered: int | None
+    # What the log writes of the request, set anew for each one (``dispatch``): when it came, the error sentence of
+    # its answer, whether it is left out (a page's report, which writes its own entry), and whether it is written
+    began: float
     said: str
     quiet: bool
+    noted: bool
 
     def log_message(self, format: str, *args: Any) -> None:  # keep the terminal quiet
         return
 
+    def note(self, status: int | None) -> None:
+        """The request's line in the log, written once, before its answer. A command ends as soon as its last answer
+        comes: written after the answer, that line could come after the command's end, or be lost with its process."""
+        if not (self.quiet or self.noted):
+            self.noted = True
+            self.jobs.log.request(self.command, self.path, status, time.monotonic() - self.began, self.said,
+                                  self.headers.get("User-Agent") or "")
+
     def send(self, data: bytes, kind: str, status: HTTPStatus = HTTPStatus.OK, cache: str = "no-store",
              headers: dict[str, str] | None = None) -> None:
-        self.answered = int(status)
+        self.note(int(status))
         self.send_response(status)
         for name, value in {"Content-Type": kind, "Content-Length": str(len(data)), "Cache-Control": cache, **(headers or {})}.items():
             self.send_header(name, value)
@@ -238,8 +247,7 @@ class Handler(BaseHTTPRequestHandler):
             raise ApiError(HTTPStatus.BAD_REQUEST, str(exc)) from exc
 
     def dispatch(self, method: str) -> None:
-        started = time.monotonic()
-        self.answered, self.said, self.quiet = None, "", False
+        self.began, self.said, self.quiet, self.noted = time.monotonic(), "", False, False
         url = urlparse(self.path)
         parts = [unquote(p) for p in url.path.split("/") if p]
         try:
@@ -259,7 +267,7 @@ class Handler(BaseHTTPRequestHandler):
                     raise self.refuse("this request did not come from the app's own page")
             self.route(method, parts, parse_qs(url.query))
         except ENDED:
-            self.answered = None
+            pass
         except Exception as exc:  # noqa: BLE001  the last resort: a fault of the tool
             # An error answer written to a page that has left raises ENDED, which AppServer.handle_error passes over
             if disk_full(exc):
@@ -272,9 +280,7 @@ class Handler(BaseHTTPRequestHandler):
                 self.said = "an unexpected error (its traceback is above)"
                 self.send_json({"error": said}, HTTPStatus.INTERNAL_SERVER_ERROR)
         finally:
-            if not self.quiet:
-                self.jobs.log.request(method, self.path, self.answered, time.monotonic() - started, self.said,
-                                      self.headers.get("User-Agent") or "")
+            self.note(None)  # no answer was sent: the page left before it
 
     def _disk_full(self, parts: list[str]) -> None:
         """A write under this request found the disk full. A book's files may now be partly old and partly new:

@@ -162,9 +162,9 @@ def test_a_page_reports_its_errors_bounded_in_size_and_in_rate(make_web_app):
     for n in range(applog.REPORTS + 5):
         assert app.call("POST", "/api/log", json={**report, "message": f"boom {n}"}, headers={"User-Agent": CHROME}).status == 200
     lines = entries(written(app))
-    assert [line for line in lines if line.startswith("POST /api/log")][:1] == [
-        next(line for line in lines if line.startswith("POST /api/log 403 (command): this request did not come from the app's own page"))]
-    assert any(line.startswith("POST /api/log 413 (command): a report is larger than 16 KB") for line in lines)
+    posted = sorted(line for line in lines if line.startswith("POST /api/log"))    # a report taken is written once, as a page line
+    assert len(posted) == 2 and posted[0].startswith("POST /api/log 403 (command): this request did not come from the app's own page")
+    assert posted[1].startswith("POST /api/log 413 (command): a report is larger than 16 KB")
     pages = [line for line in lines if line.startswith("page ")]
     assert len(pages) == applog.REPORTS
     assert pages[0] == "page unhandled rejection on /read/b1?go=3:40&pane=1 (Chrome 131) (12 s before it reached the app): boom 0"

@@ -208,7 +208,7 @@ An error meant for the user is a `UserError`: a command prints its message and e
 
 ### The log
 
-`Jobs.log` (`applog.Log`) writes the library's log. `Handler.dispatch` writes each request, `common.fault` each fault, `Runs` the start, steps and end of each run, and `applog.Logged` wraps every backend the app makes, so that each call of a model is written. A page reports its errors with `POST /api/log` (`base.js`), behind the same header check as every change, and Settings copies the log with `GET /api/log`. What the log never holds is said in `applog.py`; `tests/test_applog.py` gives the app marked text in every place a reader writes and finds none of it in the log. Writing takes no lock of the library or of a book, and a write that fails stops nothing.
+`Jobs.log` (`applog.Log`) writes the library's log. `Handler.send` writes each request just before its answer, `common.fault` each fault, `Runs` the start, steps and end of each run, and `applog.Logged` wraps every backend the app makes, so that each call of a model is written. A page reports its errors with `POST /api/log` (`base.js`), behind the same header check as every change, and Settings copies the log with `GET /api/log`. What the log never holds is said in `applog.py`; `tests/test_applog.py` gives the app marked text in every place a reader writes and finds none of it in the log. Writing takes no lock of the library or of a book, and a write that fails stops nothing.
 
 ## Stored shapes
 

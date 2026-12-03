@@ -618,13 +618,15 @@ class Runs:
                     ended = {"status": "failed", "message": fault(exc, self.log, f"the run of {job_id}")}
                     why = "an unexpected error"
             finally:
+                # Written while the run is still going: the app or a command that ends waits for its runs to stop,
+                # and then writes its own end after this line
+                self.log.run_ended(job_id, ended.get("status") or job["status"], why)
                 # How the run ended and that it is no longer going are said in one step: a page that sees "stopped"
                 # can press Continue at once, and is not told that the run is still going.
                 with self.lock:
                     job.update(ended)
                     self.cancels.pop(job_id, None)
                     self._store(job)
-                self.log.run_ended(job_id, job["status"], why)
 
     def _built(self, job: dict[str, Any], stale: Any, counts: dict[str, Any] | None) -> None:
         """A book's files were built again: keep the new counts. The exports are fresh again unless a question from

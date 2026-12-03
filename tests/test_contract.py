@@ -109,4 +109,7 @@ def test_what_is_sent_only_sometimes_is_still_read(route):
     """The kept library's finished books do not show these members, so no test of the library sees the page stop
     drawing them: a cue, a question kept from a quick check, the earlier reading a question draws on, what a
     Practice answer did, the day Practice counts from, the results on a book's map."""
-    assert set(SOMETIMES[route]) <= READ[route], "a member listed as sent only sometimes is no longer read: remove it"
+    gone = sorted(set(SOMETIMES[route]) - READ[route])
+    assert not gone, (f"the page no longer reads {gone} of {route}, which SOMETIMES lists. If the page stopped "
+                      "showing it on purpose, remove it from SOMETIMES. If not, a change of the page lost the code "
+                      "that reads it: put that code back in the page's function named in READ")

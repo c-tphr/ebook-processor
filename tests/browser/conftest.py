@@ -22,8 +22,7 @@ import pytest
 from playwright.sync_api import Error as PlaywrightError
 from playwright.sync_api import Page, Request
 
-from tests import webapp
-from tests.browser.helpers import App, Held, Reader, start_app, the_apps
+from tests.browser.helpers import App, Held, Reader, answered_since, failed_since, start_app, the_apps
 
 
 @pytest.fixture(scope="session")
@@ -129,15 +128,20 @@ def page(page: Page, request: pytest.FixtureRequest) -> Page:
     # at most: one whose answer has begun has been done by the app. A look (a GET) is not waited for: it changes
     # nothing the next test sets, and one sent before its page was reloaded can end with no event at all (seen in
     # Chromium). A change a test holds by a route of its own and never lets go costs the 5 s.
+    until = time.monotonic() + 5
     try:
         page.evaluate("() => { window.fetch = () => new Promise(() => {}); }")
         Held.end_all()
-        until = time.monotonic() + 5
         while unanswered and time.monotonic() < until:
             page.wait_for_timeout(10)
     except PlaywrightError:
         pass                                   # the page is gone already, or between two addresses
-    errors += [f"the app failed: {what}" for app in {*webapp.LIVE, *webapp.CLOSED} for when, what in list(app.failed) if when >= started]
+    # A 500 counts for the test in whose time the app took the request. So the app's answers to the requests it took
+    # in this test are waited for, in the same 5 s. A request the app takes after this point, as a look the page
+    # sent last can be, or still answers after the 5 s, counts for no test: this one has ended, and the next tests
+    # begin after the app took it.
+    answered_since(started, until)
+    errors += [f"the app failed: {what}" for what in failed_since(started)]
     assert not errors, f"the page: {errors}"
     assert not alerts, f"the page used alert(): {alerts}"
 

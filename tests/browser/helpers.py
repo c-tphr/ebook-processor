@@ -329,6 +329,19 @@ def next_checkpoint(reader: Reader) -> dict:
     return reader.page.evaluate(ASKED)
 
 
+def answered_since(started: float, until: float) -> None:
+    """Wait until the apps have answered every request they took at or after ``started``, or until the time
+    ``until``."""
+    while time.monotonic() < until and any(taken >= started for app in {*webapp.LIVE, *webapp.CLOSED}
+                                           for _, _, taken in list(app.answering.values())):
+        time.sleep(0.01)
+
+
+def failed_since(started: float) -> list[str]:
+    """The requests the apps took at or after ``started`` and answered 500."""
+    return [what for app in {*webapp.LIVE, *webapp.CLOSED} for taken, what in list(app.failed) if taken >= started]
+
+
 def the_apps(started: float) -> list[str]:
     """What the apps of the test's process were doing: the requests each has taken and not answered (``WebApp.
     answering``), with the time each came from the test's start, and the stack of every thread."""

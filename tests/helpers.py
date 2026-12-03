@@ -85,18 +85,22 @@ def _refused(message: str) -> str:
     return message
 
 
-def real_tools() -> set[str]:
+def real_tools(windows: bool | None = None) -> set[str]:
     """The real paths of Claude Code and Codex on this computer, found past the failing ones first on PATH, which
-    are added too; and on Windows the ``codex.exe`` that the product starts in place of the ``codex.cmd`` script
-    (``llm.native_codex``)."""
-    from ebook_processor.llm import native_codex
+    are added too; the program the product itself starts for each name (``llm.find_program``), which on Windows
+    is an ``.exe`` anywhere on PATH before a ``.cmd`` in an earlier folder; and on Windows the ``codex.exe`` that
+    the product starts in place of a ``codex.cmd`` script (``llm.native_codex``). ``windows`` looks up as on
+    Windows, or not, whatever this system is."""
+    from ebook_processor.llm import find_program, native_codex
 
     fakes = os.environ.get(FAKES)
     path = os.pathsep.join(p for p in os.environ.get("PATH", "").split(os.pathsep) if p != fakes)
     found = {shutil.which(name, path=path) for name in ("claude", "codex")}
     found |= {shutil.which(name, path=fakes) for name in ("claude", "codex")} if fakes else set()
-    native = native_codex(shutil.which("codex", path=path) or "")
-    return {os.path.realpath(p) for p in (found - {None}) | ({native} if native else set())}
+    started = {name: find_program(name, windows) for name in ("claude", "codex")}
+    found |= set(started.values())
+    found |= {native_codex(p or "", windows) for p in (shutil.which("codex", path=path), started["codex"])}
+    return {os.path.realpath(p) for p in found - {None}}
 
 
 def _first_word(args: Any, shell: bool) -> str:

@@ -12,7 +12,7 @@ from pathlib import Path
 
 import pytest
 
-from tests.helpers import child_environment, command, fired, guarded, install_guard
+from tests.helpers import FAKES, child_environment, command, fired, guarded, install_guard, real_tools
 from tests.paths import FIXTURE, REPO
 from tests.programs import make_program
 
@@ -54,6 +54,21 @@ def test_the_guard_refuses_a_real_tool_by_its_path_a_link_and_a_shell_string(fak
     Guarded([sys.executable, "--version"])                                  # any other program starts
     assert started == [[sys.executable, "--version"]]
     assert len(fired()) == (3 if (tmp_path / "other-name").exists() else 2)   # each refusal fails the test, here taken
+
+
+def test_the_guard_holds_the_program_the_product_starts_as_on_windows(monkeypatch, tmp_path):
+    """On Windows the product starts an ``.exe`` anywhere on PATH before a ``.cmd`` in an earlier folder
+    (``llm.find_program``), while a shell takes the ``.cmd``. The guard holds the ``.exe`` too. The programs are
+    looked up as on Windows, on any system, and never started."""
+    earlier, later = tmp_path / "earlier", tmp_path / "later"
+    for folder, ext in ((earlier, ".cmd"), (later, ".exe")):
+        folder.mkdir()
+        for name in ("claude", "codex"):
+            (folder / (name + ext)).write_text("never started\n")
+            (folder / (name + ext)).chmod(0o755)
+    monkeypatch.setenv("PATH", os.pathsep.join([os.environ[FAKES], str(earlier), str(later)]))
+    held = real_tools(windows=True)
+    assert {os.path.realpath(later / "claude.exe"), os.path.realpath(later / "codex.exe")} <= held
 
 
 def test_a_test_that_undoes_its_own_changes_keeps_the_guards(monkeypatch, tmp_path_factory):

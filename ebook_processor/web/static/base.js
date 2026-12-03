@@ -8,8 +8,8 @@
                                   read is thrown too, and written to the console with its path and the error.
      App.outlives(body)           whether a request with this body can be sent with `keepalive`
      App.report(kind, message, stack)  write an error of the page to the app's log (POST /api/log). Script errors,
-                                  promises rejected with no one to catch them and requests that got no answer are
-                                  reported here by themselves.
+                                  promises rejected with no one to catch them and requests that got no answer, or
+                                  one that cannot be read, are reported here by themselves.
      App.put(el, ...kids)         put these children in place of the element's own; arrays are flattened, and null
                                   and false are left out.
      App.notice(text, options)    a quiet notice at the edge of the window, in place of an alert: what failed, or
@@ -51,6 +51,8 @@ window.App = (() => {
       // with `undefined` would draw an empty page as if the app had nothing to show.
       if (response.ok) {
         console.warn(`ebook-processor: an unreadable answer to /api${path} (${error && error.name}: ${error && error.message})`);
+        // without the error's message, which quotes the start of the answer
+        report("no answer", `${options.method || "GET"} /api${path.split("?")[0]}: an answer that cannot be read (${error && error.name})`);
         throw new Error("The app gave an unreadable answer.");
       }
       data = { error: "The app gave an unreadable answer." };
@@ -71,7 +73,7 @@ window.App = (() => {
     if (leaving || reported.has(key) || reported.size >= 30) return;
     reported.add(key);
     waiting.push({ kind, message: String(message).slice(0, 1000), stack: String(stack || "").slice(0, 4000),
-      page: location.pathname + location.search + location.hash, at: Date.now() });
+      page: (location.pathname + location.search + location.hash).slice(0, 1000), at: Date.now() });
     send();
   }
   async function send() {

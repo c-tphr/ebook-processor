@@ -13,7 +13,7 @@ from typing import Any
 
 import pytest
 
-from ebook_processor import applog, cli, preferences
+from ebook_processor import applog, cli, preferences, running
 from tests.paths import LIBRARY
 
 LATER = dt.date(2026, 12, 1)  # the library was made on 20 November 2026
@@ -102,13 +102,12 @@ def test_the_settings_come_back_as_stored(app, library):
 def as_kept(folder) -> dict[str, tuple[Any, int | None]]:
     """Every file under ``folder`` with its bytes and mode, and every folder with its mode. An outline cache holds
     the time of its book's file, which a checkout of the repository sets anew: it is written again when the two
-    differ, so it is compared without that time and without its mode. The library's log is left out: every start
-    and every request is written to it."""
+    differ, so it is compared without that time and without its mode."""
     def kept(p):
         if p.name == "outline.json":
             return {k: v for k, v in json.loads(p.read_text(encoding="utf-8")).items() if k != "of"}, None
         return p.read_bytes() if p.is_file() else None, stat.S_IMODE(p.stat().st_mode)
-    return {str(p.relative_to(folder)): kept(p) for p in sorted(folder.rglob("*")) if p != folder / "books" / applog.FILE}
+    return {str(p.relative_to(folder)): kept(p) for p in sorted(folder.rglob("*"))}
 
 
 def looked_at(app) -> list[str]:
@@ -141,7 +140,7 @@ def test_a_start_the_pages_and_the_commands_that_only_look_change_no_file(librar
                  ["question", "show", "Forged", "c0001-p1"], ["question", "show", "Forged", "s0001-e1"]):
         assert cli.main([*argv, "--data", str(library / "books")]) == 0, (argv, capsys.readouterr())
         assert as_kept(library) == before, argv
-    log = (library / "books" / applog.FILE).read_text(encoding="utf-8")
+    log = (running.home() / applog.FILE).read_text(encoding="utf-8")
     assert "start of the app" in log and "start of the command ebook-processor question show" in log
 
 

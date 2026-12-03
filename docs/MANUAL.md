@@ -423,20 +423,20 @@ Every question is written to make sense on a card weeks later, with only the boo
 
 ## The log
 
-The app keeps a small log of what it does: `ebook-processor.log` in the library's folder. It is always written, by the app and by a command that works in the library by itself. There is nothing to switch on.
+The app keeps a small log of what it does: `ebook-processor.log` in the tool's own folder on this computer, `~/.ebook-processor`. It is always written, by the app and by a command that works in a library by itself. There is nothing to switch on. It is not in the library's folder, so a library that two computers share is not changed by it, and each computer has its own log.
 
 When something goes wrong, open Settings, General, and press **Copy the log of the last 10 minutes**. Paste what it copies into your message to whoever helps you. When the browser gives the app no clipboard (at another address than this computer's, over plain http), the log is shown in a box, selected, for you to copy.
 
 What the log holds:
 
-- each start of the app or of a command: the exact version (the commit of the git checkout the tool is installed from, its branch, and whether its files were changed), Python, the system, and the versions of Claude Code and Codex;
+- each start of the app or of a command: the library's folder, the exact version (the commit of the git checkout the tool is installed from, its branch, and whether its files were changed), Python, the system, and the versions of Claude Code and Codex;
 - each request of the pages and of the commands: its address, its answer, the app's sentence when the answer is an error, and how long it took;
 - each run: when it started, each of its steps with how long it took, and how it ended;
 - each call of a model: the tool, the step, how long it took, how it ended (answered, stopped, the usage limit, an error of the tool), and the tokens where the tool counts them;
 - each unexpected error, with where in the code it happened;
-- the errors of the pages: a script error, a promise that no code waits for, and a request that got no answer.
+- the errors of the pages: a script error, a promise that no code waits for, and a request that got no answer or one that cannot be read.
 
-What it never holds: the text of your books, notes, highlights, questions or answers; what you write about yourself or want from a book; what you search for; a title you give a note; and anything sent to a model or received from one. Of an address it keeps the ids, numbers and fixed words; any other value is written as `…`. The names of books, files and notes appear where the app's own messages name them, and a book's id holds the first words of its title or of its file's name.
+What it never holds: the text of your books, notes, highlights, questions or answers; what you write about yourself or want from a book; what you search for; and anything sent to a model or received from one. Of an address it keeps the ids, numbers and fixed words; any other value is written as `…`. Names can appear: the app's own error sentences name the book, the file, the note or the property of a note they are about, and a book's id holds the first words of its title or of its file's name.
 
 When the file reaches 2 MB it is cut back to its newest megabyte, which is some hours of use. The copy covers the last 10 minutes. It folds what is older than one minute: the same request, call of a model or error, made again and again, is one line with how many times and the time of the last. No error is left out, and the last minute is shown line by line. A log that cannot be written (a full disk, a folder that cannot be written) stops nothing, and the copy says how many lines were lost.
 

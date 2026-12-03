@@ -1,7 +1,9 @@
-"""The log: one small file in the library's folder (``ebook-processor.log``), always written, so that what happened
-can be handed over without the terminal that started the app.
+"""The log: one small file in the tool's own folder on this computer (``ebook-processor.log`` in ``running.home()``),
+always written, so that what happened can be handed over without the terminal that started the app. It does not lie
+in the library: a library that a sync program copies to another computer would be sent again with every request,
+and two computers would write one file.
 
-It holds the start of the app, or of a command that works in the library by itself, with the exact version; each
+It holds the start of the app, or of a command that works in a library by itself, with the exact version; each
 request with its answer and how long it took; each unexpected error with its traceback; the steps of a run; each
 call of a model; and the errors the pages report. It holds no text of a book, a note, a highlight, a question or an
 answer, nothing the reader types as wishes, and nothing sent to a model or received from one:
@@ -27,6 +29,7 @@ Nothing is left out."""
 from __future__ import annotations
 
 import datetime as _dt
+import functools
 import os
 import platform
 import re
@@ -34,13 +37,13 @@ import subprocess
 import threading
 import time
 import traceback
-from collections import deque
 from contextlib import contextmanager
 from pathlib import Path
 from typing import Any, Iterable, Iterator
 
 from . import __version__
 from .llm import BackendCancelled, BackendError, BackendUnavailable, UsageLimitError, split_model
+from .store import make_folder
 
 FILE = "ebook-processor.log"
 # An open page asks the app about once a second at most, about 80 bytes a line: some 300 KB an hour. KEEP holds a
@@ -49,8 +52,6 @@ LIMIT = 2 * 1024 * 1024
 KEEP = 1024 * 1024
 WINDOW = 10 * 60       # seconds the copy covers
 DETAIL = 60            # seconds before the copy at which every entry is shown as it is, unfolded
-REPORTS = 30           # the pages' reports written in one minute; the others of that minute are not
-REPORT_BYTES = 16 * 1024   # the largest report of a page: its message, its stack and its address
 SENTENCE = 300         # characters of an error sentence or a page's message
 TRACE = 40             # lines of a traceback or a page's stack
 SHOWN = {"job", "book", "note", "from", "before", "go", "answers", "questions", "split", "full", "kind", "name", "pane"}
@@ -107,9 +108,10 @@ else:
 
 @contextmanager
 def _locked(fd: int) -> Iterator[None]:
-    """The file's lock, which another process holds only for the moment of one write. A lock that does not come in
-    two seconds (a process stopped in the middle of a write) gives up the entry, not the request."""
-    until = time.monotonic() + 2.0
+    """The file's lock, which another process holds only for one write, or for the cut back of the file: some
+    milliseconds. A lock that does not come in a quarter of a second (a process stopped in the middle of a write)
+    gives up the entry, not the request."""
+    until = time.monotonic() + 0.25
     while not _try_lock(fd):
         if time.monotonic() > until:
             raise TimeoutError("another process held the log")
@@ -199,19 +201,14 @@ def browser(agent: str) -> str:
 
 
 _ROOT = str(Path(__file__).resolve().parent.parent) + os.sep   # the folder that holds the package
-_checkout: list[dict[str, Any] | None] = []
 
 
+@functools.cache
 def checkout() -> dict[str, Any] | None:
     """The git checkout the tool is installed from (``pip install -e``): its commit, its branch, and whether files of
     it are changed. None when the tool is installed otherwise, or git cannot say. Asked once a process: the code
     that runs is the code of the start."""
-    if not _checkout:
-        _checkout.append(_ask_git(Path(_ROOT)))
-    return _checkout[0]
-
-
-def _ask_git(root: Path) -> dict[str, Any] | None:
+    root = Path(_ROOT)
     if not (root / ".git").exists():
         return None
     try:   # no optional locks: an update may run git in this checkout at the same moment
@@ -273,18 +270,20 @@ def _took(seconds: float) -> str:
 
 
 class Log:
-    """The log of one library, written by the app or by a command that works in it by itself."""
+    """The log in ``folder``, written by the app or by a command that works in a library by itself."""
 
-    def __init__(self, data: Path):
-        self.path = Path(data) / FILE
+    def __init__(self, folder: Path):
+        self.path = Path(folder) / FILE
+        try:
+            make_folder(self.path.parent)
+        except OSError:
+            pass   # the first entry is then counted as lost, with the reason
         self.started = _dt.datetime.now()
         self.how = ""
         self.lost = 0                   # entries that could not be written since the start
         self.why = ""                   # why the last of them could not
         self._lock = threading.Lock()   # one write at a time in this process; the file's lock is for the others
         self._runs: dict[str, list[Any]] = {}      # run id -> [its step, when the step began, when the run began]
-        self._reports: deque[float] = deque()      # when the pages' reports of the last minute came
-        self._flooded = False
 
     def write(self, text: str, more: Iterable[str] = ()) -> None:
         now = _dt.datetime.now()
@@ -297,9 +296,11 @@ class Log:
             self.lost += 1
             self.why = one_line(f"{type(exc).__name__}: {exc}", 200)
 
-    def start(self, how: str, claude: dict[str, Any], codex: dict[str, Any]) -> None:
-        self.how = how
-        self.write(f"start of {how}: ebook-processor {version()}; {system()}; {tools(claude, codex)}")
+    def start(self, how: str, data: Path, claude: dict[str, Any], codex: dict[str, Any]) -> None:
+        """``data``: the library, which the start names because the apps and commands of every library on this
+        computer write this one file."""
+        self.how = f"{how}, library {one_line(data)}"
+        self.write(f"start of {self.how}: ebook-processor {version()}; {system()}; {tools(claude, codex)}")
 
     def stop(self, why: str) -> None:
         self.write(f"stop of {why}")
@@ -325,20 +326,7 @@ class Log:
         self.write(f"fault in {where}: {one_line(f'{type(exc).__name__}: {exc}', 200)}", [line[:300] for line in lines])
 
     def page(self, report: dict[str, Any], agent: str) -> None:
-        """An error a page reports. At most ``REPORTS`` a minute are written; the first one over says so."""
-        now = time.monotonic()
-        with self._lock:
-            while self._reports and now - self._reports[0] > 60:
-                self._reports.popleft()
-            over = len(self._reports) >= REPORTS
-            if over and self._flooded:
-                return
-            self._flooded = over
-            if not over:
-                self._reports.append(now)
-        if over:
-            self.write(f"log: more than {REPORTS} reports of the pages in one minute; the rest of this minute is not written")
-            return
+        """An error a page reports. A page sends each of its errors once, and a bounded number of them (``base.js``)."""
         kind = report.get("kind") if report.get("kind") in PAGE_KINDS else "report"
         late = report.get("ago")
         late = f" ({int(late) // 1000} s before it reached the app)" if isinstance(late, (int, float)) and late > 5000 else ""

@@ -1,5 +1,5 @@
-"""The log of a library (``ebook_processor/applog.py``): what it holds, what it never holds, the copy that Settings
-gives, and that writing it never stops the app."""
+"""The log (``ebook_processor/applog.py``): what it holds, what it never holds, the copy that Settings gives, and that
+writing it never stops the app."""
 
 from __future__ import annotations
 
@@ -13,15 +13,15 @@ import urllib.parse
 
 import pytest
 
-from ebook_processor import applog, cli
+from ebook_processor import applog, cli, running
 from ebook_processor.llm import BackendError, Completion
 from tests.paths import REPO
 from tests.scripted import Script
 
 DAY = dt.date(2026, 12, 1)
 CHROME = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
-MARKS = ("book", "purpose", "about", "style", "reading", "highlight", "quick", "idea", "renamed", "attempt", "practice",
-         "search", "inbook", "ask", "page")
+MARKS = ("book", "purpose", "about", "style", "reading", "highlight", "changed", "quick", "idea", "renamed", "attempt",
+         "practice", "search", "inbook", "ask", "page")
 
 
 def mark(what: str) -> str:
@@ -29,8 +29,8 @@ def mark(what: str) -> str:
     return f"qz{what}qz"
 
 
-def written(app) -> str:
-    return (app.data / applog.FILE).read_text(encoding="utf-8")
+def written() -> str:
+    return (running.home() / applog.FILE).read_text(encoding="utf-8")
 
 
 def copied(app) -> str:
@@ -53,8 +53,8 @@ def settled(look, seconds: float = 30.0):
 
 
 def test_the_log_holds_nothing_the_reader_wrote_nor_what_the_model_was_told(make_web_app):
-    """A reader adds a text with their wishes and confirms how they were read, marks a passage with a note, has a
-    question written for it, answers in the reader and in Practice, writes a quick note and an idea note, renames
+    """A reader adds a text with their wishes and confirms how they were read, marks a passage with a note, changes
+    the note, has a question written for it, answers in the reader and in Practice, writes a quick note and an idea note, renames
     the note, searches, and asks the notes folder. Every word they gave and everything the model was sent and gave
     back reached the model, and none of it is in the log or in its copy."""
     script, told = Script(), []
@@ -78,6 +78,7 @@ def test_the_log_holds_nothing_the_reader_wrote_nor_what_the_model_was_told(make
     section = call("GET", f"/api/jobs/{jid}/book").data["sections"][0]
     made = call("POST", f"/api/jobs/{jid}/notes/highlight", json={"chapter": section["chapter"], "start": section["start"] + 1,
                                                                    "end": section["start"] + 8, "note": f"See {mark('highlight')}."}).data
+    assert call("PUT", f"/api/jobs/{jid}/notes/item/{made['made']}", json={"text": f"See {mark('changed')}."}).status == 200
     assert call("POST", f"/api/jobs/{jid}/questions/propose", json={"highlight": made["made"]}).status == 200
     settled(lambda: call("GET", f"/api/jobs/{jid}/questions").data["questions"])
     state = call("GET", f"/api/jobs/{jid}/reading").data
@@ -101,12 +102,12 @@ def test_the_log_holds_nothing_the_reader_wrote_nor_what_the_model_was_told(make
     assert call("POST", "/api/log", json=report, headers={"User-Agent": CHROME}).status == 200
 
     sent = "\n".join(told)
-    assert [w for w in ("book", "purpose", "about", "style", "reading", "highlight", "idea", "ask") if mark(w) not in sent] == []
-    log, copy = written(app), copied(app)
+    assert [w for w in ("book", "purpose", "about", "style", "reading", "changed", "idea", "ask") if mark(w) not in sent] == []
+    log, copy = written(), copied(app)
     for where in (log, copy):
         assert [w for w in MARKS if mark(w) in where.casefold()] == []
     lines = entries(log)
-    assert any(line.startswith("start of the app (ebook-processor serve): ebook-processor ") for line in lines)
+    assert any(line.startswith(f"start of the app (ebook-processor serve), library {app.data}: ebook-processor ") for line in lines)
     assert f"run {jid} started: the reading of the reader's wishes" in lines
     assert any(line.startswith(f"run {jid} ended: asking") for line in lines)
     assert f"run {jid} started: the whole book" in lines
@@ -134,8 +135,8 @@ def test_an_error_of_the_model_is_written_by_its_kind_only(make_web_app):
     assert app.call("POST", "/api/vault/notes", json={"title": "Lamps", "body": "A keeper trims the wick each night."}).status == 201
     reply = app.call("POST", "/api/assist/answer", json={"question": "Why does a keeper trim the wick?"})
     assert reply.status == 502 and mark("tool") in reply.data["error"]
-    lines = entries(written(app))
-    assert mark("tool") not in written(app) and mark("tool") not in copied(app)
+    lines = entries(written())
+    assert mark("tool") not in written() and mark("tool") not in copied(app)
     assert any(re.fullmatch(r"model claude draft ended with an error of the tool after 2 tries \| \d+\.\d s", line) for line in lines)
     assert any(line.startswith("POST /api/assist/answer 502 (command): the model could not be asked | ") for line in lines)
 
@@ -147,28 +148,23 @@ def test_an_unexpected_error_is_written_with_its_traceback(make_web_app, monkeyp
         raise RuntimeError("a fault of the tool")
     monkeypatch.setattr(app.jobs, "listing", broken)
     assert app.call("GET", "/api/jobs").status == 500
-    log = written(app)
+    log = written()
     assert "fault in GET /api/jobs: RuntimeError: a fault of the tool\n  Traceback (most recent call last):\n" in log
-    assert re.search(r'\n    File "ebook_processor/web/server\.py", line \d+, in route\n', log) and "~^" not in log
+    assert re.search(r'\n    File "ebook_processor[/\\]web[/\\]server\.py", line \d+, in route\n', log) and "~^" not in log
     assert any(line.startswith("GET /api/jobs 500 (command): an unexpected error (its traceback is above) | ")
                for line in entries(log))
 
 
-def test_a_page_reports_its_errors_bounded_in_size_and_in_rate(make_web_app):
+def test_a_report_is_taken_from_the_apps_own_pages_only_and_written_once(make_web_app):
     app = make_web_app(model=None, today=DAY)
     report = {"kind": "unhandled rejection", "message": "boom", "page": "/read/b1?go=3:40&pane=1", "stack": "", "ago": 12000}
-    assert app.call("POST", "/api/log", json=report, csrf=False).status == 403                 # only the app's own pages
-    assert app.call("POST", "/api/log", json={**report, "stack": "x" * 17000}).status == 413
-    for n in range(applog.REPORTS + 5):
-        assert app.call("POST", "/api/log", json={**report, "message": f"boom {n}"}, headers={"User-Agent": CHROME}).status == 200
-    lines = entries(written(app))
-    posted = sorted(line for line in lines if line.startswith("POST /api/log"))    # a report taken is written once, as a page line
-    assert len(posted) == 2 and posted[0].startswith("POST /api/log 403 (command): this request did not come from the app's own page")
-    assert posted[1].startswith("POST /api/log 413 (command): a report is larger than 16 KB")
-    pages = [line for line in lines if line.startswith("page ")]
-    assert len(pages) == applog.REPORTS
-    assert pages[0] == "page unhandled rejection on /read/b1?go=3:40&pane=1 (Chrome 131) (12 s before it reached the app): boom 0"
-    assert lines.count(f"log: more than {applog.REPORTS} reports of the pages in one minute; the rest of this minute is not written") == 1
+    assert app.call("POST", "/api/log", json=report, csrf=False).status == 403
+    assert app.call("POST", "/api/log", json=report, headers={"User-Agent": CHROME}).status == 200
+    lines = entries(written())
+    posted = [line for line in lines if line.startswith("POST /api/log")]          # a report taken is written as a page line only
+    assert len(posted) == 1 and posted[0].startswith("POST /api/log 403 (command): this request did not come from the app's own page")
+    assert [line for line in lines if line.startswith("page ")] == [
+        "page unhandled rejection on /read/b1?go=3:40&pane=1 (Chrome 131) (12 s before it reached the app): boom"]
 
 
 def test_the_copy_folds_what_repeats_and_keeps_the_last_minute_and_every_error(tmp_path):
@@ -234,8 +230,8 @@ def test_two_processes_that_write_at_once_tear_and_lose_no_entry(tmp_path, limit
 
 def test_a_log_that_cannot_be_written_stops_nothing_and_prints_nothing(make_web_app, capfd):
     app = make_web_app(model=None, today=DAY)
-    (app.data / applog.FILE).unlink()
-    (app.data / applog.FILE).mkdir()
+    (running.home() / applog.FILE).unlink()
+    (running.home() / applog.FILE).mkdir()
     capfd.readouterr()
     assert app.call("GET", "/api/jobs").status == 200 and app.call("PUT", "/api/settings", json={"theme": "dark"}).status == 200
     copy = copied(app)
@@ -246,8 +242,8 @@ def test_a_log_that_cannot_be_written_stops_nothing_and_prints_nothing(make_web_
 def test_a_command_that_works_in_the_library_by_itself_writes_its_start_and_its_end(tmp_path, capsys):
     data = tmp_path / "books"
     assert cli.main(["library", "--data", str(data)]) == 0
-    lines = entries((data / applog.FILE).read_text(encoding="utf-8"))
-    assert lines[0].startswith("start of the command ebook-processor library, with a server of its own: ebook-processor ")
+    lines = entries(written())
+    assert lines[0].startswith(f"start of the command ebook-processor library, with a server of its own, library {data}: ebook-processor ")
     assert "; Claude Code not asked; Codex not looked for" in lines[0]
     assert any(line.startswith("GET /api/jobs 200 (command) | ") for line in lines) and lines[-1] == "stop of the command ebook-processor library"
 

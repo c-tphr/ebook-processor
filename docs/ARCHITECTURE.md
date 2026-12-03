@@ -91,7 +91,7 @@ Every module of `ebook_processor/`, by part. `tests/test_docs.py` fails when a m
 | Module | What it holds |
 | --- | --- |
 | `ebook_processor/store.py` | Writes through a temporary file, files readable by the owner's account only, the loading of a stored JSON file, the copy aside of a file that cannot be used |
-| `ebook_processor/applog.py` | The library's log (`ebook-processor.log`): what is written of a request, a run, a call of a model, a fault and an error of a page; the lock of the file that lets the app and a command write it at once; the cut back to its newest part; the copy that Settings gives |
+| `ebook_processor/applog.py` | The log (`ebook-processor.log` in the tool's own folder on this computer): what is written of a request, a run, a call of a model, a fault and an error of a page; the lock of the file that lets the app and a command write it at once; the cut back to its newest part; the copy that Settings gives |
 | `ebook_processor/preferences.py` | The saved settings of the pages: every name of `reader-settings.json`, its default and the values it may take |
 
 ### Other sources than EPUB
@@ -208,7 +208,7 @@ An error meant for the user is a `UserError`: a command prints its message and e
 
 ### The log
 
-`Jobs.log` (`applog.Log`) writes the library's log. `Handler.send` writes each request just before its answer, `common.fault` each fault, `Runs` the start, steps and end of each run, and `applog.Logged` wraps every backend the app makes, so that each call of a model is written. A page reports its errors with `POST /api/log` (`base.js`), behind the same header check as every change, and Settings copies the log with `GET /api/log`. What the log never holds is said in `applog.py`; `tests/test_applog.py` gives the app marked text in every place a reader writes and finds none of it in the log. Writing takes no lock of the library or of a book, and a write that fails stops nothing.
+`Jobs.log` (`applog.Log`) writes the log, in `running.home()` and not in the library: a library that a sync program copies would be sent again with every request. `Handler.send` writes each request just before its answer, `common.fault` each fault, `Runs` the start, steps and end of each run, and `applog.Logged` wraps every backend the app makes, so that each call of a model is written. A page reports its errors with `POST /api/log` (`base.js`), behind the same header check as every change, and Settings copies the log with `GET /api/log`. What the log never holds is said in `applog.py`; `tests/test_applog.py` gives the app marked text as a reader does (a book, the wishes, a highlight and its note, answers, notes, a search, a question to the notes folder) and finds none of it in the log. Writing takes no lock of the library or of a book, and a write that fails stops nothing.
 
 ## Stored shapes
 

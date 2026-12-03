@@ -8,7 +8,7 @@ What was changed on `beta` and waits for a test by the owner before `main` follo
 
 | Check | How |
 | --- | --- |
-| The log's button in Settings, General: its place and its words, and the copy in the Safari app | In Safari, open Settings and press **Copy the log of the last 10 minutes**, then paste into a message. The text starts with the version and holds what you did in the last minutes. If nothing was copied, send back what the window said |
+| The log's button in Settings, General: its place and its words, and the copy in the Safari app | Use the app for a minute. In Safari, open Settings and press **Copy the log of the last 10 minutes**, then paste into a message. The text starts with the version and its commit and holds what you did in the last minutes, with no text of a book, a note or an answer. If nothing was copied, send back what the window said |
 
 ## With a real model
 

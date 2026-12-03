@@ -567,9 +567,9 @@ class Runs:
                 spent = [Completion({}, **{**c, "failed": [Completion({}, **f) for f in c.get("failed", [])]})
                          for c in job["spent"]]
                 progress = lambda e: self._event(job, e)  # noqa: E731
-                # made here and not by the run, so that its calls are written to the log as the run's
-                backend = Logged(backend or ready_backend(settings, ("draft", "check"), progress, cancel), self.log, job_id)
                 try:
+                    # made here and not by the run, so that its calls are written to the log as the run's
+                    backend = Logged(backend or ready_backend(settings, ("draft", "check"), progress, cancel), self.log, job_id)
                     if trial and trial["state"] == "wanted":
                         tried = try_chapter(epub, folder, settings, trial["doc"], backend=backend, progress=progress,
                                             cancel=cancel, steer=steer, spent=spent,

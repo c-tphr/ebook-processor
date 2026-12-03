@@ -74,7 +74,7 @@ class Jobs(Library, Runs, Study, Questions, NotesFolder):
     def __init__(self, data: Path, backend_factory: Any = None):
         self.data = data
         self.data.mkdir(parents=True, exist_ok=True, mode=0o700)
-        self.log = applog.Log(self.data)
+        self.log = applog.Log(running.home())
         self.notes_default = Path(os.path.abspath(self.data)).parent / NOTES_FOLDER
         self._vault: Vault | None = None
         self.filed: dict[str, tuple[int, int]] = {}  # book id -> what its file in the notes folder was made from
@@ -187,22 +187,18 @@ class Handler(BaseHTTPRequestHandler):
     def send_download(self, data: bytes, name: str, kind: str) -> None:
         self.send(data, kind, headers={"Content-Disposition": attachment(name)})
 
-    def length(self) -> int:
+    def body(self) -> bytes:
         try:
             length = int(self.headers.get("Content-Length") or 0)
         except ValueError:
             raise ApiError(HTTPStatus.BAD_REQUEST, "the request gives a length that is no number") from None
         if length < 0:  # read(-1) would read until the sender stops, past every limit
             raise ApiError(HTTPStatus.BAD_REQUEST, "the request gives a length below zero")
-        return length
-
-    def body(self) -> bytes:
-        length = self.length()
         if length > MAX_UPLOAD:
             raise ApiError(HTTPStatus.REQUEST_ENTITY_TOO_LARGE, "the file is larger than 300 MB")
         return self.rfile.read(length) if length else b""
 
-    def refuse(self, why: str, status: HTTPStatus = HTTPStatus.FORBIDDEN) -> ApiError:
+    def refuse(self, why: str) -> ApiError:
         """The refusal of a request before anything of it was used. A small body it carries is read first: a
         connection closed with unread bytes in it is reset on some systems, and the sender would then see a broken
         connection where it should see the refusal."""
@@ -212,7 +208,7 @@ class Handler(BaseHTTPRequestHandler):
             length = 0
         if 0 < length <= 65536:
             self.rfile.read(length)
-        return ApiError(status, why)
+        return ApiError(HTTPStatus.FORBIDDEN, why)
 
     def upload(self) -> bytes:
         data = self.body()
@@ -606,9 +602,6 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send_json(jobs.note_question_delete(qid))
 
             case ("POST", ["log"]):  # an error of one of the app's own pages
-                if self.length() > applog.REPORT_BYTES:
-                    raise self.refuse(f"a report is larger than {applog.REPORT_BYTES // 1024} KB",
-                                      HTTPStatus.REQUEST_ENTITY_TOO_LARGE)
                 jobs.log.page(self.json_body(), self.headers.get("User-Agent") or "")
                 self.quiet = True
                 return self.send_json({"ok": True})
@@ -751,7 +744,7 @@ def make_server(data: Path, host: str = "127.0.0.1", port: int = 8765, backend_f
     # request, a new page would be served by old code, and fail on whatever the new page asks for.
     pages = {name: (STATIC / name).read_bytes() for name in PAGES}
     jobs = Jobs(data, backend_factory or runner.BACKEND_FACTORY)
-    jobs.log.start(how, claude, codex)
+    jobs.log.start(how, data, claude, codex)
     handler = type("BoundHandler", (Handler,), {"jobs": jobs, "claude": claude, "codex": codex,
                                                 "models": models, "pages": pages, "shutdown_token": shutdown_token,
                                                 "hosts": hosts_for(host, allow_hosts)})

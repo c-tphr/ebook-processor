@@ -374,8 +374,10 @@ def test_a_quick_note_in_the_reader_remembers_its_place_and_a_section_note_becom
     section = reader.sections(2)[0]["id"]
     reader.app.call("PUT", f"/jobs/{reader.app.id}/notes/target", json_body={"target": {"on": "section", "section": section}, "text": "The keeper depends on the boat."})
     nid = reader.app.notes()["notes"][0]["id"]
-    page.evaluate("async () => { NB = await api(`/jobs/${ID}/notes`); NB.questions = NB.questions || []; }")
-    page.evaluate("(id) => offerNote(book.sections.find((s) => s.id === id))", section)
+    reader.open("2:0", "page")                                               # the reader reads the notes as it opens
+    assert reader.read_to_checkpoint()["section"] == section
+    reader.answer("Correct")
+    reader.answer("Correct")                                                 # the checkpoint closes and offers its section's note
     page.locator(".offer").get_by_role("button", name="Make it an idea note").click()
     page.wait_for_selector(".np .cm-content")
     expect(page.locator(".np .cm-content")).to_contain_text("The keeper depends on the boat.")

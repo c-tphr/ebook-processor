@@ -153,6 +153,20 @@ def test_the_same_file_gives_the_same_book() -> None:
     assert sources.convert("lamps.md", MARKDOWN.encode(), web=False).epub == sources.convert("lamps.md", MARKDOWN.encode(), web=False).epub
 
 
+def test_the_same_file_gives_the_same_book_on_every_system(monkeypatch) -> None:
+    """zipfile writes into each entry the system it runs on: 0 on Windows, 3 elsewhere. The book made as on either
+    is the same bytes, and so has the same SHA-256, which the prepared book keeps as its source's."""
+    init = zipfile.ZipInfo.__init__
+
+    def made_on(system: int) -> bytes:
+        def as_on(self, *args, **kwargs):
+            init(self, *args, **kwargs)
+            self.create_system = system
+        monkeypatch.setattr(zipfile.ZipInfo, "__init__", as_on)
+        return sources.convert("lamps.md", MARKDOWN.encode(), web=False).epub
+    assert made_on(0) == made_on(3)
+
+
 def test_the_made_book_is_a_sound_archive() -> None:
     made = sources.convert("lamps.md", MARKDOWN.encode(), web=False)
     with zipfile.ZipFile(BytesIO(made.epub)) as z:

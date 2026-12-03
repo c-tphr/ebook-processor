@@ -1,7 +1,8 @@
 """Clean markup, its pictures and what is known of the piece, as an EPUB 3.
 
-The same input gives the same bytes: the dates inside the archive are fixed and the identifier is made from the
-content. A run that was stopped is carried on from the same file made again.
+The same input gives the same bytes on every system: the dates inside the archive and the system named as its maker
+are fixed, and the identifier is made from the content. A run that was stopped is carried on from the same file made
+again.
 """
 
 from __future__ import annotations
@@ -24,6 +25,9 @@ from . import clean as C
 
 MAX_PICTURES, MAX_PICTURE, MAX_PICTURES_TOTAL = 60, 5 * 1024 * 1024, 40 * 1024 * 1024
 STAMP = (2000, 1, 1, 0, 0, 0)
+# The system each entry names as its maker. zipfile writes the one it runs on (0 on Windows, 3 elsewhere), which
+# would make the bytes, and the book's SHA-256, differ by system. Unix is the system the entries' modes are written for.
+UNIX = 3
 DATE = re.compile(r"^\d{4}(-\d{2}(-\d{2})?)?$")
 TYPES = {"png": "image/png", "jpg": "image/jpeg", "gif": "image/gif", "webp": "image/webp"}
 
@@ -174,6 +178,7 @@ def pack(title: str, authors: list[str], docs: list[Doc], files: dict[str, bytes
     with zipfile.ZipFile(out, "w") as z:
         def put(name: str, data: bytes, squeeze: bool = True) -> None:
             info = zipfile.ZipInfo(name, STAMP)
+            info.create_system = UNIX
             info.compress_type = zipfile.ZIP_DEFLATED if squeeze else zipfile.ZIP_STORED
             info.external_attr = 0o644 << 16
             z.writestr(info, data)

@@ -18,9 +18,8 @@ from .cli_library import EXIT_INPUT, EXIT_OK, EXIT_STOPPED, is_address, print_re
 from .content import one_paragraph_warnings
 from .errors import UserError
 from . import steer as steering
-from .pipeline import SOURCE_COPY, STATE_FILE, Cancelled, PipelineError, load_state, refuse_another_book
+from .pipeline import STATE_FILE, Cancelled, PipelineError, load_state, refuse_another_book
 from .prep.epub import EpubError, load_book
-from .prep.epubzip import Archive, ZipFormatError
 from .prep.limits import MAX_PROMPTS, book_limits
 from .sources.language import book_warnings
 from .llm import UsageLimitError
@@ -399,7 +398,7 @@ def converted(path: Path, args: argparse.Namespace) -> sources.Made:
 
 def fetched(url: str, args: argparse.Namespace, out_dir: Path) -> tuple[sources.Made, sources.Page | None]:
     """The page at a web address as an EPUB, and the page when it was fetched now, for the run's folder to keep. A
-    later run with the same address reads the kept page: the same page gives the same entries, so a run that was
+    later run with the same address reads the kept page: the same page gives the same EPUB, so a run that was
     stopped goes on, whatever the site shows by then."""
     try:
         page = _kept_page(out_dir / "source" / "page.json", url)
@@ -416,16 +415,8 @@ def keep_source(out_dir: Path, made: sources.Made, url: str, page: sources.Page 
     """Write the EPUB made from a file or a page into the run's folder, with the page when it was fetched now, and
     give the EPUB's path. A folder that holds a run of another book is refused first: its EPUB and its page stay
     as they are."""
-    run, tried = work_dir(out_dir), work_dir(trial_dir(out_dir))
-    state = load_state(run)
-    try:
-        trial = load_state(tried)
-    except PipelineError:  # replaced by the next trial, and passed over by the whole book
-        trial = None
-    data = _book_to_go_on_with(made.epub, [(s, work) for s, work in ((state, run), (trial, tried)) if s is not None])
-    sha256 = hashlib.sha256(data).hexdigest()
-    refuse_another_book(run, state, sha256)
-    refuse_another_book(tried, trial, sha256)
+    for work in (work_dir(out_dir), work_dir(trial_dir(out_dir))):
+        refuse_another_book(work, load_state(work), hashlib.sha256(made.epub).hexdigest())
     out_dir.mkdir(parents=True, exist_ok=True, mode=0o700)
     if page is not None:
         try:
@@ -435,40 +426,9 @@ def keep_source(out_dir: Path, made: sources.Made, url: str, page: sources.Page 
         except OSError as exc:
             raise PipelineError(str(exc)) from exc
     epub = out_dir / made.name
-    # A file of another size holds other bytes, and is written over without being read
-    if not epub.is_file() or epub.stat().st_size != len(data) or epub.read_bytes() != data:
-        write_bytes(epub, data)
+    if not epub.is_file() or epub.read_bytes() != made.epub:
+        write_bytes(epub, made.epub)
     return epub
-
-
-def _book_to_go_on_with(made: bytes, runs: list[tuple[dict[str, Any], Path]]) -> bytes:
-    """The EPUB a run in the folder goes on with. ``runs``: the state of the run and of the trial in the folder, each
-    with its work folder. The EPUB made again is taken when no run is there or when it is the book of one. Else the
-    copy of its book that a run keeps is taken, when it is still that book and holds the same entries: another zlib
-    (another build of Python, or a system that changed its zlib) deflates the same text to other bytes, and so to
-    another SHA-256, and the run of the same file then goes on from its own book. The book in the folder is not
-    read: it is the reader's copy, which other programs can write again or replace."""
-    if not runs or hashlib.sha256(made).hexdigest() in {state["source"]["sha256"] for state, _ in runs}:
-        return made
-    for state, work in runs:
-        try:
-            copy = (work / SOURCE_COPY).read_bytes()
-        except OSError:  # no copy: the run is judged by the hash of the book made again
-            continue
-        if hashlib.sha256(copy).hexdigest() == state["source"]["sha256"] and _same_entries(copy, made):
-            return copy
-    return made
-
-
-def _same_entries(one: bytes, other: bytes) -> bool:
-    """Whether two archives hold the same names in the same order, each with the same unpacked bytes. ``one`` is a
-    book a run has loaded, so its names can be read. The load reads only the documents, though: another entry, such
-    as the mimetype or a picture of a book given as an EPUB, can be damaged, and then the two differ."""
-    try:
-        a, b = Archive(one), Archive(other)
-        return a.names() == b.names() and all(a.read(name) == b.read(name) for name in b.names())
-    except ZipFormatError:
-        return False
 
 
 def _kept_page(kept: Path, url: str) -> sources.Page | None:
@@ -510,7 +470,7 @@ def process_into_folder(args: argparse.Namespace) -> int:
         epub = cli_library.named_file(args.epub)
         given = Path(args.epub).name
         if sources.is_source(epub.name):
-            made = converted(epub, args)  # the same file gives the same entries, so a run that was stopped goes on
+            made = converted(epub, args)  # the same file gives the same EPUB, so a run that was stopped goes on
     if made is not None:
         epub = keep_source(out_dir, made, args.epub, page)
         print(f"{given} is read as {made.title} ({made.words:,} words"

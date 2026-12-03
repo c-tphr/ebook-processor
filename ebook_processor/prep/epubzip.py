@@ -116,7 +116,10 @@ class Archive:
                 raise ZipFormatError(f"bad central directory record at byte {pos}")
             record_end = pos + _CENTRAL.size + name_len + extra_len + comment_len
             raw_name = data[pos + _CENTRAL.size : pos + _CENTRAL.size + name_len]
-            name = raw_name.decode("utf-8" if flags & FLAG_UTF8 else "cp437")
+            try:
+                name = raw_name.decode("utf-8" if flags & FLAG_UTF8 else "cp437")
+            except UnicodeDecodeError:  # cp437 decodes every byte: only a name marked as UTF-8 can fail
+                raise ZipFormatError(f"{raw_name.decode('utf-8', 'backslashreplace')}: the name is marked as UTF-8 but is not UTF-8") from None
             if 0xFFFFFFFF in (csize, usize, offset):
                 raise ZipFormatError(f"{name}: ZIP64 entries are not supported")
             if flags & FLAG_ENCRYPTED:

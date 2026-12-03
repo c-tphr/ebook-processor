@@ -340,6 +340,19 @@ def test_a_run_s_book_with_an_entry_that_cannot_be_read_is_compared_without_a_tr
     assert "holds a run of another book" in capsys.readouterr().err and files_in(out) == before
 
 
+def test_an_epub_with_a_name_marked_as_utf8_that_is_not_is_refused_with_a_sentence(tmp_path: Path, capsys, make_web_app) -> None:
+    """An entry's name is marked as UTF-8 and its bytes are not UTF-8: the command line and the app refuse the file
+    with a sentence that names the entry."""
+    book = tmp_path / "Book.epub"
+    book.write_bytes(with_a_name_not_in_utf8(FIXTURE.read_bytes()))
+    said = "Book.epub: \\xffEBPS/images/gannet-rock.png: the name is marked as UTF-8 but is not UTF-8"
+    for argv in (["estimate", str(book)], [str(book), "-o", str(tmp_path / "out")]):
+        assert cli.main(argv) == 1
+        assert capsys.readouterr().err == f"ebook-processor: {said}\n"
+    reply = make_web_app(model=None).call("POST", "/api/jobs?name=Book.epub", body=book.read_bytes())
+    assert reply.status == 400 and reply.data["error"] == f"This file cannot be read as an EPUB: {said}"
+
+
 def test_a_digit_that_is_no_number_is_refused_without_a_traceback(tmp_path: Path, monkeypatch, capsys) -> None:
     """'²' is a digit to str.isdigit, and int() cannot read it."""
     for argv in ([str(FIXTURE), "-o", str(tmp_path / "out"), "--try-chapter", "²"], [str(FIXTURE), "--try-chapter", "²"],

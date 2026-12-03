@@ -49,6 +49,8 @@ were. Paths in the docstrings below are those of the other repository: its ``too
 - ``build.py``, ``checkpoint_document``: a question's ``x_form`` (its form besides its text, ``ebook_processor.forms``)
   is written into ``rsvp/checkpoints.json``. A firmware that does not know it ignores it, as every member whose name
   starts with ``x_``.
+- ``epubzip.py``, ``Archive``: an entry whose name is marked as UTF-8 but is not UTF-8 is refused with a
+  ``ZipFormatError``, as the other faults of an archive are. It ended in a ``UnicodeDecodeError`` before.
 """
 
 from .checkpoints import (

@@ -406,8 +406,8 @@ class Log:
         if self.lost:
             head.append(f"{self.lost} entries could not be written since the start; the last because of {self.why}.")
         entries = [e for e in _entries(text) if e[0] >= since]
-        head.append(f"Entries older than {DETAIL} seconds are folded: one line for each request, model call or error, "
-                    "with how many there were (×N) and the time of the last. A number after | is how long it took."
+        head.append(f"Entries older than {DETAIL} seconds are folded: the same request, model call or error, made again, "
+                    "is one line with how many there were (×N) and the time of the last. A number after | is how long it took."
                     if entries else "Nothing was written in these minutes.")
         many = len({e[1] for e in entries}) > 1      # a command and the app wrote: each line names its process
         groups: dict[tuple[Any, ...], list[Any]] = {}

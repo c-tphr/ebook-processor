@@ -438,7 +438,7 @@ What the log holds:
 
 What it never holds: the text of your books, notes, highlights, questions or answers; what you write about yourself or want from a book; what you search for; a title you give a note; and anything sent to a model or received from one. Of an address it keeps the ids, numbers and fixed words; any other value is written as `…`. The names of books, files and notes appear where the app's own messages name them, and a book's id holds the first words of its title or of its file's name.
 
-When the file reaches 2 MB it is cut back to its newest megabyte, which is some hours of use. The copy covers the last 10 minutes. It folds what is older than one minute, so that a request asked again and again is one line with how many times; every error, and the last minute, are shown in full. A log that cannot be written (a full disk, a folder that cannot be written) stops nothing, and the copy says how many lines were lost.
+When the file reaches 2 MB it is cut back to its newest megabyte, which is some hours of use. The copy covers the last 10 minutes. It folds what is older than one minute: the same request, call of a model or error, made again and again, is one line with how many times and the time of the last. No error is left out, and the last minute is shown line by line. A log that cannot be written (a full disk, a folder that cannot be written) stops nothing, and the copy says how many lines were lost.
 
 ## Things to know
 

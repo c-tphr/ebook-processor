@@ -337,10 +337,11 @@ def test_the_notebook_left_while_it_loads_leaves_the_next_page_alone(page: Page,
     """A load of the notebook that comes back after the notebook is left neither scrolls nor names the next page."""
     book.call("POST", f"/jobs/{book.id}/notes/highlight", json_body={"chapter": 2, "start": 3, "end": 14, "note": "A note. " * 40})
     page.goto(f"{book.url}/#/notebook/{book.id}")
-    page.locator(".nb .quote").first.wait_for()
+    page.get_by_role("button", name="Add a note on the book").click()
+    page.keyboard.type("A note on the book.")
     page.evaluate("() => window.scrollTo(0, 600)")
     load = Held(page, f"**/api/jobs/{book.id}/notebook")
-    page.evaluate("() => { nbReload(); }")
+    page.keyboard.press("ControlOrMeta+Enter")                          # saved: the notebook looks again
     load.wait()
     page.get_by_role("link", name="← Book page").click()
     page.get_by_role("link", name="← Library").click()

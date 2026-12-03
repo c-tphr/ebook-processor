@@ -353,7 +353,7 @@ function choice(key, options) {
 const kv = (key, value) => el("div", { class: "st-kv" }, el("span", {}, key), el("i"), el("b", {}, value));
 
 // The exact version: the tool's, and the commit of the checkout it is installed from, with its branch
-const version = (i) => (i.version || "unknown") + (i.checkout ? `, commit ${i.checkout.commit} on ${i.checkout.branch || "no branch"}`
+const version = (i) => (i.version || "unknown") + (i.checkout ? `, commit ${i.checkout.commit} on ${i.checkout.branch}`
   + (i.checkout.changed ? ", with changed files" : "") : "");
 
 // The log of the last ten minutes, on the clipboard. `ClipboardItem` is given the text still to come: Safari

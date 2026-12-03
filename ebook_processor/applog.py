@@ -330,14 +330,13 @@ class Log:
         with self._lock:
             while self._reports and now - self._reports[0] > 60:
                 self._reports.popleft()
-            if len(self._reports) >= REPORTS:
-                flooded, self._flooded = self._flooded, True
-                if flooded:
-                    return
-            else:
-                self._flooded = False
+            over = len(self._reports) >= REPORTS
+            if over and self._flooded:
+                return
+            self._flooded = over
+            if not over:
                 self._reports.append(now)
-        if self._flooded:
+        if over:
             self.write(f"log: more than {REPORTS} reports of the pages in one minute; the rest of this minute is not written")
             return
         kind = report.get("kind") if report.get("kind") in PAGE_KINDS else "report"

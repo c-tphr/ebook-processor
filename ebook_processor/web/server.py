@@ -9,6 +9,7 @@ import ipaddress
 import json
 import os
 import threading
+import time
 import webbrowser
 from http import HTTPStatus
 from concurrent.futures import ThreadPoolExecutor
@@ -20,7 +21,7 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import parse_qs, quote, unquote, urlparse
 
-from .. import __version__, notes, preferences, reading, runner, running
+from .. import __version__, applog, notes, preferences, reading, runner, running
 from .. import steer as steering
 from ..llm import BackendError, ClaudeCodeBackend, CodexBackend, available_models
 from ..outputs import BUILDING, stem_of
@@ -73,6 +74,7 @@ class Jobs(Library, Runs, Study, Questions, NotesFolder):
     def __init__(self, data: Path, backend_factory: Any = None):
         self.data = data
         self.data.mkdir(parents=True, exist_ok=True, mode=0o700)
+        self.log = applog.Log(self.data)
         self.notes_default = Path(os.path.abspath(self.data)).parent / NOTES_FOLDER
         self._vault: Vault | None = None
         self.filed: dict[str, tuple[int, int]] = {}  # book id -> what its file in the notes folder was made from
@@ -145,12 +147,18 @@ class Handler(BaseHTTPRequestHandler):
     shutdown_token: str | None = None
     # The names this app answers to; None when it was told to listen on another address than this computer.
     hosts: set[str] | None = LOCAL_HOSTS
+    # What the log writes of the answer, set anew for each request (``dispatch``): its status (None until one is
+    # sent), its error sentence, and whether the request is left out (a page's report, which writes its own entry)
+    answered: int | None
+    said: str
+    quiet: bool
 
     def log_message(self, format: str, *args: Any) -> None:  # keep the terminal quiet
         return
 
     def send(self, data: bytes, kind: str, status: HTTPStatus = HTTPStatus.OK, cache: str = "no-store",
              headers: dict[str, str] | None = None) -> None:
+        self.answered = int(status)
         self.send_response(status)
         for name, value in {"Content-Type": kind, "Content-Length": str(len(data)), "Cache-Control": cache, **(headers or {})}.items():
             self.send_header(name, value)
@@ -158,6 +166,8 @@ class Handler(BaseHTTPRequestHandler):
         self.wfile.write(data)
 
     def send_json(self, data: Any, status: HTTPStatus = HTTPStatus.OK) -> None:
+        if status >= 400 and isinstance(data, dict) and not self.said:
+            self.said = str(data.get("error") or "")
         self.send(json.dumps(data, ensure_ascii=False).encode("utf-8"), "application/json; charset=utf-8", status)
 
     def send_page(self, name: str, status: HTTPStatus = HTTPStatus.OK) -> None:
@@ -168,18 +178,22 @@ class Handler(BaseHTTPRequestHandler):
     def send_download(self, data: bytes, name: str, kind: str) -> None:
         self.send(data, kind, headers={"Content-Disposition": attachment(name)})
 
-    def body(self) -> bytes:
+    def length(self) -> int:
         try:
             length = int(self.headers.get("Content-Length") or 0)
         except ValueError:
             raise ApiError(HTTPStatus.BAD_REQUEST, "the request gives a length that is no number") from None
         if length < 0:  # read(-1) would read until the sender stops, past every limit
             raise ApiError(HTTPStatus.BAD_REQUEST, "the request gives a length below zero")
+        return length
+
+    def body(self) -> bytes:
+        length = self.length()
         if length > MAX_UPLOAD:
             raise ApiError(HTTPStatus.REQUEST_ENTITY_TOO_LARGE, "the file is larger than 300 MB")
         return self.rfile.read(length) if length else b""
 
-    def refuse(self, why: str) -> ApiError:
+    def refuse(self, why: str, status: HTTPStatus = HTTPStatus.FORBIDDEN) -> ApiError:
         """The refusal of a request before anything of it was used. A small body it carries is read first: a
         connection closed with unread bytes in it is reset on some systems, and the sender would then see a broken
         connection where it should see the refusal."""
@@ -189,7 +203,7 @@ class Handler(BaseHTTPRequestHandler):
             length = 0
         if 0 < length <= 65536:
             self.rfile.read(length)
-        return ApiError(HTTPStatus.FORBIDDEN, why)
+        return ApiError(status, why)
 
     def upload(self) -> bytes:
         data = self.body()
@@ -224,6 +238,8 @@ class Handler(BaseHTTPRequestHandler):
             raise ApiError(HTTPStatus.BAD_REQUEST, str(exc)) from exc
 
     def dispatch(self, method: str) -> None:
+        started = time.monotonic()
+        self.answered, self.said, self.quiet = None, "", False
         url = urlparse(self.path)
         parts = [unquote(p) for p in url.path.split("/") if p]
         try:
@@ -243,7 +259,7 @@ class Handler(BaseHTTPRequestHandler):
                     raise self.refuse("this request did not come from the app's own page")
             self.route(method, parts, parse_qs(url.query))
         except ENDED:
-            pass
+            self.answered = None
         except Exception as exc:  # noqa: BLE001  the last resort: a fault of the tool
             # An error answer written to a page that has left raises ENDED, which AppServer.handle_error passes over
             if disk_full(exc):
@@ -252,7 +268,13 @@ class Handler(BaseHTTPRequestHandler):
                 status, body = answer_for(exc)
                 self.send_json(body, status)
             else:
-                self.send_json({"error": fault(exc)}, HTTPStatus.INTERNAL_SERVER_ERROR)
+                said = fault(exc, self.jobs.log, f"{method} {applog.plain_path(self.path)}")
+                self.said = "an unexpected error (its traceback is above)"
+                self.send_json({"error": said}, HTTPStatus.INTERNAL_SERVER_ERROR)
+        finally:
+            if not self.quiet:
+                self.jobs.log.request(method, self.path, self.answered, time.monotonic() - started, self.said,
+                                      self.headers.get("User-Agent") or "")
 
     def _disk_full(self, parts: list[str]) -> None:
         """A write under this request found the disk full. A book's files may now be partly old and partly new:
@@ -577,9 +599,19 @@ class Handler(BaseHTTPRequestHandler):
             case ("DELETE", ["assist", "questions", qid]):
                 return self.send_json(jobs.note_question_delete(qid))
 
+            case ("POST", ["log"]):  # an error of one of the app's own pages
+                if self.length() > applog.REPORT_BYTES:
+                    raise self.refuse(f"a report is larger than {applog.REPORT_BYTES // 1024} KB",
+                                      HTTPStatus.REQUEST_ENTITY_TOO_LARGE)
+                jobs.log.page(self.json_body(), self.headers.get("User-Agent") or "")
+                self.quiet = True
+                return self.send_json({"ok": True})
+            case ("GET", ["log"]):
+                return self.send_json({"text": jobs.log.copy(self.headers.get("User-Agent") or "", self.claude, self.codex)})
             case ("GET", ["info"]):
                 defaults = Settings()
-                return self.send_json({"version": __version__, "claude": self.claude, "codex": self.codex, "data": str(jobs.data),
+                return self.send_json({"version": __version__, "checkout": applog.checkout(), "claude": self.claude,
+                                       "codex": self.codex, "data": str(jobs.data),
                                        "densities": DENSITIES, "criteria": CRITERIA_WORDS, "defaults": defaults.as_json(), "max_questions": MAX_QUESTIONS,
                                        "limits": {"text": steering.TEXT_MAX, "instruction": steering.INSTRUCTION_MAX},
                                        "models": self.models})
@@ -660,8 +692,10 @@ class AppServer(ThreadingHTTPServer):
         # A page can end its connection at any point of a request: while the app reads it, while http.server writes
         # its own error answer (such as 400 or 501), or while dispatch writes an error answer. The standard server would
         # print the error with its traceback in the terminal as if the app had failed.
-        if not isinstance(sys.exc_info()[1], ENDED):
+        error = sys.exc_info()[1]
+        if not isinstance(error, ENDED):
             super().handle_error(request, client_address)
+            self.jobs.log.fault(error, "the server, outside a route")
 
 
 def attachment(name: str) -> str:
@@ -692,11 +726,12 @@ def listen(host: str, port: int, handler: type[Handler] = Handler) -> AppServer:
 def make_server(data: Path, host: str = "127.0.0.1", port: int = 8765, backend_factory: Any = None,
                 claude: dict[str, Any] | None = None, models: list[dict[str, Any]] | None = None,
                 shutdown_token: str | None = None, codex: dict[str, Any] | None = None,
-                allow_hosts: list[str] | None = None, server: AppServer | None = None) -> AppServer:
+                allow_hosts: list[str] | None = None, server: AppServer | None = None,
+                how: str = "the app (ebook-processor serve)") -> AppServer:
     """``claude``, ``codex`` and ``models`` are asked of the two tools once, when the app starts, unless given.
     Without ``backend_factory`` the runs use ``runner.BACKEND_FACTORY``: Claude Code and Codex, or the tests' stand-in.
     ``server``: one that ``listen`` made, which is given the library; else a server is made on ``host`` and ``port``
-    once the library is read."""
+    once the library is read. ``how``: what started the server, as the log's start line says it."""
     claude = claude if claude is not None else claude_status()
     if codex is None:  # a caller that gives the models has said what there is: Codex is not looked for
         codex = codex_status() if models is None else {"ok": False, "installed": False, "error": "not looked for"}
@@ -709,7 +744,9 @@ def make_server(data: Path, host: str = "127.0.0.1", port: int = 8765, backend_f
     # the tool: updating the files while the app runs changes nothing until it is started again. Read on every
     # request, a new page would be served by old code, and fail on whatever the new page asks for.
     pages = {name: (STATIC / name).read_bytes() for name in PAGES}
-    handler = type("BoundHandler", (Handler,), {"jobs": Jobs(data, backend_factory or runner.BACKEND_FACTORY), "claude": claude, "codex": codex,
+    jobs = Jobs(data, backend_factory or runner.BACKEND_FACTORY)
+    jobs.log.start(how, claude, codex)
+    handler = type("BoundHandler", (Handler,), {"jobs": jobs, "claude": claude, "codex": codex,
                                                 "models": models, "pages": pages, "shutdown_token": shutdown_token,
                                                 "hosts": hosts_for(host, allow_hosts)})
     if server is None:
@@ -739,6 +776,7 @@ def serve(data: Path, host: str, port: int, open_browser: bool, notes_folder: Pa
     # and the library is read: a command started in those seconds finds this app and sends its requests to it.
     record = running.write_record(host, port, data, *(allow_hosts or []))
     library: Jobs | None = None
+    stopped = ""
     try:
         make_server(data, host, port, shutdown_token=record["token"], allow_hosts=allow_hosts, server=server)
         library = server.jobs
@@ -761,11 +799,17 @@ def serve(data: Path, host: str, port: int, open_browser: bool, notes_folder: Pa
         try:
             server.serve_forever()
             print("Stopped on request.")
+            stopped = "on request (ebook-processor update)"
         except KeyboardInterrupt:
             print("\nStopping. Unfinished runs can be continued the next time.")
+            stopped = "by Ctrl-C or a closed terminal"
     finally:
         if library is not None:
             library.stop_all()
+            error = sys.exc_info()[1]   # the error this ``finally`` runs for, if any
+            if error is not None and not stopped:
+                library.log.fault(error, "the app")
+            library.log.stop(f"the app, {stopped or 'by an error'}")
         server.server_close()
         presence.stop()
         running.remove_record(port, os.getpid())

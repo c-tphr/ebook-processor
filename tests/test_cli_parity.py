@@ -4,7 +4,7 @@ command can do too.
 Every route of the app is in one of three lists here. ``COMMANDS`` names, for a route that prepares a book or works
 on its questions, the command that asks it; the second test runs each command and sees the route asked. ``OWN`` are
 routes a page needs and a command does not, with what the command does in their place. ``APP`` is the rest of the
-app, which is left out on purpose: reading, Practice, highlights and the notes folder.
+app, which is left out on purpose: reading, Practice, highlights, the notes folder and the log.
 
 A new route that is in none of the lists fails the first test: give it a command, or say why it needs none."""
 
@@ -76,7 +76,7 @@ APP = (
     ("GET", "/jobs/*/reading"), ("PUT", "/jobs/*/reading"),
     ("*", "/jobs/*/book"), ("*", "/jobs/*/notes"), ("*", "/jobs/*/notebook"), ("*", "/jobs/*/questions"),
     ("*", "/practice"), ("*", "/vault"), ("*", "/timeline"), ("*", "/process"), ("*", "/assist"),
-    ("GET", "/info"), ("POST", "/shutdown"),
+    ("GET", "/info"), ("POST", "/shutdown"), ("*", "/log"),
 )
 
 

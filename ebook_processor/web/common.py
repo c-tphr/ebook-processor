@@ -18,6 +18,7 @@ from pathlib import Path
 from typing import Any
 
 from .. import sources
+from ..applog import Log
 from .. import steer as steering
 from ..content import one_paragraph_warnings
 from ..prep.limits import MAX_PROMPTS, chapter_names, limits_of
@@ -110,9 +111,11 @@ def answer_for(exc: UserError) -> tuple[int, dict[str, Any]]:
     return int(status), body
 
 
-def fault(exc: BaseException) -> str:
-    """A fault of the tool, not of what the user did: printed where it happened, and said in one line."""
+def fault(exc: BaseException, log: Log, where: str) -> str:
+    """A fault of the tool, not of what the user did: printed where it happened, written to the log with ``where``
+    (a request, a run), and said in one line."""
     traceback.print_exception(type(exc), exc, exc.__traceback__)
+    log.fault(exc, where)
     return f"Unexpected error: {exc!r}"
 
 

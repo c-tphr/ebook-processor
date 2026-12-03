@@ -21,6 +21,7 @@ For a person who uses ebook-processor. It describes everything you can do with t
 - [The notes folder](#the-notes-folder)
 - [The models](#the-models)
 - [How a book is processed](#how-a-book-is-processed)
+- [The log](#the-log)
 - [Things to know](#things-to-know)
 
 ## What a book gives
@@ -419,6 +420,22 @@ In `figures` mode Claude Code may read files under the folder of the book's pict
 The rules the models follow are in `ebook_processor/instructions/`: `drafter.md` and `checker.md` for the questions, `reading.md` for reading your wishes, `highlight.md` for a question on a highlight, and the `pathway_*.md` files for quick checks.
 
 Every question is written to make sense on a card weeks later, with only the book's title and chapter beside it. The kind of book (`--kind`: expository, narrative, technical, or `auto`) changes what is asked; for a narrative, an answer never reveals what happens later.
+
+## The log
+
+The app keeps a small log of what it does: `ebook-processor.log` in the library's folder. It is always written, by the app and by a command that works in the library by itself. There is nothing to switch on.
+
+What the log holds:
+
+- each start of the app or of a command: the exact version (the commit of the git checkout the tool is installed from, its branch, and whether its files were changed), Python, the system, and the versions of Claude Code and Codex;
+- each request of the pages and of the commands: its address, its answer, the app's sentence when the answer is an error, and how long it took;
+- each run: when it started, each of its steps with how long it took, and how it ended;
+- each call of a model: the tool, the step, how long it took, how it ended (answered, stopped, the usage limit, an error of the tool), and the tokens where the tool counts them;
+- each unexpected error, with where in the code it happened.
+
+What it never holds: the text of your books, notes, highlights, questions or answers; what you write about yourself or want from a book; what you search for; a title you give a note; and anything sent to a model or received from one. Of an address it keeps the ids, numbers and fixed words; any other value is written as `…`. The names of books, files and notes appear where the app's own messages name them, and a book's id holds the first words of its title or of its file's name.
+
+When the file reaches 2 MB it is cut back to its newest megabyte, which is some hours of use. A log that cannot be written (a full disk, a folder that cannot be written) stops nothing.
 
 ## Things to know
 

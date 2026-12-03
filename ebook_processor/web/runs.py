@@ -12,6 +12,7 @@ from pathlib import Path
 from typing import Any
 
 from .. import awake, sources, usage
+from ..applog import Logged
 from .. import steer as steering
 from ..llm import BackendCancelled, BackendError, BackendUnavailable, Completion, UsageLimitError, split_model
 from ..outputs import stem_of
@@ -19,7 +20,7 @@ from ..pipeline import STATE_FILE, Cancelled, PipelineError, too_large
 from ..prep.epub import EpubError, load_book_bytes
 from ..prep.limits import book_limits, stops
 from ..sources.language import book_warnings
-from ..runner import default_backend, models_for, rebuild, run_book, trial_dir, try_chapter, work_dir
+from ..runner import default_backend, models_for, ready_backend, rebuild, run_book, trial_dir, try_chapter, work_dir
 from ..settings import Settings
 from ..steer import Steer, SteerError
 from ..store import now, write_bytes
@@ -63,19 +64,19 @@ class Unlocked:
 class Runs:
 
     def _backend(self, settings: Settings, roles: list[str], cancel: threading.Event | None = None,
-                 progress: Any = None, waiting: bool = True) -> Any:
+                 progress: Any = None, waiting: bool = True, run: str | None = None) -> Any:
         """A backend for these roles, its tools looked for: the stand-in of a test, or Claude Code and Codex. The
         look at the tools (a program started, one request to the service) is good for a minute. ``waiting`` gives
         the calls the short limits of a request the reader waits for; a set ``cancel``, or the end of the app,
-        gives them up."""
+        gives them up. Its calls are written to the log, as calls of the run ``run`` if one is given."""
         if self.backend_factory:
-            return Unlocked(self.backend_factory(settings), self.lock)
+            return Logged(Unlocked(self.backend_factory(settings), self.lock), self.log, run)
         models = tuple(sorted(set(models_for(settings, roles))))
         backend = default_backend(settings, progress, cancel or self.stopping, waiting)
         if time.monotonic() - self.looked.get(models, float("-inf")) > 60:
             backend.check_available(list(models))
             self.looked[models] = time.monotonic()
-        return Unlocked(backend, self.lock)
+        return Logged(Unlocked(backend, self.lock), self.log, run)
 
     def _asked(self, call: Any) -> Any:
         try:
@@ -484,6 +485,7 @@ class Runs:
             event.set()
 
     def _event(self, job: dict[str, Any], event: dict[str, Any]) -> None:
+        self.log.run_step(job["id"], event["stage"], event["message"])
         with self.lock:
             job["events"] = (job["events"] + [event])[-EVENTS_KEPT:]
             if event["stage"] == "network":  # waiting for the connection, or going on: the step stays what it was
@@ -498,7 +500,9 @@ class Runs:
         self._event(job, {"time": now(), "stage": "reading", "done": None, "total": None,
                           "message": "Reading what you want from the book, with a look at each chapter"})
         if backend is None:
-            backend = self._backend(settings, ["draft"], cancel, lambda e: self._event(job, e), waiting=False)
+            backend = self._backend(settings, ["draft"], cancel, lambda e: self._event(job, e), waiting=False, run=job["id"])
+        else:
+            backend = Logged(backend, self.log, job["id"])
         again = job.get("again") or {}
         try:
             book = load_book_bytes(epub.read_bytes(), job["file"])
@@ -535,6 +539,7 @@ class Runs:
     def _take_turn(self, job_id: str, ticket: threading.Event, job: dict[str, Any], cancel: threading.Event,
                    folder: Path) -> None:
         ended: dict[str, Any] = {}  # what the run's entry says when this is over; nothing when it only waits for its reader
+        why = ""  # why it failed, as the log says it: the model's errors by their kind only, as they may quote the tool
         with self.turn.taking(ticket):
             try:
                 if cancel.is_set():
@@ -543,10 +548,15 @@ class Runs:
                     held = self.on_hold.pop(job_id, None)
                 if held is not None:  # an earlier book found that the model cannot be used: this one does not try
                     ended = {"status": "stopped", "message": held, "held": True}
+                    why = "held back, as an earlier book found the model could not be used"
                     return
                 with self.lock:
                     job.update(status="running", message="Starting")
                     self._store(job)
+                trial = job["trial"]
+                self.log.run_began(job_id, "the reading of the reader's wishes" if job["reading_state"] == "wanted"
+                                   else f"a trial of document {trial['doc']}" if trial and trial["state"] == "wanted"
+                                   else "the whole book")
                 settings = Settings.from_json(job["settings"])
                 backend = self.backend_factory(settings) if self.backend_factory else None
                 epub = folder / "input" / job["file"]
@@ -556,8 +566,9 @@ class Runs:
                 steer = self._run_steer(job)
                 spent = [Completion({}, **{**c, "failed": [Completion({}, **f) for f in c.get("failed", [])]})
                          for c in job["spent"]]
-                trial = job["trial"]
                 progress = lambda e: self._event(job, e)  # noqa: E731
+                # made here and not by the run, so that its calls are written to the log as the run's
+                backend = Logged(backend or ready_backend(settings, ("draft", "check"), progress, cancel), self.log, job_id)
                 try:
                     if trial and trial["state"] == "wanted":
                         tried = try_chapter(epub, folder, settings, trial["doc"], backend=backend, progress=progress,
@@ -579,23 +590,33 @@ class Runs:
                 if job_id in self.cut_off:  # "Continue all" takes it up with the other books that were under way
                     ended = {"status": "stopped", "held": True,
                              "message": "The app or the command was stopped during this run. Press Continue."}
+                    why = "the app or the command was stopped"
                 else:
                     ended = {"status": "stopped", "message": "Stopped. Press Continue to go on where it left off."}
+                    why = "stopped by the reader"
             except UsageLimitError as exc:
                 ended = {"status": "stopped", "held": True, "message": f"{exc} Press Continue when your limit has reset; "
                                                                        "nothing done so far is lost."}
+                why = "the usage limit of the model's plan"
                 self._hold_waiting(job_id, "your plan's usage limit was reached while an earlier book was processed")
             except BackendUnavailable as exc:
                 ended = {"status": "failed", "held": True, "message": str(exc)}
+                why = "the tool is not ready"
                 self._hold_waiting(job_id, f"an earlier book could not be processed ({str(exc).rstrip('.')})")
             except Exception as exc:  # noqa: BLE001 a fault of the tool: show it instead of leaving the run "running" for ever
                 if disk_full(exc):  # no book can be written now, whatever tool it uses
                     ended = {"status": "stopped", "held": True, "message": f"{DISK_FULL} Press Continue when there is room."}
+                    why = "the disk is full"
                     self._hold_waiting(job_id, "the disk is full", every=True)
+                elif isinstance(exc, BackendError):
+                    ended = {"status": "failed", "message": str(exc)}
+                    why = "the model could not be asked"
                 elif isinstance(exc, UserError):
                     ended = {"status": "failed", "message": str(exc)}
+                    why = str(exc).split("\n", 1)[0]   # the lines under it list what was found in the run's text
                 else:
-                    ended = {"status": "failed", "message": fault(exc)}
+                    ended = {"status": "failed", "message": fault(exc, self.log, f"the run of {job_id}")}
+                    why = "an unexpected error"
             finally:
                 # How the run ended and that it is no longer going are said in one step: a page that sees "stopped"
                 # can press Continue at once, and is not told that the run is still going.
@@ -603,6 +624,7 @@ class Runs:
                     job.update(ended)
                     self.cancels.pop(job_id, None)
                     self._store(job)
+                self.log.run_ended(job_id, job["status"], why)
 
     def _built(self, job: dict[str, Any], stale: Any, counts: dict[str, Any] | None) -> None:
         """A book's files were built again: keep the new counts. The exports are fresh again unless a question from

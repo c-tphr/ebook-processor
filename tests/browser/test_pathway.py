@@ -68,6 +68,14 @@ def prepared(road: WebApp) -> Callable[[str], App]:
     return get
 
 
+def quick_checks(page: Page, label: str) -> None:
+    """Choose how many quick checks are asked, in the Reader tab of the settings window, and close the window."""
+    page.locator("#b-set").click()
+    with setting_saved(page):
+        page.locator(".stg .st-row", has_text="Quick checks").get_by_role("button", name=label, exact=True).click()
+    page.locator(".stg header button").click()
+
+
 class Reading:
     """The reader page on the chapter, driven as a person would. ``at``: the place in the address it is opened at."""
 
@@ -158,7 +166,7 @@ def test_the_reader_chooses_how_many_questions_are_asked_while_reading(page: Pag
     # the choice is kept with the app's settings, and the Reader tab of the settings window offers it too
     again = Reading(page, app)
     assert again.state()["setting"] == "off"
-    page.evaluate("() => AppSettings.open('reader')")
+    page.locator("#b-set").click()
     page.locator(".stg").get_by_role("button", name="All", exact=True).click()
     assert again.state()["setting"] == "all"
 
@@ -233,7 +241,7 @@ def test_with_links_the_check_hides_the_question_it_builds_toward_and_comes_back
 def test_help_is_a_cue_where_no_check_is_linked_and_is_there_without_any_check_being_met(page: Page, prepared):
     app = prepared("attention")
     reading = Reading(page, app)
-    page.evaluate("() => AppSettings.set('read_checks', 'off')")   # the reader meets none of the questions inside the section
+    quick_checks(page, "None")                                 # the reader meets none of the questions inside the section
     stop = reading.on()
     assert stop["question"] == REACTIONS and stop["met"] == {}
     page.locator("#cp-help").click()
@@ -246,7 +254,7 @@ def test_a_higher_order_question_without_help_says_that_it_has_no_recall_prompt(
     """The line of a question that builds on others, with no cue and no linked check."""
     app = prepared("attention")
     reading = Reading(page, app)
-    page.evaluate("() => AppSettings.set('read_checks', 'off')")
+    quick_checks(page, "None")
     page.evaluate("() => { for (const s of book.sections) for (const p of s.prompts) delete p.cue; }")   # as a run left it
     stop = reading.on()
     assert stop["question"] == REACTIONS
@@ -447,7 +455,8 @@ def test_a_look_back_at_the_passage_always_ends(page: Page, prepared):
     assert reading.on()["question"] == REACTIONS               # and none of the others
     page.keyboard.press("Escape")
     # going somewhere else from the passage ends the look back too, and the place is the reader's again
-    page.evaluate("() => { delete S.x_checks['s0001-e1']; return AppSettings.set('read_checks', 'all'); }")
+    page.evaluate("() => { delete S.x_checks['s0001-e1']; }")   # the question unmet again: the page saves it as it is left
+    quick_checks(page, "All")
     again = Reading(page, reading.app)
     chapter = page.evaluate("() => book.chapters[0].index")
     again.reader.contents(chapter, 0)                          # back to the chapter's start, away from the checkpoint

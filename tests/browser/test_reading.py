@@ -9,6 +9,16 @@ from playwright.sync_api import Page, expect
 from tests.browser.helpers import Reader, setting_saved
 
 
+def text_size(page: Page, size: int) -> None:
+    """Make the text this size with the buttons of the settings window's Reader tab, a pixel a press, and close it."""
+    page.locator("#b-set").click()
+    row = page.locator(".stg .st-row", has=page.get_by_role("button", name="Larger"))
+    while (now := int(row.locator(".n").inner_text().split()[0])) != size:
+        with setting_saved(page):
+            row.get_by_role("button", name="Larger" if now < size else "Smaller").click()
+    page.locator(".stg header button").click()
+
+
 def test_the_page_view_turns_pages_and_stops_at_the_end_of_a_section(reader: Reader):
     reader.open("2:0", "page")
     first = reader.sections(2)[0]
@@ -275,8 +285,7 @@ def test_a_move_made_while_the_previous_chapter_is_fetched_is_where_the_reader_s
 def test_the_count_of_pages_follows_a_change_of_the_text_size(reader: Reader, page: Page):
     reader.open("2:0", "page")
     before = reader.state()["label"]
-    with setting_saved(page):
-        page.evaluate("() => AppSettings.set('size', 28)")
+    text_size(page, 28)
     page.wait_for_function("(was) => view.label() !== was", arg=before)
     expect(page.locator(".foot")).to_contain_text(reader.state()["label"])
 
@@ -287,8 +296,7 @@ def test_a_picture_in_rsvp_stays_on_show_when_the_text_size_changes(reader: Read
     reader.open(f"2:{at}", "rsvp")
     page.keyboard.press("Space")
     expect(page.locator(".rv .word.stop img")).to_be_visible()
-    with setting_saved(page):
-        page.evaluate("() => AppSettings.set('size', 22)")
+    text_size(page, 22)
     expect(page.locator(".rv .word.stop img")).to_be_visible()
     expect(page.locator(".rv .ctx .cue")).to_have_text("A picture: look, then press play")
 

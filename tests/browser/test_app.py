@@ -7,10 +7,19 @@ import json
 from playwright.sync_api import Page, expect
 
 from ebook_processor.llm import UsageLimitError
-from tests.browser.helpers import App, Held, Reader, setting_saved
+from tests.browser.helpers import TWO_FRAMES, App, Held, Reader, setting_saved
 from tests.helpers import Limited
 from tests.paths import FIXTURE
 from tests.webapp import start_web_app
+
+
+def back_to_the_tab(page: Page) -> None:
+    """The library's tab comes back into view, and the page looks at the library again. The look is made on the
+    window's focus event, which a headless browser does not send by itself, and at most once in two seconds."""
+    page.wait_for_function("() => Date.now() - refreshedAt >= 2000")
+    with page.expect_event("requestfinished", lambda r: r.url.endswith("/api/jobs")):
+        page.evaluate("() => dispatchEvent(new Event('focus'))")
+    page.evaluate(TWO_FRAMES)                                     # the answer is drawn
 
 
 def running(tmp_path):
@@ -122,13 +131,13 @@ def test_the_library_replaces_only_the_rows_that_changed(page: Page, book: App):
     expect(page.locator(".run .t").first).to_have_text("The Lighthouse Keeper's Almanac")
     row = page.locator("#app .run").filter(has=page.locator(f"a.t[href='#/run/{book.id}']"))
     row.evaluate("(r) => { window.kept = r; r.querySelector('a').focus(); }")   # the element itself, held by the page
-    page.evaluate("() => viewRefresh()")                          # nothing changed: the row stays, and so does the focus
+    back_to_the_tab(page)                                         # nothing changed: the row stays, and so does the focus
     assert row.evaluate("(r) => [r === window.kept, r.contains(document.activeElement)]") == [True, True]
     place = {"chapter": 3, "word": 300}                           # how far is worked out from the furthest place
     book.call("PUT", f"/jobs/{book.id}/reading", json_body={**book.reading(), "position": {**place, "mode": "page"},
                                                             "x_furthest": place})
     saved = book.reading()
-    page.evaluate("() => viewRefresh()")                          # this book changed: its row is a new one
+    back_to_the_tab(page)                                         # this book changed: its row is a new one
     expect(row).to_contain_text(f"{round(100 * saved['x_progress'])}% read")
     assert row.evaluate("(r) => r === window.kept") is False
 
@@ -142,7 +151,7 @@ def test_a_file_of_the_readers_work_that_could_not_be_read_is_said_on_the_books_
     expect(page.locator(".kept-aside")).to_have_text(
         f"Some of this book's highlights and notes could not be read. A copy of the file is kept as {copy} in the book's folder.")
     page.reload()                                                         # the settings are read when a page opens
-    page.evaluate("() => AppSettings.open('general')")
+    page.locator("#b-settings").click()                                   # on the General tab, as on the library
     expect(page.locator(".stg-kept")).to_contain_text("The settings file could not be read. A copy of it is kept as reader-settings.unreadable-")
 
 
@@ -509,7 +518,7 @@ def test_the_keyboard_stays_on_add_your_first_book_over_a_look(page: Page, tmp_p
     try:
         page.goto(app.url + "/#/")
         page.get_by_role("link", name="Add your first book").focus()
-        page.evaluate("() => viewRefresh()")
+        back_to_the_tab(page)
         assert page.evaluate("() => document.activeElement.textContent") == "Add your first book"
     finally:
         app.close()

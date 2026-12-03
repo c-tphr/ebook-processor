@@ -6,7 +6,7 @@ from __future__ import annotations
 import pytest
 from playwright.sync_api import Browser, Page, expect
 
-from tests.browser.helpers import READY, SELECT, App, Reader, highlight, side
+from tests.browser.helpers import READY, App, Reader, highlight, select, side
 
 WIDTHS = [1400, 1300, 1240, 1100, 820, 600, 560, 540, 390]
 
@@ -60,7 +60,7 @@ def test_the_top_bar_is_one_row_with_an_idea_note_open_beside_the_text(browser: 
     try:
         page.locator("#modes button", has_text="Scroll").click()
         page.wait_for_function("() => mode === 'scroll' && !!view")
-        page.evaluate(SELECT, [2, 7])
+        select(page, 2, 7)
         page.locator(".tip button", has_text="Idea").click()
         page.wait_for_function("() => document.body.classList.contains('noting')")
         bar = page.evaluate(BAR)

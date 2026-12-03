@@ -251,15 +251,31 @@ class Held:
                 pass                                     # the page is closed already
 
 
-SELECT = """([from, to]) => {
-    // select words [from, to) of the first paragraph on show, as dragging over them would, and let go of the mouse
+# Words [from, to) of the first paragraph on show: the left edge of the first and the right edge of the last, their
+# numbers in the chapter and their text. The page's own map of its words finds them: nothing on the page shows a
+# word's number. A drag stops at the letter boundary nearest the mouse, so from the middle of a word of one letter
+# it can stop before that word.
+WORDS = """([from, to]) => {
     const block = [...view_root.querySelectorAll("[data-kind=paragraph]")].find((b) => wordMap(b).length > to);
     const map = wordMap(block), range = document.createRange();
+    const boxes = (m) => { const r = document.createRange(); r.setStart(m.node, m.a); r.setEnd(m.endNode, m.b); return [...r.getClientRects()]; };
+    const first = boxes(map[from])[0], last = boxes(map[to - 1]).at(-1);
     range.setStart(map[from].node, map[from].a); range.setEnd(map[to - 1].endNode, map[to - 1].b);
-    const selection = getSelection(); selection.removeAllRanges(); selection.addRange(range);
-    block.dispatchEvent(new MouseEvent("mouseup", { bubbles: true }));
-    return { start: +block.dataset.w + from, end: +block.dataset.w + to, text: range.toString() };
+    return { first: { x: first.left, y: first.top + first.height / 2 }, last: { x: last.right, y: last.top + last.height / 2 },
+             start: +block.dataset.w + from, end: +block.dataset.w + to, text: range.toString() };
 }"""
+
+
+def select(page: Page, first: int, last: int) -> dict[str, Any]:
+    """Select words [first, last) of the first paragraph on show by dragging the mouse over them, as a person does,
+    and wait for the tip the page then shows. Gives the words' numbers in the chapter and their text."""
+    words = page.evaluate(WORDS, [first, last])
+    page.mouse.move(words["first"]["x"], words["first"]["y"])
+    page.mouse.down()
+    page.mouse.move(words["last"]["x"], words["last"]["y"], steps=4)
+    page.mouse.up()
+    page.locator(".tip").wait_for()
+    return {key: words[key] for key in ("start", "end", "text")}
 
 
 def setting_saved(page: Page):
@@ -280,7 +296,7 @@ def highlight(reader: Reader, first: int = 2, last: int = 7) -> dict:
     its answer still on its way."""
     page = reader.page
     before = len(page.evaluate(DRAWN))
-    chosen = page.evaluate(SELECT, [first, last])
+    chosen = select(page, first, last)
     with page.expect_response(lambda r: r.request.method == "POST" and r.url.endswith("/notes/highlight")):
         page.locator(".tip button", has_text="Highlight").click()
     page.wait_for_function(f"(n) => ({DRAWN})().length > n", arg=before)

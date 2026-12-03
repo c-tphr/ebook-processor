@@ -12,7 +12,7 @@ import pytest
 from playwright.sync_api import Page, expect
 
 from ebook_processor import notetext
-from tests.browser.helpers import SELECT, App, Held, Reader, open_highlight
+from tests.browser.helpers import App, Held, Reader, open_highlight, select
 
 BOOK = "The Lighthouse Keeper's Almanac"   # the session's book; a test elsewhere may add a second of the same title, filed as "... 2"
 
@@ -320,7 +320,7 @@ def test_properties_rename_trash_and_the_folder_in_settings(page: Page, book: Ap
 def test_an_idea_note_starts_from_a_highlight_beside_the_text(reader: Reader, vault: Path):
     page = reader.page
     reader.open("2:0", "scroll")
-    chosen = page.evaluate(SELECT, [2, 9])
+    chosen = select(page, 2, 9)
     page.locator(".tip button", has_text="Idea note").click()
     page.wait_for_selector(".np .cm-content")
     expect(page.locator("body")).to_have_class("noting")
@@ -350,8 +350,7 @@ def test_an_idea_note_starts_from_a_highlight_beside_the_text(reader: Reader, va
     page.wait_for_selector(".np .cm-content")
     assert not reader.state()["drawer"]
     page.locator(".np").get_by_role("button", name="Close").click()
-    page.evaluate(SELECT, [20, 24])
-    page.wait_for_selector(".tip")
+    select(page, 20, 24)
     reader.key("i")
     page.wait_for_selector(".np .cm-content")
     assert len(reader.app.notes()["highlights"]) == 2
@@ -1264,7 +1263,7 @@ def test_the_text_of_a_new_idea_is_not_offered_in_a_new_project_note(page: Page,
 def test_the_text_of_a_new_idea_is_not_offered_in_an_idea_note_begun_from_a_highlight(reader: Reader, page: Page, book: App, vault: Path):
     an_idea_not_saved(page, book, "An idea of my own.")
     reader.open("2:0", "scroll")
-    page.evaluate(SELECT, [2, 9])
+    select(page, 2, 9)
     page.locator(".tip button", has_text="Idea note").click()
     page.wait_for_selector(".np .cm-focused")                           # not locked: the pane takes the keyboard
     expect(page.locator(".np .nt-note", has_text=NEW_OFFER)).to_have_count(0)

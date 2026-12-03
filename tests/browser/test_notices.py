@@ -9,7 +9,7 @@ from http import HTTPStatus
 
 from playwright.sync_api import Page, Route, expect
 
-from tests.browser.helpers import SELECT, App, Reader, highlight, open_highlight, side
+from tests.browser.helpers import App, Reader, highlight, open_highlight, select, side
 
 
 def test_a_refused_change_in_the_reader_is_said_in_a_notice(reader: Reader):
@@ -150,7 +150,7 @@ def test_a_page_left_while_a_highlights_answer_is_on_the_way_draws_nothing_wrong
     highlight(reader, 2, 7)
     halves(monkeypatch, book, "/notes/highlight", 1.5)
     with page.expect_response("**/api/jobs/*/notes/highlight"):          # its headers are in, half of its body
-        page.evaluate(SELECT, [12, 17])
+        select(page, 12, 17)
         page.locator(".tip button", has_text="Highlight").click()
     page.goto(f"{book.url}/#/notebook/{book.id}")
     expect(page.locator(".nb .quote")).to_have_count(2)                  # the app kept it; the page fixture: no script error

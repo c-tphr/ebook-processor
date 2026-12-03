@@ -76,17 +76,18 @@ def test_a_view_opened_at_a_word_keeps_that_word_and_rsvp_starts_from_it(page: P
 @pytest.mark.parametrize("view", ["scroll", "page"])
 def test_the_reader_beside_the_notebook_keeps_the_word_it_was_opened_at_and_sent_to(page: Page, long_text: App, view: str):
     word = middle(long_text)
+    later = word + 40
     fresh(long_text, nb_view=view)
+    first, second = (long_text.call("POST", f"/jobs/{long_text.id}/notes/highlight", json_body={"chapter": 1, "start": w, "end": w + 3})["made"]
+                     for w in (word, later))
     page.goto(f"{long_text.url}/#/notebook/{long_text.id}")
-    page.locator(".nb").wait_for()     # the page's own start closes a reader beside it: it is over once the notebook is drawn
-    page.evaluate("([id, w]) => sideOpen(id, 1, w)", [long_text.id, word])
+    page.locator(f"#nb-{first} .quote a").click()                # "Open in the reader": beside the notebook, at the highlight
     frame = side(page)
     assert frame.evaluate("() => [PANE, mode, pos.word]") == [True, view, word]
     settle(frame)
     assert frame.evaluate("() => pos.word") == word
     # a second place sent to the open reader ("go"): jump, then aim
-    later = word + 40
-    page.evaluate("([id, w]) => sideOpen(id, 1, w)", [long_text.id, later])
+    page.locator(f"#nb-{second} .quote a").click()
     frame.wait_for_function("(w) => pos.word === w", arg=later)
     settle(frame)
     assert frame.evaluate("() => pos.word") == later

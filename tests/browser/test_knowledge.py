@@ -214,8 +214,8 @@ def test_a_note_changed_in_another_program_is_not_written_over(page: Page, book:
     saved(page)
     # changed outside while nothing is unsaved here: the page takes the new text
     path.write_text(path.read_text(encoding="utf-8") + "\nA line from Obsidian.", encoding="utf-8")
-    page.evaluate("() => noteView.reload()")
-    expect(page.locator(".cm-content")).to_contain_text("A line from Obsidian.")
+    # the page looks for a change every 4 s: expect's own 5 s would leave less than a second for the rest
+    expect(page.locator(".cm-content")).to_contain_text("A line from Obsidian.", timeout=10_000)
     # changed outside while something is unsaved here: the page asks
     write(page, " Typed here.")
     path.write_text(path.read_text(encoding="utf-8") + "\nA second line from Obsidian.", encoding="utf-8")

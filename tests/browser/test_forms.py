@@ -9,7 +9,7 @@ import json
 import pytest
 from playwright.sync_api import Page, expect
 
-from tests.browser.helpers import App, Reader, highlight, next_checkpoint, setting_saved, start_app
+from tests.browser.helpers import PICTURES, App, Reader, highlight, next_checkpoint, setting_saved, start_app
 
 
 @pytest.fixture
@@ -81,6 +81,7 @@ def test_begin_pressed_with_the_keyboard_gives_the_keys_to_the_checkpoint(page: 
     Enter must not press the hidden Begin again and draw the choices anew, nor Tab walk the hidden text."""
     reader = Reader(page, formed)
     reader.open("2:118", "scroll")
+    page.wait_for_function(PICTURES)
     page.locator(".gate button.primary", has_text="Begin").first.focus()
     page.keyboard.press("Enter")
     page.wait_for_function("() => !!cp")

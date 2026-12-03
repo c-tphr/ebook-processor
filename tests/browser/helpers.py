@@ -22,6 +22,9 @@ from tests.webapp import WebApp, start_web_app
 READY = "() => { try { return !!view && !!book; } catch (e) { return false; } }"   # the reader has drawn its view
 ASKED = "() => cp ? cp.section.prompts[cp.index] : null"   # the question on show
 TWO_FRAMES = "() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))"
+# Every picture of the page has arrived. The scroll view draws its Begin and Answer buttons again when one arrives,
+# which takes the keyboard from a button that has it; a reader gets to such a button long after the pictures are there.
+PICTURES = "() => [...document.images].every((i) => i.complete)"
 SAVE = re.compile(r"^/api/jobs/[^/]+/reading$")   # the reader's save of its state
 QUIET = 0.25   # seconds with no save of the reader on its way, after which no save is taken to be coming
 

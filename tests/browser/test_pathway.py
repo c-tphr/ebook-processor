@@ -17,7 +17,7 @@ from playwright.sync_api import Page, expect
 from playwright.sync_api import TimeoutError as PlaywrightTimeout
 
 from tests import messenger
-from tests.browser.helpers import READY, App, setting_saved
+from tests.browser.helpers import PICTURES, READY, App, setting_saved
 from tests.webapp import WebApp, start_web_app
 
 ROAD, FORGERY, GATE = "s0001-e1", "s0001-e2", "s0001-e3"   # the quick checks of the book prepared for attention
@@ -530,6 +530,7 @@ def test_answer_pressed_with_the_keyboard_gives_the_keys_to_the_quick_check(page
     """A multiple-choice check has no button to take the keyboard before it is answered, so its box takes it: Enter must
     not press the hidden Answer again and draw the choices anew."""
     Reading(page, graded(road), "scroll")
+    page.wait_for_function(PICTURES)
     page.locator(f".gate.quick[data-check='{ROAD}']").get_by_role("button", name="Answer").focus()
     page.keyboard.press("Enter")
     page.wait_for_function("() => !!qc")

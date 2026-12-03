@@ -376,10 +376,10 @@ def test_the_count_of_practice_takes_in_a_checkpoint_whose_save_is_slow(reader: 
     reader.answer("Incorrect")                                   # the checkpoint closes, and its save is held
     page.wait_for_timeout(1000)                                  # longer than the save of a busy app may take
     assert held, "the checkpoint's save was not sent"
-    for route in held:
-        route.continue_()
+    with page.expect_response(lambda r: r.request.method == "PUT" and r.url.endswith("/reading")):
+        for route in held:
+            route.continue_()
     page.unroute("**/api/jobs/*/reading")
-    page.wait_for_function("() => !document.querySelector('#unsaved')")
-    left = reader.app.call("GET", f"/practice?job={reader.app.id}")["left"]
+    left = reader.app.call("GET", f"/practice?job={reader.app.id}")["left"]   # asked once the save is answered, as the page asks
     assert left > 0
     expect(page.locator("#b-rev")).to_have_text(f"Practice {left}")

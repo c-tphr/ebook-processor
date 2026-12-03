@@ -95,6 +95,7 @@ class WebApp:
         self._closed = False
         self.happened: deque[tuple[float, str]] = deque(maxlen=80)   # what the server did last, for a failed test's report
         self.answering: dict[int, tuple[str, str, float]] = {}       # the requests being answered now, by thread, for that report
+        self.failed: list[tuple[float, str]] = []                    # the requests answered 500, with the time
         self._note_what_happens()
         LIVE.add(self)
         # A short poll: shutdown() waits for it, and the tests close an app many times
@@ -102,8 +103,9 @@ class WebApp:
                          name=f"test-app-{self.port}").start()
 
     def _note_what_happens(self) -> None:
-        """Note, with the time, each connection the server takes and each request it begins and ends to answer."""
-        server, happened, answering = self.server, self.happened, self.answering
+        """Note, with the time, each connection the server takes, each request it begins and ends to answer, and each
+        request it answers 500."""
+        server, happened, answering, failed = self.server, self.happened, self.answering, self.failed
         take = server.process_request
 
         def process_request(request: Any, client_address: Any) -> None:
@@ -122,6 +124,13 @@ class WebApp:
                 answering.pop(threading.get_ident(), None)
                 happened.append((time.monotonic(), f"answered {method} {self.path} (port {self.client_address[1]})"))
         handler.dispatch = dispatch
+        send = handler.send_response
+
+        def send_response(self: Any, code: int, message: str | None = None) -> None:
+            if code == 500:
+                failed.append((time.monotonic(), f"{self.command} {self.path}"))
+            send(self, code, message)
+        handler.send_response = send_response
 
     def close(self) -> None:
         if not self._closed:

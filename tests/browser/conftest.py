@@ -22,6 +22,7 @@ import pytest
 from playwright.sync_api import Error as PlaywrightError
 from playwright.sync_api import Page, Request
 
+from tests import webapp
 from tests.browser.helpers import App, Held, Reader, start_app, the_apps
 
 
@@ -105,10 +106,11 @@ ELSEWHERE = re.compile(r"^https?://(?!(?:127\.0\.0\.1|localhost)[:/])")   # an a
 def page(page: Page, request: pytest.FixtureRequest) -> Page:
     """A page that fails its test on what a passing assertion could otherwise hide: a script error, an ``alert()``,
     an answer 500 of the app (an error it has no answer for), and a request for an address on the web, which is
-    not sent."""
+    not sent. The 500 is read where the app sends it, so that a 500 a test's own route gives the page does not
+    count."""
+    started = time.monotonic()
     errors: list[str] = []
     page.on("pageerror", lambda exc: errors.append(f"script error: {exc}"))
-    page.on("response", lambda r: r.status == 500 and errors.append(f"the app failed: {r.request.method} {r.url}"))
     page.context.route(ELSEWHERE, lambda route: (errors.append(f"asked for {route.request.url}"), route.abort()))
     _listen(page, request)
     unanswered: set[Request] = set()                    # changes the app has not begun to answer
@@ -135,6 +137,7 @@ def page(page: Page, request: pytest.FixtureRequest) -> Page:
             page.wait_for_timeout(10)
     except PlaywrightError:
         pass                                   # the page is gone already, or between two addresses
+    errors += [f"the app failed: {what}" for app in {*webapp.LIVE, *webapp.CLOSED} for when, what in list(app.failed) if when >= started]
     assert not errors, f"the page: {errors}"
     assert not alerts, f"the page used alert(): {alerts}"
 

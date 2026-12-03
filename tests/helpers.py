@@ -1,39 +1,111 @@
-"""Small helpers that more than one test file uses. No test file takes a helper from another test file."""
+"""Small helpers that more than one test file uses: a test file takes them from here, never from another test
+file, so that each test file can be read and changed alone."""
 
 from __future__ import annotations
 
+import errno
+import ipaddress
 import json
 import os
 import shlex
 import shutil
+import site
+import socket
 import subprocess
 import sys
 import threading
 import time
+import urllib.request
 from pathlib import Path
 from typing import Any, Callable
 
 from ebook_processor.runner import run_book
 from ebook_processor.settings import Settings, from_options
 from tests.paths import FIXTURE, REPO
+from tests.programs import make_program
 from tests.scripted import Script, ScriptedBackend
 
 SHORT = from_options(density="short")
 
-# --------------------------------------------------------------------------
-# The guards: no test, and no process a test starts, asks a real model, downloads, or uses the real library
+MAY_DOWNLOAD = "EBOOK_PROCESSOR_TESTS_MAY_DOWNLOAD"  # set on GitHub: there the download of EPUBCheck may reach the web
+ALLOWED = threading.local()             # ``on`` in the thread that downloads EPUBCheck, for the time of that call
+FAKES = "EBOOK_PROCESSOR_TESTS_FAKES"   # the folder of the failing claude and codex first on PATH
+REFUSED: list[str] = []                 # what a guard of this process refused, until the end of the test asks
+DEAD_PROXY = "http://127.0.0.1:1"       # a port of this computer where nothing listens
+PROXIES = ("http_proxy", "https_proxy", "all_proxy", "HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY")
+HERE_ONLY = "localhost,127.0.0.1,::1"
 
-MAY_DOWNLOAD = "EBOOK_PROCESSOR_TESTS_MAY_DOWNLOAD"  # set on GitHub: the tests may fetch EPUBCheck there, once
+
+def fakes_first_on_path(folder: Path) -> None:
+    """Put programs named claude and codex first on PATH, for this process and every process started with its
+    environment: each leaves a mark in ``folder / "started"`` and fails. The tool finds both by their names on
+    PATH, so a process a test starts that did not put the guards in place finds these. A process given a PATH of
+    its own does not, nor does a program started by its full path. On Windows these are ``.cmd`` scripts, and the
+    tool prefers an ``.exe`` anywhere on PATH (``llm.find_program``): such a process finds a real ``claude.exe`` or
+    ``codex.exe`` later on PATH first. In this process the guard refuses it (``real_tools``)."""
+    (folder / "started").mkdir(parents=True, exist_ok=True)
+    for name in ("claude", "codex"):
+        make_program(folder, name, f"import os, pathlib, sys\npathlib.Path({str(folder / 'started')!r}, f'{name} {{os.getpid()}}').touch()\n"
+                                   f"sys.exit('a test started {name}: no test asks a real model')\n")
+    os.environ["PATH"] = str(folder) + os.pathsep + os.environ.get("PATH", "")
+    os.environ[FAKES] = str(folder)
 
 
-def real_tools() -> set[str]:
-    """The real paths of Claude Code and Codex on this computer, and on Windows the ``codex.exe`` that the
-    product starts in place of the ``codex.cmd`` script (``llm.native_codex``)."""
-    from ebook_processor.llm import native_codex
+def away_from_the_person(home: Path) -> None:
+    """Give this process, and every process started with its environment, a home of the tests and a proxy that
+    answers nothing. The tool takes its default library and its record from the home (``client.DEFAULT_DATA``,
+    ``running.home``), so a process that did not put the guards in place finds no library of the person who runs
+    the tests either. A program that asks the web through a proxy, as urllib, git and curl do, asks a closed port
+    of this computer; this computer itself is asked directly. A process given an environment of its own has
+    neither: on Linux, with no HOME, Python takes the real home from the system's list of users. git takes only
+    repositories in folders. What the tests need of the real home stays where it is: the caches (EPUBCheck;
+    Playwright's browsers, which macOS keeps under ``~/Library``) and Python's packages of the user."""
+    real = Path.home()
+    kept = {"XDG_CACHE_HOME": str(real / ".cache"), "PYTHONUSERBASE": site.getuserbase()}
+    if sys.platform == "darwin":
+        kept["PLAYWRIGHT_BROWSERS_PATH"] = str(real / "Library" / "Caches" / "ms-playwright")
+    for name, value in kept.items():
+        os.environ.setdefault(name, value)
+    home.mkdir(parents=True, exist_ok=True)
+    os.environ["HOME"] = os.environ["USERPROFILE"] = str(home)   # Path.home(): HOME, and USERPROFILE on Windows
+    for name in PROXIES:
+        os.environ[name] = DEAD_PROXY
+    os.environ["no_proxy"] = os.environ["NO_PROXY"] = HERE_ONLY
+    os.environ["GIT_ALLOW_PROTOCOL"] = "file"                     # git takes only repositories in folders
 
-    found = {shutil.which(name) for name in ("claude", "codex")} - {None}
-    native = native_codex(shutil.which("codex") or "")
-    return {os.path.realpath(path) for path in found | ({native} if native else set())}
+
+def fired() -> list[str]:
+    """What the guards of this process refused, and the failing programs started, since this was last asked;
+    forgets them. A refusal that the code which met it caught, or that ended a thread, is here too."""
+    marks = sorted(Path(os.environ[FAKES], "started").iterdir()) if os.environ.get(FAKES) else []
+    for mark in marks:
+        mark.unlink(missing_ok=True)
+    found = REFUSED[:] + [f"a process started the failing {mark.name}" for mark in marks]
+    REFUSED.clear()
+    return found
+
+
+def _refused(message: str) -> str:
+    REFUSED.append(message)
+    return message
+
+
+def real_tools(windows: bool | None = None) -> set[str]:
+    """The real paths of Claude Code and Codex on this computer, found past the failing ones first on PATH, which
+    are added too; the program the product itself starts for each name (``llm.find_program``), which on Windows
+    is an ``.exe`` anywhere on PATH before a ``.cmd`` in an earlier folder; and on Windows the ``codex.exe`` that
+    the product starts in place of a ``codex.cmd`` script (``llm.native_codex``). ``windows`` looks up as on
+    Windows, or not, whatever this system is."""
+    from ebook_processor.llm import find_program, native_codex
+
+    fakes = os.environ.get(FAKES)
+    path = os.pathsep.join(p for p in os.environ.get("PATH", "").split(os.pathsep) if p != fakes)
+    found = {shutil.which(name, path=path) for name in ("claude", "codex")}
+    found |= {shutil.which(name, path=fakes) for name in ("claude", "codex")} if fakes else set()
+    started = {name: find_program(name, windows) for name in ("claude", "codex")}
+    found |= set(started.values())
+    found |= {native_codex(p or "", windows) for p in (shutil.which("codex", path=path), started["codex"])}
+    return {os.path.realpath(p) for p in found - {None}}
 
 
 def _first_word(args: Any, shell: bool) -> str:
@@ -61,29 +133,80 @@ def guarded(real: type, tools: set[str]) -> type:
             # exists is taken as it is, whatever its name
             found = (shutil.which(first) or (first if os.path.isfile(first) else None)) if first else None
             if found is not None and os.path.realpath(found) in tools:
-                raise AssertionError(f"a test tried to start {found}: no test asks a real model. Give the run a stand-in "
-                                     "(tests/scripted.py), or set runner.BACKEND_FACTORY.")
+                raise AssertionError(_refused(f"a test tried to start {found}: no test asks a real model. Give the run a "
+                                              "stand-in (tests/scripted.py), or set runner.BACKEND_FACTORY."))
             super().__init__(args, *more, **how)
 
     return Guarded
 
 
-def install_guard(setattr: Callable[[Any, str, Any], None] = setattr, data: Path | None = None) -> None:
-    """Put the guards in place in this process: a test's (``tests/conftest.py`` gives ``monkeypatch.setattr``, so
-    that they are taken away after the test) or a process a test started (``COMMAND``, ``prep_command``).
+WEB = "the tests do not reach the web"
 
-    Starting Claude Code or Codex fails at once. EPUBCheck is downloaded only where ``MAY_DOWNLOAD`` says so.
-    ``data`` is the library a command uses when none is named."""
+
+def address_of(host: str) -> ipaddress.IPv4Address | ipaddress.IPv6Address | None:
+    """The address a host is written as; None for a name."""
+    try:
+        return ipaddress.ip_address(host.split("%")[0])
+    except ValueError:
+        return None
+
+
+def here(host: str) -> bool:
+    """Whether a host is this computer: ``localhost``, or an address of this computer itself."""
+    address = address_of(host)
+    return host.lower() == "localhost" if address is None else address.is_loopback or address.is_unspecified
+
+
+def install_guard(setattr: Callable[[Any, str, Any], None] = setattr, data: Path | None = None) -> None:
+    """Put the guards in place in this process: the tests' (``tests/conftest.py``, for the whole session) or a
+    process a test started (``COMMAND``, ``prep_command``).
+
+    Starting Claude Code or Codex fails at once. A name other than ``localhost`` is not looked up, and a
+    connection is made only to this computer: the rest fails as on a computer with no network, whatever part of
+    the tool asks. Each of these refusals is kept in ``REFUSED`` too, so that one the code which met it caught
+    still fails the test (``fired``). The one way to the web is the download of EPUBCheck where ``MAY_DOWNLOAD``
+    is ``1``: the thread that downloads may look up names and connect for the time of that call, and no other
+    thread. Where it is not set, the download is refused with ``EpubcheckUnavailable``, which a test that needs
+    EPUBCheck takes for a skip (``tests/prep/prepkit.py``). ``data`` is the library a command uses when none is
+    named."""
     from ebook_processor import client
     from ebook_processor.prep import epubcheck
 
     setattr(subprocess, "Popen", guarded(subprocess.Popen, real_tools()))
+    look_up, connect = socket.getaddrinfo, socket.socket.connect
+
+    def looked_up(host: Any, *more: Any, **how: Any) -> Any:
+        name = os.fsdecode(host) if isinstance(host, (str, bytes)) else "localhost"   # None: a server's own address
+        if address_of(name) is None and not here(name) and not getattr(ALLOWED, "on", False):   # an address stays here
+            raise socket.gaierror(socket.EAI_NONAME, _refused(f"{WEB}: {name}"))
+        return look_up(host, *more, **how)
+
+    def connected(sock: socket.socket, address: Any) -> None:
+        if isinstance(address, tuple) and not here(str(address[0])) and not getattr(ALLOWED, "on", False):
+            raise OSError(errno.ENETUNREACH, _refused(f"{WEB}: {address[0]}"))
+        connect(sock, address)                         # an address that is no tuple is the path of a local socket
+
+    setattr(socket, "getaddrinfo", looked_up)
+    setattr(socket.socket, "connect", connected)
+    # This process asks the web directly, not through the proxy that answers nothing (``away_from_the_person``): so
+    # what it asks of the web meets the guard above, which keeps the refusal for the end of the test.
+    proxies = urllib.request.getproxies
+    setattr(urllib.request, "getproxies", lambda: {k: v for k, v in proxies().items() if v != DEAD_PROXY})
+    setattr(urllib.request, "_opener", None)   # an opener urlopen made before holds the proxies it read then
     from ebook_processor import awake
-    setattr(awake, "STARTER", lambda: None)  # no test keeps the machine it runs on awake (tests/test_awake.py)
-    if os.environ.get(MAY_DOWNLOAD) != "1":
-        def refuse(url: str, target: Path) -> None:
-            raise epubcheck.EpubcheckUnavailable(f"the tests do not download {url}: set {MAY_DOWNLOAD}=1 to allow it")
-        setattr(epubcheck, "_download", refuse)
+    setattr(awake, "STARTER", lambda: None)  # a run asks the system to stay awake; tests/test_awake.py records it
+    download = epubcheck._download
+
+    def allowed(url: str, target: Path) -> None:
+        ALLOWED.on = True
+        try:
+            download(url, target)
+        finally:
+            ALLOWED.on = False
+
+    def refuse(url: str, target: Path) -> None:
+        raise epubcheck.EpubcheckUnavailable(f"the tests do not download {url}: set {MAY_DOWNLOAD}=1 to allow it")
+    setattr(epubcheck, "_download", allowed if os.environ.get(MAY_DOWNLOAD) == "1" else refuse)
     if data is not None:
         setattr(client, "DEFAULT_DATA", data)
 
@@ -110,7 +233,8 @@ def state_of(folder: Path) -> dict:
 
 class Limited:
     """A stand-in for the model that fails every call with one error until it is told that the model is back. Its
-    first call waits for ``go``, so that a test can add its other books while the first one is being processed."""
+    calls wait for ``go``, at most 20 seconds, so that a test can add its other books while the first one is being
+    processed."""
 
     def __init__(self, error: Exception):
         self.error, self.back, self.calls, self.go = error, False, 0, threading.Event()
@@ -120,7 +244,7 @@ class Limited:
 
         def reply(role, system, prompt, schema):
             self.calls += 1
-            self.go.wait(20)
+            assert self.go.wait(20), "the test did not let the model answer within 20 seconds (Limited.go)"
             if not self.back:
                 raise self.error
             return script.reply(role, system, prompt, schema)

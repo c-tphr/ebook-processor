@@ -6,7 +6,7 @@ from __future__ import annotations
 import pytest
 from playwright.sync_api import Browser, Page, expect
 
-from tests.browser.helpers import READY, SELECT, App, Reader, highlight, side
+from tests.browser.helpers import READY, App, Reader, highlight, select, side
 
 WIDTHS = [1400, 1300, 1240, 1100, 820, 600, 560, 540, 390]
 
@@ -60,7 +60,7 @@ def test_the_top_bar_is_one_row_with_an_idea_note_open_beside_the_text(browser: 
     try:
         page.locator("#modes button", has_text="Scroll").click()
         page.wait_for_function("() => mode === 'scroll' && !!view")
-        page.evaluate(SELECT, [2, 7])
+        select(page, 2, 7)
         page.locator(".tip button", has_text="Idea").click()
         page.wait_for_function("() => document.body.classList.contains('noting')")
         bar = page.evaluate(BAR)
@@ -91,4 +91,4 @@ def test_a_press_on_a_mode_is_not_lost_when_the_top_bar_is_drawn_meanwhile(reade
     page.locator(".nb .quote a").first.click()
     frame = side(page)
     press_while_the_bar_is_drawn(page, frame, frame.locator("#modes button", has_text="Pages"))
-    frame.wait_for_function("() => mode === 'page'", timeout=5000)
+    expect(frame.locator("#modes button[aria-pressed=true]")).to_have_text(["Pages"], timeout=5000)

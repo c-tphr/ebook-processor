@@ -10,12 +10,12 @@ from playwright.sync_api import Page, Route, expect
 
 from ebook_processor import highlight_questions as hq
 from ebook_processor.web import server
-from tests.browser.helpers import SELECT, App, Reader, highlight
+from tests.browser.helpers import App, Reader, highlight, select
 
 
 def ask_in_reader(reader: Reader, first: int = 2, last: int = 7) -> dict:
     """Select words and press Question, as a reader would."""
-    chosen = reader.page.evaluate(SELECT, [first, last])
+    chosen = select(reader.page, first, last)
     reader.page.locator(".tip button", has_text="Question").click()
     reader.page.wait_for_function("() => NB.highlights.length > 0")
     return chosen

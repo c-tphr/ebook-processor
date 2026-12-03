@@ -85,6 +85,13 @@ def test_a_misspelt_reference_and_a_citation_after_the_question_s_place_are_name
     assert "is not written as a paragraph reference" in problems[0]
 
 
+def test_a_question_that_passes_every_criterion_and_cites_no_paragraph_is_sent_back():
+    from ebook_processor import pipeline
+    reply = {"prompts": [{"id": "c0001-p1", "supported_by_section": True, "citations": []}]}
+    usable, _, problems = pipeline.read_check(reply, {"c0001-p1": ({"id": "c0001-p1"}, {"d01-p001"})}, {}, ("supported_by_section",))
+    assert usable == {} and problems == ["c0001-p1 passes all criteria but cites no paragraph; a passing question needs a citation"]
+
+
 def test_a_problem_stated_beside_a_pass_is_kept_as_a_note_and_the_question_passes(tmp_path):
     def noted(role, reply):
         if role == "check":

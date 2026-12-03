@@ -24,11 +24,10 @@ from typing import Any, Callable
 
 from ebook_processor.web import server as web
 from tests.paths import FIXTURE, PREPARED
-from tests.scripted import Script
+from tests.scripted import Script, fresh
 
 HEADERS = {"X-Ebook-Processor": "1"}   # the app's own pages send this; without it the app refuses every change
 ACTIVE = ("queued", "running")
-FRESH = "fresh"                        # the default stand-in for the model: a new Script for every run
 
 
 def settled(look: Callable[[], dict[str, Any]], seconds: float = 60.0) -> dict[str, Any]:
@@ -96,6 +95,7 @@ class WebApp:
         self._closed = False
         self.happened: deque[tuple[float, str]] = deque(maxlen=80)   # what the server did last, for a failed test's report
         self.answering: dict[int, tuple[str, str, float]] = {}       # the requests being answered now, by thread, for that report
+        self.failed: list[tuple[float, str]] = []                    # the requests answered 500, with the time each was taken
         self._note_what_happens()
         LIVE.add(self)
         # A short poll: shutdown() waits for it, and the tests close an app many times
@@ -103,8 +103,9 @@ class WebApp:
                          name=f"test-app-{self.port}").start()
 
     def _note_what_happens(self) -> None:
-        """Note, with the time, each connection the server takes and each request it begins and ends to answer."""
-        server, happened, answering = self.server, self.happened, self.answering
+        """Note, with the time, each connection the server takes, each request it begins and ends to answer, and each
+        request it answers 500, with the time it took that request."""
+        server, happened, answering, failed = self.server, self.happened, self.answering, self.failed
         take = server.process_request
 
         def process_request(request: Any, client_address: Any) -> None:
@@ -123,6 +124,14 @@ class WebApp:
                 answering.pop(threading.get_ident(), None)
                 happened.append((time.monotonic(), f"answered {method} {self.path} (port {self.client_address[1]})"))
         handler.dispatch = dispatch
+        send = handler.send_response_only      # send_response writes its status line through it too
+
+        def send_response_only(self: Any, code: int, message: str | None = None) -> None:
+            if code == 500:
+                taken = answering.get(threading.get_ident(), ("", "", time.monotonic()))[2]
+                failed.append((taken, f"{self.command} {self.path}"))
+            send(self, code, message)
+        handler.send_response_only = send_response_only
 
     def close(self) -> None:
         if not self._closed:
@@ -185,17 +194,15 @@ class WebApp:
         return self
 
     def function(self, prefix: str = "", answer: Callable[[Reply], Any] | None = None) -> "Calls":
-        """This app as a function, for the test files that were written with one (see ``Calls``)."""
+        """This app as a function that gives the status and the answer together (see ``Calls``)."""
         return Calls(self, prefix, answer)
 
 
 class Calls:
-    """An app as a function: ``app(method, path, body=None, json_body=None)`` answers ``(status, data)``.
-
-    Many test files were written against a function of this shape, each with a small difference: some give the
-    paths without "/api" (``prefix``), one wants the headers as a third value (``answer``). This adapter keeps
-    their calls as they are. Everything else asked of it (``app.jobs``, ``app.data``, ``app.wait``) is the
-    ``WebApp``'s, and a test file may set names of its own on it (``app.id``)."""
+    """An app as a function: ``app(method, path, body=None, json_body=None)`` answers ``(status, data)``, for the
+    tests that check both at once (``status, data = app(...)``). ``prefix`` goes before every path ("/api"), and
+    ``answer`` makes something else of the ``Reply``. Everything else asked of it (``app.jobs``, ``app.data``,
+    ``app.wait``) is the ``WebApp``'s, and a test file may set names of its own on it (``app.id``)."""
 
     def __init__(self, app: WebApp, prefix: str = "", answer: Callable[[Reply], Any] | None = None):
         self.app, self.prefix = app, prefix
@@ -210,7 +217,7 @@ class Calls:
         return getattr(self.app, name)
 
 
-def start_web_app(data: Path, *, model: Any = FRESH, today: dt.date | Callable[[], dt.date] | None = None,
+def start_web_app(data: Path, *, model: Any = fresh, today: dt.date | Callable[[], dt.date] | None = None,
                   claude: dict[str, Any] | None = None, models: list[dict[str, Any]] | None = None, **more: Any) -> WebApp:
     """Start an app whose library is the folder ``data``. The caller closes it.
 
@@ -221,13 +228,7 @@ def start_web_app(data: Path, *, model: Any = FRESH, today: dt.date | Callable[[
     the tools; by default it says Claude Code is ready, so nothing looks for the real tool. What else is given
     goes to ``make_server``."""
     script = model if isinstance(model, Script) else None
-    if model == FRESH:
-        factory: Any = lambda settings: Script().backend()  # noqa: E731
-    elif script is not None:
-        factory = lambda settings: script.backend()  # noqa: E731
-    else:
-        factory = model
-    server = web.make_server(data, "127.0.0.1", 0, backend_factory=factory,
+    server = web.make_server(data, "127.0.0.1", 0, backend_factory=model if script is None else lambda settings: script.backend(),
                              claude={"ok": True, "version": "test"} if claude is None else claude,
                              models=[] if models is None else models, **more)
     app = WebApp(server, data, script)

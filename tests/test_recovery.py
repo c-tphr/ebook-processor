@@ -26,7 +26,7 @@ from ebook_processor.runner import default_backend, run_book
 from ebook_processor.settings import from_options
 from ebook_processor.web.server import Jobs
 from tests.paths import FIXTURE
-from tests.programs import alive, gone, make_program
+from tests.programs import gone, make_program
 from tests.scripted import ScriptedBackend
 
 
@@ -270,14 +270,13 @@ time.sleep(120)
     link.on_change = lambda up: (seen.append(up), up or waits.set())
 
     def network() -> None:
-        """The connection goes once the call is under way, and comes back once the call was given up (it says that
-        it waits, or the program is gone). An outage of a fixed time could end before the call looked twice: on a
-        loaded runner the program would then never be given up."""
-        first = wait_for(pids)[0]
+        """The connection goes once the call is under way, and comes back once the call says that it waits for it.
+        An outage of a fixed time could end before the call looked twice, and one that ended when the program was
+        gone could end before the call asked whether the service is down: on a loaded runner the call would then
+        take its failure for an ordinary one, and pause before it tries again."""
+        wait_for(pids)
         state["up"] = False
-        deadline = time.monotonic() + 30
-        while not waits.wait(0.05) and alive(first):
-            assert time.monotonic() < deadline, "the call was not given up within 30 seconds of the outage"
+        assert waits.wait(30), "the call was not given up within 30 seconds of the outage"
         state["up"] = True
 
     checked = helper(network)

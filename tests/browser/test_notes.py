@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from playwright.sync_api import Page, expect
 
-from tests.browser.helpers import READY, App, Reader, highlight, side
+from tests.browser.helpers import READY, App, Reader, highlight, select, side
 
 
 def test_selected_text_is_highlighted_and_kept(reader: Reader):
@@ -54,10 +54,21 @@ def test_the_notebook_shows_what_was_marked_and_opens_its_place_beside_itself(re
     expect(page.locator(".nb .flash")).to_have_count(1)
     # looking a passage up does not move the place in the book, and the pane can be put away
     frame.locator("#modes button", has_text="Pages").click()
-    frame.wait_for_function("() => mode === 'page'")
+    expect(frame.locator("#modes button[aria-pressed=true]")).to_have_text(["Pages"])
     assert book.reading()["position"] == before
     frame.locator("#b-close").click()
     expect(page.locator(".side")).to_have_count(0)
+
+
+def test_a_highlight_made_in_the_reader_beside_the_notebook_is_shown_in_the_notebook(page: Page, book: App):
+    book.call("POST", f"/jobs/{book.id}/notes/highlight", json_body={"chapter": 2, "start": 2, "end": 5})
+    page.goto(f"{book.url}/#/notebook/{book.id}")
+    page.locator(".nb .quote a").first.click()
+    frame = side(page)
+    chosen = select(frame, 20, 24)
+    frame.locator(".tip button", has_text="Highlight").click()
+    expect(page.locator(".nb .quote")).to_have_count(2)                  # the notebook looks again, as it is told
+    expect(page.locator(".nb .quote").nth(1)).to_contain_text(" ".join(chosen["text"].split())[:20])
 
 
 def test_in_a_narrow_window_open_goes_to_the_full_reader(reader: Reader, page: Page, book: App):

@@ -7,23 +7,34 @@ Without it they are left out, and the rest of the suite runs as it is.
 the reader's side of the app opens it. ``the_web`` is a small web site on this computer, for the tests that give
 the app an address. Paths to the test data are in ``tests/paths.py``; small helpers in ``tests/helpers.py``."""
 
+import atexit
 import http.server
 import importlib.util
+import os
+import socket
+import shutil
+import subprocess
+import tempfile
 import threading
+import urllib.request
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+from tests.helpers import PROXIES, away_from_the_person, fakes_first_on_path, fired, install_guard
+from tests.paths import PREPARED
+from tests.scripted import fresh
+from tests.webapp import WebApp, start_web_app
 
 collect_ignore = [] if importlib.util.find_spec("playwright") and importlib.util.find_spec("pytest_playwright") else ["browser"]
-
-
-import urllib.parse  # noqa: E402
-from pathlib import Path  # noqa: E402
-from typing import Any  # noqa: E402
-
-import pytest  # noqa: E402
-
-from tests.helpers import install_guard  # noqa: E402
-from tests.paths import PREPARED  # noqa: E402
-from tests.scripted import Script  # noqa: E402
-from tests.webapp import WebApp, start_web_app  # noqa: E402
+# Now: code run as the test files are collected has them too, and so does every process started from here with
+# this environment.
+FAKES = Path(tempfile.mkdtemp(prefix="ebook-processor-tests-"))
+atexit.register(shutil.rmtree, FAKES, ignore_errors=True)   # the session's end is not reached after --collect-only or a refusal at collection
+fakes_first_on_path(FAKES)
+away_from_the_person(FAKES / "home")
+install_guard(data=Path.home() / "ebook-processor-runs")
 
 
 def pytest_collection_modifyitems(config, items):
@@ -37,33 +48,80 @@ def pytest_collection_modifyitems(config, items):
         items[:] = kept
 
 
+@pytest.fixture(autouse=True, scope="session")
+def guards(tmp_path_factory):
+    """No test asks a real model, reaches the web, or finds the app and the library of the person who runs the
+    tests. The guards are put in place when this file is imported, for the code run as the tests are collected,
+    and once more for the session, under every test's own ``monkeypatch``: what a test undoes, even with
+    ``monkeypatch.undo()``, falls back to them.
+
+    Where Claude Code or Codex is installed, a test that forgets its stand-in would start it and use the plan of
+    whoever runs the tests: starting either program is refused, by any path, link or shell string. A name is
+    looked up, and a connection made, only for this computer, where a test starts a server; the one way out is the
+    download of EPUBCheck where ``EBOOK_PROCESSOR_TESTS_MAY_DOWNLOAD`` is 1 (``tests/helpers.py``:
+    ``install_guard``). Each refusal fails the test at its end (``guards_held``), also one met in a thread or
+    caught by the code; one met as the tests were collected fails the session here. The processes that
+    ``tests/helpers.py`` and ``tests/prep`` start put the same guards in place.
+
+    A process started with this process's environment, also one without the guards, finds programs of the models'
+    names first on PATH, which fail, and the test that started one fails (``FAKES``). On Windows these are ``.cmd``
+    scripts, and the tool prefers an ``.exe`` anywhere on PATH (``llm.find_program``), so without the guards it
+    finds a real ``claude.exe`` or ``codex.exe`` that comes later on PATH first. It has a home of the tests,
+    where the tool finds its default library and its record, and a proxy that answers nothing for what it asks of
+    the web (``away_from_the_person``). Without the guards it can still look a name up and open a connection
+    itself, and start a program by its full path. A process given a PATH of its own does not find the failing
+    programs, and one given an environment of its own has none of this. git takes only repositories in folders. A
+    test that needs a program of the models' names starts a stand-in of its own, by its path
+    (``tests/programs.py``). Every backend the tool makes is the stand-in for the model (``runner.BACKEND_FACTORY``)."""
+    from ebook_processor import awake, client, runner
+    from ebook_processor.prep import epubcheck
+
+    met = fired()
+    assert not met, f"code run as the tests were collected met the guards: {met}"
+    with pytest.MonkeyPatch.context() as patch:
+        install_guard(patch.setattr)
+        patch.setattr(runner, "BACKEND_FACTORY", fresh)
+        _new_home(patch, tmp_path_factory)
+        yield {(owner, name): getattr(owner, name) for owner, name in [
+            (subprocess, "Popen"), (socket, "getaddrinfo"), (socket.socket, "connect"), (awake, "STARTER"),
+            (epubcheck, "_download"), (runner, "BACKEND_FACTORY"), (client, "DEFAULT_DATA"), (urllib.request, "getproxies")]} | {
+            ("environment", name): os.environ.get(name) for name in (
+                "PATH", "HOME", "USERPROFILE", *PROXIES, "no_proxy", "NO_PROXY", "GIT_ALLOW_PROTOCOL", "EBOOK_PROCESSOR_HOME")}
+
+
+def _new_home(patch: pytest.MonkeyPatch, factory: pytest.TempPathFactory) -> None:
+    from ebook_processor import client
+
+    home = factory.mktemp("home")
+    patch.setenv("EBOOK_PROCESSOR_HOME", str(home / "records"))
+    patch.setattr(client, "DEFAULT_DATA", home / "library")
+
+
 @pytest.fixture(autouse=True)
-def no_web(monkeypatch):
-    """No test fetches a page or a picture from the web: only from this computer (a server the test starts).
-
-    This guards ``sources.fetch``. The one other thing a test could fetch is the release of EPUBCheck, and
-    ``tests/prep/prepkit.py`` allows that only where an environment variable says so."""
-    from ebook_processor.sources import fetch
-
-    real = fetch.check
-
-    def check(url: str, public_only: bool) -> None:
-        parts = urllib.parse.urlsplit(url)
-        if parts.scheme.lower() in ("http", "https") and parts.hostname not in ("127.0.0.1", "localhost"):
-            raise fetch.FetchError("the tests do not reach the web", reason="unreachable")
-        real(url, public_only)
-
-    monkeypatch.setattr(fetch, "check", check)
+def guards_held(guards):
+    """After each test, once its ``monkeypatch`` has undone its changes (this fixture comes before ``own_home``,
+    which takes ``monkeypatch``), the guards must be the session's and none of them may have fired: no refusal,
+    also one the code that met it caught, and no failing claude or codex started. A test that set a guard back by
+    plain assignment fails by name, and the guard is put back for the tests after it."""
+    yield
+    left = []
+    for (owner, name), value in guards.items():
+        now = os.environ.get(name) if owner == "environment" else getattr(owner, name)
+        if now is not value and now != value:
+            left.append(name)
+            if owner == "environment":
+                os.environ[name] = value
+            else:
+                setattr(owner, name, value)
+    met = fired()
+    assert not left and not met, f"the test left guards off, now put back: {left}; the guards fired: {met}"
 
 
 @pytest.fixture(autouse=True)
-def no_real_model(monkeypatch):
-    """No test asks a real model. Where Claude Code or Codex is installed, a test that forgets its stand-in would
-    start it and use the plan of whoever runs the tests. So starting either program fails the test instead, by
-    any path, link or shell string (``tests/helpers.py``: ``install_guard``; the processes a test starts put the
-    same guard in place). A test that needs such a program starts a stand-in of its own, by its path:
-    ``tests/programs.py``. The same guard refuses a download of EPUBCheck unless the environment allows it."""
-    install_guard(monkeypatch.setattr)
+def own_home(monkeypatch, tmp_path_factory):
+    """Each test has a folder of its own where a running app leaves its record, and a library of its own for a
+    command that names none."""
+    _new_home(monkeypatch, tmp_path_factory)
 
 
 @pytest.fixture(autouse=True, scope="session")
@@ -79,22 +137,10 @@ def epubcheck_reports():
 
 
 @pytest.fixture(autouse=True)
-def own_home(monkeypatch, tmp_path_factory):
-    """No test finds the app of the person who runs the tests, or writes into their library: the folder where a
-    running app leaves its record, and the library a command uses when none is named, are folders of the test.
-    Every backend the tool makes is the stand-in for the model (``runner.BACKEND_FACTORY``)."""
-    from ebook_processor import client, runner
-
-    home = tmp_path_factory.mktemp("home")
-    monkeypatch.setenv("EBOOK_PROCESSOR_HOME", str(home / "records"))
-    monkeypatch.setattr(client, "DEFAULT_DATA", home / "library")
-    monkeypatch.setattr(runner, "BACKEND_FACTORY", lambda settings: Script().backend())
-
-
-@pytest.fixture(autouse=True)
 def short_follower_pauses(monkeypatch, request):
-    """A command that follows its runs looks at them every 0.4 seconds in life; in the tests every 0.02 seconds,
-    which proves the same and waits less. A test marked ``real_pauses`` keeps the product's own pauses."""
+    """A command that follows its runs looks at them at the product's pace (``Follower.POLL``, ``SETTLE``); in the
+    tests every 0.02 seconds, which proves the same and waits less. A test marked ``real_pauses`` keeps the
+    product's own pauses."""
     if request.node.get_closest_marker("real_pauses") is None:
         from ebook_processor.cli_library import Follower
 

@@ -70,7 +70,7 @@ def main() -> int:
             one.notes_do(first.name, lambda store, book, s=s: web.notes.add_highlight(store, book, s["chapter"], s["start"] + 1, s["start"] + 7))
         asked = [p["id"] for s in sections for p in s["prompts"]][::3]
         state = one.reading_state(first.name)
-        state["x_attempts"] = [{"id": pid, "at": f"2026-01-02T10:{n % 60:02d}:{n // 60:02d}", "grade": "correct", "text": "", "where": "read"} for n, pid in enumerate(asked)]
+        state["x_attempts"] = [{"id": pid, "at": f"2026-01-02T10:{n % 60:02d}:{n // 60:02d}", "grade": "correct", "text": ""} for n, pid in enumerate(asked)]
         state["grades"] = {a["id"]: {"first": "correct", "at": a["at"]} for a in state["x_attempts"]}
         state["position"] = {"chapter": sections[-1]["chapter"], "word": sections[-1]["end"], "mode": "page"}
         state["x_furthest"] = {"chapter": sections[-1]["chapter"], "word": sections[-1]["end"]}

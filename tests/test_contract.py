@@ -71,7 +71,7 @@ SOMETIMES = {
 
 @pytest.fixture(scope="module")
 def answers(tmp_path_factory) -> dict[str, list[dict[str, Any]]]:
-    """Every answer of the five routes for the library of today."""
+    """Every answer of the four routes for the library of today."""
     from tests.webapp import start_web_app
 
     copy = tmp_path_factory.mktemp("contract") / "library"
@@ -83,14 +83,12 @@ def answers(tmp_path_factory) -> dict[str, list[dict[str, Any]]]:
         details = [app.call("GET", f"/api/jobs/{i}").data for i in ids]
         reviews = [app.call("GET", f"/api/jobs/{j['id']}/review").data for j in listing["jobs"] if j.get("kind") != "imported"]
         practice = [app.call("GET", "/api/practice").data] + [app.call("GET", f"/api/practice?job={i}").data for i in ids]
-        settings = app.call("GET", "/api/settings").data
     finally:
         app.close()
     return {"GET /api/jobs: an entry": listing["jobs"], "GET /api/jobs/<id>": details,
             "GET /api/practice": practice, "GET /api/practice: its card": [p["card"] for p in practice if p.get("card")],
             "the review of a book: a section": [s for r in reviews for s in r["sections"]],
-            "the review of a book: a question": [q for r in reviews for s in r["sections"] for q in s["questions"]],
-            "GET /api/settings": [settings]}
+            "the review of a book: a question": [q for r in reviews for s in r["sections"] for q in s["questions"]]}
 
 
 def sent(rows: list[dict[str, Any]]) -> set[str]:
@@ -101,25 +99,17 @@ def sent(rows: list[dict[str, Any]]) -> set[str]:
 def test_every_member_a_page_reads_is_sent(route, answers):
     rows = answers[route]
     assert rows, f"the library of today gives no answer for {route}"
+    assert READ[route], f"no member of {route} was found in the page's function: the name that holds it changed"
     missing = READ[route] - sent(rows) - set(SOMETIMES.get(route, {}))
     assert not missing, f"the page reads {sorted(missing)} of {route}, which the server does not send"
 
 
 @pytest.mark.parametrize("route", list(SOMETIMES))
 def test_what_is_sent_only_sometimes_is_still_read(route):
-    assert set(SOMETIMES[route]) <= READ[route], "a member listed as sent only sometimes is no longer read: remove it"
-
-
-def test_the_collection_finds_what_a_page_reads():
-    """Each collection is made by reading a page's script as text. One that came back empty, after a rename in the
-    page, would compare nothing: so each must hold members the page is known to read."""
-    assert {"id", "title", "status", "counts"} <= READ["GET /api/jobs: an entry"]
-    assert {"report", "settings", "steer"} <= READ["GET /api/jobs/<id>"]
-    assert {"card", "counts"} <= READ["GET /api/practice"]
-    assert {"id", "question", "job"} <= READ["GET /api/practice: its card"]
-    assert {"id", "label", "chapter"} <= READ["the review of a book: a section"]
-    assert {"id", "answer", "status"} <= READ["the review of a book: a question"]
-
-
-def test_the_settings_are_one_object(answers):
-    assert isinstance(answers["GET /api/settings"][0], dict)
+    """The kept library's finished books do not show these members, so no test of the library sees the page stop
+    drawing them: a cue, a question kept from a quick check, the earlier reading a question draws on, what a
+    Practice answer did, the day Practice counts from, the results on a book's map."""
+    gone = sorted(set(SOMETIMES[route]) - READ[route])
+    assert not gone, (f"the page no longer reads {gone} of {route}, which SOMETIMES lists. If the page stopped "
+                      "showing it on purpose, remove it from SOMETIMES. If not, a change of the page lost the code "
+                      "that reads it: put that code back in the page's function named in READ")

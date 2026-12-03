@@ -7,7 +7,7 @@ import json
 
 from playwright.sync_api import Page, expect
 
-from tests.browser.helpers import SELECT, App, Reader, highlight
+from tests.browser.helpers import App, Reader, highlight, select
 
 
 def card(book: App, qid: str) -> dict | None:
@@ -20,7 +20,7 @@ def card(book: App, qid: str) -> dict | None:
 def test_a_highlights_question_reworded_at_a_checkpoint_keeps_its_grade_and_card(reader: Reader, page: Page, book: App):
     book.call("PUT", "/settings", json_body={"hq_review": "auto"})   # accepted without asking, asked at the checkpoint
     reader.open("2:0", "scroll")
-    page.evaluate(SELECT, [2, 7])
+    select(page, 2, 7)
     page.locator(".tip button", has_text="Question").click()
     page.wait_for_function("() => asking.pending.length === 0 && NB.questions.length > 0 && NB.questions[0].status === 'accepted'", timeout=10000)
     qid = page.evaluate("() => NB.questions[0].id")

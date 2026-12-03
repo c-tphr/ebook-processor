@@ -24,7 +24,9 @@ dependencies = [
 [project.optional-dependencies]
 test = ["pytest>=7"]
 lint = ["ruff>=0.6"]
-browser = ["pytest>=7", "pytest-playwright>=0.5", "playwright>=1.49"]  # the app in Chromium, Firefox and WebKit
+# The app in Chromium, Firefox and WebKit. The tests read the highlights drawn in the text (CSS.highlights), which
+# Firefox has from version 140, the one Playwright 1.54 brings.
+browser = ["pytest>=7", "pytest-playwright>=0.5", "playwright>=1.54"]
 
 [project.scripts]
 ebook-processor = "ebook_processor.cli:main"

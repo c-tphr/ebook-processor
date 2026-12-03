@@ -212,11 +212,11 @@ The forms a question can take, and how a firmware may show them, are in [questio
 
 ## The tests: stand-ins and seams
 
-The tests never ask a real model, never reach the web, and never touch the user's library:
+The tests never ask a real model, never reach the web but to download EPUBCheck where they are allowed to, and never touch the user's library:
 
 | Stand-in or seam | Where | What it does |
 | --- | --- | --- |
-| The guard | `tests/conftest.py` (`no_web`, `no_real_model`, `own_home`), `tests/helpers.py` (`install_guard`) | A test fails when it would start Claude Code or Codex, reach the web, download EPUBCheck without leave, or keep the computer awake. Every test has a home folder of its own |
+| The guard | `tests/conftest.py` (`guards`, `own_home`), `tests/helpers.py` (`install_guard`) | A test fails when it, a thread of it or a process it starts with the guards (`tests/helpers.py`, `tests/prep`) would start Claude Code or Codex or reach the web, also when the code catches the refusal or the test undoes its own changes. A process started without the guards, with the tests' environment, finds failing programs of those names first on PATH, and the test that started one fails (on Windows these are `.cmd` scripts, and the tool prefers a real `.exe` that comes later on PATH); it has a home of the tests, where the tool finds its default library, and a proxy that answers nothing for what it asks of the web, but it can still look a name up, open a connection itself and start a program by its full path. A process given a PATH or an environment of its own does not have these. Code run as the tests are collected has the guards, and what it meets fails the session. The one way to the web is the download of EPUBCheck where `EBOOK_PROCESSOR_TESTS_MAY_DOWNLOAD` is 1: the thread that downloads, for that call. The computer is never kept awake. Every test has a home folder of its own |
 | `runner.BACKEND_FACTORY` | `ebook_processor/runner.py` | The one place where a stand-in for the model is put |
 | `Script` | `tests/scripted.py` | A stand-in for the model that answers from the task message alone, as a careful model would |
 | `make_program` | `tests/programs.py` | A small stand-in program in place of Claude Code or Codex, for the tests of `llm.py` |
@@ -226,7 +226,7 @@ The tests never ask a real model, never reach the web, and never touch the user'
 | `epubcheck.REPORTS` | `ebook_processor/prep/epubcheck.py` | Keeps EPUBCheck's reports within one test run |
 | `awake.STARTER` | `ebook_processor/awake.py` | What asks the system to stay awake; the tests replace it with a recorder |
 
-The browser tests (`tests/browser/`) drive the real pages with Playwright, against one app per session (`tests/browser/conftest.py`). They fail on a script error and on an `alert()`.
+The browser tests (`tests/browser/`) drive the real pages with Playwright, against one app per session (`tests/browser/conftest.py`). They fail on a script error, on an `alert()`, on an answer 500 of the app, and on a request for an address on the web, which is not sent.
 
 The test data are in `tests/data/`: a made-up book with its expected results (written by `tests/prep/fixture/generate.py`), broken prepared books the validator must reject (`tests/data/books/negative/`), Thomas Paine's *Essays* (Standard Ebooks, CC0), checkpoint samples, word samples, and a kept library (written by `tests/data/make_library.py`).
 

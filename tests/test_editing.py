@@ -409,7 +409,7 @@ def test_a_question_started_over_counts_as_never_answered(app):
     state = app("GET", f"/jobs/{app.id}/reading")[1]
     state.update(position={"chapter": 3, "word": 0, "mode": "page"}, x_furthest={"chapter": 3, "word": 0},
                  grades={"c0001-p1": {"first": "incorrect", "at": stamp}},
-                 x_attempts=[{"id": "c0001-p1", "at": stamp, "grade": "incorrect", "text": "a guess", "where": "read"}])
+                 x_attempts=[{"id": "c0001-p1", "at": stamp, "grade": "incorrect", "text": "a guess"}])
     assert app("PUT", f"/jobs/{app.id}/reading", json_body=state)[0] == 200
     assert app("GET", "/practice")[1]["counts"]["cards"] == 1 and app("GET", f"{at}/c0001-p1")[1]["answered"] is True
     assert app("GET", "/practice")[1]["card"]["editable"] is True
@@ -485,7 +485,7 @@ def test_a_deleted_questions_answers_do_not_show_under_a_new_one(app):
     at = f"/jobs/{app.id}/book-questions"
     added = app("POST", at, json_body={"section": "s0001", "question": "Why?", "answer": "Because."})[1]
     state = app("GET", f"/jobs/{app.id}/reading")[1]
-    old_answer = {"id": added["id"], "at": "2026-11-20T10:00:00", "grade": "incorrect", "text": "a guess", "where": "read"}
+    old_answer = {"id": added["id"], "at": "2026-11-20T10:00:00", "grade": "incorrect", "text": "a guess"}
     state.update(x_attempts=[old_answer], grades={added["id"]: {"first": "incorrect", "at": "2026-11-20T10:00:00"}})
     assert app("PUT", f"/jobs/{app.id}/reading", json_body=state)[0] == 200
     app("DELETE", f"{at}/{added['id']}")
@@ -501,7 +501,7 @@ def test_a_deleted_questions_answers_do_not_show_under_a_new_one(app):
 def test_a_question_that_left_the_book_keeps_its_answers_and_is_not_counted(app):
     """The answer of a question that was taken out stays, and the library counts the book's own only."""
     state = app("GET", f"/jobs/{app.id}/reading")[1]
-    answer = {"id": "c0001-p1", "at": "2026-11-20T10:00:00", "grade": "correct", "text": "", "where": "read"}
+    answer = {"id": "c0001-p1", "at": "2026-11-20T10:00:00", "grade": "correct", "text": ""}
     state.update(position={"chapter": 3, "word": 0, "mode": "page"}, x_attempts=[answer],
                  grades={"c0001-p1": {"first": "correct", "at": "2026-11-20T10:00:00"}})
     assert app("PUT", f"/jobs/{app.id}/reading", json_body=state)[0] == 200
@@ -521,14 +521,14 @@ def test_a_question_started_over_twice_gets_no_grade_back_from_an_old_tab(app):
     state = app("GET", f"/jobs/{app.id}/reading")[1]
     old_tab = {**state, "position": {"chapter": 3, "word": 0, "mode": "page"}, "x_furthest": {"chapter": 3, "word": 0},
                "grades": {"c0001-p1": {"first": "incorrect", "at": "2026-11-20T10:00:00"}},
-               "x_attempts": [{"id": "c0001-p1", "at": "2026-11-20T10:00:00", "grade": "incorrect", "text": "", "where": "read"}],
+               "x_attempts": [{"id": "c0001-p1", "at": "2026-11-20T10:00:00", "grade": "incorrect", "text": ""}],
                "x_previewed": {"c0001-p1": "2026-11-20T09:00:00"}}
     assert app("PUT", f"/jobs/{app.id}/reading", json_body=old_tab)[0] == 200
     app("POST", f"{at}/c0001-p1/restart", json_body={})
     second = app("GET", f"/jobs/{app.id}/reading")[1]
     second.update(grades={"c0001-p1": {"first": "correct", "at": "2026-11-25T10:00:00"}},
                   x_attempts=second["x_attempts"] + [{"id": "c0001-p1", "at": "2026-11-25T10:00:00", "grade": "correct",
-                                                      "text": "", "where": "read"}])
+                                                      "text": ""}])
     assert app("PUT", f"/jobs/{app.id}/reading", json_body=second)[0] == 200
     app("POST", f"{at}/c0001-p1/restart", json_body={})                          # started over a second time
     assert app("PUT", f"/jobs/{app.id}/reading", json_body=old_tab)[0] == 200      # the first tab saves again
@@ -542,7 +542,7 @@ def test_a_question_started_over_gets_no_grade_back_from_a_page_whose_clock_runs
     state = app("GET", f"/jobs/{app.id}/reading")[1]
     tab = {**state, "position": {"chapter": 3, "word": 0, "mode": "page"}, "x_furthest": {"chapter": 3, "word": 0},
            "grades": {"c0001-p1": {"first": "incorrect", "at": ahead}},
-           "x_attempts": [{"id": "c0001-p1", "at": ahead, "grade": "incorrect", "text": "", "where": "read"}]}
+           "x_attempts": [{"id": "c0001-p1", "at": ahead, "grade": "incorrect", "text": ""}]}
     assert app("PUT", f"/jobs/{app.id}/reading", json_body=tab)[0] == 200
     app("POST", f"/jobs/{app.id}/book-questions/c0001-p1/restart", json_body={})
     assert app("PUT", f"/jobs/{app.id}/reading", json_body=tab)[0] == 200          # the same page saves again

@@ -40,7 +40,7 @@ def processed(tmp_path) -> tuple[web.Jobs, str]:
 
 def answer(jobs: web.Jobs, jid: str, pid: str) -> None:
     state = jobs.reading_state(jid)
-    state["x_attempts"] = [{"id": pid, "at": "2026-12-01T10:00:00", "grade": "correct", "text": "", "where": "read"}]
+    state["x_attempts"] = [{"id": pid, "at": "2026-12-01T10:00:00", "grade": "correct", "text": ""}]
     state["grades"] = {pid: {"first": "correct", "at": "2026-12-01T10:00:00"}}
     jobs.save_reading(jid, state)
 

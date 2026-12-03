@@ -9,7 +9,7 @@ from http import HTTPStatus
 
 from playwright.sync_api import Page, Route, expect
 
-from tests.browser.helpers import SELECT, App, Reader, highlight, side
+from tests.browser.helpers import App, Reader, highlight, open_highlight, select, side
 
 
 def test_a_refused_change_in_the_reader_is_said_in_a_notice(reader: Reader):
@@ -18,7 +18,7 @@ def test_a_refused_change_in_the_reader_is_said_in_a_notice(reader: Reader):
     page = reader.page
     page.route("**/api/jobs/*/notes/item/*", lambda route: route.fulfill(status=400, content_type="application/json",
                                                                           body=json.dumps({"error": "a note can hold 3 characters"})))
-    page.evaluate("() => editItem(NB.highlights[0])")
+    open_highlight(page)
     page.locator(".ed textarea").fill("A note.")
     page.locator(".ed button.primary").click()
     notice = page.locator(".notice[role=alert]")
@@ -80,7 +80,7 @@ def test_an_answer_cut_short_keeps_the_readers_highlights_and_is_said(reader: Re
     highlight(reader, 2, 7)
     page = reader.page
     page.route("**/api/jobs/*/notes/item/*", lambda route: route.fulfill(status=200, content_type="application/json", body=CUT_SHORT))
-    page.evaluate("() => editItem(NB.highlights[0])")
+    open_highlight(page)
     page.locator(".ed textarea").fill("A note.")
     page.locator(".ed button.primary").click()
     expect(page.locator(".notice[role=alert]")).to_contain_text("The app gave an unreadable answer.")
@@ -94,8 +94,11 @@ def test_the_reader_beside_the_notebook_keeps_its_highlights_when_an_answer_is_c
     page.locator(".nb .quote a").first.click()
     frame = side(page)
     page.route("**/api/jobs/*/notes", lambda route: route.fulfill(status=200, content_type="application/json", body=CUT_SHORT))
+    entry = page.locator(".nb .quote").first.locator("xpath=..")
+    entry.get_by_role("button", name="Add a note", exact=True).click()
+    entry.locator("textarea").fill("A note.")
     with page.expect_response("**/api/jobs/*/notes"):
-        page.evaluate("() => sideTell({ ep: 'notes' })")                    # as the notebook says that a note changed
+        entry.get_by_role("button", name="Save").click()                  # the notebook tells the reader beside that a note changed
     page.wait_for_timeout(300)   # the answer is read
     assert frame.evaluate("() => { paint(); return [NB.highlights.length, NB.notes.length]; }") == [1, 0]
 
@@ -147,7 +150,7 @@ def test_a_page_left_while_a_highlights_answer_is_on_the_way_draws_nothing_wrong
     highlight(reader, 2, 7)
     halves(monkeypatch, book, "/notes/highlight", 1.5)
     with page.expect_response("**/api/jobs/*/notes/highlight"):          # its headers are in, half of its body
-        page.evaluate(SELECT, [12, 17])
+        select(page, 12, 17)
         page.locator(".tip button", has_text="Highlight").click()
     page.goto(f"{book.url}/#/notebook/{book.id}")
     expect(page.locator(".nb .quote")).to_have_count(2)                  # the app kept it; the page fixture: no script error

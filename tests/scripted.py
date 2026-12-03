@@ -8,6 +8,7 @@ href names a title page, passes every question, and can be told to misbehave in 
 from __future__ import annotations
 
 import re
+import threading
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Callable
@@ -85,7 +86,6 @@ def text_groups(prompt: str) -> list[tuple[str, str, list[tuple[str, str, int]]]
 @dataclass
 class Script:
     blocks_per_section: int = 4
-    exclude: Callable[[str], bool] = lambda href: "title" in href
     fail: dict[str, int] = field(default_factory=dict)  # question id -> how many checks it fails
     withdraw: set[str] = field(default_factory=set)  # question ids the reviser withdraws
     reject_exclusions: bool = False
@@ -97,21 +97,28 @@ class Script:
     questions: int = 0
     readings: int = 0
     sections_drafted: int = 0
-    schema: dict[str, Any] = field(default_factory=dict)
-    system: str = ""
+    call: Any = field(default_factory=threading.local, repr=False)  # the schema and the system of a call, by thread
+
+    @property
+    def schema(self) -> dict[str, Any]:
+        """The reply schema of the call this thread answers. A run makes calls side by side, each with its own."""
+        return self.call.schema
+
+    @property
+    def system(self) -> str:
+        return self.call.system
 
     def backend(self) -> ScriptedBackend:
         return ScriptedBackend(self.reply)
 
     def reply(self, role: str, system: str, prompt: str, schema: dict[str, Any]) -> dict[str, Any]:
-        self.schema, self.system = schema, system
+        self.call.schema, self.call.system = schema, system
         need = schema.get("required", [])
         if "connections" in need:
             return self.connections(prompt)
         if "cues" in need:  # a recall prompt for each higher-order question listed
-            self.cues_asked = getattr(self, "cues_asked", 0) + 1
             return {"cues": [{"id": m.group(1), "cue_prompt": f"What does the section name first for {m.group(1)}?",
-                              "cue_answer": "The keeper's lamp."} for m in re.finditer(r"^QUESTION \[([^\]]+)\]$", prompt, re.M)]}
+                              "cue_answer": "The keeper's lamp."} for m in QUESTION_RE.finditer(prompt)]}
         if "covered" in need:
             return self.answer(prompt)
         if "supported_by_note" in need:
@@ -119,8 +126,6 @@ class Script:
         if "question" in need:
             return self.note_question(prompt) if prompt.startswith("THE NOTE") else self.question(prompt)
         return getattr(self, role)(prompt)
-
-    # ---- the notes folder (assist.py): each reply is read off the message, as a careful model's would be
 
     @staticmethod
     def _sentence(text: str) -> str:
@@ -151,7 +156,13 @@ class Script:
         text = prompt.split("\n\n", 2)[1].replace("~~~\n", "").replace("\n~~~", "")  # the note, fenced
         again = prompt.count("\n- ") if "\nALREADY ASKED\n" in prompt else 0
         wish = " FAIL" if "THE READER ASKS OF THIS QUESTION\n~~~\nfail" in prompt else ""
-        return {"question": f"What is claimed under \"{title}\"?" + (f" ({again + 1})" if again else "") + wish, "answer": self._sentence(text)}
+        question = f"What is claimed under \"{title}\"?" + (f" ({again + 1})" if again else "") + wish
+        allowed = self.schema.get("properties", {}).get("form", {}).get("enum", [])
+        if allowed and "open" not in allowed:  # the first form the book allows, about the note's first words
+            made = formed(allowed[0], " ".join(text.split()[:2]), f"the note \"{title}\"", again)
+            return {**{k: v for k, v in made.items() if k != "prompt"}, "question": made["prompt"] + wish}
+        form = {**EMPTY_FORM, "form": "open"} if allowed else {}
+        return {**form, "question": question, "answer": self._sentence(text)}
 
     def question(self, prompt: str) -> dict[str, Any]:
         """A question for a highlight: about its first words, and each one for the same highlight different."""
@@ -204,7 +215,7 @@ class Script:
                    if b.group(2) == "paragraph" and int(b.group(3))] if "\nEARLIER TEXT" in prompt.split("\nTEXT\n", 1)[0] else []
         before: list[str] = []  # a paragraph of each section drafted so far in this reply
         for prefix, href, blocks in text_groups(prompt):
-            if self.exclude(href) and not redraft:
+            if "title" in href and not redraft:
                 ranges.append({"kind": "excluded", "first_paragraph": blocks[0][0], "last_paragraph": blocks[-1][0],
                                "label": "", "reason": "Front matter: title page.", "prompts": [],
                                **({"checks": []} if with_checks else {})})
@@ -219,7 +230,7 @@ class Script:
                 allowed = forms_in(self.schema, "ranges", "prompts")
                 question = {"prompt": f"What does the passage starting at {support} of {href} say?",
                             "answer": f"What {support} says."}
-                if allowed:  # one form after another, section by section
+                if allowed:
                     question = formed(allowed[self.sections_drafted % len(allowed)], support, href, self.sections_drafted)
                 self.sections_drafted += 1
                 more: dict[str, Any] = {}
@@ -234,7 +245,6 @@ class Script:
                             question["accounts_for"] = [f"What {paragraphs[0]} says.", f"What {paragraphs[1]} says."]
                         if not linked:
                             question.update(cue_prompt=f"What does {paragraphs[0]} say first?", cue_answer=f"What {paragraphs[0]} says.")
-                    # in the forms the schema allows for a quick check, one after another, section by section
                     check_forms = forms_in(self.schema, "ranges", "checks")
                     check: dict[str, Any] = {"prompt": f"What was just said at {paragraphs[0]}?", "answer": f"What {paragraphs[0]} says."}
                     if check_forms:
@@ -277,32 +287,31 @@ class Script:
 
     def revise(self, prompt: str) -> dict[str, Any]:
         revisions = []
+        pathway = EMPTY_PATHWAY if "reasoning" in self.schema["properties"]["revisions"]["items"]["properties"] else {}
         marks = list(SECTION_RE.finditer(prompt))
         for n, m in enumerate(marks):
             body = prompt[m.end() : marks[n + 1].start() if n + 1 < len(marks) else len(prompt)]
             cite = next(b.group(1) for b in BLOCK_RE.finditer(body) if b.group(2) == "paragraph")
             for q in FIX_RE.finditer(body):
                 qid = q.group(1)
+                n_checks = self.checks_seen.get(qid, 0)
+                allowed = forms_in(self.schema, "revisions")
+                roles = ROLE_FORMS_RE.search(prompt)
+                if roles:  # the two roles have forms of their own: those of the question's role
+                    mine = body[q.end():].split("QUESTION TO FIX [", 1)[0]
+                    names = roles.group(2 if "Role: quick check" in mine else 1).split(", ")
+                    allowed = [f for f, name in NAMES.items() if name in names]
+                form = {**EMPTY_FORM, "form": "open" if "open" in allowed else allowed[0]} if allowed else {}
                 if qid in self.withdraw:
-                    revisions.append({"id": qid, "action": "withdraw", "prompt": "", "answer": "",
+                    revisions.append({**pathway, **form, "id": qid, "action": "withdraw", "prompt": "", "answer": "",
                                       "supporting_paragraphs": []})
+                    continue
+                if form and form["form"] != "open":
+                    made = formed(form["form"], cite, f"the book (try {n_checks})")
                 else:
-                    n_checks = self.checks_seen.get(qid, 0)
-                    allowed = forms_in(self.schema, "revisions")
-                    roles = ROLE_FORMS_RE.search(prompt)
-                    if roles:  # the two roles have forms of their own: those of the question's role
-                        mine = body[q.end():].split("QUESTION TO FIX [", 1)[0]
-                        names = roles.group(2 if "Role: quick check" in mine else 1).split(", ")
-                        allowed = [f for f, name in NAMES.items() if name in names]
-                    if allowed and "open" not in allowed:  # revised in the first form that is allowed
-                        made = formed(allowed[0], cite, f"the book (try {n_checks})")
-                        revisions.append({**made, "id": qid, "action": "revise", "supporting_paragraphs": [cite]})
-                        continue
-                    revisions.append({**({**EMPTY_FORM, "form": "open"} if allowed else {}),
-                                      **(EMPTY_PATHWAY if "reasoning" in self.schema["properties"]["revisions"]["items"]["properties"] else {}),
-                                      "id": qid, "action": "revise", "prompt": f"What does {cite} say (try {n_checks})?",
-                                      "answer": f"What {cite} says, revised after check {n_checks}.",
-                                      "supporting_paragraphs": [cite]})
+                    made = {**form, "prompt": f"What does {cite} say (try {n_checks})?",
+                            "answer": f"What {cite} says, revised after check {n_checks}."}
+                revisions.append({**pathway, **made, "id": qid, "action": "revise", "supporting_paragraphs": [cite]})
         if "\nTHE READER ASKS\n~~~\n" in prompt:  # a rewrite to the reader's wish: the wish shows in the answer
             wish = prompt.split("\nTHE READER ASKS\n~~~\n", 1)[1].split("\n~~~", 1)[0]
             for r in revisions:
@@ -318,3 +327,8 @@ class Script:
         return {"exclusions": [{"index": int(m.group(1)), "acceptable": not self.reject_exclusions,
                                 "evidence": "It is a title page." if not self.reject_exclusions
                                 else "It holds the author's own text."} for m in EXCLUDED_RE.finditer(prompt)]}
+
+
+def fresh(settings: Any) -> ScriptedBackend:
+    """A backend of a new ``Script`` for each run: what a test gets that names no stand-in of its own."""
+    return Script().backend()

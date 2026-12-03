@@ -120,8 +120,8 @@ def test_practice_asks_in_the_same_form_and_grades_the_card(page: Page, formed: 
     stamp = f"{dt.date.today() - dt.timedelta(days=1)}T10:00:00"   # answered in the reader on a day before this one
     state = formed.reading()
     state.update(grades={choice["id"]: {"first": "incorrect", "at": stamp}, cloze["id"]: {"first": "incorrect", "at": stamp}},
-                 x_attempts=[{"id": choice["id"], "at": stamp, "grade": "incorrect", "text": "x", "where": "read"},
-                             {"id": cloze["id"], "at": stamp, "grade": "incorrect", "text": "y", "where": "read"}])
+                 x_attempts=[{"id": choice["id"], "at": stamp, "grade": "incorrect", "text": "x"},
+                             {"id": cloze["id"], "at": stamp, "grade": "incorrect", "text": "y"}])
     formed.call("PUT", f"/jobs/{formed.id}/reading", json_body=state)
     page.goto(formed.url + "/#/practice")
     seen = set()
@@ -217,7 +217,7 @@ def test_words_typed_in_a_fill_in_card_outlive_a_change_of_a_practice_setting(pa
     stamp = f"{dt.date.today() - dt.timedelta(days=1)}T10:00:00"
     state = formed.reading()
     state.update(grades={cloze["id"]: {"first": "incorrect", "at": stamp}},
-                 x_attempts=[{"id": cloze["id"], "at": stamp, "grade": "incorrect", "text": "y", "where": "read"}])
+                 x_attempts=[{"id": cloze["id"], "at": stamp, "grade": "incorrect", "text": "y"}])
     formed.call("PUT", f"/jobs/{formed.id}/reading", json_body=state)
     page.goto(formed.url + "/#/practice")
     field = page.locator(".pr .qf-input")

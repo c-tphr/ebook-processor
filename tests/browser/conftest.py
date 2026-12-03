@@ -12,6 +12,7 @@ running app has taken and not answered yet, and the stack of every thread of the
 
 from __future__ import annotations
 
+import re
 import time
 import urllib.parse
 from collections import deque
@@ -19,9 +20,9 @@ from typing import Any, Callable
 
 import pytest
 from playwright.sync_api import Error as PlaywrightError
-from playwright.sync_api import Page
+from playwright.sync_api import Page, Request
 
-from tests.browser.helpers import App, Reader, start_app, the_apps
+from tests.browser.helpers import App, Held, Reader, answered_since, failed_since, start_app, the_apps
 
 
 @pytest.fixture(scope="session")
@@ -97,27 +98,51 @@ def _listen(page: Page, request: pytest.FixtureRequest) -> None:
     request.node.stash[TOLD] = told
 
 
+ELSEWHERE = re.compile(r"^https?://(?!(?:127\.0\.0\.1|localhost)[:/])")   # an address that is not this computer
+
+
 @pytest.fixture
 def page(page: Page, request: pytest.FixtureRequest) -> Page:
-    """A page that fails its test on any script error, which a passing assertion could otherwise hide, and on an
-    ``alert()``."""
+    """A page that fails its test on what a passing assertion could otherwise hide: a script error, an ``alert()``,
+    an answer 500 of the app (an error it has no answer for), and a request for an address on the web, which is
+    not sent. The 500 is read where the app sends it, so that a 500 a test's own route gives the page does not
+    count."""
+    started = time.monotonic()
     errors: list[str] = []
-    page.on("pageerror", lambda exc: errors.append(str(exc)))
+    page.on("pageerror", lambda exc: errors.append(f"script error: {exc}"))
+    page.context.route(ELSEWHERE, lambda route: (errors.append(f"asked for {route.request.url}"), route.abort()))
     _listen(page, request)
+    unanswered: set[Request] = set()                    # changes the app has not begun to answer
+    page.on("request", lambda r: r.method != "GET" and unanswered.add(r))
+    page.on("response", lambda r: unanswered.discard(r.request))
+    page.on("requestfailed", lambda r: unanswered.discard(r))
     # No page says anything with an alert: a notice in place does it (App.notice). A listener on the dialog event
     # is not used, since it would hold every confirm() of the pages too.
     alerts: list[str] = []
     page.expose_function("__alerted", lambda text: alerts.append(text))
     page.add_init_script("window.alert = (text) => { window.__alerted(String(text)); };")
     yield page
-    # The reader saves once more as its page is left. That save must not arrive after the next test has put the book
-    # back to "never opened", so the page is cut off from the app here, and what is on its way is given time to land.
+    # The reader saves once more as its page is left. That save must not reach the app after the next test has put
+    # the book back to "never opened". So the page is cut off from the app here, what the test still holds is let
+    # go (``Held``), and each change (a request that is not a GET) the app has not begun to answer is waited for, 5 s
+    # at most: one whose answer has begun has been done by the app. A look (a GET) is not waited for: it changes
+    # nothing the next test sets, and one sent before its page was reloaded can end with no event at all (seen in
+    # Chromium). A change a test holds by a route of its own and never lets go costs the 5 s.
+    until = time.monotonic() + 5
     try:
         page.evaluate("() => { window.fetch = () => new Promise(() => {}); }")
-        page.wait_for_timeout(100)
+        Held.end_all()
+        while unanswered and time.monotonic() < until:
+            page.wait_for_timeout(10)
     except PlaywrightError:
         pass                                   # the page is gone already, or between two addresses
-    assert not errors, f"script errors on the page: {errors}"
+    # A 500 counts for the test in whose time the app took the request. So the app's answers to the requests it took
+    # in this test are waited for, in the same 5 s. A request the app takes after this point, as a look the page
+    # sent last can be, or still answers after the 5 s, counts for no test: this one has ended, and the next tests
+    # begin after the app took it.
+    answered_since(started, until)
+    errors += [f"the app failed: {what}" for what in failed_since(started)]
+    assert not errors, f"the page: {errors}"
     assert not alerts, f"the page used alert(): {alerts}"
 
 

@@ -147,7 +147,7 @@ def test_a_card_is_edited_in_practice_and_an_answer_in_the_notebook(page: Page, 
     stamp = "2026-12-01T10:00:00"
     state = edited.reading()
     state.update(grades={first["id"]: {"first": "incorrect", "at": stamp}},
-                 x_attempts=[{"id": first["id"], "at": stamp, "grade": "incorrect", "text": "a guess", "where": "read"}])
+                 x_attempts=[{"id": first["id"], "at": stamp, "grade": "incorrect", "text": "a guess"}])
     edited.call("PUT", f"/jobs/{edited.id}/reading", json_body=state)
     page.goto(edited.url + "/#/practice")
     page.get_by_role("button", name="Reveal answer").click()

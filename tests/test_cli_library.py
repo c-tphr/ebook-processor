@@ -905,7 +905,7 @@ def test_a_question_is_started_over_from_a_terminal(form, tmp_path, monkeypatch,
         reading = library.call("GET", f"/jobs/{book}/reading")
         reading.update(position={"chapter": 3, "word": 0, "mode": "page"}, x_furthest={"chapter": 3, "word": 0},
                        grades={"c0001-p1": {"first": "incorrect", "at": stamp}},
-                       x_attempts=[{"id": "c0001-p1", "at": stamp, "grade": "incorrect", "text": "a guess", "where": "read"}])
+                       x_attempts=[{"id": "c0001-p1", "at": stamp, "grade": "incorrect", "text": "a guess"}])
         library.call("PUT", f"/jobs/{book}/reading", reading)
         assert library.call("GET", f"/jobs/{book}/book-questions/c0001-p1")["answered"] is True
     capsys.readouterr()
